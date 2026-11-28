@@ -37,18 +37,35 @@ npx wrangler deploy                      # prints the Worker URL
 
 Set `API_BASE` in `wrangler.toml` to the store's test or live API base for the
 environment you are deploying (`[env.test]` / `[env.production]` sections if you want
-both at once). Set `ALLOWED_ORIGIN` to the docs site; nothing else gets CORS headers.
+both at once). The committed value is the **test** base, on purpose: a deploy from a
+clean checkout must not be able to touch a live buyer's key. Set `ALLOWED_ORIGIN` to the
+docs site; nothing else gets CORS headers.
 
-Then point the product at it:
+## The deployed Worker (2026-11-28)
+
+| | |
+|---|---|
+| Address | `https://tancat-licence-relay.licence-relay.workers.dev` |
+| Deployed | 2026-11-28 by t-1539 (address), t-1540 (store base) |
+| Store base | `https://test-api.creem.io` - test mode. Live is `https://api.creem.io`. |
+| Secret | `API_KEY`, set. Test mode: the live merchant key is not used. |
+| Proved | `POST /activate` with an invalid key answers `404 {"error":"not_recognised"}` |
+
+That address is the product's default (`src/licensing/activation.py`,
+`DEFAULT_RELAY_URL`). A release refuses to ship if it does not answer:
+`python scripts/check_relay_reachable.py` runs in the release workflow, never in the
+test suite.
+
+Then point a machine at it (only needed to use a different relay):
 
 ```bash
-export AITEST_LICENCE_RELAY_URL="https://tancat-licence-relay.<account>.workers.dev"
+export AITEST_LICENCE_RELAY_URL="https://tancat-licence-relay.licence-relay.workers.dev"
 tancat licence activate <KEY>
 tancat licence status
 ```
 
-The default in `src/licensing/activation.py` is `https://licence.tancat.dev`; deploy
-a custom route there when the domain is ready, or set the variable on each machine.
+A custom route (`licence.tancat.dev`) is a later change, not a requirement: the
+workers.dev address is what the product ships.
 
 ## Smoke test
 

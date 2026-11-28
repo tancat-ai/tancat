@@ -56,7 +56,15 @@ __all__ = [
 
 #: Where the relay lives. One constant; ``AITEST_LICENCE_RELAY_URL`` overrides it for
 #: a staging relay or a local test, and nothing else in the product builds a URL.
-DEFAULT_RELAY_URL = "https://licence.tancat.dev"
+#:
+#: This is the deployed Worker (``services/licence-relay``, deployed 2026-11-28 by
+#: t-1539). It was ``https://licence.tancat.dev``, a host that does not resolve - and no
+#: test noticed, because every licence test replaces the address with a stub. A shipped
+#: default is only checked by something that talks to it: that is
+#: ``scripts/check_relay_reachable.py``, which the release workflow runs and the offline
+#: suite never does. Change this line only after the new address is deployed and that
+#: check passes against it.
+DEFAULT_RELAY_URL = "https://tancat-licence-relay.licence-relay.workers.dev"
 
 #: The environment variable that points at the licence relay.
 RELAY_URL_ENV = "AITEST_LICENCE_RELAY_URL"

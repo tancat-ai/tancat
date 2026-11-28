@@ -14,6 +14,7 @@ Worker stopped emitting.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -284,8 +285,19 @@ def test_the_merchant_key_comes_from_the_environment_only() -> None:
     assert "x-api-key" in worker.lower() or "x-api-key" in worker
 
 
-def test_the_upstream_host_is_not_committed() -> None:
-    """Read the COMMITTED file: a deployed machine may hold a real host in its tree."""
+def test_the_upstream_base_is_the_test_store_and_holds_no_secret() -> None:
+    """The committed deploy file must point at the TEST store, and hold no key.
+
+    Replaces the older "the upstream host is not committed" rule. That rule existed
+    while the relay was undeployed: ``API_BASE`` was ``https://test-api.example.invalid``
+    and the host was set at deploy time. The relay is deployed now (t-1539), so the test
+    host is committed and pinned here instead - and the risk the old rule really
+    guarded is kept, one step sharper: **never the live host**. A deploy from a clean
+    checkout must not be able to touch a live buyer's key.
+
+    Read the COMMITTED file, as before: a deployed machine may hold a live host in its
+    working tree, and that is the case this must refuse.
+    """
     config = subprocess.run(
         ["git", "show", f"HEAD:{CONFIG.relative_to(REPO_ROOT).as_posix()}"],
         cwd=REPO_ROOT,
@@ -293,8 +305,17 @@ def test_the_upstream_host_is_not_committed() -> None:
         text=True,
         check=True,
     ).stdout
-    assert ".invalid" in config, "API_BASE must be a placeholder that fails closed until deployed"
-    assert "creem" not in config.lower()
+
+    assigned = re.search(r'^API_BASE\s*=\s*"([^"]*)"', config, re.MULTILINE)
+    assert assigned, "wrangler.toml has no API_BASE value"
+    value = assigned.group(1)
+    assert ".invalid" not in value, f"API_BASE is still a placeholder that cannot reach the store: {value}"
+    assert value == "https://test-api.creem.io", f"API_BASE must be the store's TEST base, not {value!r}"
+    assert value != "https://api.creem.io", "the committed deploy must never hold the LIVE store base"
+    # The merchant key is a Worker secret; a value in this file would put it in git.
+    assert not re.search(r"^\s*API_KEY\s*=", config, re.MULTILINE), (
+        "the merchant key must never be a value in wrangler.toml"
+    )
 
 
 def test_cors_is_restricted_to_one_origin() -> None:

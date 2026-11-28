@@ -67,6 +67,25 @@ README holds the deploy steps and the smoke test.
 Why it exists: the store's licence API needs the merchant key, and a key in a shipped
 package is a key in every customer's hands.
 
+### 3a. Where it is, and what it talks to (2026-11-28)
+
+| | |
+|---|---|
+| Address | `https://tancat-licence-relay.licence-relay.workers.dev` |
+| Shipped default | `src/licensing/activation.py` `DEFAULT_RELAY_URL` - the address above; `AITEST_LICENCE_RELAY_URL` overrides it |
+| Store base | `https://test-api.creem.io` (test mode; live is `https://api.creem.io`), in `services/licence-relay/wrangler.toml` |
+| Merchant key | a Cloudflare secret on the Worker; **test mode today**, the live key is not deployed |
+| Proved | `POST /activate` with an invalid key answers `404 {"error":"not_recognised"}` |
+
+**Why the default had to change:** it was `https://licence.tancat.dev`, a host that does
+not resolve, and every licence test passed anyway - each test replaces the address with a
+stub, so nothing ever asked the real one. A shipped default is only checked by something
+that talks to it, so the release workflow now runs
+`python scripts/check_relay_reachable.py`: it imports the shipped default, sends one
+activation with a deliberately invalid key, and refuses the release unless our relay
+refuses that key. The test suite stays offline; the release gate is the one place a
+network exists.
+
 ## 4. A buyer's two moments
 
 | Moment | What is sent | What happens on failure |
