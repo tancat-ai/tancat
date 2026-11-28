@@ -51,6 +51,29 @@ The **merchant API key** is the whole security boundary. It lives:
 
 It is **not** in the product, not in a config file, not in CI and not in a wheel.
 
+### 2a. Which local key file is the one in the Worker (2026-11-28)
+
+The Worker's secret holds the key that came from
+`C:\Users\l_a_c\.clowder\secrets\creem-live-test-key.txt`. It does **not** hold the key
+in `creem-test-api-key.txt`: the test store rejects that file's key with `401
+{"error":"Unauthorized","message":["Invalid API Key"]}`, which is the store's answer
+for a key it knows nothing about - not the "API Key is missing" answer, so the header
+arrived and the value was judged wrong.
+
+This is **test mode**: the deployed store base is the test host, the key in use carries
+the store's test prefix, and the test host accepts it. The live merchant key is not
+deployed and was not used.
+
+**The file names are wrong, and that is the trap.** The file named "test" holds a key
+the store refuses; the file named "live-test" holds the working test key. Neither name
+was changed here - whether to rename or archive them is the owner's decision, and it is
+recorded as defect **d-0178**. Until that decision is made: check which key the store
+accepts, do not trust the file name, and keep using the one above.
+
+No key value appears in this document, the repository, or any report. If you suspect the
+wrong key is deployed, the symptom is every activation answering `upstream_error` rather
+than `not_recognised`; `python scripts/check_relay_reachable.py` says so directly.
+
 Rotate it: create a new key in the store, `wrangler secret put API_KEY`, deploy, then
 revoke the old one. A rotation needs no product release, because the product never had
 the key.

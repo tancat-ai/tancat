@@ -8,12 +8,15 @@ one that asks the address the wheel carries.
 
 This is that check. It imports ``DEFAULT_RELAY_URL`` from the product itself, never a
 copy, sends one activation with a deliberately invalid key, and requires the answer to
-be our relay's own JSON error. It runs where a network exists - the release workflow -
-and never in the test suite, which stays offline and deterministic.
+be **the store refusing that key** - ``not_recognised``, and nothing else. It runs where
+a network exists - the release workflow - and never in the test suite, which stays
+offline and deterministic; the judgement below (``decide``) is pure, so the suite can
+test every answer it accepts or refuses without a socket.
 
-What a pass means, and what it does not: the address answers, as our relay, and refuses
-an unknown key. It does not prove the merchant key is set, that the store is up, or that
-a real key activates - the relay's own contract tests and a live activation do that.
+What a pass means, and what it does not: the address answers, as our relay, on the
+``/activate`` route, and refuses an unknown key. It does not prove the merchant key is
+set, that the store is up, or that a real key activates - the relay's own contract tests
+and a live activation do that.
 
 Usage::
 
@@ -46,9 +49,24 @@ from src.licensing import activation as keys  # noqa: E402
 #: A key that is not a key. The relay must refuse it; nothing is activated or released.
 NOT_A_KEY = "TANCAT-RELEASE-CHECK-NOT-A-KEY"
 
-#: The codes our relay answers for a key it does not recognise. Anything else - a 200, a
-#: provider status, or ``upstream_error`` - means the address is not fit to ship.
-REFUSAL_CODES = frozenset({keys.NOT_RECOGNISED, "not_found"})
+#: The ONLY answer that passes: the store refusing a key it does not know. d-0179: this
+#: set used to include ``not_found`` too, and that was the bug - the Worker answers
+#: ``not_found`` for an unknown ROUTE, so a Worker deployed without ``/activate`` passed
+#: the release gate. A pass now needs a 4xx AND this code, so a missing route fails.
+PASSING_CODE = keys.NOT_RECOGNISED
+
+#: The codes our relay emits when it reached the store. Kept for the failure messages:
+#: an answer with one of these means the relay is alive, so the reader is pointed at the
+#: right thing. ``upstream_error`` is refused separately with its own sentence.
+OUR_CODES = frozenset(
+    {
+        keys.ACTIVATION_LIMIT,
+        keys.NOT_RECOGNISED,
+        keys.ALREADY_RELEASED,
+        keys.REVOKED_OR_EXPIRED,
+        "not_found",
+    }
+)
 
 #: A short timeout: an address that needs longer than this is not one a buyer waits on.
 DEFAULT_TIMEOUT_SECONDS = 15.0
@@ -59,8 +77,71 @@ def _fail(reason: str, detail: str = "") -> tuple[int, str]:
     return 0, f"REFUSED: {reason}" + (f"\n           {detail}" if detail else "")
 
 
+def _post(request: urllib.request.Request, timeout: float) -> tuple[int, str]:
+    """The one live call. Its own function so the tests can fail it without a socket."""
+    with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
+        return response.status, response.read().decode("utf-8", "replace")
+
+
+def decide(status: int, raw: str) -> tuple[bool, str]:
+    """The gate's whole judgement, from one answer. Pure: no network, no files.
+
+    Returns ``(passed, message)``. Every branch names what it saw and what it means,
+    because each of these is a different thing to fix.
+
+    **The only pass is ``not_recognised`` on a 4xx** - the store refusing a key it does
+    not know. d-0179: ``not_found`` also passed before, and the Worker answers
+    ``not_found`` for an unknown *route*, so a Worker deployed with ``/activate``
+    missing got through the gate. It is now refused, and the message says why.
+    """
+    try:
+        body = json.loads(raw) if raw.strip() else {}
+    except json.JSONDecodeError:
+        return False, (
+            f"answered {status} but not with JSON - this is not our relay\n           first 160 chars: {raw[:160]!r}"
+        )
+    if not isinstance(body, dict):
+        return False, f"answered {status} with JSON that is not an object: {raw[:160]!r}"
+
+    code = body.get("error")
+    answer = f"{status} {json.dumps(body, sort_keys=True)}"
+
+    if status == 200:
+        return False, (
+            f"ACCEPTED a deliberately invalid key ({answer})"
+            "\n           an unknown key must be refused; something other than our relay answered"
+        )
+    if code == "not_found":
+        return False, (
+            f"answered {answer} - that is this relay's answer for an unknown ROUTE, not for an"
+            "\n           unknown key: /activate is missing from the deployed Worker (d-0179)"
+        )
+    if code == "upstream_error":
+        return False, (
+            f"answered {answer}"
+            "\n           the relay is reachable but the store is not: no buyer could activate while this is true"
+        )
+    if code == PASSING_CODE:
+        if not 400 <= status < 500:
+            return False, (
+                f"answered {answer} - {PASSING_CODE} on a status outside 4xx means something other"
+                "\n           than a refusal of the unknown key reached us"
+            )
+        return True, f"{answer}   (our relay's refusal of an unknown key)"
+    if code == "method_not_allowed":
+        return False, (f"answered {answer} - /activate does not accept POST, so the route is not our Worker's")
+    if code in OUR_CODES:
+        return False, (
+            f"answered {answer}, which is not a refusal of an UNKNOWN key"
+            "\n           the deployed Worker may be refusing for another reason - read the code above"
+        )
+    return False, (
+        f"answered {answer}, which is not a refusal of an unknown key\n           expected {PASSING_CODE!r} on a 4xx"
+    )
+
+
 def ask_relay(address: str, timeout: float) -> tuple[int, str]:
-    """Ask the address one question. Return (exit_code, message).
+    """Ask the address one question. Return (exit_code, message) - 0 refused, 1 passed.
 
     Every failure mode is named separately: a DNS failure, a TLS failure, a timeout, an
     answer that is not JSON, and an answer that is JSON but not our refusal are five
@@ -82,11 +163,8 @@ def ask_relay(address: str, timeout: float) -> tuple[int, str]:
         },
     )
 
-    status, raw = 0, ""
-    body: dict[str, object] = {}
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
-            status, raw = response.status, response.read().decode("utf-8", "replace")
+        status, raw = _post(request, timeout)
     except urllib.error.HTTPError as exc:
         # A refusal IS an answer: 4xx arrives as an exception with a readable body.
         status, raw = exc.code, exc.read().decode("utf-8", "replace")
@@ -106,34 +184,10 @@ def ask_relay(address: str, timeout: float) -> tuple[int, str]:
     except TimeoutError as exc:
         return _fail(f"the address did not answer within {timeout:g}s: {address}", str(exc))
 
-    try:
-        body = json.loads(raw) if raw.strip() else {}
-    except json.JSONDecodeError:
-        return _fail(
-            f"{address} answered {status} but not with JSON - this is not our relay",
-            f"first 160 chars: {raw[:160]!r}",
-        )
-
-    code = body.get("error") if isinstance(body, dict) else None
-    answer = f"{status} {json.dumps(body, sort_keys=True)}"
-
-    if status == 200:
-        return _fail(
-            f"{address} ACCEPTED a deliberately invalid key ({answer})",
-            "an unknown key must be refused; something other than our relay answered",
-        )
-    if code == "upstream_error":
-        return _fail(
-            f"{address} answered {answer}",
-            "the relay is reachable but the store is not: no buyer could activate while this is true",
-        )
-    if code not in REFUSAL_CODES:
-        return _fail(
-            f"{address} answered {answer}, which is not a refusal of an unknown key",
-            f"expected one of {sorted(REFUSAL_CODES)}",
-        )
-
-    return 1, f"{answer}   (our relay's refusal of an unknown key)"
+    passed, message = decide(status, raw)
+    if passed:
+        return 1, message
+    return _fail(message)
 
 
 def main(argv: list[str] | None = None) -> int:
