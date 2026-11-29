@@ -34,7 +34,14 @@
 <div class="wrap">
 
 <h1>TanCat launch checklist</h1>
-<p class="sub">Owner: Cat Tan Operations Ltd (company number 17576111). Free + Pro only. Pro is <strong>$499 per deployment</strong>, one-off, with a <strong>$125 a year</strong> renewal for optional later updates that nobody is charged automatically. The store account is in review and <strong>not approved</strong>: nothing here names it, and no buyer page does either.</p>
+<p class="sub">Owner: Cat Tan Operations Ltd (company number 17576111). Free + Pro only. Pro is <strong>USD 499.00 per deployment</strong> - the store's amount is <code>49900</code> cents - paid once, with a <strong>$125 a year</strong> renewal for optional later updates that nobody is charged automatically. The store account is in review and <strong>not approved</strong>: nothing here names it, and no buyer page does either.</p>
+
+<div class="box note">
+  <strong>How to read a tick.</strong> A tick means the item was checked against this repository and
+  read-only commands on <strong>2026-11-29</strong> (commit <code>98103997</code>), not that the file
+  once said so. An unticked item is almost always one that needs the store's dashboard, a real
+  purchase, or the live switch: this checklist cannot see those from here, so it does not guess.
+</div>
 
 <div class="box note">
   <strong>The design, in four lines.</strong> The store issues a licence key with the order. The buyer activates it once, through our relay. It is checked again only when they install a new version. In between, the product reads the key stored on the machine and works offline - so a key the store disables is noticed at the next update, not before.
@@ -43,15 +50,15 @@
 <h2>What must be true before the first sale</h2>
 <div class="box">
   <ul class="check">
-    <li><input type="checkbox"/> The store is approved, and its name is set in <code>src/licensing/merchant.py</code> (one constant). Until then every page says "our merchant of record".</li>
-    <li><input type="checkbox"/> The product sells as one one-off at <strong>$499</strong> in <strong>USD</strong> - not a subscription, and with no automatic renewal item.</li>
+    <li><input type="checkbox"/> The store is approved, and its name is set in <code>src/licensing/merchant.py</code> (one constant). Until then every page says "our merchant of record" - which is exactly what the constant holds today.</li>
+    <li><input type="checkbox"/> The product sells as one one-off at <strong>USD 499.00</strong> (<code>49900</code> cents) - not a subscription, and with no automatic renewal item. The amount is the store's, recorded by the owner; it is the one thing here that cannot be read from this repository.</li>
     <li><input type="checkbox"/> The product has a <strong>licence-key feature</strong>: one key per purchase, activation limit 1, no expiry.</li>
-    <li><input type="checkbox"/> The relay is deployed (<code>services/licence-relay</code>), its merchant API key is a secret, and <code>POST /activate</code> answers for a real test key.</li>
+    <li><input type="checkbox" checked/> The relay is deployed (<code>services/licence-relay</code>), its merchant API key is a secret (<code>npx wrangler secret list</code> shows <code>API_KEY</code>, never a value), and all three calls answer: <code>/activate</code> <code>404 not_recognised</code>, <code>/validate</code> <code>404 not_found</code>, <code>/deactivate</code> <code>404 not_recognised</code> for an unknown key. A <strong>real</strong> test key activating is item 4 below, and it is unticked.</li>
     <li><input type="checkbox"/> The buyer learns where the key is: confirmation page, receipt and customer portal.</li>
-    <li><input type="checkbox"/> Every price on every surface matches <code>src/licensing/pricing.py</code> (parity check below).</li>
+    <li><input type="checkbox" checked/> Every price on every surface matches <code>src/licensing/pricing.py</code> (<code>PRICE_PER_DEPLOYMENT = 499</code>, <code>RENEWAL_PER_YEAR = 125</code>, <code>CURRENCY = "USD"</code>); <code>pytest tests/test_landing_price.py -q</code> is green. The renewal is offered by the page and not by the store - see <strong>Open items</strong>.</li>
     <li><input type="checkbox"/> A test purchase has been made, activated, checked, released and refunded.</li>
     <li><input type="checkbox"/> The landing page's <code>checkoutUrl</code> is set and <strong>Buy Pro</strong> opens the live checkout.</li>
-    <li><input type="checkbox"/> Terms, privacy and DPA are live and name no provider.</li>
+    <li><input type="checkbox" checked/> Terms, privacy and DPA are live and name no provider: <code>tancat.dev/terms</code>, <code>/privacy</code> and <code>/dpa</code> answer 200, each says "our merchant of record", and the provider's name appears on none of them.</li>
   </ul>
 </div>
 
@@ -62,37 +69,37 @@
   <ul class="check">
     <li><input type="checkbox"/> Store created in the right country and currency: <strong>USD</strong>. The price is set in US dollars; any other currency makes the page wrong.</li>
     <li><input type="checkbox"/> Store activated: identity, business/tax details, payout account.</li>
-    <li><input type="checkbox"/> Product <code>TanCat Pro Deployment</code>, one-off, <strong>$499</strong>, no renewal item.</li>
-    <li><input type="checkbox"/> Licence-key feature on: activation limit <strong>1</strong>, no expiry. The feature's id is what the relay returns as <code>activation_limit</code>.</li>
-    <li><input type="checkbox"/> Feature list pasted: unlimited runs and evidence exports, POM mode, CI/CD Action, email support and setup help (two working days), perpetual licence with 12 months of updates, one deployment. Add nothing that is not in <code>src/licensing/tiers.py</code>.</li>
+    <li><input type="checkbox"/> Product <code>TanCat Pro Deployment</code>, one-off, <strong>USD 499.00</strong> (<code>49900</code> cents), no renewal item.</li>
+    <li><input type="checkbox"/> Licence-key feature on: activation limit <strong>1</strong>, no expiry. The relay does not return a feature id: it copies the licence's own <code>activation_limit</code> field through as a number, null when the store does not send one (<code>services/licence-relay/src/index.js:160</code>).</li>
+    <li><input type="checkbox"/> Feature list pasted: unlimited runs and evidence exports, POM mode, CI/CD Action, email support and setup help (two working days), perpetual licence with 12 months of updates, one deployment. The claims the code actually has are <code>generate</code>, <code>evidence_export</code>, <code>jira_export</code>, <code>pom</code>, <code>ci_runs</code>, <code>support</code>, <code>rag_learning</code> and <code>self_heal</code> (<code>src/licensing/tiers.py</code>); the 12-month update window is the licence's, not a claim (<code>src/licensing/window.py</code>, <code>WINDOW_MONTHS = 12</code>). Add nothing beyond those two sources.</li>
   </ul>
 </div>
 
 <h3>2. Relay</h3>
 <div class="box">
   <ul class="check">
-    <li><input type="checkbox"/> <code>cd services/licence-relay &amp;&amp; npx wrangler login</code></li>
-    <li><input type="checkbox"/> <code>npx wrangler secret put API_KEY</code> - the merchant API key, pasted, never committed.</li>
-    <li><input type="checkbox"/> <code>API_BASE</code> in <code>wrangler.toml</code> set to the store's API base for this environment (test or live). The shipped placeholder fails closed on purpose.</li>
-    <li><input type="checkbox"/> <code>npx wrangler deploy</code>, then the three calls in the relay README answer: activate, validate, deactivate.</li>
-    <li><input type="checkbox"/> The product points at it: <code>AITEST_LICENCE_RELAY_URL</code> set, or the custom route matches the default in <code>src/licensing/activation.py</code>.</li>
+    <li><input type="checkbox" checked/> <code>cd services/licence-relay &amp;&amp; npx wrangler login</code> - the session is authenticated as the owner's Cloudflare account (wrangler 4.169).</li>
+    <li><input type="checkbox" checked/> <code>npx wrangler secret put API_KEY</code> - the merchant API key, pasted, never committed. It is set; <code>wrangler secret list</code> shows the name and type only.</li>
+    <li><input type="checkbox" checked/> <code>API_BASE</code> in <code>wrangler.toml</code> (line 23) is the store's base for this environment: <code>https://test-api.creem.io</code> today, and live is <code>https://api.creem.io</code> with no <code>/v1</code> (the Worker appends <code>/v1/licenses/...</code> itself). An unset or empty base fails closed (503, "could not reach").</li>
+    <li><input type="checkbox" checked/> <code>npx wrangler deploy</code>, then the three calls in the relay README answer: activate, validate, deactivate - all three do (see the relay row above).</li>
+    <li><input type="checkbox" checked/> The product points at it with <strong>no configuration</strong>: the published <strong>0.1.2</strong> wheel's <code>DEFAULT_RELAY_URL</code> is this deployed address (read out of the wheel on PyPI). <code>AITEST_LICENCE_RELAY_URL</code> still overrides it for a staging relay; <strong>no environment variable and no custom DNS route is needed</strong>.</li>
   </ul>
 </div>
 
 <h3>3. Price parity</h3>
 <div class="box">
   <ul class="check">
-    <li><input type="checkbox"/> <code>pytest tests/test_landing_price.py -q</code> green: the pages carry <code>$0</code>, <code>$499</code> and <code>$125</code>, and no pound sign.</li>
-    <li><input type="checkbox"/> <code>python scripts/maintenance/make_landing_assets.py</code> then <code>landing_assets_guard.py --check</code> - the price is inside the preview images.</li>
-    <li><input type="checkbox"/> Read the card, the install page, the terms row and <code>docs/user/reference/licensing.md</code>: all say <strong>$499</strong> and <strong>$125 a year</strong>.</li>
-    <li><input type="checkbox"/> Read the order PDF (<code>landing/tancat-pro-install-and-licence.pdf</code>): it is the licence document and carries <strong>no price at all</strong> - check that it neither states nor implies one, and that it still names <code>tancat licence activate</code>.</li>
+    <li><input type="checkbox" checked/> <code>pytest tests/test_landing_price.py -q</code> green: the pages carry <code>$0</code>, <code>$499</code> and <code>$125</code>, and no pound sign. Run on this commit: 13 passed.</li>
+    <li><input type="checkbox" checked/> <code>python scripts/maintenance/landing_assets_guard.py --check</code> is green - the assets match 15 sources across 8 assets - so the price inside the preview images is current. Re-run <code>make_landing_assets.py</code> only after a source changes, then commit the regenerated assets.</li>
+    <li><input type="checkbox" checked/> The price on each surface, as it actually is: the pricing card carries <strong>$499</strong> per deployment and <strong>$125 a year</strong> for later updates; the install page and the terms row carry <strong>$499</strong> and say nothing renews automatically; <code>docs/user/reference/licensing.md</code> carries <strong>$499</strong> and "later updates optional and paid". The <strong>$125</strong> appears on the pricing card only, which is deliberate - <code>src/licensing/pricing.py</code> says the renewal price is shown on the pricing page only.</li>
+    <li><input type="checkbox" checked/> The order PDF (<code>landing/tancat-pro-install-and-licence.pdf</code>) is the licence document and carries <strong>no price at all</strong> - no <code>$</code>, no 499, no 125, no USD in its text - and it still names <code>tancat licence activate</code>.</li>
   </ul>
 </div>
 
 <h3>4. The buyer's path, end to end</h3>
 <div class="box">
   <ul class="check">
-    <li><input type="checkbox"/> Set <code>checkoutUrl</code> in <code>landing/index.html</code>; <strong>Buy Pro</strong> opens the checkout in a new tab. An empty value falls back to the contact section, so a half-finished launch cannot take money.</li>
+    <li><input type="checkbox"/> Set <code>checkoutUrl</code> in <code>landing/index.html</code>. It is <code>""</code> today, which is the safe default: the button falls back to the contact section, and that fallback is verified. Once set, <strong>Buy Pro</strong> opens the checkout in a new tab.</li>
     <li><input type="checkbox"/> Test purchase: the order completes and the key appears on the confirmation page and in the receipt.</li>
     <li><input type="checkbox"/> Activate: <code>tancat licence activate &lt;KEY&gt;</code> succeeds, and <code>tancat licence status</code> reports the instance, the activation date and the window end.</li>
     <li><input type="checkbox"/> The window is 12 months from the <strong>key's creation date</strong>, not from the install date. Check the date in the status output.</li>
@@ -107,14 +114,29 @@
 <div class="box">
   <ul class="check">
     <li><input type="checkbox"/> Test mode off; buy one for real, activate, then refund.</li>
-    <li><input type="checkbox"/> <a href="https://tancat.dev/#pricing">tancat.dev/#pricing</a> shows <strong>$499</strong> and <strong>$125 a year</strong>.</li>
-    <li><input type="checkbox"/> The install page names <code>tancat licence activate</code>, <code>tancat licence status</code> and <code>AITEST_LICENCE_FILE</code>, and no dead route.</li>
-    <li><input type="checkbox"/> Terms, privacy and DPA say "our merchant of record" and name no provider.</li>
-    <li><input type="checkbox"/> <code>python scripts/audit_egress.py</code> reports the relay as OUR-SERVICE and nothing flagged.</li>
+    <li><input type="checkbox" checked/> <a href="https://tancat.dev/#pricing">tancat.dev/#pricing</a> shows <strong>$499</strong> and <strong>$125 a year</strong> - checked on the live page on 2026-11-29, along with <code>$0</code> for Free.</li>
+    <li><input type="checkbox" checked/> The install page names <code>tancat licence activate</code>, <code>tancat licence status</code> and <code>AITEST_LICENCE_FILE</code>, and carries no dead route - <code>tancat.dev/install</code> answers 200 and all three strings are on it.</li>
+    <li><input type="checkbox" checked/> Terms, privacy and DPA say "our merchant of record" and name no provider (same three live pages as above).</li>
+    <li><input type="checkbox" checked/> <code>python scripts/audit_egress.py</code> reports <strong>19 outbound call sites and 0 flagged</strong>, and the relay's call is classified <strong>ALLOW-LISTED</strong> ("our licence relay: activation once and the update check once per version; never the store"). It does not print OUR-SERVICE - that is the wording in <code>docs/security/egress-audit.md</code>; the tool's label is ALLOW-LISTED.</li>
   </ul>
 </div>
 
-<h3>6. After the first sale</h3>
+<h3>6. The live switch (test mode -&gt; live)</h3>
+<div class="box note">
+  <strong>No PyPI release is needed for this switch.</strong> The address the product ships is the
+  relay's, and that does not change; only the Worker's store address and its key do. So the switch is
+  two edits and one deploy, and the buyer's package stays the same.
+</div>
+<div class="box">
+  <ul class="check">
+    <li><input type="checkbox"/> Set the store's live base in <code>services/licence-relay/wrangler.toml</code> (line 23): <code>API_BASE = "https://api.creem.io"</code> - the live host, with no <code>/v1</code>, because the Worker appends <code>/v1/licenses/...</code> itself. Today the line holds <code>https://test-api.creem.io</code>.</li>
+    <li><input type="checkbox"/> Put the <strong>live</strong> merchant key in the Worker's secret: <code>npx wrangler secret put API_KEY</code>, then <code>npx wrangler deploy</code>. The secret <code>API_KEY</code> is the only place the key lives.</li>
+    <li><input type="checkbox"/> Prove it with a real live purchase, not a test key. <strong>The store's test and live environments are separate, with separate keys and separate products</strong>, so a test key cannot prove live mode: the live host gives the same answers for a key it does not know, and says nothing about whether a real key will activate.</li>
+    <li><input type="checkbox"/> Do not touch the product for the switch: <code>DEFAULT_RELAY_URL</code> stays the relay's address and <code>src/licensing/activation.py</code> needs no edit.</li>
+  </ul>
+</div>
+
+<h3>7. After the first sale</h3>
 <div class="box">
   <ul class="check">
     <li><input type="checkbox"/> Keep the merchant API key backed up and rotate it in the store, then update the relay secret. A rotation needs no product release.</li>
@@ -123,13 +145,25 @@
   </ul>
 </div>
 
+<h2>Open items</h2>
+<div class="box warn">
+  <strong>The page offers a renewal the store cannot sell.</strong> The pricing card says "Renewal after
+  the first 12 months: $125 a year for further updates, if you want them", and
+  <code>src/licensing/pricing.py</code> carries <code>RENEWAL_PER_YEAR = 125</code>. The store holds one
+  product only: one-time, <strong>USD 499.00</strong> (<code>49900</code> cents), with no renewal item.
+  So a buyer can read an offer that nobody can buy today. This is the owner's decision: either remove
+  the renewal sentence from the card, or create a real renewal product in the store. The copy has been
+  left exactly as it is until he decides, and no product has been invented here.
+</div>
+
 <h2>Definition of done</h2>
 <div class="box good">
   A stranger can click <strong>Buy Pro</strong>, pay <strong>$499</strong>, receive a licence key, activate it once, and see <code>tancat licence status</code> report the key and its window - then run the product with the network off. No provider is named on any page they read, and no server of ours holds anything but the merchant key.
 </div>
 
 <div class="footer">
-  Related: <a href="https://github.com/tancat-ai/tancat/blob/main/docs/security/license-key-ops.md">Licence operations</a> &middot;
+  Checked against commit <code>98103997</code> on 2026-11-29. Related:
+  <a href="https://github.com/tancat-ai/tancat/blob/main/docs/security/license-key-ops.md">Licence operations</a> &middot;
   <a href="https://github.com/tancat-ai/tancat/blob/main/services/licence-relay/README.md">Relay README</a> &middot;
   <a href="https://github.com/tancat-ai/tancat/blob/main/src/licensing/pricing.py">pricing.py</a>
 </div>
