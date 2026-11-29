@@ -155,6 +155,16 @@ jobs:
     permissions:
       contents: write
     steps:
+      # t-1548 (d-0180): this job used to download the artifact and call gh with no
+      # repository at all, so `gh release create --generate-notes` died with
+      # "fatal: not a git repository" - it did exactly that on v0.1.1, AFTER PyPI
+      # had published, leaving a release with no GitHub Release. Full history so the
+      # generated notes can see the earlier tags, as move-v1 already does.
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
       - name: Download distributions
         uses: actions/download-artifact@v8
         with:

@@ -1264,7 +1264,7 @@ label,group,size,color
 ./tests/test_rag_switches.py,Other,516,#AEB6BF
 ./tests/test_relay_reachability_gate.py,Other,206,#AEB6BF
 ./tests/test_release_guards.py,Other,203,#AEB6BF
-./tests/test_release_workflows.py,Other,135,#AEB6BF
+./tests/test_release_workflows.py,Other,173,#AEB6BF
 ./tests/test_report_parity.py,Other,402,#AEB6BF
 ./tests/test_report_utils.py,Other,581,#AEB6BF
 ./tests/test_resolver_observed_scope.py,Other,856,#AEB6BF
