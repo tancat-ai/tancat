@@ -7,7 +7,7 @@ label,group,size,color
 ./.python-version,Configuration,1,#BB8FCE
 ./AGENTS.md,Documentation,369,#F7DC6F
 ./BACKLOG.md,Documentation,4714,#F7DC6F
-./CHANGELOG.md,Documentation,583,#F7DC6F
+./CHANGELOG.md,Documentation,590,#F7DC6F
 ./CONTEXT.md,Documentation,96,#F7DC6F
 ./CONTRIBUTING.md,Documentation,270,#F7DC6F
 ./Dockerfile,Configuration,112,#BB8FCE
