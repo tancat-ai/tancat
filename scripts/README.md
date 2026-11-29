@@ -7,6 +7,7 @@ Utility and automation scripts for the tancat-ai/tancat project.
 | Script | Purpose | Needs |
 |--------|---------|-------|
 | `smoke.py` | Fast pre-commit smoke test (<1s) | Nothing — fully offline |
+| `check_relay_reachable.py` | Release gate: asks the shipped licence-relay default whether it answers. Only the store's refusal of an unknown key (`not_recognised` on a 4xx) passes; a dead host, a missing `/activate` route, a 200, `upstream_error` or a non-JSON answer all refuse. Never in the test suite. | Network (Cloudflare + store) |
 | `audit_generated_tests.sh` | Read-only safety audit of `generated_tests/` — git-depth check, .gitignore validation, evidence sha256 snapshot. Non-destructive (exit 2 = untracked artifacts at risk) | Nothing — offline |
 | `debug.py` | Unified diagnostic CLI | Varies by command (see below) |
 | `debug_step_through.py` | Step-by-step interactive debugger for generated tests (headed) | Browser + Enter |

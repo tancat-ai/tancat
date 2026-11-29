@@ -82,6 +82,17 @@ jobs:
         with:
           python-version: "3.14"
 
+      # t-1540: the default relay address ships inside the wheel, and until this step
+      # nothing asked whether it answers - every licence test replaces the address with
+      # a stub, so a default pointing at a host that does not resolve passed the whole
+      # suite (it was https://licence.tancat.dev, which does not resolve). The network
+      # exists here and nowhere in the suite, so this is the only place the question can
+      # be asked. It refuses on a DNS, TLS or timeout failure, on an answer that is not
+      # our relay's JSON, on a 200 (a wrong key was accepted), and on `upstream_error`
+      # (the relay answers but cannot reach the store, so no buyer could activate).
+      - name: Licence relay answers on the shipped default
+        run: python scripts/check_relay_reachable.py
+
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:

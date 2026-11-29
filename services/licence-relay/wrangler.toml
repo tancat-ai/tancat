@@ -14,11 +14,13 @@ compatibility_date = "2026-11-25"
 workers_dev = true
 
 [vars]
-# The store's API base. Test mode uses its test host; live mode its live host.
-# Kept here (not in the product) so switching environments is a relay deploy.
-# Deliberately not a real host: an unconfigured deploy fails closed (503, "could not
-# reach") instead of sending a live request. Set this before you deploy.
-API_BASE = "https://test-api.example.invalid"
+# The store's API base. Test mode is https://test-api.creem.io; live mode is
+# https://api.creem.io. Kept here (not in the product) so switching environments is a
+# relay deploy. This committed value is the TEST host on purpose, because today is test
+# mode: a deploy from a clean checkout must not be able to touch a live buyer's key.
+# Moving to live is a one-line change here plus `npx wrangler deploy`.
+# An unset or empty base still fails closed (503, "could not reach").
+API_BASE = "https://test-api.creem.io"
 # The only browser origin allowed to call this Worker. The product is not a
 # browser, so this exists solely for the docs site's activation helper.
 ALLOWED_ORIGIN = "https://tancat.dev"
