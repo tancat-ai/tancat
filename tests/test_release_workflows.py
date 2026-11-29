@@ -133,3 +133,41 @@ def test_the_adapt_gate_reports_before_it_asserts() -> None:
     stub = next(step for step in steps if step.get("name") == "Assert verified adaptation (stub step)")
     assert "no adaptation was kept" in str(stub["run"])
     assert "candidates" in str(stub["run"])
+
+
+def test_the_release_notes_job_checks_out_before_it_calls_gh_release() -> None:
+    """t-1548 (d-0180): the release-notes job called gh with no repository.
+
+    It downloaded the dist artifact and nothing else, so on v0.1.1
+    ``gh release create --generate-notes`` died with "fatal: not a git repository"
+    - after PyPI had already published, which left that release with no GitHub
+    Release. The checkout must come before the call, and it must fetch the
+    history the generated notes are built from. A publish step must not reappear
+    here: publishing belongs to the job that already does it.
+    """
+    steps = _load("release.yml")["jobs"]["release"]["steps"]
+    uses = [str(step.get("uses", "")) for step in steps]
+    names = [str(step.get("name", "")) for step in steps]
+
+    checkout_index = next(
+        (index for index, use in enumerate(uses) if use.startswith("actions/checkout")),
+        None,
+    )
+    assert checkout_index is not None, "the GitHub Release job never checks out the repository"
+
+    gh_index = next(index for index, name in enumerate(names) if "Create the GitHub Release" in name)
+    assert checkout_index < gh_index, "the checkout must run before gh release create"
+
+    checkout = steps[checkout_index]
+    assert str(checkout.get("uses")) == "actions/checkout@v7", "use the version every other job uses"
+    # --generate-notes reads the earlier tags; a shallow clone has neither.
+    assert checkout.get("with", {}).get("fetch-depth") == 0, (
+        "the release-notes job needs the tags, so the checkout must fetch full history"
+    )
+
+    # The call is unchanged, and nothing in this job can publish a second time.
+    gh_body = str(steps[gh_index]["run"])
+    assert "gh release create" in gh_body
+    assert "--generate-notes" in gh_body
+    assert "dist/*.whl" in gh_body
+    assert not any("pypi" in use.lower() for use in uses), "publishing must stay in the publish job"

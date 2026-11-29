@@ -515,6 +515,13 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ---
 
+## [0.1.2] - 2026-11-29
+
+### Fixed
+- **The package's default relay address is the deployed relay, and a release refuses to publish if that address stops answering (2026-11-28, j-0323, t-1540, t-1542, d-0179):** the wheel shipped `https://licence.tancat.dev`, a host with no DNS record, so `tancat licence activate` could not reach the licence service at all; it now ships `https://tancat-licence-relay.licence-relay.workers.dev`, the deployed Worker, and `AITEST_LICENCE_RELAY_URL` still overrides it. The release workflow now runs `scripts/check_relay_reachable.py` in its build job: it asks that address for the store's refusal of an unknown key (`not_recognised`), and stops the release on a DNS, TLS or timeout failure, a non-JSON answer, a 200, `upstream_error`, or `not_found` - the Worker's answer for a missing route, which a broken `/activate` would produce. 0.1.1 could not be replaced once published, so the fix goes out as a new version.
+
+---
+
 ## [0.3.0] — 2026-04-10
 
 ### Added

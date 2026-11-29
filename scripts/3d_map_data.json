@@ -86,7 +86,7 @@
       "label": "./CHANGELOG.md",
       "group": "Documentation",
       "type": "doc",
-      "size": 583,
+      "size": 590,
       "color": "#F7DC6F"
     },
     {
@@ -10142,7 +10142,7 @@
       "label": "./tests/test_release_workflows.py",
       "group": "Other",
       "type": "test",
-      "size": 135,
+      "size": 173,
       "color": "#AEB6BF"
     },
     {
