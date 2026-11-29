@@ -54,7 +54,7 @@ It is **not** in the product, not in a config file, not in CI and not in a wheel
 ### 2a. Which local key file is the one in the Worker (2026-11-28)
 
 The Worker's secret holds the key that came from
-`C:\Users\l_a_c\.clowder\secrets\creem-live-test-key.txt`. It does **not** hold the key
+`~/.clowder/secrets/creem-live-test-key.txt`. It does **not** hold the key
 in `creem-test-api-key.txt`: the test store rejects that file's key with `401
 {"error":"Unauthorized","message":["Invalid API Key"]}`, which is the store's answer
 for a key it knows nothing about - not the "API Key is missing" answer, so the header
