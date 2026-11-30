@@ -58,7 +58,7 @@ FEATURES = {
     "pom": "Page Object Model mode",
     "ci_runs": "CI / headless runs",
     "private_network": "private-network target support",
-    "support": "email support and setup help - direct from the developer",
+    "support": "email support - direct from the developer",
 }
 
 

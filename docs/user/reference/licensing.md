@@ -22,7 +22,7 @@ tells the app what the deployment is allowed to do.
 | CI / headless runs | - | Yes |
 | Licence | Business Source License 1.1 (source-available) | Commercial per-deployment licence: a licence key issued with your order |
 | Price | Free | $499 per deployment |
-| Support | - | Email support and setup help - direct from the developer |
+| Support | - | Email support - direct from the developer |
 | Updates | - | All updates released within 12 months of purchase; later updates optional and paid |
 | Runs | 25 per 30 days | Unlimited |
 | Evidence exports | 10 per 30 days | Unlimited |
