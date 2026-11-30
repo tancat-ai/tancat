@@ -60,7 +60,7 @@ label,group,size,color
 ./docs/implementation/dependency-notes.md,Documentation,66,#F7DC6F
 ./docs/implementation/fonts/OFL-1.1.md,Documentation,95,#F7DC6F
 ./docs/implementation/fonts/README.md,Documentation,54,#F7DC6F
-./docs/implementation/landing-asset-sources.json,Other,82,#AEB6BF
+./docs/implementation/landing-asset-sources.json,Other,88,#AEB6BF
 ./docs/implementation/landing-build/tailwind.config.js,Other,21,#AEB6BF
 ./docs/implementation/landing-build/tailwind.input.css,Other,3,#AEB6BF
 ./docs/implementation/pypi-first-release.md,Documentation,77,#F7DC6F
@@ -454,7 +454,7 @@ label,group,size,color
 ./landing/favicon.ico,Other,74,#AEB6BF
 ./landing/fonts.css,Other,28,#AEB6BF
 ./landing/fonts/OFL-1.1.md,Documentation,96,#F7DC6F
-./landing/index.html,Other,457,#AEB6BF
+./landing/index.html,Other,468,#AEB6BF
 ./landing/install.html,Other,153,#AEB6BF
 ./landing/privacy.html,Other,102,#AEB6BF
 ./landing/tailwind.css,Other,1,#AEB6BF
@@ -675,7 +675,7 @@ label,group,size,color
 ./pyproject.toml,Configuration,255,#BB8FCE
 ./pytest.ini,Configuration,33,#BB8FCE
 ./scripts/MAINTENANCE.md,Documentation,87,#F7DC6F
-./scripts/README.md,Documentation,363,#F7DC6F
+./scripts/README.md,Documentation,362,#F7DC6F
 ./scripts/ai058_ab_mock_run.py,Other,336,#AEB6BF
 ./scripts/ai058_ambiguous_resolver_ab.py,Other,166,#AEB6BF
 ./scripts/ai058_ambiguous_seeded_ab.py,Other,314,#AEB6BF
@@ -826,8 +826,7 @@ label,group,size,color
 ./scripts/maintenance/kanban.py,Other,982,#AEB6BF
 ./scripts/maintenance/landing_assets_guard.py,Other,186,#AEB6BF
 ./scripts/maintenance/licence_record.py,Other,541,#AEB6BF
-./scripts/maintenance/make_demo_gifs.py,Other,101,#AEB6BF
-./scripts/maintenance/make_landing_assets.py,Other,280,#AEB6BF
+./scripts/maintenance/make_landing_assets.py,Other,284,#AEB6BF
 ./scripts/maintenance/make_ocr_scanned_fixture.py,Other,111,#AEB6BF
 ./scripts/maintenance/project_sanitizer.py,Other,490,#AEB6BF
 ./scripts/maintenance/vendor_ocr_models.py,Other,172,#AEB6BF
