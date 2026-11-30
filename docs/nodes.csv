@@ -454,7 +454,7 @@ label,group,size,color
 ./landing/favicon.ico,Other,74,#AEB6BF
 ./landing/fonts.css,Other,28,#AEB6BF
 ./landing/fonts/OFL-1.1.md,Documentation,96,#F7DC6F
-./landing/index.html,Other,441,#AEB6BF
+./landing/index.html,Other,428,#AEB6BF
 ./landing/install.html,Other,153,#AEB6BF
 ./landing/privacy.html,Other,102,#AEB6BF
 ./landing/tailwind.css,Other,1,#AEB6BF
@@ -675,7 +675,7 @@ label,group,size,color
 ./pyproject.toml,Configuration,255,#BB8FCE
 ./pytest.ini,Configuration,33,#BB8FCE
 ./scripts/MAINTENANCE.md,Documentation,87,#F7DC6F
-./scripts/README.md,Documentation,362,#F7DC6F
+./scripts/README.md,Documentation,363,#F7DC6F
 ./scripts/ai058_ab_mock_run.py,Other,336,#AEB6BF
 ./scripts/ai058_ambiguous_resolver_ab.py,Other,166,#AEB6BF
 ./scripts/ai058_ambiguous_seeded_ab.py,Other,314,#AEB6BF
@@ -1351,7 +1351,7 @@ label,group,size,color
 ./tests/test_vision_enriched_scoring.py,Other,182,#AEB6BF
 ./tests/test_vision_enricher.py,Other,407,#AEB6BF
 ./tests/test_vision_enricher_integration.py,Other,168,#AEB6BF
-./tests/test_website_site_health.py,Other,415,#AEB6BF
+./tests/test_website_site_health.py,Other,417,#AEB6BF
 ./training_data/model_baseline_modelb_qwen3.8-27b.json,Other,442,#AEB6BF
 ./training_data/model_baseline_modelb_qwen3.8-27b_q4_k_xl.json,Other,442,#AEB6BF
 ./training_data/model_baseline_qwen36_27b_ud_q4_k_xl.json,Other,442,#AEB6BF

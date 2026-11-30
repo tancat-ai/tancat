@@ -3662,7 +3662,7 @@
       "label": "./landing/index.html",
       "group": "Other",
       "type": "other",
-      "size": 441,
+      "size": 428,
       "color": "#AEB6BF"
     },
     {
@@ -5430,7 +5430,7 @@
       "label": "./scripts/README.md",
       "group": "Documentation",
       "type": "doc",
-      "size": 362,
+      "size": 363,
       "color": "#F7DC6F"
     },
     {
@@ -10838,7 +10838,7 @@
       "label": "./tests/test_website_site_health.py",
       "group": "Other",
       "type": "test",
-      "size": 415,
+      "size": 417,
       "color": "#AEB6BF"
     },
     {

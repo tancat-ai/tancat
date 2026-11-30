@@ -64,7 +64,7 @@
 </a>
 <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-slate-300">
   <a class="hover:text-amber-400 transition-colors" href="#how-it-works">How It Works</a>
-  <a class="hover:text-amber-400 transition-colors" href="#pipeline">See it work</a>
+  <a class="hover:text-amber-400 transition-colors" href="#see-it-work">See it work</a>
   <a class="hover:text-amber-400 transition-colors" href="#regulated">Security</a>
   <a class="hover:text-amber-400 transition-colors" href="#pricing">Pricing</a>
 </nav>
@@ -78,7 +78,7 @@
   </summary>
   <div class="absolute right-0 top-12 w-60 rounded-2xl border border-slate-800 bg-slate-950 shadow-2xl p-3 flex flex-col gap-1 text-sm font-medium text-slate-300">
     <a class="px-3 py-2.5 rounded-lg hover:bg-slate-900 hover:text-amber-400 transition-colors" href="#how-it-works">How It Works</a>
-    <a class="px-3 py-2.5 rounded-lg hover:bg-slate-900 hover:text-amber-400 transition-colors" href="#pipeline">See it work</a>
+    <a class="px-3 py-2.5 rounded-lg hover:bg-slate-900 hover:text-amber-400 transition-colors" href="#see-it-work">See it work</a>
     <a class="px-3 py-2.5 rounded-lg hover:bg-slate-900 hover:text-amber-400 transition-colors" href="#regulated">Security</a>
     <a class="px-3 py-2.5 rounded-lg hover:bg-slate-900 hover:text-amber-400 transition-colors" href="#pricing">Pricing</a>
     <div class="mt-2 pt-2 border-t border-slate-800 flex flex-col gap-2">
@@ -100,37 +100,40 @@
   <p class="mt-4 text-base sm:text-lg text-slate-400 font-normal leading-relaxed max-w-2xl mx-auto">Paste a user story. TanCat writes the Playwright <code class="text-amber-300 font-mono text-xs bg-slate-900 px-1.5 py-0.5 rounded border border-slate-700">pytest</code> tests, runs them in a real browser, and reports what passed, what failed, and what to fix. Point it at a model on your own machine and nothing leaves your network; a cloud API works too. Export the tests and the reports.</p>
   <div class="mt-8 flex flex-wrap items-center justify-center gap-4">
     <a class="px-6 py-3.5 rounded-xl font-semibold text-sm text-slate-950 bg-gradient-to-r from-amber-400 via-amber-300 to-amber-500 hover:brightness-110 shadow-amber-glow active:scale-95 transition-all flex items-center gap-2" href="#quickstart">Install locally <svg class="w-4 h-4" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M14 5l7 7m0 0l-7 7m7-7H3" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"></path></svg></a>
-    <a class="px-6 py-3.5 rounded-xl font-semibold text-sm text-slate-300 bg-slate-900/90 border border-slate-800 hover:border-slate-600 hover:text-white hover:bg-slate-800/80 transition-all flex items-center gap-2.5" href="#pipeline"><span class="w-5 h-5 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-[10px] text-amber-400">&#9654;</span> See how it works</a>
+    <a class="px-6 py-3.5 rounded-xl font-semibold text-sm text-slate-300 bg-slate-900/90 border border-slate-800 hover:border-slate-600 hover:text-white hover:bg-slate-800/80 transition-all flex items-center gap-2.5" href="#see-it-work"><span class="w-5 h-5 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-[10px] text-amber-400">&#9654;</span> See it work</a>
   </div>
 </div>
-<div class="mt-12 relative max-w-5xl mx-auto">
+<div class="mt-16 max-w-5xl mx-auto text-center" id="see-it-work">
+  <h2 class="text-2xl sm:text-3xl font-extrabold text-white">See it work</h2>
+  <p class="text-slate-400 text-sm mt-2">Real captures of the app in the order you meet them, and one real CLI run. These loops replay screenshots: no model is live while you watch.</p>
+</div>
+<div class="mt-6 relative max-w-5xl mx-auto">
 <div class="absolute -inset-1.5 bg-gradient-to-r from-amber-500/40 via-neonViolet/30 to-cyberBlue/40 rounded-3xl blur-xl opacity-70"></div>
 <div class="relative rounded-2xl overflow-hidden border border-amber-500/30 bg-slate-950 shadow-2xl">
   <div class="bg-slate-900/90 border-b border-slate-800 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-slate-400">
-    <div class="flex items-center gap-2 min-w-0"><span class="w-3 h-3 rounded-full bg-rose-500/80 shrink-0"></span><span class="w-3 h-3 rounded-full bg-amber-500/80 shrink-0"></span><span class="w-3 h-3 rounded-full bg-emerald-500/80 shrink-0"></span><span class="ml-2 text-slate-300 text-xs font-medium tracking-wider truncate">TanCat: Product UI</span></div>
+    <div class="flex items-center gap-2 min-w-0"><span class="w-3 h-3 rounded-full bg-rose-500/80 shrink-0"></span><span class="w-3 h-3 rounded-full bg-amber-500/80 shrink-0"></span><span class="w-3 h-3 rounded-full bg-emerald-500/80 shrink-0"></span><span class="ml-2 text-slate-300 text-xs font-medium tracking-wider truncate">TanCat</span></div>
     <div class="flex items-center gap-1 sm:gap-2 bg-slate-950/80 p-1 rounded-lg border border-slate-800 shrink-0">
-      <button class="px-2.5 sm:px-3 py-1 rounded text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-500/40 transition-all flex items-center gap-1.5" id="btn-tab-ui" onclick="switchHeroView('ui')" type="button"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Product UI</button>
-      <button class="px-2.5 sm:px-3 py-1 rounded text-xs font-medium text-slate-400 hover:text-slate-200 transition-all flex items-center gap-1.5" id="btn-tab-mascot" onclick="switchHeroView('mascot')" type="button">&#127912; Noir Art</button>
+      <button class="px-2.5 sm:px-3 py-1 rounded text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-500/40 transition-all flex items-center gap-1.5" id="btn-tab-ui" onclick="switchHeroView('ui')" type="button"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Streamlit UI</button>
+      <button class="px-2.5 sm:px-3 py-1 rounded text-xs font-medium text-slate-400 hover:text-slate-200 transition-all flex items-center gap-1.5" id="btn-tab-cli" onclick="switchHeroView('cli')" type="button">CLI</button>
     </div>
   </div>
-  <div class="relative aspect-video max-h-[520px] w-full overflow-hidden bg-slate-950" id="view-product-ui">
-    <img alt="Real TanCat Streamlit UI: the Run &amp; Fix view with the generated Playwright pytest code, the Final Code / Skeleton / Scrape Summary tabs, and the sidebar settings." class="w-full h-full object-contain" loading="eager" src="streamlit_real_1280x820.png"/>
+  <div class="relative aspect-video max-h-[520px] w-full overflow-hidden bg-slate-950" id="view-tab-ui">
+    <img alt="Three real captures of the TanCat Streamlit UI, in order: the story with its generated pytest tests, then the evidence view. The loop replays screenshots; no live model." class="w-full h-full object-contain" loading="eager" src="demo_ui.gif"/>
     <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-transparent to-transparent pointer-events-none"></div>
     <div class="absolute bottom-4 left-4 right-4 flex flex-wrap items-center justify-between gap-3 bg-slate-950/85 backdrop-blur-md border border-slate-800 p-3 rounded-xl">
-      <div class="flex items-center gap-2.5"><span class="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 font-mono text-[11px]">Streamlit Web UI</span><span class="text-xs text-slate-300 font-mono">Real product capture - launch_ui.sh output</span></div>
-      <div class="text-[11px] font-mono text-slate-400">No telemetry &middot; 100% private</div>
+      <div class="flex items-center gap-2.5"><span class="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 font-mono text-[11px]">Streamlit UI</span><span class="text-xs text-slate-300 font-mono">Real captures: the story, the tests, the evidence</span></div>
+      <div class="text-[11px] font-mono text-slate-400">No telemetry &middot; your machines</div>
     </div>
   </div>
-  <div class="relative aspect-video max-h-[520px] w-full overflow-hidden bg-slate-950 hidden" id="view-mascot-art">
-    <img alt="Neon-noir illustration: orange tabby cat in retro sunglasses in a mid-century deckchair on a high-tech balcony overlooking a glowing cyberpunk metropolis in amber, cobalt blue, and neon magenta." class="w-full h-full object-cover object-center" loading="eager" src="noir_art.jpg"/>
-    <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-transparent opacity-85 pointer-events-none"></div>
-    <div class="absolute inset-0 bg-gradient-to-r from-slate-950/40 via-transparent to-slate-950/40 pointer-events-none"></div>
-    <div class="absolute bottom-5 left-5 right-5 sm:right-auto bg-slate-950/85 backdrop-blur-md border border-amber-500/30 p-3 sm:px-4 sm:py-2.5 rounded-xl flex items-center gap-3 max-w-md shadow-2xl">
-      <div class="p-2 rounded-lg bg-amber-500/20 text-amber-300 font-mono text-base">&#9728;</div>
-      <div><p class="text-xs font-semibold text-white tracking-wide">Sit back on the deck while TanCat tests.</p><p class="text-[11px] text-slate-400 font-mono">Private execution. Real DOM ground truth.</p></div>
+  <div class="relative aspect-video max-h-[520px] w-full overflow-hidden bg-slate-950 hidden" id="view-tab-cli">
+    <img alt="One real tancat run, shown twice: the pipeline log, then the summary at the bottom of the same console capture." class="w-full h-full object-contain" loading="lazy" src="demo_cli.gif"/>
+    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-transparent to-transparent pointer-events-none"></div>
+    <div class="absolute bottom-4 left-4 right-4 flex flex-wrap items-center justify-between gap-3 bg-slate-950/85 backdrop-blur-md border border-slate-800 p-3 rounded-xl">
+      <div class="flex items-center gap-2.5"><span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/30 text-amber-300 font-mono text-[11px]">CLI</span><span class="text-xs text-slate-300 font-mono">One real run: the log, then the summary</span></div>
+      <div class="text-[11px] font-mono text-slate-400">tancat run</div>
     </div>
   </div>
-  <script>function switchHeroView(v){var ui=document.getElementById('view-product-ui'),ma=document.getElementById('view-mascot-art'),bu=document.getElementById('btn-tab-ui'),bm=document.getElementById('btn-tab-mascot');var a='px-3 py-1 rounded text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-500/40 transition-all flex items-center gap-1.5',i='px-3 py-1 rounded text-xs font-medium text-slate-400 hover:text-slate-200 transition-all flex items-center gap-1.5';if(v==='ui'){ui.classList.remove('hidden');ma.classList.add('hidden');bu.className=a;bm.className=i}else{ui.classList.add('hidden');ma.classList.remove('hidden');bm.className=a;bu.className=i}}</script>
+  <script>function switchHeroView(v){var ui=document.getElementById('view-tab-ui'),cl=document.getElementById('view-tab-cli'),bu=document.getElementById('btn-tab-ui'),bc=document.getElementById('btn-tab-cli');var a='px-3 py-1 rounded text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-500/40 transition-all flex items-center gap-1.5',i='px-3 py-1 rounded text-xs font-medium text-slate-400 hover:text-slate-200 transition-all flex items-center gap-1.5';if(v==='ui'){ui.classList.remove('hidden');cl.classList.add('hidden');bu.className=a;bc.className=i}else{ui.classList.add('hidden');cl.classList.remove('hidden');bc.className=a;bu.className=i}}</script>
   <div class="bg-darkslate border-t border-slate-800 p-4 flex flex-col md:flex-row items-center justify-between gap-4 font-mono text-xs">
     <div class="flex items-center gap-3 w-full md:w-auto overflow-x-auto text-slate-300"><span class="text-amber-400 font-bold">$</span><code class="text-amber-200 break-all">git clone https://github.com/tancat-ai/tancat &amp;&amp; cd tancat &amp;&amp; uv sync &amp;&amp; bash launch_ui.sh</code></div>
     <button class="w-full md:w-auto shrink-0 px-3.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white rounded-lg border border-slate-700 transition-colors flex items-center justify-center gap-2" onclick="navigator.clipboard.writeText('git clone https://github.com/tancat-ai/tancat && cd tancat && uv sync && bash launch_ui.sh');this.innerText='Copied!';setTimeout(function(){this.innerText='Copy Command'},2000)"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path></svg> Copy Command</button>
@@ -144,13 +147,13 @@
 <div class="text-center max-w-2xl mx-auto mb-12">
   <span class="text-xs font-mono text-amber-400 uppercase tracking-widest">How It Works</span>
   <h2 class="text-2xl sm:text-3xl font-bold text-white mt-2">Story &rarr; Generate &rarr; Run &rarr; Evidence &rarr; Export</h2>
-  <p class="text-slate-400 text-sm mt-3">One seamless loop that completes end-to-end, with locators taken from the real rendered DOM, not guessed.</p>
+  <p class="text-slate-400 text-sm mt-3">One loop that runs end to end, with locators taken from the real rendered DOM.</p>
 </div>
 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
   <div class="relative bg-cardbg border border-slate-800 p-6 rounded-2xl hover:border-amber-500/40 transition-all group">
     <div class="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400 font-mono font-bold flex items-center justify-center mb-4">1</div>
     <h3 class="text-base font-semibold text-white group-hover:text-amber-300 transition-colors">Paste a User Story</h3>
-    <p class="text-xs text-slate-400 mt-2 leading-relaxed">Plain language Jira ticket, user acceptance criteria, or markdown spec. That's the only input: no syntax to learn or test framework to master. Or upload a spec doc: the LLM learns from it, and it stays in-house.</p>
+    <p class="text-xs text-slate-400 mt-2 leading-relaxed">Paste a Jira ticket, acceptance criteria, or a markdown spec. That is the only input: there is no syntax to learn and no framework to set up. Upload the spec document too and TanCat reads it before it writes anything.</p>
     <div class="mt-4 text-[11px] font-mono text-slate-500 bg-slate-900/80 p-2.5 rounded-lg border border-slate-800/80">&ldquo;As an admin, clicking 'Revoke Token' opens confirm modal.&rdquo;</div>
   </div>
   <div class="relative bg-cardbg border border-slate-800 p-6 rounded-2xl hover:border-cyberBlue/40 transition-all group">
@@ -162,7 +165,7 @@
   <div class="relative bg-cardbg border border-slate-800 p-6 rounded-2xl hover:border-emerald-400/40 transition-all group">
     <div class="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono font-bold flex items-center justify-center mb-4">3</div>
     <h3 class="text-base font-semibold text-white group-hover:text-emerald-300 transition-colors">Run, Evidence, Export</h3>
-    <p class="text-xs text-slate-400 mt-2 leading-relaxed">TanCat executes the generated test, records screenshots, and writes out evidence in the shape each role needs: a suite heatmap for the product owner, a Gantt timeline for the test manager, and JUnit/HTML/CSV for the rest.</p>
+    <p class="text-xs text-slate-400 mt-2 leading-relaxed">TanCat runs the test in a real browser, saves screenshots with credentials masked, and writes evidence you can hand over: a suite heatmap for the product owner, a timeline for the test manager, and HTML, JUnit XML, CSV and NDJSON for everyone else.</p>
     <div class="mt-4 text-[11px] font-mono text-emerald-400/80 bg-emerald-950/20 p-2.5 rounded-lg border border-emerald-800/40 flex items-center justify-between"><span>PASSED 1/1 (0.84s)</span><span class="text-slate-400">test_report.html</span></div>
   </div>
 </div>
@@ -171,12 +174,12 @@
 <section class="py-20 lg:py-28 relative" id="pipeline">
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 <div class="flex flex-col md:flex-row md:items-end justify-between mb-12">
-  <div><span class="text-xs font-mono text-amber-400 tracking-wider uppercase font-semibold">Live DOM Resolution Engine</span><h2 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">See how plain English becomes ground-truth Pytest.</h2></div>
-  <p class="text-sm text-slate-400 max-w-md mt-4 md:mt-0">Locators aren't guessed. TanCat scrapes the live DOM and resolves against real attributes, with score-gated confidence, before it prompts, so every selector traces back to the rendered page.</p>
+  <div><span class="text-xs font-mono text-amber-400 tracking-wider uppercase font-semibold">Under the hood</span><h2 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">How TanCat picks a locator.</h2></div>
+  <p class="text-sm text-slate-400 max-w-md mt-4 md:mt-0">TanCat loads your page in a real browser and matches each step to an element it actually found, with a confidence score. If a step cannot be matched confidently, it is reported as unresolved instead of guessed. The panel below is an illustration of that exchange, not a recording.</p>
 </div>
 <div class="rounded-2xl border border-slate-800 bg-cardbg shadow-2xl overflow-hidden code-glow">
   <div class="bg-slate-900 border-b border-slate-800 px-5 py-3 flex flex-wrap items-center justify-between gap-4">
-    <div class="flex items-center gap-3"><span class="px-2.5 py-1 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 font-mono text-xs font-medium">Session: #TAN-8921</span><span class="text-xs text-slate-400 font-mono hidden sm:inline">Target: https://staging.internal.bank/portal/checkout</span></div>
+    <div class="flex items-center gap-3"><span class="px-2.5 py-1 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 font-mono text-xs font-medium">Example session</span><span class="text-xs text-slate-400 font-mono hidden sm:inline">Target: https://staging.internal.bank/portal/checkout</span></div>
     <div class="flex items-center gap-2 text-xs font-mono"><span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> DOM Synthesized</span><span class="px-2.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[11px]">[Example BYO model: Llama-3-70B-Q4 / Ollama / llama.cpp]</span></div>
   </div>
   <div class="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-800">
@@ -223,19 +226,11 @@
 <section class="py-20 border-t border-slate-800 bg-slate-950 relative" id="cli-ci">
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 <div class="text-center max-w-3xl mx-auto mb-16">
-  <span class="text-xs font-mono text-amber-400 tracking-wider uppercase font-semibold">UI, CLI and CI</span>
-  <h2 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">One engine. Run it your way.</h2>
-  <p class="text-slate-400 text-sm mt-3">The Streamlit UI, the <code class="text-amber-300 font-mono text-xs">tancat</code> CLI, and the CI Action all run the same generation pipeline against your own LLM. There is no second implementation to trust.</p>
+  <span class="text-xs font-mono text-amber-400 tracking-wider uppercase font-semibold">In your CI</span>
+  <h2 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">The same pipeline, in your pipelines.</h2>
+  <p class="text-slate-400 text-sm mt-3">The CLI (<code class="text-amber-300 font-mono text-xs">tancat run</code>) and the CI Action run the same generation pipeline as the UI, against your own model. There is no second implementation to trust.</p>
 </div>
-<div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-  <div class="bg-cardbg rounded-2xl border border-slate-800 p-5 shadow-2xl">
-    <div class="flex items-center justify-between mb-4">
-      <h3 class="text-base font-bold text-white">CLI: <span class="font-mono text-xs text-amber-300">tancat run</span></h3>
-      <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-[10px] font-mono text-slate-300">real run</span>
-    </div>
-    <img alt="TanCat CLI: a real tancat run generates five pytest tests from a short story; the pipeline stages and the final summary are shown." class="w-full rounded-xl border border-slate-800" loading="lazy" src="cli_run.png"/>
-    <p class="text-slate-400 text-xs mt-4 leading-relaxed">Generate, run, or gate an existing suite from the terminal or your own scripts. Same story, same LLM, same evidence as the UI.</p>
-  </div>
+<div class="grid grid-cols-1 gap-8 max-w-3xl mx-auto">
   <div class="bg-cardbg rounded-2xl border border-slate-800 p-5 shadow-2xl">
     <div class="flex items-center justify-between mb-4">
       <h3 class="text-base font-bold text-white">CI: GitHub Action &amp; GitLab template</h3>
@@ -243,7 +238,7 @@
     </div>
     <img alt="TanCat CI: a real Action self-test run on main, showing the job steps - generate and run, assert, cache, upload artifacts." class="w-full rounded-xl border border-slate-800" loading="lazy" src="ci_action.png"/>
     <p class="text-slate-400 text-xs mt-4 leading-relaxed">The GitHub Action and the GitLab <code class="text-amber-300 font-mono text-xs">include</code> template run the same headless pipeline on a pull or merge request: generate (or restore from cache), run pytest as the referee, attach JUnit evidence, and comment the result. The exit code is pytest's, so a red run is your change, not the tool's opinion.</p>
-    <p class="text-slate-400 text-xs mt-2 leading-relaxed">It runs on your runner against your own LLM endpoint - nothing is sent to a vendor cloud. <a class="text-amber-300 hover:underline" href="https://github.com/tancat-ai/tancat/blob/main/docs/ci.md" rel="noopener noreferrer" target="_blank">CI reference</a>.</p>
+    <p class="text-slate-400 text-xs mt-2 leading-relaxed">It runs on your runner against your own LLM endpoint, so nothing is sent to a vendor cloud. POM mode, which writes page-object classes for you, is included with Pro. <a class="text-amber-300 hover:underline" href="https://github.com/tancat-ai/tancat/blob/main/docs/ci.md" rel="noopener noreferrer" target="_blank">CI reference</a>.</p>
   </div>
 </div>
 </div>
@@ -269,17 +264,11 @@
     <div><div class="w-12 h-12 rounded-xl bg-neonViolet/10 border border-neonViolet/30 text-neonViolet flex items-center justify-center text-xl mb-6 group-hover:scale-105 transition-transform">&#129665;</div><h3 class="text-lg font-bold text-white group-hover:text-neonViolet transition-colors">Self-Healing Locators</h3><p class="text-slate-400 text-xs mt-2.5 leading-relaxed">When markup or CSS class names drift, TanCat re-resolves the locator against the live DOM, patches the test, and re-runs it - after a failure, so the fix is proven by the re-run.</p></div>
     <div class="mt-6 pt-4 border-t border-slate-800/80 font-mono text-[11px] text-neonViolet">Re-resolves a drifted locator against the live DOM and re-runs the test.</div>
   </div>
-  <div class="md:col-span-3 lg:col-span-3 bg-cardbg rounded-2xl p-7 border border-slate-800 hover:border-amber-500/40 transition-all group">
+  <div class="md:col-span-3 lg:col-span-6 bg-cardbg rounded-2xl p-7 border border-slate-800 hover:border-amber-500/40 transition-all group">
     <div class="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center text-xl mb-6 group-hover:scale-105 transition-transform">&#128202;</div>
     <h3 class="text-lg font-bold text-white group-hover:text-amber-300 transition-colors">Evidence and Reports</h3>
     <p class="text-slate-400 text-xs mt-2.5 leading-relaxed">Real evidence, not just a vague checkmark: HTML reports, CSV logs, JUnit XML, and NDJSON (newline-delimited JSON, one record per line).</p>
     <div class="mt-4 flex gap-2"><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[10px] font-mono text-slate-300">HTML Reports</span><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[10px] font-mono text-slate-300">CSV Logs</span><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[10px] font-mono text-slate-300">NDJSON</span><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[10px] font-mono text-slate-300">JUnit XML</span></div>
-  </div>
-  <div class="md:col-span-3 lg:col-span-3 bg-cardbg rounded-2xl p-7 border border-slate-800 hover:border-cyberBlue/40 transition-all group">
-    <div class="w-12 h-12 rounded-xl bg-cyberBlue/10 border border-cyberBlue/30 text-cyberBlue flex items-center justify-center text-xl mb-6 group-hover:scale-105 transition-transform">&#9881;</div>
-    <h3 class="text-lg font-bold text-white group-hover:text-cyberBlue transition-colors">Native CI/CD Action &amp; POM Mode</h3>
-    <p class="text-slate-400 text-xs mt-2.5 leading-relaxed">Organizes test code into maintainable <strong class="text-slate-200">Page-Object-Model (POM)</strong> python classes automatically. POM mode and the CI/CD Action are Pro features, and the CI runner must be able to reach your LLM endpoint. Drop the reusable GitHub Action or GitLab CI template into your existing pipelines.</p>
-    <div class="mt-4 flex gap-2"><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[10px] font-mono text-slate-300">GitHub Actions</span><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[10px] font-mono text-slate-300">GitLab CI</span><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[10px] font-mono text-slate-300">POM Pattern</span></div>
   </div>
 </div>
 </div>
@@ -292,7 +281,7 @@
   <div class="max-w-2xl">
     <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-mono mb-4"><span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Egress Audit Verified (Automated CI Gate)</div>
     <h2 class="text-2xl sm:text-3xl font-bold text-white leading-snug">The runtime makes outbound calls only to <span class="text-emerald-400">your LLM endpoint</span> and <span class="text-amber-400">your own target site</span>.</h2>
-    <p class="text-slate-400 text-sm mt-4 leading-relaxed">No background calls to PyPI. No tracking beacons. Two components fetch model weights from Hugging Face on first use, and both can be pre-seeded: the RAG embedder, and the optional GPU OCR backend (off by default; OCR_BACKEND=power turns it on). The default OCR path is the CPU one (RapidOCR, offline, and the path that runs today); the GPU OCR path needs CUDA or ROCm, and its live path is untested. A scan in CI fails the build on any new outbound call site. LLM traffic is constrained to your trusted endpoint, and target traffic is strictly SSRF-guarded.</p>
+    <p class="text-slate-400 text-sm mt-4 leading-relaxed">No background calls to PyPI and no tracking beacons. Two optional pieces download model files the first time they run: the document-retrieval embedder, and a GPU OCR backend that is off by default and that we have not tested on GPU hardware. Both can be pre-loaded on an offline machine. Nothing else leaves your machines. A scan in CI fails the build if a new outbound call site appears. Model traffic goes only to the endpoint you configure, and requests to your target site are checked, so a test cannot be pointed at cloud metadata or link-local addresses.</p>
     <div class="mt-6 flex flex-wrap items-center gap-4">
       <a class="px-5 py-2.5 rounded-xl font-medium text-xs text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center gap-2 transition-all" href="https://github.com/tancat-ai/tancat/blob/main/docs/security/egress-audit.md" rel="noopener noreferrer" target="_blank">Read the Published Egress Audit <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path></svg></a>
       <a class="px-5 py-2.5 rounded-xl font-medium text-xs text-slate-300 hover:text-white bg-slate-900 hover:bg-slate-800 border border-slate-800 flex items-center gap-2 transition-all" href="https://github.com/tancat-ai/tancat/blob/main/SECURITY.md" rel="noopener noreferrer" target="_blank">Security Policy <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path></svg></a>
@@ -317,9 +306,9 @@
 <section class="py-20 border-t border-slate-800 bg-midnight relative" id="pricing">
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 <div class="text-center max-w-3xl mx-auto mb-16">
-  <span class="text-xs font-mono text-amber-400 tracking-wider uppercase font-semibold">Predictable Model</span>
+  <span class="text-xs font-mono text-amber-400 tracking-wider uppercase font-semibold">Pricing</span>
   <h2 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">Per deployment, not per seat.</h2>
-  <p class="text-slate-400 text-sm mt-3">Deploy it once per company, per infra. You should never be penalized when your entire QA and dev squad writes reliable tests.</p>
+  <p class="text-slate-400 text-sm mt-3">One installation serves one organisation. Your whole team can use it, and there is no per-seat charge.</p>
 </div>
 <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch max-w-4xl mx-auto">
   <div class="bg-cardbg rounded-2xl p-7 border border-slate-800 hover:border-slate-700 transition-all flex flex-col justify-between">
@@ -342,9 +331,7 @@
 <div class="text-center mt-10 text-xs font-mono text-slate-500">* Per-deployment pricing. Prices exclude taxes. A <strong class="text-slate-400">deployment</strong> is one installation serving one organisation.</div>
 <div class="text-center mt-3 text-xs font-mono text-slate-500">Update policy: a licence is perpetual for the version you receive and includes all updates released within 12 months of purchase. Updates after that are paid. Security fixes and bug fixes in your version line stay free. Updates are released as installable Python packages on the <a class="text-amber-300 hover:underline" href="https://github.com/tancat-ai/tancat/releases" rel="noopener noreferrer" target="_blank">releases page</a>, and you upgrade the way you upgrade any Python tool. You choose when to install one. TanCat makes <strong class="text-slate-400">one call when you activate your key and one when you install an update</strong> - between those it works offline - plus a version check at most once a day if you leave it on.</div></div>
 <div class="text-center mt-6 text-sm text-slate-400">
-  Need a custom arrangement?
-  <a class="text-amber-400 hover:text-amber-300 underline underline-offset-4" href="#contact">Talk to us</a>
-  Enterprise arrangement: priced case by case, not a published tier.
+  Need a custom arrangement? <a class="text-amber-400 hover:text-amber-300 underline underline-offset-4" href="#contact">Talk to us</a>. Enterprise pricing is case by case and is not a published tier.
 </div>
 </div>
 </section>
@@ -361,18 +348,18 @@
     <div class="py-4 space-y-3 leading-relaxed">
       <div><span class="text-slate-500"># 1. Prerequisites: Python 3.14+, uv, local LLM server</span><br/><span class="text-slate-500"># (llama.cpp @ localhost:8080, Ollama, or LM Studio)</span></div>
       <div class="pt-1"><span class="text-slate-500"># 2. Clone and prepare dependencies</span><br/><span class="text-amber-400 font-bold">$ </span><span class="text-white">git clone https://github.com/tancat-ai/tancat</span><br/><span class="text-amber-400 font-bold">$ </span><span class="text-white">cd tancat</span><br/><span class="text-amber-400 font-bold">$ </span><span class="text-cyan-300">uv sync</span><br/><span class="text-amber-400 font-bold">$ </span><span class="text-cyan-300">playwright install chromium</span></div>
-      <div class="pt-2"><span class="text-slate-500"># 3. Launch the visual mission control</span><br/><span class="text-amber-400 font-bold">$ </span><span class="text-emerald-400 font-medium">bash launch_ui.sh</span><br/><span class="text-slate-500"># (or headless CLI: bash launch_cli.sh)</span></div>
+      <div class="pt-2"><span class="text-slate-500"># 3. Start the UI</span><br/><span class="text-amber-400 font-bold">$ </span><span class="text-emerald-400 font-medium">bash launch_ui.sh</span><br/><span class="text-slate-500"># (or headless CLI: bash launch_cli.sh)</span></div>
     </div>
   </div>
   <div class="md:col-span-5 flex flex-col justify-between bg-cardbg border border-slate-800 rounded-2xl p-6">
     <div><h4 class="text-sm font-bold text-white font-mono">What you need</h4>
     <ul class="mt-4 space-y-3 text-xs text-slate-300 font-mono"><li class="flex items-start gap-2"><span class="text-amber-400 font-bold">&bull;</span><span>Python 3.14+ runtime with <code class="text-cyan-300">uv</code></span></li><li class="flex items-start gap-2"><span class="text-amber-400 font-bold">&bull;</span><span>Local OpenAI-compatible API endpoint (llama.cpp, Ollama, or LM Studio)</span></li><li class="flex items-start gap-2"><span class="text-amber-400 font-bold">&bull;</span><span>Chromium browser binary (installed by playwright)</span></li><li class="flex items-start gap-2"><span class="text-amber-400 font-bold">&bull;</span><span>Target staging URL or localhost dev server</span></li></ul></div>
-    <div class="pt-6 border-t border-slate-800 font-mono text-xs"><span class="text-slate-500 block mb-2 font-medium">Next Documentation Steps:</span>
+    <div class="pt-6 border-t border-slate-800 font-mono text-xs"><span class="text-slate-500 block mb-2 font-medium">Where to go next:</span>
     <div class="flex flex-col gap-1.5 text-amber-300">
       <a class="hover:underline flex items-center justify-between" href="https://github.com/tancat-ai/tancat" rel="noopener noreferrer" target="_blank"><span>GitHub Repository</span><span>&rarr;</span></a>
-      <a class="hover:underline flex items-center justify-between" href="https://github.com/tancat-ai/tancat/blob/main/docs/security/egress-audit.md" rel="noopener noreferrer" target="_blank"><span>Security &amp; Egress Paper</span><span>&rarr;</span></a>
+      <a class="hover:underline flex items-center justify-between" href="https://github.com/tancat-ai/tancat/blob/main/docs/security/egress-audit.md" rel="noopener noreferrer" target="_blank"><span>Egress audit</span><span>&rarr;</span></a>
       <a class="hover:underline flex items-center justify-between" href="https://github.com/tancat-ai/tancat/blob/main/SECURITY.md" rel="noopener noreferrer" target="_blank"><span>Security Policy</span><span>&rarr;</span></a>
-      <a class="hover:underline flex items-center justify-between" href="install.html"><span>Install &amp; licence Pro</span><span>&rarr;</span></a>
+      <a class="hover:underline flex items-center justify-between" href="install.html"><span>Install and licence</span><span>&rarr;</span></a>
     </div></div>
   </div>
 </div>
@@ -383,7 +370,7 @@
 <div class="text-center max-w-2xl mx-auto mb-10">
   <span class="text-xs font-mono text-amber-400 tracking-wider uppercase font-semibold">Get Started</span>
   <h2 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">Contact us</h2>
-  <p class="text-slate-400 text-sm mt-3">Tell us about your deployment: your stack, your LLM, whether it runs online or fully offline. We&rsquo;ll set you up with a licence and point you to the right arrangement.</p>
+  <p class="text-slate-400 text-sm mt-3">Tell us about your deployment: your stack, your LLM, whether it runs online or fully offline. We&rsquo;ll send a licence and the install steps.</p>
 </div>
 <div class="mx-auto max-w-md bg-cardbg border border-slate-800 rounded-2xl p-6 text-center">
   <div class="text-xs font-mono text-slate-400 uppercase tracking-wider">Email us</div>
@@ -397,13 +384,13 @@
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-6">
   <div class="flex items-center gap-3">
     <img alt="TanCat logo" class="w-6 h-6 rounded object-contain" src="logo_transparent.png"/>
-    <p class="font-mono text-slate-400">&copy; Cat Tan Operations Ltd, company number 17576111. The AI test generator that keeps your data on your own machines.</p>
+    <p class="font-mono text-slate-400">&copy; Cat Tan Operations Ltd, company number 17576111. Written requirements into Playwright tests that run.</p>
   </div>
   <div class="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 font-mono text-slate-400">
     <a class="hover:text-amber-400 transition-colors" href="https://github.com/tancat-ai/tancat" rel="noopener noreferrer" target="_blank">GitHub</a>
     <a class="hover:text-amber-400 transition-colors" href="https://github.com/tancat-ai/tancat/blob/main/docs/security/egress-audit.md" rel="noopener noreferrer" target="_blank">Egress Audit</a>
     <a class="hover:text-amber-400 transition-colors" href="https://github.com/tancat-ai/tancat/blob/main/SECURITY.md" rel="noopener noreferrer" target="_blank">Security</a>
-    <a class="hover:text-amber-400 transition-colors" href="#pipeline">See how it works</a>
+    <a class="hover:text-amber-400 transition-colors" href="#see-it-work">See it work</a>
     <a class="hover:text-amber-400 transition-colors" href="https://github.com/tancat-ai/tancat/blob/main/LICENSE" rel="noopener noreferrer" target="_blank">Licence (BSL 1.1)</a>
     <a class="hover:text-amber-400 transition-colors" href="install.html">Install &amp; licence</a>
     <a class="hover:text-amber-400 transition-colors" href="privacy.html">Privacy</a>
