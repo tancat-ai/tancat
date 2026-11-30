@@ -136,6 +136,9 @@ ASSET_SOURCES: dict[str, tuple[str, ...]] = {
         "landing/index.html",
         "landing/tailwind.css",
         "landing/streamlit_real_1280x820.png",
+        # The demo section embeds both loops, so a new loop is a new preview.
+        "landing/demo_ui.gif",
+        "landing/demo_cli.gif",
         "landing/cli_run.png",
         "landing/ci_action.png",
         "landing/ci-badge.svg",
@@ -146,6 +149,8 @@ ASSET_SOURCES: dict[str, tuple[str, ...]] = {
         "landing/index.html",
         "landing/tailwind.css",
         "landing/streamlit_real_1280x820.png",
+        "landing/demo_ui.gif",
+        "landing/demo_cli.gif",
         "landing/cli_run.png",
         "landing/ci_action.png",
         "landing/ci-badge.svg",

@@ -357,7 +357,8 @@ def test_the_docs_theme_loads_no_third_party_fonts() -> None:
 DEPLOY_WORKFLOW = PROJECT_ROOT / ".github" / "workflows" / "pages-deploy.yml"
 
 #: Extensions the site actually serves.
-SITE_EXTENSIONS = {".html", ".css", ".png", ".jpg", ".jpeg", ".svg", ".ico", ".pdf", ".woff2", ".txt", ".xml"}
+# t-1559: .gif is a served image now - the hero demo loops are GIFs.
+SITE_EXTENSIONS = {".html", ".css", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico", ".pdf", ".woff2", ".txt", ".xml"}
 
 #: Files with no extension that the site needs.
 SITE_NAMELESS = {"CNAME"}

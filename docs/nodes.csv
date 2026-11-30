@@ -60,7 +60,7 @@ label,group,size,color
 ./docs/implementation/dependency-notes.md,Documentation,66,#F7DC6F
 ./docs/implementation/fonts/OFL-1.1.md,Documentation,95,#F7DC6F
 ./docs/implementation/fonts/README.md,Documentation,54,#F7DC6F
-./docs/implementation/landing-asset-sources.json,Other,76,#AEB6BF
+./docs/implementation/landing-asset-sources.json,Other,82,#AEB6BF
 ./docs/implementation/landing-build/tailwind.config.js,Other,21,#AEB6BF
 ./docs/implementation/landing-build/tailwind.input.css,Other,3,#AEB6BF
 ./docs/implementation/pypi-first-release.md,Documentation,77,#F7DC6F
@@ -454,7 +454,7 @@ label,group,size,color
 ./landing/favicon.ico,Other,74,#AEB6BF
 ./landing/fonts.css,Other,28,#AEB6BF
 ./landing/fonts/OFL-1.1.md,Documentation,96,#F7DC6F
-./landing/index.html,Other,428,#AEB6BF
+./landing/index.html,Other,457,#AEB6BF
 ./landing/install.html,Other,153,#AEB6BF
 ./landing/privacy.html,Other,102,#AEB6BF
 ./landing/tailwind.css,Other,1,#AEB6BF
@@ -826,7 +826,8 @@ label,group,size,color
 ./scripts/maintenance/kanban.py,Other,982,#AEB6BF
 ./scripts/maintenance/landing_assets_guard.py,Other,186,#AEB6BF
 ./scripts/maintenance/licence_record.py,Other,541,#AEB6BF
-./scripts/maintenance/make_landing_assets.py,Other,275,#AEB6BF
+./scripts/maintenance/make_demo_gifs.py,Other,101,#AEB6BF
+./scripts/maintenance/make_landing_assets.py,Other,280,#AEB6BF
 ./scripts/maintenance/make_ocr_scanned_fixture.py,Other,111,#AEB6BF
 ./scripts/maintenance/project_sanitizer.py,Other,490,#AEB6BF
 ./scripts/maintenance/vendor_ocr_models.py,Other,172,#AEB6BF
@@ -1351,7 +1352,7 @@ label,group,size,color
 ./tests/test_vision_enriched_scoring.py,Other,182,#AEB6BF
 ./tests/test_vision_enricher.py,Other,407,#AEB6BF
 ./tests/test_vision_enricher_integration.py,Other,168,#AEB6BF
-./tests/test_website_site_health.py,Other,417,#AEB6BF
+./tests/test_website_site_health.py,Other,418,#AEB6BF
 ./training_data/model_baseline_modelb_qwen3.8-27b.json,Other,442,#AEB6BF
 ./training_data/model_baseline_modelb_qwen3.8-27b_q4_k_xl.json,Other,442,#AEB6BF
 ./training_data/model_baseline_qwen36_27b_ud_q4_k_xl.json,Other,442,#AEB6BF
