@@ -60,7 +60,7 @@ label,group,size,color
 ./docs/implementation/dependency-notes.md,Documentation,66,#F7DC6F
 ./docs/implementation/fonts/OFL-1.1.md,Documentation,95,#F7DC6F
 ./docs/implementation/fonts/README.md,Documentation,54,#F7DC6F
-./docs/implementation/landing-asset-sources.json,Other,97,#AEB6BF
+./docs/implementation/landing-asset-sources.json,Other,91,#AEB6BF
 ./docs/implementation/landing-build/tailwind.config.js,Other,21,#AEB6BF
 ./docs/implementation/landing-build/tailwind.input.css,Other,3,#AEB6BF
 ./docs/implementation/pypi-first-release.md,Documentation,77,#F7DC6F
@@ -454,7 +454,7 @@ label,group,size,color
 ./landing/favicon.ico,Other,74,#AEB6BF
 ./landing/fonts.css,Other,28,#AEB6BF
 ./landing/fonts/OFL-1.1.md,Documentation,96,#F7DC6F
-./landing/index.html,Other,501,#AEB6BF
+./landing/index.html,Other,513,#AEB6BF
 ./landing/install.html,Other,156,#AEB6BF
 ./landing/privacy.html,Other,102,#AEB6BF
 ./landing/tailwind.css,Other,1,#AEB6BF
@@ -826,7 +826,7 @@ label,group,size,color
 ./scripts/maintenance/kanban.py,Other,982,#AEB6BF
 ./scripts/maintenance/landing_assets_guard.py,Other,186,#AEB6BF
 ./scripts/maintenance/licence_record.py,Other,541,#AEB6BF
-./scripts/maintenance/make_landing_assets.py,Other,290,#AEB6BF
+./scripts/maintenance/make_landing_assets.py,Other,286,#AEB6BF
 ./scripts/maintenance/make_ocr_scanned_fixture.py,Other,111,#AEB6BF
 ./scripts/maintenance/project_sanitizer.py,Other,490,#AEB6BF
 ./scripts/maintenance/vendor_ocr_models.py,Other,172,#AEB6BF

@@ -209,25 +209,37 @@
 </section>
 <section class="py-20 border-t border-slate-800 bg-slate-950 relative" id="cli-ci">
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-<div class="text-center max-w-3xl mx-auto mb-16">
+<div class="text-center max-w-3xl mx-auto mb-12">
   <span class="text-xs font-mono text-amber-400 tracking-wider uppercase font-semibold">In your CI</span>
-  <h2 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">The same pipeline, in your pipelines.</h2>
-  <p class="text-slate-400 text-sm mt-3">The CLI (<code class="text-amber-300 font-mono text-xs">tancat run</code>) and the CI Action run the same generation pipeline as the UI, against your own model. There is no second implementation to trust.</p>
+  <h2 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">On your runner, against your model.</h2>
+  <p class="text-slate-400 text-sm mt-3">The tests run where your tests already run, on your own machine, against your own model endpoint.</p>
 </div>
-<div class="grid grid-cols-1 gap-8 max-w-3xl mx-auto">
-  <div class="bg-cardbg rounded-2xl border border-slate-800 p-5 shadow-2xl">
-    <div class="flex items-center justify-between mb-4">
-      <h3 class="text-base font-bold text-white">CI: GitHub Action &amp; GitLab template</h3>
-      <img alt="CI: passing" class="h-5" src="ci-badge.svg"/>
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start max-w-6xl mx-auto">
+  <div class="lg:col-span-7 bg-midnight border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
+    <div class="flex items-center justify-between px-5 py-3 border-b border-slate-800/80 font-mono text-xs text-slate-400">
+      <span class="text-amber-400 font-semibold"># .github/workflows/tests.yml</span>
+      <span class="text-[11px]">paste this step</span>
     </div>
-    <img alt="TanCat CI: a real Action self-test run on main, showing the job steps - generate and run, assert, cache, upload artifacts." class="w-full rounded-xl border border-slate-800" loading="lazy" src="ci_action.png"/>
-    <p class="text-slate-400 text-xs mt-4 leading-relaxed">The GitHub Action and the GitLab <code class="text-amber-300 font-mono text-xs">include</code> template run the same headless pipeline on a pull or merge request: generate (or restore from cache), run pytest as the referee, attach JUnit evidence, and comment the result. The exit code is pytest's, so a red run is your change, not the tool's opinion.</p>
-    <p class="text-slate-400 text-xs mt-2 leading-relaxed">It runs on your runner against your own LLM endpoint, so nothing is sent to a vendor cloud. POM mode, which writes page-object classes for you, is included with Pro. <a class="text-amber-300 hover:underline" href="https://github.com/tancat-ai/tancat/blob/main/docs/ci.md" rel="noopener noreferrer" target="_blank">CI reference</a>.</p>
+    <pre class="p-5 overflow-x-auto font-mono text-xs leading-relaxed text-slate-300"><code>- uses: tancat-ai/tancat@v1
+  with:
+    mode: generate-and-run
+    story: |
+      As a customer I can add a product to the cart
+    url: https://staging.example.com
+    provider: openai-local
+    llm-base-url: http://localhost:8080/v1
+    workspace: ai-test-workspace
+    github-token: ${{ secrets.GITHUB_TOKEN }}</code></pre>
+  </div>
+  <div class="lg:col-span-5 space-y-4 text-sm text-slate-400 leading-relaxed">
+    <p>In a pull request it writes the tests on your runner, runs pytest, and comments the result.</p>
+    <p>A red run means your change failed, not the tool.</p>
+    <p class="text-xs">POM mode is included with Pro.</p>
+    <p class="text-xs">GitLab is supported by an include template; the <a class="text-amber-300 hover:underline" href="https://github.com/tancat-ai/tancat/blob/main/docs/ci.md" rel="noopener noreferrer" target="_blank">CI reference</a> shows both.</p>
   </div>
 </div>
 </div>
 </section>
-
 <section class="py-20 border-t border-slate-800 bg-midnight relative" id="regulated">
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 <div class="text-center max-w-3xl mx-auto mb-16">
