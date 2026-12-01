@@ -190,13 +190,13 @@
     <div class="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400 font-mono font-bold flex items-center justify-center mb-4">1</div>
     <h3 class="text-base font-semibold text-white group-hover:text-amber-300 transition-colors">Paste a User Story</h3>
     <p class="text-xs text-slate-400 mt-2 leading-relaxed">Paste a Jira ticket, acceptance criteria, or a markdown spec. That is the only input: there is no syntax to learn and no framework to set up. Upload the spec document too and TanCat reads it before it writes anything.</p>
-    <div class="mt-4 text-[11px] font-mono text-slate-500 bg-slate-900/80 p-2.5 rounded-lg border border-slate-800/80">&ldquo;As an admin, clicking 'Revoke Token' opens confirm modal.&rdquo;</div>
+    <div class="mt-4 text-xs font-mono text-slate-400 bg-slate-900/80 p-2.5 rounded-lg border border-slate-800/80">&ldquo;As an admin, clicking 'Revoke Token' opens confirm modal.&rdquo;</div>
   </div>
   <div class="relative bg-cardbg border border-slate-800 p-6 rounded-2xl hover:border-cyberBlue/40 transition-all group">
     <div class="w-8 h-8 rounded-lg bg-cyberBlue/10 border border-cyberBlue/30 text-cyberBlue font-mono font-bold flex items-center justify-center mb-4">2</div>
     <h3 class="text-base font-semibold text-white group-hover:text-cyberBlue transition-colors">Generate against the live DOM</h3>
     <p class="text-xs text-slate-400 mt-2 leading-relaxed">TanCat launches headless Chromium, inspects real DOM nodes, builds a page skeleton, and feeds exact attributes to your own LLM. Resolution is score-gated: an unresolved criterion is reported as a skip, never as a guess.</p>
-    <div class="mt-4 text-[11px] font-mono text-slate-500 bg-slate-900/80 p-2.5 rounded-lg border border-slate-800/80">Resolved: button[data-testid="revoke-access-confirm"]</div>
+    <div class="mt-4 text-xs font-mono text-slate-400 bg-slate-900/80 p-2.5 rounded-lg border border-slate-800/80">Resolved: button[data-testid="revoke-access-confirm"]</div>
   </div>
   <div class="relative bg-cardbg border border-slate-800 p-6 rounded-2xl hover:border-emerald-400/40 transition-all group">
     <div class="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono font-bold flex items-center justify-center mb-4">3</div>
@@ -220,27 +220,27 @@
   </div>
   <div class="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-800">
     <div class="lg:col-span-3 p-5 bg-slate-950/40">
-      <div class="flex items-center justify-between mb-3"><span class="text-xs font-mono font-semibold text-slate-300 uppercase tracking-wider">1. Input User Story</span><span class="text-[11px] font-mono text-slate-500">Jira Acceptance</span></div>
+      <div class="flex items-center justify-between mb-3"><span class="text-xs font-mono font-semibold text-slate-300 uppercase tracking-wider">1. Input User Story</span><span class="text-[11px] font-mono text-slate-400">Jira Acceptance</span></div>
       <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 text-xs font-mono text-slate-300 space-y-3 leading-relaxed"><p class="text-amber-400 font-semibold"># Feature: High-Value Wire Confirmation</p><p class="text-slate-400">1. Navigate to /transfers/wire<br/>2. Input amount: <span class="text-cyan-300">&ldquo;50000&rdquo;</span><br/>3. Select beneficiary: <span class="text-cyan-300">&ldquo;Escrow Alpha&rdquo;</span><br/>4. Click &ldquo;Submit Wire&rdquo;<br/>5. Verify 2FA modal with ID <span class="text-amber-300">#two-factor-dialog</span></p></div>
       <div class="mt-4 p-3 bg-slate-900/40 rounded-xl border border-dashed border-slate-800 text-[11px] text-slate-400 space-y-1.5"><div class="text-slate-300 font-medium">Auto-Extracted Intent:</div><div class="text-emerald-400 font-mono">&#10003; form_fill(amount, beneficiary)</div><div class="text-emerald-400 font-mono">&#10003; action_click(submit_button)</div><div class="text-emerald-400 font-mono">&#10003; assert_visible(modal_overlay)</div></div>
     </div>
     <div class="lg:col-span-4 p-5 bg-midnight">
-      <div class="flex items-center justify-between mb-3"><span class="text-xs font-mono font-semibold text-cyberBlue uppercase tracking-wider">2. Live Scraped DOM Tree</span><span class="text-[11px] font-mono text-slate-500">Chromium v126</span></div>
+      <div class="flex items-center justify-between mb-3"><span class="text-xs font-mono font-semibold text-cyberBlue uppercase tracking-wider">2. Live Scraped DOM Tree</span><span class="text-[11px] font-mono text-slate-400">Chromium v126</span></div>
       <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 font-mono text-[11px] space-y-2 overflow-x-auto text-slate-300">
-        <div class="text-slate-500">&lt;form id="wire-transfer-form" data-state="ready"&gt;</div>
+        <div class="text-slate-400">&lt;form id="wire-transfer-form" data-state="ready"&gt;</div>
         <div class="pl-3 border-l border-slate-800 py-1 space-y-1">
-          <div><span class="text-slate-500">&lt;input</span> <span class="text-amber-400">name=</span><span class="text-emerald-400">&ldquo;transfer_amt&rdquo;</span> <span class="text-cyberBlue">data-testid=</span><span class="text-emerald-400">&ldquo;wire-amount-input&rdquo;</span> <span class="text-slate-500">/&gt;</span></div>
+          <div><span class="text-slate-400">&lt;input</span> <span class="text-amber-400">name=</span><span class="text-emerald-400">&ldquo;transfer_amt&rdquo;</span> <span class="text-cyberBlue">data-testid=</span><span class="text-emerald-400">&ldquo;wire-amount-input&rdquo;</span> <span class="text-slate-400">/&gt;</span></div>
           <div class="text-[10px] text-emerald-400/80 pl-2">&#8627; Resolved: [data-testid="wire-amount-input"] (Score: 0.99)</div>
-          <div class="pt-1"><span class="text-slate-500">&lt;button</span> <span class="text-amber-400">type=</span><span class="text-emerald-400">&ldquo;button&rdquo;</span> <span class="text-cyberBlue">id=</span><span class="text-emerald-400">&ldquo;submit-wire-btn&rdquo;</span> <span class="text-slate-500">&gt;</span> <span class="text-slate-200">Submit Wire</span> <span class="text-slate-500">&lt;/button&gt;</span></div>
+          <div class="pt-1"><span class="text-slate-400">&lt;button</span> <span class="text-amber-400">type=</span><span class="text-emerald-400">&ldquo;button&rdquo;</span> <span class="text-cyberBlue">id=</span><span class="text-emerald-400">&ldquo;submit-wire-btn&rdquo;</span> <span class="text-slate-400">&gt;</span> <span class="text-slate-200">Submit Wire</span> <span class="text-slate-400">&lt;/button&gt;</span></div>
           <div class="text-[10px] text-emerald-400/80 pl-2">&#8627; Resolved: #submit-wire-btn (Unique XPath, Safe)</div>
         </div>
-        <div class="text-slate-500">&lt;/form&gt;</div>
-        <div class="text-slate-500 mt-2">&lt;dialog id="two-factor-dialog" class="modal-open"&gt;...&lt;/dialog&gt;</div>
+        <div class="text-slate-400">&lt;/form&gt;</div>
+        <div class="text-slate-400 mt-2">&lt;dialog id="two-factor-dialog" class="modal-open"&gt;...&lt;/dialog&gt;</div>
       </div>
       <div class="mt-3 flex items-center justify-between text-[11px] font-mono text-slate-400 px-1"><span>Ground-truth resolution:</span><span class="text-emerald-400 font-semibold">Score-gated (a criterion that will not resolve is a skip)</span></div>
     </div>
     <div class="lg:col-span-5 p-5 bg-cardbg">
-      <div class="flex items-center justify-between mb-3"><div class="flex items-center gap-2"><span class="text-xs font-mono font-semibold text-amber-300 uppercase tracking-wider">3. Playwright Pytest</span><span class="px-1.5 py-0.5 text-[10px] font-mono bg-emerald-500/20 text-emerald-400 rounded">PASSED</span></div><div class="flex gap-2"><span class="text-[11px] font-mono text-slate-300 border-b border-amber-400 pb-0.5">test_wire.py</span><span class="text-[11px] font-mono text-slate-500">junit.xml</span><span class="text-[11px] font-mono text-slate-500">report.html</span></div></div>
+      <div class="flex items-center justify-between mb-3"><div class="flex items-center gap-2"><span class="text-xs font-mono font-semibold text-amber-300 uppercase tracking-wider">3. Playwright Pytest</span><span class="px-1.5 py-0.5 text-[10px] font-mono bg-emerald-500/20 text-emerald-400 rounded">PASSED</span></div><div class="flex gap-2"><span class="text-[11px] font-mono text-slate-300 border-b border-amber-400 pb-0.5">test_wire.py</span><span class="text-xs font-mono text-slate-400">junit.xml</span><span class="text-xs font-mono text-slate-400">report.html</span></div></div>
       <pre class="bg-slate-950 border border-slate-800 rounded-xl p-4 font-mono text-xs text-slate-300 overflow-x-auto leading-relaxed"><code><span class="text-neonViolet">import</span> pytest
 <span class="text-neonViolet">from</span> playwright.sync_api <span class="text-neonViolet">import</span> Page, expect
 
@@ -290,27 +290,27 @@
 <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-6">
   <div class="md:col-span-3 lg:col-span-2 bg-cardbg rounded-2xl p-7 border border-slate-800 hover:border-amber-500/40 transition-all group flex flex-col justify-between">
     <div><div class="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center text-xl mb-6 group-hover:scale-105 transition-transform">&#129426;</div><h3 class="text-lg font-bold text-white group-hover:text-amber-300 transition-colors">BYO-LLM Architecture</h3><p class="text-slate-400 text-xs mt-2.5 leading-relaxed">Native compatibility with <strong class="text-slate-200">llama.cpp</strong>, <strong class="text-slate-200">Ollama</strong>, <strong class="text-slate-200">LM Studio</strong>, or an in-cluster private vLLM endpoint. Swap models anytime with zero vendor lock-in.</p></div>
-    <div class="mt-6 pt-4 border-t border-slate-800/80 font-mono text-[11px] text-amber-400/90">LLM_PROVIDER=openai-local &middot; OPENAI_BASE_URL=http://127.0.0.1:8080/v1</div>
+    <div class="mt-6 pt-4 border-t border-slate-800/80 font-mono text-xs text-amber-400/90">LLM_PROVIDER=openai-local &middot; OPENAI_BASE_URL=http://127.0.0.1:8080/v1</div>
   </div>
   <div class="md:col-span-3 lg:col-span-2 bg-cardbg rounded-2xl p-7 border border-slate-800 hover:border-cyberBlue/40 transition-all group flex flex-col justify-between">
     <div><div class="w-12 h-12 rounded-xl bg-cyberBlue/10 border border-cyberBlue/30 text-cyberBlue flex items-center justify-center text-xl mb-6 group-hover:scale-105 transition-transform">&#128737;</div><h3 class="text-lg font-bold text-white group-hover:text-cyberBlue transition-colors">Bounded Egress (Verified in CI)</h3><p class="text-slate-400 text-xs mt-2.5 leading-relaxed">Runtime outbound calls go only to your LLM endpoint and your target application. A scan in CI fails the build on any new outbound call site, and the <a class="text-cyberBlue hover:underline" href="#egress-audit">egress section below</a> shows the topology.</p></div>
-    <div class="mt-6 pt-4 border-t border-slate-800/80 font-mono text-[11px] text-emerald-400 flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Audit gate: run in CI</div>
+    <div class="mt-6 pt-4 border-t border-slate-800/80 font-mono text-xs text-emerald-400 flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Audit gate: run in CI</div>
   </div>
   <div class="md:col-span-3 lg:col-span-2 bg-cardbg rounded-2xl p-7 border border-slate-800 hover:border-neonViolet/40 transition-all group flex flex-col justify-between">
     <div><div class="w-12 h-12 rounded-xl bg-neonViolet/10 border border-neonViolet/30 text-neonViolet flex items-center justify-center text-xl mb-6 group-hover:scale-105 transition-transform">&#129665;</div><h3 class="text-lg font-bold text-white group-hover:text-neonViolet transition-colors">Self-Healing Locators</h3><p class="text-slate-400 text-xs mt-2.5 leading-relaxed">When markup or CSS class names drift, TanCat re-resolves the locator against the live DOM, patches the test, and re-runs it - after a failure, so the fix is proven by the re-run.</p></div>
-    <div class="mt-6 pt-4 border-t border-slate-800/80 font-mono text-[11px] text-neonViolet">Re-resolves a drifted locator against the live DOM and re-runs the test.</div>
+    <div class="mt-6 pt-4 border-t border-slate-800/80 font-mono text-xs text-neonViolet">Re-resolves a drifted locator against the live DOM and re-runs the test.</div>
   </div>
   <div class="md:col-span-3 lg:col-span-3 bg-cardbg rounded-2xl p-7 border border-slate-800 hover:border-amber-500/40 transition-all group">
     <div class="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center text-xl mb-6 group-hover:scale-105 transition-transform">&#128202;</div>
     <h3 class="text-lg font-bold text-white group-hover:text-amber-300 transition-colors">Evidence and Reports</h3>
     <p class="text-slate-400 text-xs mt-2.5 leading-relaxed">Real evidence, not just a vague checkmark: HTML reports, CSV logs, JUnit XML, and NDJSON (newline-delimited JSON, one record per line).</p>
-    <div class="mt-4 flex gap-2"><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[10px] font-mono text-slate-300">HTML Reports</span><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[10px] font-mono text-slate-300">CSV Logs</span><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[10px] font-mono text-slate-300">NDJSON</span><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[10px] font-mono text-slate-300">JUnit XML</span></div>
+    <div class="mt-4 flex gap-2"><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300">HTML Reports</span><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300">CSV Logs</span><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300">NDJSON</span><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300">JUnit XML</span></div>
   </div>
   <div class="md:col-span-3 lg:col-span-3 bg-cardbg rounded-2xl p-7 border border-slate-800 hover:border-emerald-400/40 transition-all group">
     <div class="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center text-xl mb-6 group-hover:scale-105 transition-transform">&#128274;</div>
     <h3 class="text-lg font-bold text-white group-hover:text-emerald-300 transition-colors">Your app stays as it is</h3>
     <p class="text-slate-400 text-xs mt-2.5 leading-relaxed">TanCat drives your application in a browser and writes the tests beside it. Your code, your data and your environment are unchanged, and nothing is hosted by us.</p>
-    <div class="mt-4 flex gap-2"><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[10px] font-mono text-slate-300">No code changes</span><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[10px] font-mono text-slate-300">Nothing hosted</span></div>
+    <div class="mt-4 flex gap-2"><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300">No code changes</span><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300">Nothing hosted</span></div>
   </div>
 </div>
 </div>
@@ -330,15 +330,15 @@
     </div>
   </div>
   <div class="w-full lg:w-96 bg-midnight border border-slate-800 p-5 rounded-2xl font-mono text-xs text-slate-300 shadow-inner">
-    <div class="text-[11px] text-slate-400 pb-2 border-b border-slate-800 flex justify-between"><span>BOUNDED EGRESS TOPOLOGY</span><span class="text-emerald-400">ISOLATED</span></div>
+    <div class="text-xs text-slate-400 pb-2 border-b border-slate-800 flex justify-between"><span>BOUNDED EGRESS TOPOLOGY</span><span class="text-emerald-400">ISOLATED</span></div>
     <div class="py-4 space-y-3 text-center">
       <div class="p-2.5 rounded bg-slate-900 border border-amber-500/40 text-amber-300 font-semibold">TanCat Engine (Your Host)</div>
-      <div class="flex items-center justify-center gap-2 text-slate-500 text-[10px]"><span>&#8597; Egress-audited / localhost / private IP</span></div>
+      <div class="flex items-center justify-center gap-2 text-slate-400 text-xs"><span>&#8597; Egress-audited / localhost / private IP</span></div>
       <div class="grid grid-cols-2 gap-2">
-        <div class="p-2 rounded bg-slate-900 border border-slate-800 text-[11px]"><span class="text-slate-400 block text-[9px]">IN-PERIMETER</span><span class="text-cyan-400 font-medium">Local LLM</span></div>
-        <div class="p-2 rounded bg-slate-900 border border-slate-800 text-[11px]"><span class="text-slate-400 block text-[9px]">IN-PERIMETER</span><span class="text-emerald-400 font-medium">Target App DOM</span></div>
+        <div class="p-2 rounded bg-slate-900 border border-slate-800 text-[11px]"><span class="text-slate-400 block text-[11px]">IN-PERIMETER</span><span class="text-cyan-400 font-medium">Local LLM</span></div>
+        <div class="p-2 rounded bg-slate-900 border border-slate-800 text-[11px]"><span class="text-slate-400 block text-[11px]">IN-PERIMETER</span><span class="text-emerald-400 font-medium">Target App DOM</span></div>
       </div>
-      <div class="pt-2 text-[10px] text-rose-400/90 border-t border-slate-800/80 flex items-center justify-center gap-1.5"><span class="font-bold">&#10005;</span> Product runtime egress: LLM + target only</div>
+      <div class="pt-2 text-xs text-rose-400/90 border-t border-slate-800/80 flex items-center justify-center gap-1.5"><span class="font-bold">&#10005;</span> Product runtime egress: LLM + target only</div>
     </div>
   </div>
 </div>
@@ -360,18 +360,18 @@
     <div class="mt-8"><a class="w-full block text-center py-2.5 px-4 rounded-xl text-xs font-semibold text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 transition-colors" href="#quickstart">Install locally</a></div>
   </div>
   <div class="bg-gradient-to-b from-cardbg to-slate-950 rounded-2xl p-7 border-2 border-amber-500/60 shadow-amber-glow transition-all flex flex-col justify-between relative">
-    <div class="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 bg-amber-400 text-slate-950 text-[10px] font-mono font-bold uppercase rounded-full tracking-wider shadow-sm">Most Popular</div>
+    <div class="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 bg-amber-400 text-slate-950 text-[11px] font-mono font-bold uppercase rounded-full tracking-wider shadow-sm">Most Popular</div>
     <div><div class="text-xs font-mono uppercase text-amber-400 tracking-wider">Engineering Team</div><h3 class="text-xl font-bold text-white mt-1">Pro Deployment</h3><p class="text-slate-400 text-xs mt-2">No run caps, and the Jira export, for teams that bill test work to a project.</p>
     <div class="my-6"><span class="text-4xl font-black text-white font-mono">$499</span><span class="text-slate-400 text-xs font-mono"> / deployment</span></div>
-    <div class="-mt-4 mb-6 text-[11px] font-mono text-slate-400">One deployment is one installation serving one organisation. Perpetual for the version you receive, with all updates released within 12 months of purchase. <a class="text-amber-300 hover:underline" href="#contact">Request a licence</a>.</div>
+    <div class="-mt-4 mb-6 text-xs font-mono text-slate-400">One deployment is one installation serving one organisation. Perpetual for the version you receive, with all updates released within 12 months of purchase. <a class="text-amber-300 hover:underline" href="#contact">Request a licence</a>.</div>
     <div class="-mt-4 mb-6 text-[11px] font-mono text-slate-400">Renewal after the first 12 months: <span class="text-slate-300">$125 a year</span> for further updates, if you want them. Nothing renews automatically.</div>
     <ul class="space-y-3 text-xs text-slate-300 font-mono"><li class="flex items-center gap-2 text-emerald-400"><span>&#10003;</span><span class="text-slate-300">Unlimited test runs &amp; evidence exports</span></li><li class="flex items-center gap-2 text-emerald-400"><span>&#10003;</span><span class="text-slate-300">Jira evidence export</span></li><li class="flex items-center gap-2 text-emerald-400"><span>&#10003;</span><span class="text-slate-300">Email support - direct from the developer</span></li><li class="flex items-center gap-2 text-emerald-400"><span>&#10003;</span><span class="text-slate-300">Perpetual licence &middot; one licence key, activated once &middot; 12 months of updates included</span></li></ul></div>
     <div class="mt-8"><a class="w-full block text-center py-2.5 px-4 rounded-xl text-xs font-bold text-slate-950 bg-gradient-to-r from-amber-400 to-amber-300 hover:brightness-110 shadow-md transition-all" href="#contact" id="buy-pro" data-checkout-state="not-configured">Buy Pro</a></div>
     <p class="mt-3 text-center text-xs font-mono text-slate-400"><a class="text-amber-300 hover:underline" href="install.html">install &amp; licence guide</a></p>
   </div>
 </div>
-<div class="text-center mt-10 text-xs font-mono text-slate-500">* Per-deployment pricing. Prices exclude taxes. A <strong class="text-slate-400">deployment</strong> is one installation serving one organisation.</div>
-<div class="text-center mt-3 text-xs font-mono text-slate-500">Update policy: a licence is perpetual for the version you receive and includes all updates released within 12 months of purchase. Updates after that are paid. Security fixes and bug fixes in your version line stay free. Updates are released as installable Python packages on the <a class="text-amber-300 hover:underline" href="https://github.com/tancat-ai/tancat/releases" rel="noopener noreferrer" target="_blank">releases page</a>, and you upgrade the way you upgrade any Python tool. You choose when to install one. TanCat makes <strong class="text-slate-400">one call when you activate your key and one when you install an update</strong> - between those it works offline - plus a version check at most once a day if you leave it on.</div></div>
+<div class="text-center mt-10 text-xs font-mono text-slate-400">* Per-deployment pricing. Prices exclude taxes. A <strong class="text-slate-400">deployment</strong> is one installation serving one organisation.</div>
+<div class="text-center mt-3 text-xs font-mono text-slate-400">Update policy: a licence is perpetual for the version you receive and includes all updates released within 12 months of purchase. Updates after that are paid. Security fixes and bug fixes in your version line stay free. Updates are released as installable Python packages on the <a class="text-amber-300 hover:underline" href="https://github.com/tancat-ai/tancat/releases" rel="noopener noreferrer" target="_blank">releases page</a>, and you upgrade the way you upgrade any Python tool. You choose when to install one. TanCat makes <strong class="text-slate-400">one call when you activate your key and one when you install an update</strong> - between those it works offline - plus a version check at most once a day if you leave it on.</div></div>
 <div class="text-center mt-6 text-sm text-slate-400">
   Need a custom arrangement? <a class="text-amber-400 hover:text-amber-300 underline underline-offset-4" href="#contact">Talk to us</a>. Enterprise pricing is case by case and is not a published tier.
 </div>
@@ -386,17 +386,17 @@
 </div>
 <div class="grid grid-cols-1 md:grid-cols-12 gap-8">
   <div class="md:col-span-7 bg-midnight border border-slate-800 rounded-2xl p-5 font-mono text-xs text-slate-300 shadow-xl">
-    <div class="flex items-center justify-between pb-3 border-b border-slate-800/80 text-slate-500"><span class="text-amber-400 font-semibold"># Terminal (macOS / Linux / WSL2)</span><span class="text-[11px]">bash</span></div>
+    <div class="flex items-center justify-between pb-3 border-b border-slate-800/80 text-slate-400"><span class="text-amber-400 font-semibold"># Terminal (macOS / Linux / WSL2)</span><span class="text-[11px]">bash</span></div>
     <div class="py-4 space-y-3 leading-relaxed overflow-x-auto">
-      <div><span class="text-slate-500"># 1. Prerequisites: Python 3.14+, uv, local LLM server</span><br/><span class="text-slate-500"># (llama.cpp @ localhost:8080, Ollama, or LM Studio)</span></div>
-      <div class="pt-1"><span class="text-slate-500"># 2. Clone and prepare dependencies</span><br/><span class="text-amber-400 font-bold">$ </span><span class="text-white">git clone https://github.com/tancat-ai/tancat</span><br/><span class="text-amber-400 font-bold">$ </span><span class="text-white">cd tancat</span><br/><span class="text-amber-400 font-bold">$ </span><span class="text-cyan-300">uv sync</span><br/><span class="text-amber-400 font-bold">$ </span><span class="text-cyan-300">playwright install chromium</span></div>
-      <div class="pt-2"><span class="text-slate-500"># 3. Start the UI</span><br/><span class="text-amber-400 font-bold">$ </span><span class="text-emerald-400 font-medium">bash launch_ui.sh</span><br/><span class="text-slate-500"># (or headless CLI: bash launch_cli.sh)</span></div>
+      <div><span class="text-slate-400"># 1. Prerequisites: Python 3.14+, uv, local LLM server</span><br/><span class="text-slate-400"># (llama.cpp @ localhost:8080, Ollama, or LM Studio)</span></div>
+      <div class="pt-1"><span class="text-slate-400"># 2. Clone and prepare dependencies</span><br/><span class="text-amber-400 font-bold">$ </span><span class="text-white">git clone https://github.com/tancat-ai/tancat</span><br/><span class="text-amber-400 font-bold">$ </span><span class="text-white">cd tancat</span><br/><span class="text-amber-400 font-bold">$ </span><span class="text-cyan-300">uv sync</span><br/><span class="text-amber-400 font-bold">$ </span><span class="text-cyan-300">playwright install chromium</span></div>
+      <div class="pt-2"><span class="text-slate-400"># 3. Start the UI</span><br/><span class="text-amber-400 font-bold">$ </span><span class="text-emerald-400 font-medium">bash launch_ui.sh</span><br/><span class="text-slate-400"># (or headless CLI: bash launch_cli.sh)</span></div>
     </div>
   </div>
   <div class="md:col-span-5 flex flex-col justify-between bg-cardbg border border-slate-800 rounded-2xl p-6">
     <div><h3 class="text-sm font-bold text-white font-mono">What you need</h3>
     <ul class="mt-4 space-y-3 text-xs text-slate-300 font-mono"><li class="flex items-start gap-2"><span class="text-amber-400 font-bold">&bull;</span><span>Python 3.14+ runtime with <code class="text-cyan-300">uv</code></span></li><li class="flex items-start gap-2"><span class="text-amber-400 font-bold">&bull;</span><span>Local OpenAI-compatible API endpoint (llama.cpp, Ollama, or LM Studio)</span></li><li class="flex items-start gap-2"><span class="text-amber-400 font-bold">&bull;</span><span>Chromium browser binary (installed by playwright)</span></li><li class="flex items-start gap-2"><span class="text-amber-400 font-bold">&bull;</span><span>Target staging URL or localhost dev server</span></li></ul></div>
-    <div class="pt-6 border-t border-slate-800 font-mono text-xs"><span class="text-slate-500 block mb-2 font-medium">Where to go next:</span>
+    <div class="pt-6 border-t border-slate-800 font-mono text-xs"><span class="text-slate-400 block mb-2 font-medium">Where to go next:</span>
     <div class="flex flex-col gap-1.5 text-amber-300">
       <a class="hover:underline flex items-center justify-between" href="https://github.com/tancat-ai/tancat" rel="noopener noreferrer" target="_blank"><span>GitHub Repository</span><span>&rarr;</span></a>
       <a class="hover:underline flex items-center justify-between" href="https://github.com/tancat-ai/tancat/blob/main/docs/security/egress-audit.md" rel="noopener noreferrer" target="_blank"><span>Egress audit</span><span>&rarr;</span></a>
