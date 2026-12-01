@@ -215,6 +215,7 @@ label,group,size,color
 ./docs/specs/FEATURE_SPEC_B014_step_context_resolution.md,Documentation,301,#F7DC6F
 ./docs/specs/FEATURE_SPEC_B016_assert_role_filtering.md,Documentation,286,#F7DC6F
 ./docs/specs/FEATURE_SPEC_B036_consumer_config.md,Documentation,250,#F7DC6F
+./docs/specs/FEATURE_SPEC_CLI001_cli_surface.md,Documentation,220,#F7DC6F
 ./docs/specs/FEATURE_SPEC_FC07_agent_surface.md,Documentation,457,#F7DC6F
 ./docs/specs/FEATURE_SPEC_URL_ASSERT.md,Documentation,188,#F7DC6F
 ./docs/specs/FEATURE_SPEC_ingestion_local.md,Documentation,266,#F7DC6F
@@ -886,11 +887,11 @@ label,group,size,color
 ./src/cli/evidence_generator.py,Other,538,#AEB6BF
 ./src/cli/headless.py,Other,577,#AEB6BF
 ./src/cli/input_parser.py,Other,586,#AEB6BF
-./src/cli/main.py,Other,948,#AEB6BF
-./src/cli/menu_renderer.py,Other,883,#AEB6BF
+./src/cli/main.py,Other,969,#AEB6BF
+./src/cli/menu_renderer.py,Other,881,#AEB6BF
 ./src/cli/pipeline_runner.py,Other,1463,#AEB6BF
 ./src/cli/report_generator.py,Other,450,#AEB6BF
-./src/cli/retro_ui.py,Other,380,#AEB6BF
+./src/cli/retro_ui.py,Other,375,#AEB6BF
 ./src/cli/run_results_display.py,Other,212,#AEB6BF
 ./src/cli/session.py,Other,202,#AEB6BF
 ./src/cli/terminal_adapter.py,Other,145,#AEB6BF
@@ -1115,6 +1116,7 @@ label,group,size,color
 ./tests/test_cli_run_results_display.py,Other,406,#AEB6BF
 ./tests/test_cli_saved_package_diagnostics.py,Other,182,#AEB6BF
 ./tests/test_cli_smoke.py,Other,32,#AEB6BF
+./tests/test_cli_spec_fixes.py,Other,136,#AEB6BF
 ./tests/test_cli_surface.py,Other,359,#AEB6BF
 ./tests/test_cli_test_orchestrator.py,Other,91,#AEB6BF
 ./tests/test_code_normalizer.py,Other,189,#AEB6BF

@@ -88,9 +88,9 @@ class TestTerminalWidth:
         with patch("os.get_terminal_size", side_effect=OSError("no tty")):
             assert _terminal_width() == 78
 
-    def test_effective_width_minus_two(self) -> None:
+    def test_effective_width_is_the_box_width(self) -> None:
         with patch("os.get_terminal_size", return_value=type("Size", (), {"columns": 80})()):
-            assert _effective_width() == 78
+            assert _effective_width() == 80
 
     def test_effective_width_minimum(self) -> None:
         # Simulate a very narrow terminal

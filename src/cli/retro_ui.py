@@ -32,7 +32,7 @@ def clear_screen() -> None:
         # \033[J = clear from cursor to end of screen
         sys.stdout.write("\033[H\033[J")
     else:
-        sys.stdout.write("\n" + "=" * 78 + "\n")
+        sys.stdout.write("\n" + "=" * _effective_width() + "\n")
     sys.stdout.flush()
 
 
@@ -109,8 +109,8 @@ def _visible_len(text: str) -> int:
 
 
 def _inner_width() -> int:
-    """Usable width inside a 1-column box border (terminal width - 2)."""
-    return max(20, _terminal_width() - 2)
+    """Usable width inside the box borders (the box width minus 2)."""
+    return _effective_width() - 2
 
 
 def _truncate_middle(text: str, max_len: int) -> str:
@@ -139,8 +139,8 @@ def _terminal_width() -> int:
 
 
 def _effective_width() -> int:
-    """Return usable width (leave 2-column margin for box borders)."""
-    return max(40, _terminal_width() - 2)
+    """Return the drawn box width: the terminal width, with a 40-column floor."""
+    return max(40, _terminal_width())
 
 
 # ── Rendering helpers ──────────────────────────────────────────────────────
@@ -188,29 +188,25 @@ def render_header(title: str, subtitle: str = "") -> None:
         ├─────────────────────────────────────────────────────────────┤
 
     """
-    width = _effective_width()
-    inner = width - 2  # space between left and right borders
+    inner = _inner_width()
 
-    def _pad(text: str) -> str:
-        """Left-align text, padded to inner width minus 2-space margin."""
-        green_text = _green(text, bright=True)
-        return green_text.ljust(inner - 2)
+    def _content_line(text: str) -> str:
+        """One line inside the box, padded to *inner* columns."""
+        plain = f"  {text}"
+        if _visible_len(plain) > inner:
+            plain = "  " + _truncate_middle(text, max(1, inner - 2))
+        padding = max(0, inner - _visible_len(plain))
+        return BOX.v_line + plain + " " * padding + BOX.v_line
 
     top = _color_line(BOX.corner_tl + BOX.h_line * inner + BOX.corner_tr)
     sep = _color_line(BOX.tee_r + BOX.h_line * inner + BOX.tee_l)
 
     print(top)
-    # Title/subtitle lines: plain box chars + bright green text content
-    title_line = BOX.v_line + "  " + _pad(title) + " " * max(1, inner - 4 - _visible_len(_pad(title))) + BOX.v_line
-    print(_color_line(title_line))
+    print(_color_line(_content_line(title)))
     if subtitle:
-        sub_line = (
-            BOX.v_line + "  " + _pad(subtitle) + " " * max(1, inner - 4 - _visible_len(_pad(subtitle))) + BOX.v_line
-        )
-        print(_color_line(sub_line))
+        print(_color_line(_content_line(subtitle)))
     else:
-        blank_line = BOX.v_line + " " + BOX.h_line * (inner - 2) + BOX.v_line
-        print(_color_line(blank_line))
+        print(_color_line(BOX.v_line + " " * inner + BOX.v_line))
     print(sep)
 
 
@@ -334,8 +330,7 @@ def _shortcut_button_rows(entries: list[tuple[str, str]], usable: int) -> list[s
 
 def render_separator() -> None:
     """Render a horizontal rule inside a box."""
-    width = _effective_width()
-    inner = width - 2
+    inner = _inner_width()
     print(_color_line(BOX.v_line + BOX.h_line * inner + BOX.v_line))
 
 
