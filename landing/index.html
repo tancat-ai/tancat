@@ -103,20 +103,48 @@
     <a class="px-6 py-3.5 rounded-xl font-semibold text-sm text-slate-300 bg-slate-900/90 border border-slate-800 hover:border-slate-600 hover:text-white hover:bg-slate-800/80 transition-all flex items-center gap-2.5" href="#see-it-work"><span class="w-5 h-5 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-[10px] text-amber-400">&#9654;</span> See it work</a>
   </div>
 </div>
-<div class="mt-12 relative max-w-5xl mx-auto">
+<div class="mt-16 max-w-5xl mx-auto text-center" id="see-it-work">
+  <h2 class="text-2xl sm:text-3xl font-extrabold text-white">See it work</h2>
+  <p class="text-slate-400 text-sm mt-2">The four steps in order: what the person did, then what they saw.</p>
+</div>
+<div class="mt-6 relative max-w-5xl mx-auto">
 <div class="absolute -inset-1.5 bg-gradient-to-r from-amber-500/40 via-neonViolet/30 to-cyberBlue/40 rounded-3xl blur-xl opacity-70"></div>
 <div class="relative rounded-2xl overflow-hidden border border-amber-500/30 bg-slate-950 shadow-2xl">
   <div class="bg-slate-900/90 border-b border-slate-800 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-slate-400">
     <div class="flex items-center gap-2 min-w-0"><span class="w-3 h-3 rounded-full bg-rose-500/80 shrink-0"></span><span class="w-3 h-3 rounded-full bg-amber-500/80 shrink-0"></span><span class="w-3 h-3 rounded-full bg-emerald-500/80 shrink-0"></span><span class="ml-2 text-slate-300 text-xs font-medium tracking-wider truncate">TanCat</span></div>
-    <span class="text-[11px] font-mono text-slate-500">launch_ui.sh</span>
+    <div class="flex items-center gap-2" hidden id="flow-controls">
+      <button class="px-2.5 py-1 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 transition-colors" id="flow-prev" type="button">Previous</button>
+      <button class="px-2.5 py-1 rounded border border-amber-500/40 bg-amber-500/20 text-amber-300 transition-colors" id="flow-play" type="button">Play</button>
+      <button class="px-2.5 py-1 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 transition-colors" id="flow-next" type="button">Next</button>
+    </div>
   </div>
   <div class="relative aspect-video max-h-[520px] w-full overflow-hidden bg-slate-950">
-    <img alt="One real capture of the TanCat Streamlit UI: the Run and Fix view with the generated Playwright pytest code, the Final Code, Skeleton and Scrape Summary tabs, and the sidebar settings." class="w-full h-full object-contain" loading="eager" src="streamlit_real_1280x820.png"/>
-    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-transparent to-transparent pointer-events-none"></div>
-    <div class="absolute bottom-4 left-4 right-4 flex flex-wrap items-center justify-between gap-3 bg-slate-950/85 backdrop-blur-md border border-slate-800 p-3 rounded-xl">
-      <div class="flex items-center gap-2.5"><span class="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 font-mono text-[11px]">Streamlit UI</span><span class="text-xs text-slate-300 font-mono">Real capture from launch_ui.sh</span></div>
-      <div class="text-[11px] font-mono text-slate-400">No telemetry &middot; your machines</div>
-    </div>
+    <img alt="TanCat walkthrough, step 1 of 4: paste the story and press Run Intelligent Pipeline." class="w-full h-full object-contain" id="flow-image" src="walk_1.png"/>
+  </div>
+  <div class="border-t border-slate-800 bg-slate-950/60 px-4 sm:px-5 py-4">
+    <ol class="space-y-4" id="flow-captions">
+      <li class="flow-caption" data-step="0">
+        <div class="text-xs font-mono text-amber-400">Step 1 of 4</div>
+        <h3 class="text-base font-bold text-white mt-1">Paste the story</h3>
+        <p class="text-sm text-slate-400 mt-1 leading-relaxed">You paste the story and its acceptance criteria, then press <code class="text-amber-300 font-mono text-xs">Run Intelligent Pipeline</code>. That is the whole input.</p>
+      </li>
+      <li class="flow-caption" hidden data-step="1">
+        <div class="text-xs font-mono text-amber-400">Step 2 of 4</div>
+        <h3 class="text-base font-bold text-white mt-1">Build the plan</h3>
+        <p class="text-sm text-slate-400 mt-1 leading-relaxed">TanCat derives the conditions and unlocks <strong class="text-slate-200">Build Living Test Plan</strong>, so you can read and edit what it understood before a single test is written.</p>
+      </li>
+      <li class="flow-caption" hidden data-step="2">
+        <div class="text-xs font-mono text-amber-400">Step 3 of 4</div>
+        <h3 class="text-base font-bold text-white mt-1">Read the tests</h3>
+        <p class="text-sm text-slate-400 mt-1 leading-relaxed">On <strong class="text-slate-200">Run &amp; Fix</strong>, Final Code shows the pytest file it wrote, with the base URL and one test per condition.</p>
+      </li>
+      <li class="flow-caption" hidden data-step="3">
+        <div class="text-xs font-mono text-amber-400">Step 4 of 4</div>
+        <h3 class="text-base font-bold text-white mt-1">Open the evidence</h3>
+        <p class="text-sm text-slate-400 mt-1 leading-relaxed">On <strong class="text-slate-200">Evidence &amp; Reports</strong>, the pack overview, the health trend and the coverage donut sit beside a search across every test.</p>
+      </li>
+    </ol>
+    <p class="mt-4 text-xs text-slate-400 leading-relaxed">Four real screens from the app, in the order you meet them, each with what you do and what appears. The first two are from this machine; the last two are from a session with run history. A walkthrough built from real captures, not a recording.</p>
   </div>
   <div class="bg-darkslate border-t border-slate-800 p-4 flex flex-col md:flex-row items-center justify-between gap-4 font-mono text-xs">
     <div class="flex items-center gap-3 w-full md:w-auto overflow-x-auto text-slate-300"><span class="text-amber-400 font-bold">$</span><code class="text-amber-200 break-all">git clone https://github.com/tancat-ai/tancat &amp;&amp; cd tancat &amp;&amp; uv sync &amp;&amp; bash launch_ui.sh</code></div>
@@ -153,56 +181,6 @@
     <div class="mt-4 text-[11px] font-mono text-emerald-400/80 bg-emerald-950/20 p-2.5 rounded-lg border border-emerald-800/40 flex items-center justify-between"><span>PASSED 1/1 (0.84s)</span><span class="text-slate-400">test_report.html</span></div>
   </div>
 </div>
-</div>
-</section>
-<section class="py-16 border-t border-slate-800/80 bg-slate-950/60 relative" id="see-it-work">
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-<div class="max-w-2xl mb-10">
-  <h2 class="text-2xl sm:text-3xl font-bold text-white">See it work</h2>
-  <p class="text-slate-400 text-sm mt-3">Four real screens from the app, in the order you meet them, each with what you do and what appears. The first two are from this machine; the last two are from a session with run history. A walkthrough built from real captures, not a recording.</p>
-</div>
-<ol class="space-y-10">
-  <li class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-    <div class="lg:col-span-4">
-      <div class="text-xs font-mono text-amber-400">Step 1</div>
-      <h3 class="text-lg font-bold text-white mt-1">Paste the story</h3>
-      <p class="text-sm text-slate-400 mt-2 leading-relaxed">You paste the story and its acceptance criteria, then press <code class="text-amber-300 font-mono text-xs">Run Intelligent Pipeline</code>. That is the whole input.</p>
-    </div>
-    <figure class="lg:col-span-8 rounded-xl overflow-hidden border border-slate-800 bg-slate-950">
-      <img alt="TanCat walkthrough, step 1: paste the story." class="w-full h-auto" loading="lazy" src="walk_1.png"/>
-    </figure>
-  </li>
-  <li class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-    <div class="lg:col-span-4">
-      <div class="text-xs font-mono text-amber-400">Step 2</div>
-      <h3 class="text-lg font-bold text-white mt-1">Build the plan</h3>
-      <p class="text-sm text-slate-400 mt-2 leading-relaxed">TanCat derives the conditions and unlocks <strong class="text-slate-200">Build Living Test Plan</strong>, so you can read and edit what it understood before a single test is written.</p>
-    </div>
-    <figure class="lg:col-span-8 rounded-xl overflow-hidden border border-slate-800 bg-slate-950">
-      <img alt="TanCat walkthrough, step 2: build the plan." class="w-full h-auto" loading="lazy" src="walk_2.png"/>
-    </figure>
-  </li>
-  <li class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-    <div class="lg:col-span-4">
-      <div class="text-xs font-mono text-amber-400">Step 3</div>
-      <h3 class="text-lg font-bold text-white mt-1">Read the tests</h3>
-      <p class="text-sm text-slate-400 mt-2 leading-relaxed">On <strong class="text-slate-200">Run &amp; Fix</strong>, Final Code shows the pytest file it wrote, with the base URL and one test per condition.</p>
-    </div>
-    <figure class="lg:col-span-8 rounded-xl overflow-hidden border border-slate-800 bg-slate-950">
-      <img alt="TanCat walkthrough, step 3: read the tests." class="w-full h-auto" loading="lazy" src="walk_3.png"/>
-    </figure>
-  </li>
-  <li class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-    <div class="lg:col-span-4">
-      <div class="text-xs font-mono text-amber-400">Step 4</div>
-      <h3 class="text-lg font-bold text-white mt-1">Open the evidence</h3>
-      <p class="text-sm text-slate-400 mt-2 leading-relaxed">On <strong class="text-slate-200">Evidence &amp; Reports</strong>, the pack overview, the health trend and the coverage donut sit beside a search across every test.</p>
-    </div>
-    <figure class="lg:col-span-8 rounded-xl overflow-hidden border border-slate-800 bg-slate-950">
-      <img alt="TanCat walkthrough, step 4: open the evidence." class="w-full h-auto" loading="lazy" src="walk_4.png"/>
-    </figure>
-  </li>
-</ol>
 </div>
 </section>
 <section class="py-20 lg:py-28 relative" id="pipeline">
@@ -455,6 +433,51 @@
       buy.setAttribute("data-checkout-state", "not-configured");
       buy.setAttribute("title", "Checkout is not configured yet - this opens the contact section.");
     }
+  })();
+
+  /* The hero walkthrough: four frames in the order a person meets them. The labels
+     are the record of what was done and seen; nothing here performs a click.
+     Reduced motion: the first frame and all four captions, no timer, no controls. */
+  (function () {
+    var frames = ["walk_1.png", "walk_2.png", "walk_3.png", "walk_4.png"];
+    var alts = [
+      "TanCat walkthrough, step 1 of 4: paste the story and press Run Intelligent Pipeline.",
+      "TanCat walkthrough, step 2 of 4: the Living Test Plan gate appears so the conditions can be edited.",
+      "TanCat walkthrough, step 3 of 4: the Run and Fix page shows the generated pytest file.",
+      "TanCat walkthrough, step 4 of 4: Evidence and Reports shows the pack overview, trend and coverage."
+    ];
+    var img = document.getElementById("flow-image");
+    var controls = document.getElementById("flow-controls");
+    var play = document.getElementById("flow-play");
+    var captions = [].slice.call(document.querySelectorAll("#flow-captions [data-step]"));
+    if (!img || !captions.length) return;
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var at = 0;
+    var timer = null;
+    function show(n) {
+      at = (n + frames.length) % frames.length;
+      img.src = frames[at];
+      img.alt = alts[at];
+      captions.forEach(function (c, k) { c.hidden = k !== at; });
+    }
+    function stop() { if (timer) { clearInterval(timer); timer = null; } play.textContent = "Play"; }
+    function start() {
+      if (reduce || timer) return;
+      timer = setInterval(function () { show(at + 1); }, 5000);
+      play.textContent = "Pause";
+    }
+    if (reduce) {
+      show(0);
+      captions.forEach(function (c) { c.hidden = false; });
+      controls.hidden = true;
+      return;
+    }
+    controls.hidden = false;
+    document.getElementById("flow-prev").addEventListener("click", function () { stop(); show(at - 1); });
+    document.getElementById("flow-next").addEventListener("click", function () { stop(); show(at + 1); });
+    play.addEventListener("click", function () { if (timer) { stop(); } else { start(); } });
+    show(0);
+    start();
   })();
   /* Close the mobile menu after a link is tapped, so the sticky panel does not
      cover the section it scrolled to. */
