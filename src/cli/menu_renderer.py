@@ -307,7 +307,6 @@ def print_menu(
                 return BACK_MAIN
             if upper == "Q":
                 _flush_msvcrt_buffer()
-                print("\n  Quitting.")
                 return -1
             # Registered single-letter shortcuts (e.g. provider / mode keys).
             if shortcuts:
@@ -607,18 +606,17 @@ def collect_urls() -> tuple[str, str]:
             break
         print(yellow("  ⚠ Not a valid URL — include the scheme and host, e.g. https://your-site.example/"))
 
-    print("  Additional URLs (one per line, empty line to finish):")
+    print("  Additional URLs (one per line; empty line to finish, or Ctrl+D / Ctrl+Z on Windows):")
     urls: list[str] = []
     try:
         while True:
             line = input()
-            if not line and urls:
+            if not line.strip():
                 break
-            if line.strip():
-                if _is_valid_target_url(line):
-                    urls.append(line.strip())
-                else:
-                    print(yellow(f"  ⚠ Ignored invalid URL (needs http(s) and a host): {line.strip()}"))
+            if _is_valid_target_url(line):
+                urls.append(line.strip())
+            else:
+                print(yellow(f"  ⚠ Ignored invalid URL (needs http(s) and a host): {line.strip()}"))
     except EOFError:
         pass
     return starting, "\n".join(urls)

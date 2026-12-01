@@ -295,7 +295,7 @@ def test_interactive_exit_code_reflects_the_latest_run(
 
     monkeypatch.setattr(cli_main, "run_pipeline", fake_run_pipeline)
 
-    choices = iter(["Run Intelligent Pipeline", "Run Intelligent Pipeline", "Exit"])
+    choices = iter(["Run Intelligent Pipeline", "Run Intelligent Pipeline", "Quit"])
 
     def fake_print_menu(options: list[str], *args: object, **kwargs: object) -> int:
         return options.index(next(choices))
