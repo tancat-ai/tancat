@@ -510,7 +510,7 @@
       "label": "./docs/implementation/landing-asset-sources.json",
       "group": "Other",
       "type": "other",
-      "size": 88,
+      "size": 97,
       "color": "#AEB6BF"
     },
     {
@@ -3662,7 +3662,7 @@
       "label": "./landing/index.html",
       "group": "Other",
       "type": "other",
-      "size": 491,
+      "size": 557,
       "color": "#AEB6BF"
     },
     {
@@ -6638,7 +6638,7 @@
       "label": "./scripts/maintenance/make_landing_assets.py",
       "group": "Other",
       "type": "src",
-      "size": 284,
+      "size": 290,
       "color": "#AEB6BF"
     },
     {
