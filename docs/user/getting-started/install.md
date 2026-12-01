@@ -63,8 +63,9 @@ matches the Playwright version in the lockfile.
     tancat
     ```
 
-    `python -m cli.main` starts the same menu without activating the environment
-    (`.venv\Scripts\python -m cli.main` on Windows). `bash launch_cli.sh` is a
+    `python -m cli.main` starts the same menu from the project environment
+    (`.venv\Scripts\python -m cli.main` on Windows, `.venv/bin/python -m cli.main`
+    on macOS/Linux). `bash launch_cli.sh` is a
     macOS/Linux convenience; it no longer runs a full `uv sync` on every start.
     You should see the TanCat header and a numbered main menu.
 

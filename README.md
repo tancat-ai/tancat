@@ -86,8 +86,9 @@ source .venv/bin/activate
 tancat
 ```
 
-`python -m cli.main` starts the same menu without activating the environment
-(`.venv\Scripts\python -m cli.main` on Windows). `bash launch_cli.sh` stays as a
+`python -m cli.main` starts the same menu from the project environment
+(`.venv\Scripts\python -m cli.main` on Windows, `.venv/bin/python -m cli.main` on
+macOS/Linux). `bash launch_cli.sh` stays as a
 macOS/Linux convenience; it no longer runs a full `uv sync` on every start. The
 [Install](docs/user/getting-started/install.md) page covers the launch options,
 and `tancat --help` prints the usage text.

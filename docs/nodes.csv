@@ -14,7 +14,7 @@ label,group,size,color
 ./Dockerfile.action,Other,110,#AEB6BF
 ./LICENSE,Configuration,108,#BB8FCE
 ./NOTICE,Other,26,#AEB6BF
-./README.md,Documentation,237,#F7DC6F
+./README.md,Documentation,238,#F7DC6F
 ./SECURITY.md,Documentation,116,#F7DC6F
 ./SHARED_TASK_NOTES.md,Documentation,39,#F7DC6F
 ./action.yml,Configuration,169,#BB8FCE
@@ -250,7 +250,7 @@ label,group,size,color
 ./docs/user/assets/fonts.css,Other,32,#AEB6BF
 ./docs/user/getting-started/configure-llm.md,Documentation,139,#F7DC6F
 ./docs/user/getting-started/first-run.md,Documentation,113,#F7DC6F
-./docs/user/getting-started/install.md,Documentation,147,#F7DC6F
+./docs/user/getting-started/install.md,Documentation,148,#F7DC6F
 ./docs/user/getting-started/what-is-tancat.md,Documentation,68,#F7DC6F
 ./docs/user/guides/evidence.md,Documentation,115,#F7DC6F
 ./docs/user/guides/pipeline.md,Documentation,98,#F7DC6F
