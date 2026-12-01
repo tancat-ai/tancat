@@ -178,7 +178,7 @@
 </div>
 </div>
 </section>
-<section class="py-16 border-y border-slate-800/80 bg-slate-950/60 relative" id="how-it-works">
+<section class="py-16 border-t border-slate-800/80 bg-slate-950/60 relative" id="how-it-works">
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 <div class="text-center max-w-2xl mx-auto mb-12">
   <span class="text-xs font-mono text-amber-400 uppercase tracking-widest">How It Works</span>
@@ -203,58 +203,6 @@
     <h3 class="text-base font-semibold text-white group-hover:text-emerald-300 transition-colors">Run, Evidence, Export</h3>
     <p class="text-xs text-slate-400 mt-2 leading-relaxed">TanCat runs the test in a real browser, saves screenshots with credentials masked, and writes evidence you can hand over: a suite heatmap for the product owner, a timeline for the test manager, and HTML, JUnit XML, CSV and NDJSON for everyone else.</p>
     <div class="mt-4 text-[11px] font-mono text-emerald-400/80 bg-emerald-950/20 p-2.5 rounded-lg border border-emerald-800/40 flex items-center justify-between"><span>PASSED 1/1 (0.84s)</span><span class="text-slate-400">test_report.html</span></div>
-  </div>
-</div>
-</div>
-</section>
-<section class="py-20 lg:py-28 relative" id="pipeline">
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-<div class="flex flex-col md:flex-row md:items-end justify-between mb-12">
-  <div><span class="text-xs font-mono text-amber-400 tracking-wider uppercase font-semibold">Under the hood</span><h2 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">How TanCat picks a locator.</h2></div>
-  <p class="text-sm text-slate-400 max-w-md mt-4 md:mt-0">TanCat loads your page in a real browser and matches each step to an element it actually found, with a confidence score. If a step cannot be matched confidently, it is reported as unresolved instead of guessed. The panel below is an illustration of that exchange, not a recording.</p>
-</div>
-<div class="rounded-2xl border border-slate-800 bg-cardbg shadow-2xl overflow-hidden code-glow">
-  <div class="bg-slate-900 border-b border-slate-800 px-5 py-3 flex flex-wrap items-center justify-between gap-4">
-    <div class="flex items-center gap-3"><span class="px-2.5 py-1 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 font-mono text-xs font-medium">Example session</span><span class="text-xs text-slate-400 font-mono hidden sm:inline">Target: https://staging.internal.bank/portal/checkout</span></div>
-    <div class="flex items-center gap-2 text-xs font-mono"><span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> DOM Synthesized</span><span class="px-2.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[11px]">[Example BYO model: Llama-3-70B-Q4 / Ollama / llama.cpp]</span></div>
-  </div>
-  <div class="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-800">
-    <div class="lg:col-span-3 p-5 bg-slate-950/40">
-      <div class="flex items-center justify-between mb-3"><span class="text-xs font-mono font-semibold text-slate-300 uppercase tracking-wider">1. Input User Story</span><span class="text-[11px] font-mono text-slate-400">Jira Acceptance</span></div>
-      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 text-xs font-mono text-slate-300 space-y-3 leading-relaxed"><p class="text-amber-400 font-semibold"># Feature: High-Value Wire Confirmation</p><p class="text-slate-400">1. Navigate to /transfers/wire<br/>2. Input amount: <span class="text-cyan-300">&ldquo;50000&rdquo;</span><br/>3. Select beneficiary: <span class="text-cyan-300">&ldquo;Escrow Alpha&rdquo;</span><br/>4. Click &ldquo;Submit Wire&rdquo;<br/>5. Verify 2FA modal with ID <span class="text-amber-300">#two-factor-dialog</span></p></div>
-      <div class="mt-4 p-3 bg-slate-900/40 rounded-xl border border-dashed border-slate-800 text-[11px] text-slate-400 space-y-1.5"><div class="text-slate-300 font-medium">Auto-Extracted Intent:</div><div class="text-emerald-400 font-mono">&#10003; form_fill(amount, beneficiary)</div><div class="text-emerald-400 font-mono">&#10003; action_click(submit_button)</div><div class="text-emerald-400 font-mono">&#10003; assert_visible(modal_overlay)</div></div>
-    </div>
-    <div class="lg:col-span-4 p-5 bg-midnight">
-      <div class="flex items-center justify-between mb-3"><span class="text-xs font-mono font-semibold text-cyberBlue uppercase tracking-wider">2. Live Scraped DOM Tree</span><span class="text-[11px] font-mono text-slate-400">Chromium v126</span></div>
-      <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 font-mono text-[11px] space-y-2 overflow-x-auto text-slate-300">
-        <div class="text-slate-400">&lt;form id="wire-transfer-form" data-state="ready"&gt;</div>
-        <div class="pl-3 border-l border-slate-800 py-1 space-y-1">
-          <div><span class="text-slate-400">&lt;input</span> <span class="text-amber-400">name=</span><span class="text-emerald-400">&ldquo;transfer_amt&rdquo;</span> <span class="text-cyberBlue">data-testid=</span><span class="text-emerald-400">&ldquo;wire-amount-input&rdquo;</span> <span class="text-slate-400">/&gt;</span></div>
-          <div class="text-[10px] text-emerald-400/80 pl-2">&#8627; Resolved: [data-testid="wire-amount-input"] (Score: 0.99)</div>
-          <div class="pt-1"><span class="text-slate-400">&lt;button</span> <span class="text-amber-400">type=</span><span class="text-emerald-400">&ldquo;button&rdquo;</span> <span class="text-cyberBlue">id=</span><span class="text-emerald-400">&ldquo;submit-wire-btn&rdquo;</span> <span class="text-slate-400">&gt;</span> <span class="text-slate-200">Submit Wire</span> <span class="text-slate-400">&lt;/button&gt;</span></div>
-          <div class="text-[10px] text-emerald-400/80 pl-2">&#8627; Resolved: #submit-wire-btn (Unique XPath, Safe)</div>
-        </div>
-        <div class="text-slate-400">&lt;/form&gt;</div>
-        <div class="text-slate-400 mt-2">&lt;dialog id="two-factor-dialog" class="modal-open"&gt;...&lt;/dialog&gt;</div>
-      </div>
-      <div class="mt-3 flex items-center justify-between text-[11px] font-mono text-slate-400 px-1"><span>Ground-truth resolution:</span><span class="text-emerald-400 font-semibold">Score-gated (a criterion that will not resolve is a skip)</span></div>
-    </div>
-    <div class="lg:col-span-5 p-5 bg-cardbg">
-      <div class="flex items-center justify-between mb-3"><div class="flex items-center gap-2"><span class="text-xs font-mono font-semibold text-amber-300 uppercase tracking-wider">3. Playwright Pytest</span><span class="px-1.5 py-0.5 text-[10px] font-mono bg-emerald-500/20 text-emerald-400 rounded">PASSED</span></div><div class="flex gap-2"><span class="text-[11px] font-mono text-slate-300 border-b border-amber-400 pb-0.5">test_wire.py</span><span class="text-xs font-mono text-slate-400">junit.xml</span><span class="text-xs font-mono text-slate-400">report.html</span></div></div>
-      <pre class="bg-slate-950 border border-slate-800 rounded-xl p-4 font-mono text-xs text-slate-300 overflow-x-auto leading-relaxed"><code><span class="text-neonViolet">import</span> pytest
-<span class="text-neonViolet">from</span> playwright.sync_api <span class="text-neonViolet">import</span> Page, expect
-
-<span class="text-amber-400">@pytest.mark.egress_gated</span>
-<span class="text-cyberBlue">def</span> <span class="text-amber-300">test_wire_confirmation_modal</span>(page: Page):
-    page.goto(<span class="text-emerald-300">"/transfers/wire"</span>)
-    page.locator(<span class="text-emerald-300">'[data-testid="wire-amount-input"]'</span>).fill(<span class="text-emerald-300">"50000"</span>)
-    page.locator(<span class="text-emerald-300">'select[name="beneficiary"]'</span>).select_option(<span class="text-emerald-300">"escrow_alpha"</span>)
-    page.locator(<span class="text-emerald-300">'#submit-wire-btn'</span>).click()
-    modal = page.locator(<span class="text-emerald-300">'dialog#two-factor-dialog'</span>)
-    expect(modal).to_be_visible()
-    expect(modal).to_contain_text(<span class="text-emerald-300">"Confirm Authorization"</span>)</code></pre>
-      <div class="mt-3 p-2.5 rounded-lg bg-emerald-950/20 border border-emerald-500/30 flex items-center justify-between text-xs font-mono"><span class="text-emerald-400 flex items-center gap-1.5"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path></svg> Execution completed in 0.62s</span><span class="text-slate-400">Evidence saved: ./evidence/wire_01.tar.gz</span></div>
-    </div>
   </div>
 </div>
 </div>

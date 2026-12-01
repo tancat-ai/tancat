@@ -156,8 +156,8 @@ def test_landing_has_a_reachable_mobile_menu() -> None:
     html = _read(LANDING / "index.html")
     assert 'id="mobile-nav"' in html
     assert "md:hidden" in html, "the desktop nav is hidden below md; a hamburger must show"
-    # t-1557: the demo section is its own anchor now ("See it work"); #pipeline still
-    # exists but the nav no longer points at the DOM-resolution panel.
+    # t-1557: the demo section is the nav target now ("See it work"). t-1579 removed
+    # the DOM-resolution panel entirely, so #pipeline no longer exists.
     for anchor in ("#how-it-works", "#see-it-work", "#regulated", "#pricing"):
         assert f'href="{anchor}"' in html
 
