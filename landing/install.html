@@ -49,9 +49,9 @@
 </header>
 
 <main class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
-  <span class="text-xs font-mono text-amber-400 tracking-wider uppercase font-semibold">Pro deployment</span>
+  <span class="text-xs font-mono text-amber-400 tracking-wider uppercase font-semibold">Pro licence</span>
   <h1 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">Install and add your licence</h1>
-  <p class="text-slate-400 text-sm mt-3">One licence covers one deployment. You receive a <strong class="text-slate-200">licence key</strong> with your order; you activate it once on this machine, and it is checked again only when you install an update. Between those moments it works offline. This page mirrors the PDF that ships with every order.</p>
+  <p class="text-slate-400 text-sm mt-3">One licence covers one machine. You receive a <strong class="text-slate-200">licence key</strong> with your order; you activate it once on this machine, and it is checked again only when you install an update. Between those moments it works offline. This page mirrors the PDF that ships with every order.</p>
 
   <section class="mt-10">
     <h2 class="text-lg font-bold text-white">1. Install</h2>
@@ -73,6 +73,7 @@ streamlit run streamlit_app.py
     <h2 class="text-lg font-bold text-white">2. Activate your licence key</h2>
     <p class="text-slate-400 text-xs mt-1">Your key is in your order email. Enter it once on the machine that will run TanCat:
       it is activated against your purchase and stored here, and from then on the product reads it from this machine.</p>
+    <p class="text-slate-400 text-xs mt-1">One licence covers one machine. Moving to a new machine means releasing it on the old one first: run <code class="text-amber-300 font-mono">tancat licence release</code> there, then activate the key on the new machine.</p>
 
     <div class="mt-4 bg-cardbg border border-slate-800 rounded-2xl p-5">
       <div class="text-xs font-mono uppercase tracking-wider text-amber-400">Activate</div>
@@ -92,7 +93,7 @@ streamlit run streamlit_app.py
     <h2 class="text-lg font-bold text-white">3. Check it worked</h2>
     <p class="text-slate-400 text-xs mt-1">Run <code class="text-amber-300 font-mono">tancat licence status</code>. An activated key reports the instance, the date it was activated and when the update window ends; the sidebar&rsquo;s <strong class="text-slate-200">License &amp; Usage</strong> panel shows the tier.</p>
     <div class="mt-4 border border-emerald-500/40 bg-emerald-500/10 rounded-2xl p-5">
-      <div class="text-xs font-mono uppercase tracking-wider text-emerald-400">An activated deployment reports</div>
+      <div class="text-xs font-mono uppercase tracking-wider text-emerald-400">An activated licence reports</div>
 <pre class="mt-3 bg-midnight border border-slate-800 rounded-lg p-3 font-mono text-xs text-emerald-300 overflow-x-auto"><code>Source:       activated licence key (...\licence.json)
 Licence key:  00000-...-00000
 Instance:     acme-laptop (lki_...)
@@ -144,7 +145,7 @@ Updates to:   2027-11-26</code></pre>
 
 <footer class="bg-midnight border-t border-slate-800/80 py-10 text-slate-400 text-xs">
   <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-    <p class="font-mono">&copy; Cat Tan Operations Ltd, company number 17576111. $499 per deployment, paid once. Perpetual for the version you receive; nothing renews automatically. TanCat is source-available under the Business Source Licence 1.1.</p>
+    <p class="font-mono">&copy; Cat Tan Operations Ltd, company number 17576111. $499 per machine, paid once. Perpetual for the version you receive; nothing renews automatically. TanCat is source-available under the Business Source Licence 1.1.</p>
     <div class="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 font-mono">
       <a class="hover:text-amber-400 transition-colors" href="index.html">Home</a>
       <a class="hover:text-amber-400 transition-colors" href="index.html#pricing">Pricing</a>

@@ -40,6 +40,9 @@ DOCS_LICENSING = REPO_ROOT / "docs" / "user" / "reference" / "licensing.md"
 
 #: The sentences the owner settled, compared WHOLE - a page or the order PDF that
 #: paraphrases them is a different document from the terms.
+#: The unit the owner settled on 2026-12-01: one purchase, one machine (t-1576, d-0189).
+MACHINE_DEFINITION = "One licence, one machine, as many people as use it."
+
 SETTLED_SENTENCES = (
     "This licence is perpetual for the version you receive. It does not expire.",
     f"It includes all updates released within {UPDATES_INCLUDED_MONTHS} months of purchase.",
@@ -145,9 +148,16 @@ def test_the_terms_carry_the_price_from_the_one_source() -> None:
     assert prices == {PRICE_PER_DEPLOYMENT}, f"the terms quote more than one price: {sorted(prices)}"
 
 
-def test_the_card_and_the_terms_define_a_deployment_the_same_way() -> None:
-    for path in (INDEX, TERMS):
-        assert DEPLOYMENT_DEFINITION in _flat(path), f"{path.name} does not carry the deployment definition"
+def test_the_card_and_the_terms_define_the_unit_the_owner_settled() -> None:
+    """The unit is a MACHINE (owner, 2026-12-01), and both pages must say which unit they mean.
+
+    The card states the machine licence; the terms still define a "deployment" in
+    their own words, which the owner has not revised yet - so each page is held to
+    its own settled sentence rather than to one shared string. When he revises the
+    terms, move this assertion with it.
+    """
+    assert MACHINE_DEFINITION in _flat(INDEX), "the Pro card does not state the machine licence"
+    assert DEPLOYMENT_DEFINITION in _flat(TERMS), "the terms dropped their definition"
 
 
 def test_every_page_that_states_a_price_states_the_settled_one() -> None:
@@ -173,7 +183,7 @@ def test_every_page_that_states_a_price_states_the_settled_one() -> None:
     assert wrong == {}, f"page(s) quoting a price the constant does not hold: {wrong}"
     assert pounds == {}, f"page(s) pricing in pounds, but the store charges in {CURRENCY}: {pounds}"
 
-    assert f"{CURRENCY_SYMBOL}{PRICE_PER_DEPLOYMENT} per deployment" in _flat(INSTALL), (
+    assert f"{CURRENCY_SYMBOL}{PRICE_PER_DEPLOYMENT} per machine" in _flat(INSTALL), (
         "the install page does not state the settled price"
     )
 
@@ -181,7 +191,7 @@ def test_every_page_that_states_a_price_states_the_settled_one() -> None:
 def test_the_docs_state_the_price_in_dollars() -> None:
     """The reference page is the one docs surface that prints the number."""
     page = _flat(DOCS_LICENSING)
-    assert f"{CURRENCY_SYMBOL}{PRICE_PER_DEPLOYMENT} per deployment" in page, (
+    assert f"{CURRENCY_SYMBOL}{PRICE_PER_DEPLOYMENT} per machine" in page, (
         "the licensing reference does not state the settled price"
     )
     assert not POUND_PRICE.search(page), "the licensing reference still prices in pounds"

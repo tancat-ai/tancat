@@ -1,12 +1,12 @@
 ---
-description: TanCat licensing and tiers - the free limits, how to activate a Pro licence key, and what the paid tiers add to a deployment.
+description: TanCat licensing and tiers - the free limits, how to activate a Pro licence key, and what the paid tiers add to a machine.
 ---
 
 # Licensing and tiers
 
 TanCat runs unlicensed on the **Free** tier. A licence key raises the limits and
 unlocks the paid features. A licence is an entitlement marker, not DRM - it
-tells the app what the deployment is allowed to do.
+tells the app what the licence allows.
 
 ## Tiers
 
@@ -20,8 +20,8 @@ tells the app what the deployment is allowed to do.
 | Page Object Model mode | - | Yes |
 | Multi-site suites | - | Yes |
 | CI / headless runs | - | Yes |
-| Licence | Business Source License 1.1 (source-available) | Commercial per-deployment licence: a licence key issued with your order |
-| Price | Free | $499 per deployment |
+| Licence | Business Source License 1.1 (source-available) | Commercial licence, one machine per key: a licence key issued with your order |
+| Price | Free | $499 per machine |
 | Support | - | Email support - direct from the developer |
 | Updates | - | All updates released within 12 months of purchase; later updates optional and paid |
 | Runs | 25 per 30 days | Unlimited |
@@ -88,7 +88,7 @@ Your key is in your order email.
    It prints the instance, the activation date, the tier and when the update window
    ends.
 
-One key covers one deployment, and the store sets how many machines may use it. To
+One key covers one machine. The store sets the activation limit (one today), so to
 move the licence, release it on the old machine first
 (`tancat licence release`), then activate on the new one.
 
