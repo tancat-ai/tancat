@@ -98,8 +98,10 @@ Each passing test also writes an evidence sidecar - see
 
 ## The CLI
 
-`bash launch_cli.sh` opens the same pipeline as a menu, and `tancat run` runs it
-headlessly for scripts and CI. A real `tancat run` against a short story:
+`tancat` opens the same pipeline as a menu on Windows, macOS and Linux; `tancat run`
+runs it headlessly for scripts and CI. (`python -m cli.main` starts the same menu
+without activating the environment, and `.venv\Scripts\python -m cli.main` is the
+Windows form.) A real `tancat run` against a short story:
 
 ![The TanCat CLI: a real tancat run generates five pytest tests from a short
 story, printing each pipeline stage and the final summary.](../assets/cli-run.png)

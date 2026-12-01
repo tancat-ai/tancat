@@ -70,13 +70,25 @@ bash launch_ui.sh
 # → http://localhost:8501
 ```
 
-Or use the CLI:
+Or use the CLI. After `uv sync`, the `tancat` console script opens the interactive menu.
 
-```bash
-bash launch_cli.sh
+Windows (PowerShell or Command Prompt):
+
+```bat
+.venv\Scripts\activate
+tancat
 ```
 
-For the CLI, run `bash launch_cli.sh`. It starts an interactive menu; the
+macOS / Linux:
+
+```bash
+source .venv/bin/activate
+tancat
+```
+
+`python -m cli.main` starts the same menu without activating the environment
+(`.venv\Scripts\python -m cli.main` on Windows). `bash launch_cli.sh` stays as a
+macOS/Linux convenience; it no longer runs a full `uv sync` on every start. The
 [Install](docs/user/getting-started/install.md) page covers the launch options,
 and `tancat --help` prints the usage text.
 

@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # launch_cli.sh — Start the AI Test Generator interactive CLI.
 #
-# Usage: bash launch_cli.sh
+# Usage: bash launch_cli.sh   (macOS, Linux, or Git Bash on Windows)
+#
+# The environment is installed once with `uv sync` (see the install docs).
+# Do not run a full sync on every start: `uv run` below keeps the environment
+# in step with the lockfile and only syncs when something has changed.
 
 set -e
 
@@ -24,14 +28,13 @@ if ! command -v uv &>/dev/null; then
 fi
 echo "✅  uv: $(uv --version)"
 
-# Sync dependencies
-echo "📦  Syncing dependencies…"
-uv sync
+# Start from the environment the install docs create once with `uv sync`.
+# `uv run` checks the lockfile and only syncs when something has changed, so
+# the launcher no longer pays for a full sync on every start.
+echo "📦  Using the project environment (run 'uv sync' once after a dependency change)..."
 
-# Activate venv if not already active
-if [[ "$VIRTUAL_ENV" == "" ]]; then
-  source .venv/Scripts/activate 2>/dev/null || source .venv/bin/activate 2>/dev/null
-fi
+# `uv run` uses the project environment directly, so the launcher does not
+# rewrite the shell's environment or need the venv to be activated.
 
 echo ""
 echo "🚀  Starting Interactive CLI"

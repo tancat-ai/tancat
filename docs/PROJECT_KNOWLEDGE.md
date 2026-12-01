@@ -20,7 +20,10 @@
 - **Entry:** `bash launch_ui.sh`
 
 ### CLI Entry Point
-- **Use:** `cli/main.py` via `bash launch_cli.sh` or `python -m cli.main`
+- **Use:** `tancat` (the console script from `uv sync`), or `python -m cli.main`
+  (`.venv\Scripts\python -m cli.main` on Windows). No bash is required.
+- **Convenience:** `bash launch_cli.sh` on macOS/Linux. It no longer runs a full
+  `uv sync` on every start.
 - **Why:** The older root menu flow has been removed; the CLI now lives in `cli/main.py` only.
 
 ### Testable Helpers Location: `src/` modules
