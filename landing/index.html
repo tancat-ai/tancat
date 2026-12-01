@@ -209,18 +209,17 @@
 </section>
 <section class="py-20 border-t border-slate-800 bg-slate-950 relative" id="cli-ci">
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-<div class="text-center max-w-3xl mx-auto mb-12">
+<div class="text-center max-w-3xl mx-auto mb-10">
   <span class="text-xs font-mono text-amber-400 tracking-wider uppercase font-semibold">In your CI</span>
   <h2 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">On your runner, against your model.</h2>
   <p class="text-slate-400 text-sm mt-3">The tests run where your tests already run, on your own machine, against your own model endpoint.</p>
 </div>
-<div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start max-w-6xl mx-auto">
-  <div class="lg:col-span-7 bg-midnight border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
-    <div class="flex items-center justify-between px-5 py-3 border-b border-slate-800/80 font-mono text-xs text-slate-400">
-      <span class="text-amber-400 font-semibold"># .github/workflows/tests.yml</span>
-      <span class="text-[11px]">paste this step</span>
-    </div>
-    <pre class="p-5 overflow-x-auto font-mono text-xs leading-relaxed text-slate-300"><code>- uses: tancat-ai/tancat@v1
+<div class="max-w-4xl mx-auto bg-midnight border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
+  <div class="flex items-center justify-between px-5 py-3 border-b border-slate-800/80 font-mono text-xs text-slate-400">
+    <span class="text-amber-400 font-semibold"># .github/workflows/tests.yml</span>
+    <span class="text-[11px]">paste this step</span>
+  </div>
+  <pre class="p-5 overflow-x-auto font-mono text-xs leading-relaxed text-slate-300"><code>- uses: tancat-ai/tancat@v1
   with:
     mode: generate-and-run
     story: |
@@ -230,13 +229,11 @@
     llm-base-url: http://localhost:8080/v1
     workspace: ai-test-workspace
     github-token: ${{ secrets.GITHUB_TOKEN }}</code></pre>
-  </div>
-  <div class="lg:col-span-5 space-y-4 text-sm text-slate-400 leading-relaxed">
-    <p>In a pull request it writes the tests on your runner, runs pytest, and comments the result.</p>
-    <p>A red run means your change failed, not the tool.</p>
-    <p class="text-xs">POM mode is included with Pro.</p>
-    <p class="text-xs">GitLab is supported by an include template; the <a class="text-amber-300 hover:underline" href="https://github.com/tancat-ai/tancat/blob/main/docs/ci.md" rel="noopener noreferrer" target="_blank">CI reference</a> shows both.</p>
-  </div>
+</div>
+<div class="max-w-4xl mx-auto mt-6 space-y-2 text-sm text-slate-400 leading-relaxed">
+  <p>In a pull request it writes the tests on your runner, runs pytest, and comments the result.</p>
+  <p>A red run means your change failed, not the tool.</p>
+  <p class="text-xs">POM mode is included with Pro. GitLab is supported by an include template; the <a class="text-amber-300 hover:underline" href="https://github.com/tancat-ai/tancat/blob/main/docs/ci.md" rel="noopener noreferrer" target="_blank">CI reference</a> shows both.</p>
 </div>
 </div>
 </section>

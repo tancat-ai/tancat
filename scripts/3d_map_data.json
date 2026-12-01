@@ -3662,7 +3662,7 @@
       "label": "./landing/index.html",
       "group": "Other",
       "type": "other",
-      "size": 513,
+      "size": 510,
       "color": "#AEB6BF"
     },
     {
@@ -6638,7 +6638,7 @@
       "label": "./scripts/maintenance/make_landing_assets.py",
       "group": "Other",
       "type": "src",
-      "size": 286,
+      "size": 316,
       "color": "#AEB6BF"
     },
     {
