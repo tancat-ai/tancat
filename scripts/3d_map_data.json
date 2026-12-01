@@ -2078,7 +2078,7 @@
       "label": "./docs/user/reference/licensing.md",
       "group": "Documentation",
       "type": "doc",
-      "size": 127,
+      "size": 128,
       "color": "#F7DC6F"
     },
     {
@@ -3662,7 +3662,7 @@
       "label": "./landing/index.html",
       "group": "Other",
       "type": "other",
-      "size": 554,
+      "size": 553,
       "color": "#AEB6BF"
     },
     {
@@ -3670,7 +3670,7 @@
       "label": "./landing/install.html",
       "group": "Other",
       "type": "other",
-      "size": 157,
+      "size": 156,
       "color": "#AEB6BF"
     },
     {
@@ -3694,7 +3694,7 @@
       "label": "./landing/tancat-pro-install-and-licence.pdf",
       "group": "Other",
       "type": "other",
-      "size": 567,
+      "size": 570,
       "color": "#AEB6BF"
     },
     {

@@ -88,9 +88,10 @@ Your key is in your order email.
    It prints the instance, the activation date, the tier and when the update window
    ends.
 
-One key covers one machine. The store sets the activation limit (one today), so to
-move the licence, release it on the old machine first
-(`tancat licence release`), then activate on the new one.
+One key covers one machine. The store sets the activation limit (one machine today).
+
+To move TanCat to a new machine, release the licence on the old machine first:
+`tancat licence release`.
 
 ### If activation fails
 

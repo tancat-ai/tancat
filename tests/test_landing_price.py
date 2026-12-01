@@ -41,7 +41,7 @@ DOCS_LICENSING = REPO_ROOT / "docs" / "user" / "reference" / "licensing.md"
 #: The sentences the owner settled, compared WHOLE - a page or the order PDF that
 #: paraphrases them is a different document from the terms.
 #: The unit the owner settled on 2026-12-01: one purchase, one machine (t-1576, d-0189).
-MACHINE_DEFINITION = "One licence, one machine, as many people as use it."
+MACHINE_DEFINITION = "One licence, one machine."
 
 SETTLED_SENTENCES = (
     "This licence is perpetual for the version you receive. It does not expire.",

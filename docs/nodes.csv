@@ -256,7 +256,7 @@ label,group,size,color
 ./docs/user/guides/pipeline.md,Documentation,98,#F7DC6F
 ./docs/user/guides/skips.md,Documentation,90,#F7DC6F
 ./docs/user/index.md,Documentation,34,#F7DC6F
-./docs/user/reference/licensing.md,Documentation,127,#F7DC6F
+./docs/user/reference/licensing.md,Documentation,128,#F7DC6F
 ./docs/walkthrough.md,Documentation,2040,#F7DC6F
 ./fix.sh,Configuration,13,#BB8FCE
 ./fixtures/golden_package/package_manifest.json,Other,10,#AEB6BF
@@ -454,11 +454,11 @@ label,group,size,color
 ./landing/favicon.ico,Other,74,#AEB6BF
 ./landing/fonts.css,Other,28,#AEB6BF
 ./landing/fonts/OFL-1.1.md,Documentation,96,#F7DC6F
-./landing/index.html,Other,554,#AEB6BF
-./landing/install.html,Other,157,#AEB6BF
+./landing/index.html,Other,553,#AEB6BF
+./landing/install.html,Other,156,#AEB6BF
 ./landing/privacy.html,Other,102,#AEB6BF
 ./landing/tailwind.css,Other,1,#AEB6BF
-./landing/tancat-pro-install-and-licence.pdf,Other,567,#AEB6BF
+./landing/tancat-pro-install-and-licence.pdf,Other,570,#AEB6BF
 ./landing/terms.html,Other,121,#AEB6BF
 ./launch_cli.sh,Configuration,41,#BB8FCE
 ./launch_dev.sh,Configuration,85,#BB8FCE
