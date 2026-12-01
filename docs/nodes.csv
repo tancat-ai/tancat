@@ -66,7 +66,7 @@ label,group,size,color
 ./docs/implementation/pypi-first-release.md,Documentation,77,#F7DC6F
 ./docs/implementation/refactor_audit_2026-05-20.md,Documentation,132,#F7DC6F
 ./docs/implementation/tancat-pro-install-and-licence.html,Other,81,#AEB6BF
-./docs/launch/launch-checklist.html,Other,173,#AEB6BF
+./docs/launch/launch-checklist.html,Other,177,#AEB6BF
 ./docs/licenses/DEPENDENCIES.md,Documentation,428,#F7DC6F
 ./docs/licenses/DOCUMENT_READER_LICENSES.md,Documentation,133,#F7DC6F
 ./docs/parity.md,Documentation,142,#F7DC6F
@@ -126,7 +126,7 @@ label,group,size,color
 ./docs/reference/agents_archive.md,Documentation,293,#F7DC6F
 ./docs/reviews/STATE_OF_NATION_2026-05-17.md,Documentation,296,#F7DC6F
 ./docs/reviews/skip review.md,Documentation,34,#F7DC6F
-./docs/security/egress-audit.md,Documentation,136,#F7DC6F
+./docs/security/egress-audit.md,Documentation,143,#F7DC6F
 ./docs/security/license-key-ops.md,Documentation,137,#F7DC6F
 ./docs/sessions/2026-07-23_ai052_session1_observed_trail.md,Documentation,99,#F7DC6F
 ./docs/sessions/2026-07-23_ai052_session2_plumbing.md,Documentation,90,#F7DC6F
