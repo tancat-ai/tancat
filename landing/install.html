@@ -61,8 +61,11 @@
 git clone https://github.com/tancat-ai/tancat
 cd tancat &amp;&amp; uv sync &amp;&amp; playwright install chromium
 
-<span class="text-slate-500"># start the UI (or: bash launch_cli.sh)</span>
-bash launch_ui.sh</code></pre>
+<span class="text-slate-500"># activate the environment, then start the CLI or the UI</span>
+source .venv/bin/activate
+tancat
+streamlit run streamlit_app.py
+<span class="text-slate-500"># bash users can still run: bash launch_ui.sh</span></code></pre>
     </div>
   </section>
 
@@ -141,7 +144,7 @@ Updates to:   2027-11-26</code></pre>
 
 <footer class="bg-midnight border-t border-slate-800/80 py-10 text-slate-400 text-xs">
   <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-    <p class="font-mono">&copy; Cat Tan Operations Ltd, company number 17576111. $499 per deployment, paid once. Perpetual for the version you receive; nothing renews automatically.</p>
+    <p class="font-mono">&copy; Cat Tan Operations Ltd, company number 17576111. $499 per deployment, paid once. Perpetual for the version you receive; nothing renews automatically. TanCat is source-available under the Business Source Licence 1.1.</p>
     <div class="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 font-mono">
       <a class="hover:text-amber-400 transition-colors" href="index.html">Home</a>
       <a class="hover:text-amber-400 transition-colors" href="index.html#pricing">Pricing</a>
