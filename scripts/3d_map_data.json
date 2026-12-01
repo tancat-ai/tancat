@@ -558,7 +558,7 @@
       "label": "./docs/launch/launch-checklist.html",
       "group": "Other",
       "type": "other",
-      "size": 173,
+      "size": 177,
       "color": "#AEB6BF"
     },
     {
@@ -1038,7 +1038,7 @@
       "label": "./docs/security/egress-audit.md",
       "group": "Documentation",
       "type": "doc",
-      "size": 136,
+      "size": 143,
       "color": "#F7DC6F"
     },
     {
