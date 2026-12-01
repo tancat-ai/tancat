@@ -916,6 +916,10 @@ source,target,type
 ./docs/specs/FEATURE_SPEC_B036_consumer_config.md,./src/orchestrator.py,proximity
 ./docs/specs/FEATURE_SPEC_B036_consumer_config.md,./src/scraper.py,proximity
 ./docs/specs/FEATURE_SPEC_B036_consumer_config.md,./src/test_generator.py,proximity
+./docs/specs/FEATURE_SPEC_CLI001_cli_surface.md,./src/llm_client.py,proximity
+./docs/specs/FEATURE_SPEC_CLI001_cli_surface.md,./src/orchestrator.py,proximity
+./docs/specs/FEATURE_SPEC_CLI001_cli_surface.md,./src/scraper.py,proximity
+./docs/specs/FEATURE_SPEC_CLI001_cli_surface.md,./src/test_generator.py,proximity
 ./docs/specs/FEATURE_SPEC_FC07_agent_surface.md,./src/llm_client.py,proximity
 ./docs/specs/FEATURE_SPEC_FC07_agent_surface.md,./src/orchestrator.py,proximity
 ./docs/specs/FEATURE_SPEC_FC07_agent_surface.md,./src/scraper.py,proximity
@@ -1984,6 +1988,7 @@ source,target,type
 ./tests/test_cli_run_results_display.py,./src/failure_classifier.py,import
 ./tests/test_cli_run_results_display.py,./src/pytest_output_parser.py,import
 ./tests/test_cli_saved_package_diagnostics.py,./src/cli/pipeline_runner.py,import
+./tests/test_cli_spec_fixes.py,./src/cli/session.py,import
 ./tests/test_cli_surface.py,./scripts/fake_llm.py,import
 ./tests/test_cli_surface.py,./scripts/mock_server.py,import
 ./tests/test_cli_surface.py,./src/cli/session.py,import

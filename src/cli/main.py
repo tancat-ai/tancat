@@ -115,6 +115,12 @@ except ImportError:
 # ── Main menu ─────────────────────────────────────────────────────────────
 
 
+_LEAVE_MESSAGE = (
+    "Your story, URL and plan are not saved between runs; your LLM settings, "
+    "consent mode, POM mode and the Jira key are."
+)
+
+
 def _apply_project_storage() -> None:
     """Apply the persisted project's workspace + RAG scope (t-0581).
 
@@ -223,7 +229,7 @@ async def interactive_session() -> int:
         else:
             menu_items.append("Load Existing Generated Tests")
 
-        menu_items.extend(["Exit", "Quit"])
+        menu_items.append("Quit")
 
         # Show current state summary
         state: list[str] = []
@@ -256,7 +262,7 @@ async def interactive_session() -> int:
 
         # print_menu returns -1 when user presses Q (Quit shortcut)
         if idx < 0:
-            print(yellow("  Quitting without saving."))
+            print(yellow(f"  {_LEAVE_MESSAGE}"))
             return exit_code
 
         # Route to handler
@@ -348,11 +354,8 @@ async def interactive_session() -> int:
             _view_saved_package_diagnostics_inline(session)
         elif menu_items[idx] == "Clear Loaded Package":
             _clear_loaded_package(session)
-        elif menu_items[idx] == "Exit":
-            print(green("  Exiting. Your story, URL and plan are not persisted between runs."))
-            return exit_code
         elif menu_items[idx] == "Quit":
-            print(yellow("  Quitting without saving."))
+            print(yellow(f"  {_LEAVE_MESSAGE}"))
             return exit_code
 
 
@@ -735,6 +738,20 @@ def _run_interactive() -> int:
         return 1
 
 
+_LICENCE_HELP = """TanCat licence - activate, show, or release the licence key on this machine.
+
+Usage:
+  tancat licence activate <KEY>   Activate your licence key (once).
+  tancat licence status           Show the licence and its update window.
+  tancat licence release          Release this machine from the key.
+  tancat licence --help           Show this message.
+
+The key is in your order email. Activation calls our licence relay once; after
+that the product reads the stored licence and works offline. It is checked
+again only when you install a new version.
+"""
+
+
 def _licence_command(argv: list[str]) -> int:
     """``tancat licence`` - activate, show, or release the licence key.
 
@@ -744,6 +761,10 @@ def _licence_command(argv: list[str]) -> int:
     """
     from src.licensing import activation as keys
     from src.licensing import entitlement
+
+    if argv and argv[0] in ("--help", "-h", "help"):
+        print(_LICENCE_HELP)
+        return 0
 
     action = argv[0] if argv else "status"
 
