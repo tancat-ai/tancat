@@ -48,7 +48,7 @@ Every package declared in `pyproject.toml`, with the licence it resolved to.
 | pytest-playwright | 0.10.0 | Apache Software License |  |
 | python-dotenv | 1.2.4 | BSD-3-Clause |  |
 | streamlit | 1.67.0 | Apache-2.0 |  |
-| httpx | 0.28.1 | BSD License |  |
+| httpx | 0.29.0 | BSD-3-Clause |  |
 | beautifulsoup4 | 4.15.0 | MIT License |  |
 | plotly | 7.2.0 | MIT |  |
 | pandas | 3.1.1 | BSD-3-Clause |  |
@@ -250,7 +250,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | h11 | 0.16.0 | MIT License | https://github.com/python-hyper/h11 |
 | hf-xet | 1.5.2 | Apache-2.0 | https://github.com/huggingface/xet-core |
 | httpcore | 1.0.9 | BSD-3-Clause | https://www.encode.io/httpcore/ |
-| httpx | 0.28.1 | BSD License | https://github.com/encode/httpx |
+| httpx | 0.29.0 | BSD-3-Clause | https://github.com/encode/httpx |
 | huggingface-hub | 1.25.1 | Apache Software License | https://github.com/huggingface/huggingface_hub |
 | identify | 2.6.19 | MIT | https://github.com/pre-commit/identify |
 | idna | 3.18 | BSD-3-Clause | https://github.com/kjd/idna |
