@@ -49,9 +49,9 @@
 </header>
 
 <main class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
-  <span class="text-xs font-mono text-amber-400 tracking-wider uppercase font-semibold">Pro deployment</span>
+  <span class="text-xs font-mono text-amber-400 tracking-wider uppercase font-semibold">Pro licence</span>
   <h1 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">Install and add your licence</h1>
-  <p class="text-slate-400 text-sm mt-3">One licence covers one deployment. You receive a <strong class="text-slate-200">licence key</strong> with your order; you activate it once on this machine, and it is checked again only when you install an update. Between those moments it works offline. This page mirrors the PDF that ships with every order.</p>
+  <p class="text-slate-400 text-sm mt-3">One licence covers one machine. You receive a <strong class="text-slate-200">licence key</strong> with your order; you activate it once on this machine, and it is checked again only when you install an update. Between those moments it works offline. This page mirrors the PDF that ships with every order.</p>
 
   <section class="mt-10">
     <h2 class="text-lg font-bold text-white">1. Install</h2>
@@ -61,8 +61,11 @@
 git clone https://github.com/tancat-ai/tancat
 cd tancat &amp;&amp; uv sync &amp;&amp; playwright install chromium
 
-<span class="text-slate-500"># start the UI (or: bash launch_cli.sh)</span>
-bash launch_ui.sh</code></pre>
+<span class="text-slate-500"># activate the environment, then start the CLI or the UI</span>
+source .venv/bin/activate
+tancat
+streamlit run streamlit_app.py
+<span class="text-slate-500"># bash users can still run: bash launch_ui.sh</span></code></pre>
     </div>
   </section>
 
@@ -89,7 +92,7 @@ bash launch_ui.sh</code></pre>
     <h2 class="text-lg font-bold text-white">3. Check it worked</h2>
     <p class="text-slate-400 text-xs mt-1">Run <code class="text-amber-300 font-mono">tancat licence status</code>. An activated key reports the instance, the date it was activated and when the update window ends; the sidebar&rsquo;s <strong class="text-slate-200">License &amp; Usage</strong> panel shows the tier.</p>
     <div class="mt-4 border border-emerald-500/40 bg-emerald-500/10 rounded-2xl p-5">
-      <div class="text-xs font-mono uppercase tracking-wider text-emerald-400">An activated deployment reports</div>
+      <div class="text-xs font-mono uppercase tracking-wider text-emerald-400">An activated licence reports</div>
 <pre class="mt-3 bg-midnight border border-slate-800 rounded-lg p-3 font-mono text-xs text-emerald-300 overflow-x-auto"><code>Source:       activated licence key (...\licence.json)
 Licence key:  00000-...-00000
 Instance:     acme-laptop (lki_...)
@@ -115,7 +118,7 @@ Updates to:   2027-11-26</code></pre>
 
   <section class="mt-10">
     <h2 class="text-lg font-bold text-white">Where your data goes</h2>
-    <p class="text-slate-400 text-xs mt-1">Your data stays on your machines when you point TanCat at a local or self-hosted LLM. The runtime makes outbound calls only to <strong class="text-slate-200">your</strong> configured LLM endpoint, <strong class="text-slate-200">your</strong> target site, <strong class="text-slate-200">our licence service</strong> when you activate a key and again when you install an update (nothing in between), and at most <strong class="text-slate-200">one version check a day</strong> to pypi.org if you leave the update check on (it sends nothing about you, and settings turns it off) &mdash; no telemetry. Cloud OpenAI and OpenRouter are supported if you choose them. Verified by an audit that runs in CI: <a class="text-amber-300 hover:underline" href="https://github.com/tancat-ai/tancat/blob/main/docs/security/egress-audit.md" rel="noopener noreferrer" target="_blank">docs/security/egress-audit.md</a>.</p>
+    <p class="text-slate-400 text-xs mt-1">Your data stays on your machines when you point TanCat at a local or self-hosted LLM. The runtime makes outbound calls only to <strong class="text-slate-200">your</strong> configured LLM endpoint, <strong class="text-slate-200">your</strong> target site, <strong class="text-slate-200">our licence service</strong> when you activate a key and again when you install an update (nothing in between), and at most <strong class="text-slate-200">one version check a day</strong> to pypi.org if you leave the update check on (it sends nothing about you, and settings turns it off): no telemetry. Cloud OpenAI and OpenRouter are supported if you choose them. Verified by an audit that runs in CI: <a class="text-amber-300 hover:underline" href="https://github.com/tancat-ai/tancat/blob/main/docs/security/egress-audit.md" rel="noopener noreferrer" target="_blank">docs/security/egress-audit.md</a>.</p>
   </section>
 
   <section class="mt-10">
@@ -134,14 +137,14 @@ Updates to:   2027-11-26</code></pre>
       <li><a class="text-amber-300 hover:underline" href="tancat-pro-install-and-licence.pdf">Download the install &amp; licence PDF</a></li>
       <li><a class="text-amber-300 hover:underline" href="https://github.com/tancat-ai/tancat/blob/main/docs/security/license-key-ops.md" rel="noopener noreferrer" target="_blank">How licensing works (key operations)</a></li>
       <li><a class="text-amber-300 hover:underline" href="terms.html">Licence terms</a> &middot; <a class="text-amber-300 hover:underline" href="privacy.html">Privacy</a></li>
-      <li><a class="text-amber-300 hover:underline" href="mailto:hello@tancat.dev">hello@tancat.dev</a> &mdash; email support, direct from the developer.</li>
+      <li><a class="text-amber-300 hover:underline" href="mailto:hello@tancat.dev">hello@tancat.dev</a>: email support, direct from the developer.</li>
     </ul>
   </section>
 </main>
 
 <footer class="bg-midnight border-t border-slate-800/80 py-10 text-slate-400 text-xs">
   <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-    <p class="font-mono">&copy; Cat Tan Operations Ltd, company number 17576111. $499 per deployment, paid once. Perpetual for the version you receive; nothing renews automatically.</p>
+    <p class="font-mono">&copy; Cat Tan Operations Ltd, company number 17576111. $499 per machine, paid once. Perpetual for the version you receive; nothing renews automatically. TanCat is source-available under the Business Source Licence 1.1.</p>
     <div class="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 font-mono">
       <a class="hover:text-amber-400 transition-colors" href="index.html">Home</a>
       <a class="hover:text-amber-400 transition-colors" href="index.html#pricing">Pricing</a>

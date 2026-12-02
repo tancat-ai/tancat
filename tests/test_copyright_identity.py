@@ -36,6 +36,18 @@ OLD_IDENTITY = ("sole-trader", "sole trader", "trading name of", "Louis Cattano"
 MARKER = re.compile(r"&copy;|©|\(c\)\s*\d{4}|Copyright\s+\d{4}|All rights reserved", re.IGNORECASE)
 
 LANDING_PAGES = tuple(sorted((ROOT / "landing").glob("*.html")))
+
+#: Every public page, by name (t-1593: trust.html joined the set; the rule covers it,
+#: it is not excluded from it). A new page is added here on purpose.
+EXPECTED_LANDING_PAGES = (
+    "404.html",
+    "dpa.html",
+    "index.html",
+    "install.html",
+    "privacy.html",
+    "terms.html",
+    "trust.html",
+)
 DOCS_SITE_CONFIG = ROOT / "mkdocs.yml"
 
 
@@ -131,7 +143,10 @@ def marker_blocks(path: Path) -> list[tuple[int, str]]:
 
 def test_every_landing_page_has_a_footer_naming_the_company() -> None:
     """No footer, or a footer that names nobody, is the failure mode a search misses."""
-    assert len(LANDING_PAGES) == 6, f"expected the six landing pages, found {len(LANDING_PAGES)}"
+    found = tuple(page.name for page in LANDING_PAGES)
+    assert found == EXPECTED_LANDING_PAGES, (
+        "the landing page set changed - add the page here deliberately, so the footer rule covers it: " + repr(found)
+    )
 
     problems: list[str] = []
     for page in LANDING_PAGES:

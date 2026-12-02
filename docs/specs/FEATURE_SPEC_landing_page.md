@@ -20,7 +20,7 @@ The product (TanCat) is built, renamed, and gated, but there is **no place a pro
 
 This is the defensible differentiator (`RESEARCH_COMPETITIVE_LANDSCAPE.md`): every incumbent (testRigor, Mabl, QA Wolf, Functionize, Keploy) is **cloud SaaS** that routes your app's DOM/test data through *their* servers. **Nobody sells BYO-LLM, no-egress test generation.** TanCat deploys on *your* infra, pointed at *your* LLM, handling *your* data — the LLM calls go to your endpoint and nothing else (the no-egress claim is literally true, proven by the egress audit, `docs/security/egress-audit.md`).
 
-**The buyer (optimise for first):** the **air-gap / regulated** team — "we could not use Mabl/testRigor because of data residency." Per-deployment, per-company (D2). Pricing is per-deployment, not per-seat (research §4.2).
+**The buyer (optimise for first):** the **air-gap / regulated** team — "we could not use Mabl/testRigor because of data residency." Per-deployment, per-company (D2). Pricing is per-deployment, not per-seat (research §4.2). **Correction, 2026-12-01 (t-1576, d-0189):** that clause was an agent's proposal, not the owner's decision. The owner settled the unit himself on 2026-12-01: one purchase covers one **machine**, there is no per-user charge, and moving to a new machine means releasing the licence on the old one first. The clause is kept above as the record of what the spec proposed.
 
 ## 3. What the page must contain
 
@@ -28,7 +28,7 @@ This is the defensible differentiator (`RESEARCH_COMPETITIVE_LANDSCAPE.md`): eve
 2. **How it works** — the 3-step value moment: **story → generate → run → evidence → export** (the value moment the free-tier research said must *complete*).
 3. **Features** — the differentiators: BYO-LLM (llama.cpp / Ollama / LM Studio, local or cloud-API), no-egress / air-gap, evidence + reports (HTML/CSV/NDJSON/JUnit), CI/CD (GitHub/GitLab Action), self-healing, RAG learning, POM mode.
 4. **The no-egress trust section** — the headline claim + "data never leaves your deployment" + link to the published egress audit. This is the *reason* the regulated buyer exists.
-5. **Pricing tiers** — per-deployment: **Free** (25 runs / 10 exports per 30 days) → **Pro** (POM, multi-site, CI Action) → **Air-gap / Enterprise** (private-network, support). **Numbers are a placeholder pending your pricing decision** (see §8) — the page structure is ready; the actual prices are yours to lock.
+5. **Pricing tiers** — per machine (owner, 2026-12-01; this line read "per-deployment" when the spec was written): **Free** (25 runs / 10 exports per 30 days) → **Pro** (POM, multi-site, CI Action) → **Air-gap / Enterprise** (private-network, support). **Numbers are a placeholder pending your pricing decision** (see §8) — the page structure is ready; the actual prices are yours to lock.
 6. **Get Started** — the real, working onboarding flow (see §7). **Lead with `uv`** (user preference + matches existing docs which use `uv sync`).
 7. **Footer** — **`© TanCat`** (NOT "© Cat Tan Operations Ltd" — the company is not yet incorporated, see §8). Links: GitHub, egress audit, security.
 8. **Demo video** — a 2–3 min real session (story → generate → HTML evidence). The Loom link placeholder is already in the README; the page links to the finished video (recorded as a follow-on).

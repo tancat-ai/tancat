@@ -46,6 +46,3 @@ RENEWAL_PER_YEAR = 125
 
 #: Updates released inside this window are included with the licence.
 UPDATES_INCLUDED_MONTHS = 12
-
-#: What the price is for. The card and the terms must say the same thing.
-DEPLOYMENT_DEFINITION = "one installation serving one organisation"

@@ -136,9 +136,15 @@ ASSET_SOURCES: dict[str, tuple[str, ...]] = {
         "landing/index.html",
         "landing/tailwind.css",
         "landing/streamlit_real_1280x820.png",
+        # The walkthrough embeds four frames, so a new frame is a new preview.
+        "landing/walk_1.png",
+        "landing/walk_2.png",
+        "landing/walk_3.png",
+        "landing/walk_4.png",
+        "landing/walk_cli_1.png",
+        "landing/walk_cli_2.png",
+        "landing/walk_cli_3.png",
         "landing/cli_run.png",
-        "landing/ci_action.png",
-        "landing/ci-badge.svg",
         "landing/logo_transparent.png",
         *LANDING_FONTS,
     ),
@@ -146,9 +152,14 @@ ASSET_SOURCES: dict[str, tuple[str, ...]] = {
         "landing/index.html",
         "landing/tailwind.css",
         "landing/streamlit_real_1280x820.png",
+        "landing/walk_1.png",
+        "landing/walk_2.png",
+        "landing/walk_3.png",
+        "landing/walk_4.png",
+        "landing/walk_cli_1.png",
+        "landing/walk_cli_2.png",
+        "landing/walk_cli_3.png",
         "landing/cli_run.png",
-        "landing/ci_action.png",
-        "landing/ci-badge.svg",
         "landing/logo_transparent.png",
         *LANDING_FONTS,
     ),
@@ -211,6 +222,30 @@ def build_og_card(index_path: Path = INDEX, out_path: Path = LANDING / "og-card.
     return out_path
 
 
+#: A code block narrower than this at desktop width wraps to a sliver (t-1581: 70 px).
+MIN_CODE_BLOCK_WIDTH = 600
+
+
+def _assert_code_blocks_readable(page: object, width: int) -> None:
+    """Refuse to write previews when a code block has collapsed on the page.
+
+    Measured, not read from the source: the classes a block relies on may not exist
+    in the compiled stylesheet, and only a render shows that.
+    """
+    measured = page.evaluate(  # type: ignore[attr-defined]
+        "() => Array.from(document.querySelectorAll('pre')).map((el) => "
+        "{ const r = el.getBoundingClientRect(); return { w: Math.round(r.width), "
+        "text: (el.textContent || '').trim().slice(0, 40) }; })"
+    )
+    too_narrow = [m for m in measured if 0 < m["w"] < MIN_CODE_BLOCK_WIDTH]
+    if too_narrow:
+        raise RuntimeError(
+            f"a code block is under {MIN_CODE_BLOCK_WIDTH}px wide at {width}px: "
+            + "; ".join(f"{m['w']}px ({m['text']!r})" for m in too_narrow)
+            + " - fix the layout before the previews are written"
+        )
+
+
 def build_previews(index_path: Path = INDEX, out_dir: Path = LANDING) -> list[Path]:
     """Write the full-page desktop and mobile preview screenshots.
 
@@ -221,6 +256,12 @@ def build_previews(index_path: Path = INDEX, out_dir: Path = LANDING) -> list[Pa
     for name, (width, height) in PREVIEW_VIEWPORTS.items():
         playwright, (browser, page) = _open_page(index_path, width, height)
         try:
+            # t-1581: a code block collapsed to 70 px shipped because the layout was
+            # signed off from source, not from a render. The generator already has the
+            # page at 1280 here, so it measures instead: any <pre> narrower than the
+            # floor fails the regeneration. Zero extra cost, no second browser.
+            if width >= 1200:
+                _assert_code_blocks_readable(page, width)
             path = out_dir / name
             page.screenshot(path=str(path), full_page=True)
             written.append(path)
