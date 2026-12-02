@@ -461,6 +461,7 @@ label,group,size,color
 ./landing/tailwind.css,Other,1,#AEB6BF
 ./landing/tancat-pro-install-and-licence.pdf,Other,570,#AEB6BF
 ./landing/terms.html,Other,121,#AEB6BF
+./landing/trust.html,Other,75,#AEB6BF
 ./launch_cli.sh,Configuration,44,#BB8FCE
 ./launch_dev.sh,Configuration,85,#BB8FCE
 ./launch_ui.sh,Configuration,51,#BB8FCE
@@ -1183,7 +1184,7 @@ label,group,size,color
 ./tests/test_landing_asset_guard.py,Other,191,#AEB6BF
 ./tests/test_landing_export_cap.py,Other,62,#AEB6BF
 ./tests/test_landing_no_placeholders.py,Other,66,#AEB6BF
-./tests/test_landing_price.py,Other,265,#AEB6BF
+./tests/test_landing_price.py,Other,264,#AEB6BF
 ./tests/test_landing_seller_identity.py,Other,99,#AEB6BF
 ./tests/test_learning_impact.py,Other,869,#AEB6BF
 ./tests/test_learning_metrics.py,Other,85,#AEB6BF
@@ -1354,7 +1355,7 @@ label,group,size,color
 ./tests/test_vision_enriched_scoring.py,Other,182,#AEB6BF
 ./tests/test_vision_enricher.py,Other,407,#AEB6BF
 ./tests/test_vision_enricher_integration.py,Other,168,#AEB6BF
-./tests/test_website_site_health.py,Other,463,#AEB6BF
+./tests/test_website_site_health.py,Other,457,#AEB6BF
 ./training_data/model_baseline_modelb_qwen3.8-27b.json,Other,442,#AEB6BF
 ./training_data/model_baseline_modelb_qwen3.8-27b_q4_k_xl.json,Other,442,#AEB6BF
 ./training_data/model_baseline_qwen36_27b_ud_q4_k_xl.json,Other,442,#AEB6BF
