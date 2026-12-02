@@ -229,8 +229,6 @@ async def interactive_session() -> int:
         else:
             menu_items.append("Load Existing Generated Tests")
 
-        menu_items.append("Quit")
-
         # Show current state summary
         state: list[str] = []
         if session.provider:
@@ -354,9 +352,6 @@ async def interactive_session() -> int:
             _view_saved_package_diagnostics_inline(session)
         elif menu_items[idx] == "Clear Loaded Package":
             _clear_loaded_package(session)
-        elif menu_items[idx] == "Quit":
-            print(yellow(f"  {_LEAVE_MESSAGE}"))
-            return exit_code
 
 
 # ── Inline wrappers (mutate session via menu_renderer returns) ────────────

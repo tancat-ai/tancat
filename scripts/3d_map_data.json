@@ -1750,7 +1750,7 @@
       "label": "./docs/specs/FEATURE_SPEC_CLI001_cli_surface.md",
       "group": "Documentation",
       "type": "doc",
-      "size": 220,
+      "size": 222,
       "color": "#F7DC6F"
     },
     {
@@ -5838,7 +5838,7 @@
       "label": "./scripts/cli_walkthrough.py",
       "group": "Other",
       "type": "src",
-      "size": 481,
+      "size": 478,
       "color": "#AEB6BF"
     },
     {
@@ -7126,7 +7126,7 @@
       "label": "./src/cli/main.py",
       "group": "Other",
       "type": "src",
-      "size": 969,
+      "size": 964,
       "color": "#AEB6BF"
     },
     {
@@ -8862,7 +8862,7 @@
       "label": "./tests/test_cli_colour.py",
       "group": "Other",
       "type": "test",
-      "size": 115,
+      "size": 117,
       "color": "#AEB6BF"
     },
     {
@@ -8966,7 +8966,7 @@
       "label": "./tests/test_cli_spec_fixes.py",
       "group": "Other",
       "type": "test",
-      "size": 136,
+      "size": 135,
       "color": "#AEB6BF"
     },
     {
@@ -8974,7 +8974,7 @@
       "label": "./tests/test_cli_surface.py",
       "group": "Other",
       "type": "test",
-      "size": 359,
+      "size": 363,
       "color": "#AEB6BF"
     },
     {

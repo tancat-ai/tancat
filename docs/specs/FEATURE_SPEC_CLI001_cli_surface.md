@@ -96,8 +96,9 @@ Verified behaviour the spec keeps, plus the fixes the findings imply:
   `B` goes back one menu, `M` to the main menu, where a submenu offers them.
 - **Defaults**: prompts with a default show it in the form "(current: X)" - the Jira key
   prompt does this correctly. Enter keeps the default. Keep that convention everywhere.
-- **Leaving**: exactly ONE menu item, plus the `Q` shortcut, and one message on leave.
-  Today there are three ways and two wordings (finding 1).
+- **Leaving**: the numbered list carries actions only; the `Q` shortcut in the footer is
+  the single way to leave, with one message. The 2026-11-04 walk found three ways and two
+  wordings (finding 1); fixed on 2026-12-02.
 - **Ctrl+C**: anywhere, prints "Interrupted. Goodbye." and exits 130 without a traceback.
   (Verified: the piped path prints "Interrupted." from menus; the top-level handler exists
   in `_run_interactive`.)
@@ -140,11 +141,12 @@ CI depends on these; the spec pins them:
 
 ### Must fix before launch
 
-1. **Three ways to leave, two words for the same thing.** The main menu offers
-   `[5] Exit`, `[6] Quit`, and a `[Q] Quit` shortcut bar. Exit says "Your story, URL and
-   plan are not persisted between runs."; Quit says "Quitting without saving." Same
-   behaviour, different words. *Fix (owner, 2026-12-01)*: one menu item ("Quit") plus the
-   `Q` shortcut, one message.
+1. **Three ways to leave, two words for the same thing.** At the 2026-11-04 walk the
+   main menu offered `[5] Exit`, `[6] Quit`, and a `[Q] Quit` shortcut bar. Exit said
+   "Your story, URL and plan are not persisted between runs."; Quit said "Quitting
+   without saving." Same behaviour, different words. *Fix (owner, 2026-12-02)*: the
+   numbered list carries actions only; Quit is the single `[Q] Quit` shortcut in the
+   footer, with one message. The earlier 2026-12-01 fix kept one word, Quit.
 2. **The Additional URLs prompt traps a user who follows it.** It says "Additional URLs
    (one per line, empty line to finish)", but the code (`menu_renderer.py:613-623`) only
    breaks on an empty line when at least one URL has been typed. With no additional URLs,

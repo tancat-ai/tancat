@@ -68,7 +68,9 @@ def test_menu_at_80_columns_is_one_green(monkeypatch: pytest.MonkeyPatch, capsys
 
     retro_ui.render_header("TanCat", "Generate Playwright tests from user stories with AI")
     retro_ui.render_state(["  LLM : openai-local / llama"])
-    retro_ui.render_menu(["Configure LLM", "Check LLM", "Enter User Story", "Quit"], selected=0)
+    retro_ui.render_menu(
+        ["Configure LLM", "Check LLM", "Enter User Story", "Load Existing Generated Tests"], selected=0
+    )
     retro_ui.render_shortcuts([("Q", "Quit")])
 
     out = capsys.readouterr().out
