@@ -92,8 +92,9 @@ but their exit codes above must hold.
 
 Verified behaviour the spec keeps, plus the fixes the findings imply:
 
-- **Choosing**: type a number and Enter, or arrow keys and Enter. `Q` quits from any menu.
-  `B` goes back one menu, `M` to the main menu, where a submenu offers them.
+- **Choosing**: type a number and Enter, or arrow keys and Enter. `Q` quits from
+  every screen where quitting is allowed; `B` goes back one screen; `M` returns to
+  the main menu. The footer shows `[B] Back  [M] Main Menu  [Q] Quit` in that order.
 - **Defaults**: prompts with a default show it in the form "(current: X)" - the Jira key
   prompt does this correctly. Enter keeps the default. Keep that convention everywhere.
 - **Leaving**: the numbered list carries actions only; the `Q` shortcut in the footer is

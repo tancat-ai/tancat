@@ -46,7 +46,16 @@ from src.ui_pipeline import (
 )
 
 from .color import cyan, green, red, yellow
-from .menu_renderer import print_header, print_menu, read_optional
+from .menu_renderer import (
+    BACK_MAIN,
+    NavigationRequest,
+    nav_input,
+    pause_nav,
+    print_header,
+    print_menu,
+    read_optional,
+    render_nav,
+)
 from .run_results_display import render_run_history_summary, render_run_results
 
 # ── Export ────────────────────────────────────────────────────────────────
@@ -60,8 +69,7 @@ def export_clean_package(session: Any) -> None:
 
     if not session.pipeline_saved_path:
         print(yellow("  No generated test package found. Run the pipeline first."))
-        print("  Press Enter to continue...")
-        input()
+        pause_nav()
         return
 
     source_path = Path(session.pipeline_saved_path)
@@ -71,8 +79,7 @@ def export_clean_package(session: Any) -> None:
         source_path = source_path.parent
     if not source_path.exists():
         print(yellow(f"  Package directory not found: {source_path}"))
-        print("  Press Enter to continue...")
-        input()
+        pause_nav()
         return
 
     # Choose export mode
@@ -82,6 +89,7 @@ def export_clean_package(session: Any) -> None:
             "POM (page-object modules)",
         ],
         "Select export mode:",
+        back=BACK_MAIN,
     )
 
     export_mode = ExportMode.FLAT if mode_choice == 0 else ExportMode.POM
@@ -103,8 +111,7 @@ def export_clean_package(session: Any) -> None:
     except Exception as exc:
         print(red(f"  Export failed: {exc}"))
 
-    print("  Press Enter to continue...")
-    input()
+    pause_nav()
 
 
 # ── Requirements parsing ──────────────────────────────────────────────────
@@ -155,14 +162,21 @@ async def build_test_plan(session: Any) -> None:
             ["Edit a condition", "Sign off and confirm", "Skip sign-off"],
             "Review actions",
             shortcuts=[("E", "Edit"), ("S", "Sign off"), ("K", "Skip")],
+            back=BACK_MAIN,
         )
 
         if action == 0:
-            # Edit mode
-            _edit_condition_interactive(session)
+            # Edit mode. B returns to this review screen, not out to main.
+            try:
+                _edit_condition_interactive(session)
+            except NavigationRequest as nav:
+                if nav.action == "back":
+                    continue
+                raise
             continue
         elif action == 1:
             # Sign off
+            render_nav(BACK_MAIN)
             tester_name = read_optional("  Tester name:", "Anonymous")
             sign_notes = read_optional("  Sign-off notes (optional):")
             session.test_plan = session.test_plan.sign_off(
@@ -225,7 +239,7 @@ def _edit_condition_interactive(session: Any) -> None:
 
     # Build a lookup by ID
     condition_ids = [c.id for c in plan.conditions]
-    id_index = print_menu(condition_ids, "Select condition to edit")
+    id_index = print_menu(condition_ids, "Select condition to edit", back=BACK_MAIN)
     if id_index < 0:
         return
 
@@ -243,7 +257,7 @@ def _edit_condition_interactive(session: Any) -> None:
         field_labels = [f"{label} ({getattr(condition, name, '')})" for name, label, _ in _CONDITION_FIELDS]
         field_labels.append("Done editing")
 
-        field_idx = print_menu(field_labels, "Which field to edit?")
+        field_idx = print_menu(field_labels, "Which field to edit?", back=BACK_MAIN)
         if field_idx < 0 or field_idx == len(_CONDITION_FIELDS):
             break  # Done or cancelled
 
@@ -252,7 +266,7 @@ def _edit_condition_interactive(session: Any) -> None:
 
         if options:
             # Dropdown-style: show options with current highlighted
-            opt_idx = print_menu(options, f"Select {label}")
+            opt_idx = print_menu(options, f"Select {label}", back=BACK_MAIN)
             if opt_idx >= 0:
                 new_val: Any = options[opt_idx]
                 if name == "flagged":
@@ -261,6 +275,7 @@ def _edit_condition_interactive(session: Any) -> None:
                 print(green(f"  ✓ {label} updated to: {new_val}"))
         else:
             # Free-text field
+            render_nav(BACK_MAIN)
             new_val = read_optional(f"  New {label} (Enter to keep current):", current)
             if new_val != current:
                 setattr(condition, name, new_val)
@@ -279,8 +294,7 @@ def _edit_condition_interactive(session: Any) -> None:
                 session.test_plan = plan.replace_condition(condition_id, condition)
                 print(green(f"  ✓ Intent re-derived: {new_intent}"))
 
-        print("  Press Enter to continue...")
-        input()
+        pause_nav()
 
 
 async def _prompt_sign_off(session: Any) -> None:
@@ -296,9 +310,11 @@ async def _prompt_sign_off(session: Any) -> None:
             ["Sign off and confirm", "Edit a condition", "Cancel"],
             "Plan requires sign-off before generation",
             shortcuts=[("S", "Sign off"), ("E", "Edit"), ("C", "Cancel")],
+            back=BACK_MAIN,
         )
 
         if action == 0:
+            render_nav(BACK_MAIN)
             tester_name = read_optional("  Tester name:", "Anonymous")
             sign_notes = read_optional("  Sign-off notes (optional):")
             if session.test_plan is not None:
@@ -310,7 +326,12 @@ async def _prompt_sign_off(session: Any) -> None:
             print(green("  Plan signed off. Generation unlocked."))
             return
         elif action == 1:
-            _edit_condition_interactive(session)
+            try:
+                _edit_condition_interactive(session)
+            except NavigationRequest as nav:
+                if nav.action == "back":
+                    continue
+                raise
             continue
         else:
             print(yellow("  Sign-off cancelled."))
@@ -354,10 +375,16 @@ def build_test_table_interactive(session: Any) -> None:
             ["Edit a test row", "Re-expand rows", "Confirm all rows", "Skip"],
             "Test table actions",
             shortcuts=[("E", "Edit"), ("R", "Re-expand"), ("C", "Confirm"), ("K", "Skip")],
+            back=BACK_MAIN,
         )
 
         if action == 0:
-            _edit_test_row_interactive(session)
+            try:
+                _edit_test_row_interactive(session)
+            except NavigationRequest as nav:
+                if nav.action == "back":
+                    continue
+                raise
             continue
         elif action == 1:
             try:
@@ -423,7 +450,7 @@ def _edit_test_row_interactive(session: Any) -> None:
         return
 
     row_ids = [row.id for row in table.rows]
-    id_index = print_menu(row_ids, "Select test row to edit")
+    id_index = print_menu(row_ids, "Select test row to edit", back=BACK_MAIN)
     if id_index < 0:
         return
 
@@ -437,17 +464,18 @@ def _edit_test_row_interactive(session: Any) -> None:
             print(f"    {field_label}: {getattr(row, field_name, '')}")
         print()
 
-        field_index = print_menu([label for _, label, _ in _ROW_FIELDS] + ["Done"], "Field to edit")
+        field_index = print_menu([label for _, label, _ in _ROW_FIELDS] + ["Done"], "Field to edit", back=BACK_MAIN)
         if field_index < 0 or field_index >= len(_ROW_FIELDS):
             break
 
         field_name, _field_label, options = _ROW_FIELDS[field_index]
         if options:
-            option_index = print_menu(options, f"Select {field_name}")
+            option_index = print_menu(options, f"Select {field_name}", back=BACK_MAIN)
             if option_index < 0:
                 continue
             new_value = options[option_index]
         else:
+            render_nav(BACK_MAIN)
             new_value = read_optional(f"  New {field_name} (Enter to keep):")
             if not new_value:
                 continue
@@ -770,7 +798,7 @@ def view_reports(session: Any) -> None:
         print(yellow("  No reports available."))
         return
 
-    idx = print_menu(options, "Select report to view")
+    idx = print_menu(options, "Select report to view", back=BACK_MAIN)
     report_path = paths[idx]
     try:
         print()
@@ -951,12 +979,8 @@ def repair_locator_cli(session: Any) -> None:
         print(f"        File:    {result.file_path}")
         print()
 
-    print("    [Q] Cancel")
-    choice = input("  Which failure to repair? ").strip().lower()
-
-    if choice == "q":
-        print(yellow("  Cancelled."))
-        return
+    render_nav(BACK_MAIN)
+    choice = nav_input("  Which failure to repair? ").strip().lower()
 
     try:
         idx = int(choice) - 1
@@ -1078,7 +1102,8 @@ def self_heal_cli(session: Any) -> None:
     if report.all_fixed:
         print(green("  All failures fixed! Run 'Run Generated Tests' to verify."))
         print()
-        choice = input("  Run tests now? [Y/n] ").strip().lower()
+        render_nav(BACK_MAIN)
+        choice = nav_input("  Run tests now? [Y/n] ").strip().lower()
         if choice != "n":
             run_generated_tests(session, rerun_failed=False)
     elif report.remaining > 0:
@@ -1088,7 +1113,8 @@ def self_heal_cli(session: Any) -> None:
         print("    [1] Re-run tests to see current state")
         print("    [2] Try interactive locator repair for remaining failures")
         print("    [Enter] Return to menu")
-        choice = input("  Choice: ").strip()
+        render_nav(BACK_MAIN)
+        choice = nav_input("  Choice: ").strip()
         if choice == "1":
             run_generated_tests(session, rerun_failed=False)
         elif choice == "2":
@@ -1301,16 +1327,14 @@ def generate_evidence_html(session: Any) -> None:
 
     if not session.pipeline_saved_path:
         print(yellow("  No generated test package found. Run the pipeline first."))
-        print("  Press Enter to continue...")
-        input()
+        pause_nav()
         return
 
     pkg_dir = Path(str(session.pipeline_saved_path))
     evidence_dir = pkg_dir / "evidence"
     if not evidence_dir.exists():
         print(yellow("  No evidence directory found. Run generated tests first to produce evidence."))
-        print("  Press Enter to continue...")
-        input()
+        pause_nav()
         return
 
     generated: list[str] = []
@@ -1348,8 +1372,7 @@ def generate_evidence_html(session: Any) -> None:
     else:
         print(yellow("  No evidence reports could be generated."))
 
-    print("  Press Enter to continue...")
-    input()
+    pause_nav()
 
 
 # ── Evidence bundle ─────────────────────────────────────────────────────
@@ -1365,16 +1388,14 @@ def bundle_evidence_zip(session: Any) -> None:
 
     if not session.pipeline_saved_path:
         print(yellow("  No generated test package found. Run the pipeline first."))
-        print("  Press Enter to continue...")
-        input()
+        pause_nav()
         return
 
     pkg_dir = Path(session.pipeline_saved_path)
     evidence_dir = pkg_dir / "evidence"
     if not evidence_dir.exists():
         print(yellow("  No evidence directory found. Run generated tests first to produce evidence."))
-        print("  Press Enter to continue...")
-        input()
+        pause_nav()
         return
 
     output_path = str(pkg_dir / f"{pkg_dir.name}_evidence.zip")
@@ -1386,8 +1407,7 @@ def bundle_evidence_zip(session: Any) -> None:
     except Exception as exc:
         print(red(f"  Failed to create evidence zip: {exc}"))
 
-    print("  Press Enter to continue...")
-    input()
+    pause_nav()
 
 
 # ── AI-026: load existing packages ────────────────────────────────────────
@@ -1418,8 +1438,9 @@ def load_existing_packages(session: Any) -> None:
     print()
 
     # Prompt user to select
+    render_nav(BACK_MAIN)
     try:
-        choice_input = input(f"  Select package (1-{len(packages)}), or Enter to cancel: ").strip()
+        choice_input = nav_input(f"  Select package (1-{len(packages)}), or Enter to cancel: ").strip()
     except EOFError, KeyboardInterrupt:
         print()
         return

@@ -83,8 +83,8 @@ def test_print_menu_main_menu_returns_sentinel_at_depth_two() -> None:
         menu_renderer.set_terminal_adapter(terminal_adapter.terminal)
 
 
-def test_print_menu_back_button_only_at_depth_one(capsys: pytest.CaptureFixture) -> None:
-    """At depth 1 only [B] Back is offered — no Main Menu button."""
+def test_print_menu_back_and_main_buttons_at_depth_one(capsys: pytest.CaptureFixture) -> None:
+    """At depth 1 both [B] Back and [M] Main Menu are offered."""
     qt = QueueTerminal(inputs=["1"])
     menu_renderer.set_terminal_adapter(qt)  # type: ignore[arg-type]
     menu_renderer._menu_stack.clear()
@@ -94,7 +94,7 @@ def test_print_menu_back_button_only_at_depth_one(capsys: pytest.CaptureFixture)
         assert idx == 0
         out = capsys.readouterr().out
         assert "[B] Back" in out
-        assert "Main Menu" not in out
+        assert "[M] Main Menu" in out
     finally:
         menu_renderer._reset_menu_stack()
         from src.cli import terminal_adapter

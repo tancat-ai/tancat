@@ -94,8 +94,9 @@ def test_additional_urls_empty_line_finishes(
     assert starting == "https://example.com/"
     assert additional == ""
     assert calls["n"] == 1
-    assert "Ctrl+D" in out
-    assert "Ctrl+Z" in out
+    assert "[B] Back" in out
+    assert "[M] Main Menu" in out
+    assert "[Q] Quit" in out
 
 
 # Finding 3: `tancat licence --help` is a real help page and exits 0.

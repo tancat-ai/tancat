@@ -165,7 +165,10 @@ def render_raw_output(run: RunResult, *, expanded: bool = False) -> None:
         return
 
     if not expanded:
-        show = input("  Show raw pytest output? [y/N]: ").strip().lower()
+        from .menu_renderer import BACK_MAIN, nav_input, render_nav
+
+        render_nav(BACK_MAIN)
+        show = nav_input("  Show raw pytest output? [y/N]: ").strip().lower()
         if show not in ("y", "yes"):
             return
 
