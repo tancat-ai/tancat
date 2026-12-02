@@ -25,7 +25,6 @@ from src.licensing import pricing
 from src.licensing.pricing import (
     CURRENCY,
     CURRENCY_SYMBOL,
-    DEPLOYMENT_DEFINITION,
     PRICE_PER_DEPLOYMENT,
     RENEWAL_PER_YEAR,
     UPDATES_INCLUDED_MONTHS,
@@ -42,6 +41,8 @@ DOCS_LICENSING = REPO_ROOT / "docs" / "user" / "reference" / "licensing.md"
 #: paraphrases them is a different document from the terms.
 #: The unit the owner settled on 2026-12-01: one purchase, one machine (t-1576, d-0189).
 MACHINE_DEFINITION = "One licence, one machine."
+#: The terms define the same machine unit in their own legal voice (t-1588).
+TERMS_MACHINE_DEFINITION = "One machine is one installation of TanCat, and the whole team may use it."
 
 SETTLED_SENTENCES = (
     "This licence is perpetual for the version you receive. It does not expire.",
@@ -142,7 +143,7 @@ def test_the_card_carries_the_price_from_the_one_source() -> None:
 
 def test_the_terms_carry_the_price_from_the_one_source() -> None:
     page = _flat(TERMS)
-    assert f"{CURRENCY_SYMBOL}{PRICE_PER_DEPLOYMENT} per deployment" in page, "the terms do not state the settled price"
+    assert f"{CURRENCY_SYMBOL}{PRICE_PER_DEPLOYMENT} per machine" in page, "the terms do not state the settled price"
     # And no second number that could pass for a price.
     prices = _amounts(page).get(CURRENCY_SYMBOL, set())
     assert prices == {PRICE_PER_DEPLOYMENT}, f"the terms quote more than one price: {sorted(prices)}"
@@ -157,7 +158,7 @@ def test_the_card_and_the_terms_define_the_unit_the_owner_settled() -> None:
     terms, move this assertion with it.
     """
     assert MACHINE_DEFINITION in _flat(INDEX), "the Pro card does not state the machine licence"
-    assert DEPLOYMENT_DEFINITION in _flat(TERMS), "the terms dropped their definition"
+    assert TERMS_MACHINE_DEFINITION in _flat(TERMS), "the terms dropped their definition"
 
 
 def test_every_page_that_states_a_price_states_the_settled_one() -> None:

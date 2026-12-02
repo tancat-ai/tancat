@@ -70,7 +70,7 @@
 </nav>
 <div class="hidden md:flex items-center gap-3">
   <a class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-700 hover:border-slate-500 bg-slate-900/60 text-xs font-mono text-slate-300 hover:text-white transition-all" href="https://github.com/tancat-ai/tancat" rel="noopener noreferrer" target="_blank">GitHub</a>
-  <a class="inline-flex items-center justify-center px-4 py-1.5 text-xs font-semibold text-slate-950 bg-gradient-to-r from-amber-400 to-amber-500 rounded-lg shadow-amber-glow hover:brightness-110 active:scale-95 transition-all" href="#quickstart">Install locally</a>
+  <a class="inline-flex items-center justify-center px-4 py-1.5 text-xs font-semibold text-slate-950 bg-gradient-to-r from-amber-400 to-amber-500 rounded-lg shadow-amber-glow hover:brightness-110 active:scale-95 transition-all" href="#quickstart">Start free</a>
 </div>
 <details class="md:hidden relative" id="mobile-nav">
   <summary aria-label="Open menu" class="inline-flex items-center justify-center w-10 h-10 rounded-lg border border-slate-700 bg-slate-900/60 text-slate-300 hover:text-white hover:border-slate-500 transition-colors cursor-pointer">
@@ -83,7 +83,7 @@
     <a class="px-3 py-2.5 rounded-lg hover:bg-slate-900 hover:text-amber-400 transition-colors" href="#pricing">Pricing</a>
     <div class="mt-2 pt-2 border-t border-slate-800 flex flex-col gap-2">
       <a class="px-3 py-2 rounded-lg border border-slate-700 bg-slate-900/60 text-center text-xs font-mono text-slate-300" href="https://github.com/tancat-ai/tancat" rel="noopener noreferrer" target="_blank">GitHub</a>
-      <a class="px-3 py-2 rounded-lg text-center text-xs font-semibold text-slate-950 bg-gradient-to-r from-amber-400 to-amber-500" href="#quickstart">Install locally</a>
+      <a class="px-3 py-2 rounded-lg text-center text-xs font-semibold text-slate-950 bg-gradient-to-r from-amber-400 to-amber-500" href="#quickstart">Start free</a>
     </div>
   </div>
 </details>
@@ -94,12 +94,12 @@
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
 <div class="text-center max-w-3xl mx-auto mb-10">
   <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-300 text-xs font-mono tracking-wide uppercase mb-6 shadow-sm">
-    Your model &middot; Your machines &middot; Nothing sent to us
+    Your model &middot; Your machines &middot; Your data
   </div>
   <h1 class="text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight text-white leading-[1.08]">Turn a written requirement into <br class="hidden sm:inline"/><span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-amber-400 to-cyberBlue">Playwright tests.</span></h1>
-  <p class="mt-4 text-base sm:text-lg text-slate-400 font-normal leading-relaxed max-w-2xl mx-auto">Paste a user story. TanCat writes the Playwright <code class="text-amber-300 font-mono text-xs bg-slate-900 px-1.5 py-0.5 rounded border border-slate-700">pytest</code> tests, runs them in a real browser, and reports what passed, what failed, and what to fix. It is self-hosted: on your own machines or an on-prem server, pointed at your model, and nothing leaves your network; a cloud API works too. Export the tests and the reports.</p>
+  <p class="mt-4 text-base sm:text-lg text-slate-400 font-normal leading-relaxed max-w-2xl mx-auto">Paste a user story. TanCat writes the Playwright <code class="text-amber-300 font-mono text-xs bg-slate-900 px-1.5 py-0.5 rounded border border-slate-700">pytest</code> tests, runs them in a real browser, and reports what passed, what failed, and what to fix. It is self-hosted: on your own machines or an on-prem server, pointed at your model, so nothing leaves your network unless you choose a cloud API. Export the tests and the reports.</p>
   <div class="mt-8 flex flex-wrap items-center justify-center gap-4">
-    <a class="px-6 py-3.5 rounded-xl font-semibold text-sm text-slate-950 bg-gradient-to-r from-amber-400 via-amber-300 to-amber-500 hover:brightness-110 shadow-amber-glow active:scale-95 transition-all flex items-center gap-2" href="#quickstart">Install locally <svg class="w-4 h-4" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M14 5l7 7m0 0l-7 7m7-7H3" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"></path></svg></a>
+    <a class="px-6 py-3.5 rounded-xl font-semibold text-sm text-slate-950 bg-gradient-to-r from-amber-400 via-amber-300 to-amber-500 hover:brightness-110 shadow-amber-glow active:scale-95 transition-all flex items-center gap-2" href="#quickstart">Start free <svg class="w-4 h-4" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M14 5l7 7m0 0l-7 7m7-7H3" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"></path></svg></a>
     <a class="px-6 py-3.5 rounded-xl font-semibold text-sm text-slate-300 bg-slate-900/90 border border-slate-800 hover:border-slate-600 hover:text-white hover:bg-slate-800/80 transition-all flex items-center gap-2.5" href="#see-it-work"><span class="w-5 h-5 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-[10px] text-amber-400">&#9654;</span> See it work</a>
   </div>
 </div>
@@ -231,8 +231,8 @@
     github-token: ${{ secrets.GITHUB_TOKEN }}</code></pre>
 </div>
 <div class="max-w-4xl mx-auto mt-6 space-y-2 text-sm text-slate-400 leading-relaxed">
-  <p>In a pull request it writes the tests on your runner, runs pytest, comments the result, and gates the merge on the pytest outcome.</p>
-  <p>A red run means your change failed, not the tool.</p>
+  <p>In a pull request it writes the tests on your runner, runs pytest, comments the result, and fails the job when pytest fails.</p>
+  <p>A red run means pytest failed or generation stopped with an error, and the job says which.</p>
   <p class="text-xs">POM mode is included with Pro. GitLab is supported by an include template; the <a class="text-amber-300 hover:underline" href="https://github.com/tancat-ai/tancat/blob/main/docs/ci.md" rel="noopener noreferrer" target="_blank">CI reference</a> shows both.</p>
 </div>
 </div>
@@ -250,7 +250,7 @@
     <div class="mt-6 pt-4 border-t border-slate-800/80 font-mono text-xs text-amber-400/90">LLM_PROVIDER=openai-local &middot; OPENAI_BASE_URL=http://127.0.0.1:8080/v1</div>
   </div>
   <div class="md:col-span-3 lg:col-span-2 bg-cardbg rounded-2xl p-7 border border-slate-800 hover:border-cyberBlue/40 transition-all group flex flex-col justify-between">
-    <div><div class="w-12 h-12 rounded-xl bg-cyberBlue/10 border border-cyberBlue/30 text-cyberBlue flex items-center justify-center text-xl mb-6 group-hover:scale-105 transition-transform">&#128737;</div><h3 class="text-lg font-bold text-white group-hover:text-cyberBlue transition-colors">Bounded Egress (Verified in CI)</h3><p class="text-slate-400 text-xs mt-2.5 leading-relaxed">Runtime outbound calls go only to your LLM endpoint and your target application. A scan in CI fails the build on any new outbound call site, and the <a class="text-cyberBlue hover:underline" href="#egress-audit">egress section below</a> shows the topology.</p></div>
+    <div><div class="w-12 h-12 rounded-xl bg-cyberBlue/10 border border-cyberBlue/30 text-cyberBlue flex items-center justify-center text-xl mb-6 group-hover:scale-105 transition-transform">&#128737;</div><h3 class="text-lg font-bold text-white group-hover:text-cyberBlue transition-colors">Bounded Egress (Verified in CI)</h3><p class="text-slate-400 text-xs mt-2.5 leading-relaxed">A scan in CI fails the build on any new outbound call site. The next section has the audit, the topology and every caveat.</p></div>
     <div class="mt-6 pt-4 border-t border-slate-800/80 font-mono text-xs text-emerald-400 flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Audit gate: run in CI</div>
   </div>
   <div class="md:col-span-3 lg:col-span-2 bg-cardbg rounded-2xl p-7 border border-slate-800 hover:border-neonViolet/40 transition-all group flex flex-col justify-between">
@@ -313,7 +313,7 @@
     <div><div class="text-xs font-mono uppercase text-slate-400 tracking-wider">Developer / OSS</div><h3 class="text-xl font-bold text-white mt-1">Free Community</h3><p class="text-slate-400 text-xs mt-2">For solo developers, or for local debugging.</p>
     <div class="my-6"><span class="text-4xl font-black text-white font-mono">$0</span><span class="text-slate-400 text-xs font-mono"> / forever</span></div>
     <ul class="space-y-3 text-xs text-slate-300 font-mono"><li class="flex items-center gap-2 text-emerald-400"><span>&#10003;</span><span class="text-slate-300">25 test runs per 30 days</span></li><li class="flex items-center gap-2 text-emerald-400"><span>&#10003;</span><span class="text-slate-300">10 evidence exports per 30 days</span></li><li class="flex items-center gap-2 text-emerald-400"><span>&#10003;</span><span class="text-slate-300">Self-healing locators, remembers your site&rsquo;s DOM</span></li><li class="flex items-center gap-2 text-emerald-400"><span>&#10003;</span><span class="text-slate-300">Your own LLM, bounded egress</span></li><li class="flex items-center gap-2 text-emerald-400"><span>&#10003;</span><span class="text-slate-300">Playwright Pytest test generator</span></li></ul></div>
-    <div class="mt-8"><a class="w-full block text-center py-2.5 px-4 rounded-xl text-xs font-semibold text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 transition-colors" href="#quickstart">Install locally</a></div>
+    <div class="mt-8"><a class="w-full block text-center py-2.5 px-4 rounded-xl text-xs font-semibold text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 transition-colors" href="#quickstart">Start free</a></div>
   </div>
   <div class="bg-gradient-to-b from-cardbg to-slate-950 rounded-2xl p-7 border-2 border-amber-500/60 shadow-amber-glow hover:border-amber-300 hover:-translate-y-0.5 transition-all flex flex-col justify-between relative">
     <div><div class="text-xs font-mono uppercase text-amber-400 tracking-wider">Engineering Team</div><h3 class="text-xl font-bold text-white mt-1">Pro Deployment</h3><p class="text-slate-400 text-xs mt-2">No run caps, and the Jira export, for teams that bill test work to a project.</p>
@@ -326,7 +326,7 @@
   </div>
 </div>
 <div class="text-center mt-10 text-xs font-mono text-slate-400">* Prices include tax.</div>
-<div class="text-center mt-3 text-xs font-mono text-slate-400">Update policy: a licence is perpetual for the version you receive and includes all updates released within 12 months of purchase. Updates after that are paid. Security fixes and bug fixes in your version line stay free. Updates are released as installable Python packages on the <a class="text-amber-300 hover:underline" href="https://github.com/tancat-ai/tancat/releases" rel="noopener noreferrer" target="_blank">releases page</a>, and you upgrade the way you upgrade any Python tool. You choose when to install one. TanCat makes <strong class="text-slate-400">one call when you activate your key and one when you install an update</strong>. Between those it works offline. TanCat also makes a version check at most once a day when the update check is left on.</div></div>
+<div class="text-center mt-3 text-xs font-mono text-slate-400">Update policy: a licence is perpetual for the version you receive and includes all updates released within 12 months of purchase. Updates after that are paid. Security fixes and bug fixes in your version line stay free. Updates are released as installable Python packages on the <a class="text-amber-300 hover:underline" href="https://github.com/tancat-ai/tancat/releases" rel="noopener noreferrer" target="_blank">releases page</a>, and you upgrade the way you upgrade any Python tool. You choose when to install one. A key is checked once at activation and once when you install an update; between those it works offline. TanCat also makes a version check at most once a day when the update check is on. The <a class="text-amber-300 hover:underline" href="install.html">install page</a> has the detail.</div></div>
 <div class="text-center mt-6 text-sm text-slate-400">
   Need a custom arrangement? <a class="text-amber-400 hover:text-amber-300 underline underline-offset-4" href="#contact">Talk to us</a>. Enterprise pricing is case by case and is not a published tier.
 </div>
@@ -387,6 +387,7 @@
     <a class="hover:text-amber-400 transition-colors" href="https://github.com/tancat-ai/tancat" rel="noopener noreferrer" target="_blank">GitHub</a>
     <a class="hover:text-amber-400 transition-colors" href="https://tancat.dev/docs/">Docs</a>
     <a class="hover:text-amber-400 transition-colors" href="https://github.com/tancat-ai/tancat/blob/main/SECURITY.md" rel="noopener noreferrer" target="_blank">Security</a>
+    <a class="hover:text-amber-400 transition-colors" href="trust.html">Trust</a>
     <a class="hover:text-amber-400 transition-colors" href="privacy.html">Privacy</a>
     <a class="hover:text-amber-400 transition-colors" href="terms.html">Terms</a>
     <a class="hover:text-amber-400 transition-colors" href="install.html">Install and licence</a>
@@ -433,9 +434,9 @@
       cli: {
         frames: ["walk_cli_1.png", "walk_cli_2.png", "walk_cli_3.png"],
         alts: [
-          "Real terminal, step 1 of 3: the tancat run command and the first pipeline phase.",
-          "Real terminal, step 2 of 3: the pipeline phases and model calls in order.",
-          "Real terminal, step 3 of 3: the summary line with six tests and the report paths."
+          "The interactive CLI menu: Configure LLM, Check LLM and Enter User Story, with the provider and model named above them.",
+          "User Story Input: Paste Text chosen, the story and its six acceptance criteria typed under the marker line.",
+          "Target URLs: the Starting URL prompt with http://127.0.0.1:8781/ entered, and the Additional URLs prompt below it."
         ],
         captions: "flow-captions-cli",
         provenance: "flow-provenance-cli"

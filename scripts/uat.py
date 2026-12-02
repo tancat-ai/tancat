@@ -102,7 +102,7 @@ SITES: dict[str, SiteConfig] = {
             "8. Click the 'Copy Command' button and verify the visible install command contains 'git clone https://github.com/tancat-ai/tancat'\n"
             "9. Click the 'See it work' button in the hero and verify the 'See it work' heading is visible\n"
             "10. Verify the 'Buy Pro' button in the pricing section links to a real purchase URL: assert its href attribute does NOT contain 'TBD'\n"
-            "11. Click the 'Install locally' button in the hero and verify the 'Clone + uv sync + run' heading is visible\n"
+            "11. Click the 'Start free' button in the hero and verify the 'Clone + uv sync + run' heading is visible\n"
             "12. Click the 'See it work' link in the header navigation and verify the 'Step 1 of 4' caption is visible\n"
             "(Total: 12 criteria)\n"
         ),

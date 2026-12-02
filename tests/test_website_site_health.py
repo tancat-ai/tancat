@@ -416,3 +416,42 @@ def test_landing_holds_no_unexpected_directories() -> None:
     directories = {path.parent.relative_to(LANDING).as_posix() for path in landing_files() if path.parent != LANDING}
     unexpected = sorted(directory for directory in directories if directory.split("/")[0] not in allowed)
     assert unexpected == [], f"landing/ tracks directories that are not site assets: {unexpected}"
+
+
+# --- the walkthrough's alt text (t-1588) --------------------------------------
+
+#: One alt per frame, pinned. The viewer swaps src and alt together, so an alt that
+#: describes a different frame is a lie a screen-reader user pays for - the CLI
+#: frames carried the old run-log captions for several rounds because nothing
+#: pinned them (reviewer finding, t-1588).
+WALKTHROUGH_ALTS = {
+    "ui": (
+        "TanCat walkthrough, step 1 of 4: paste the story and press Run Intelligent Pipeline.",
+        "TanCat walkthrough, step 2 of 4: the Living Test Plan gate appears so the conditions can be edited.",
+        "TanCat walkthrough, step 3 of 4: the Run and Fix page shows the generated pytest file.",
+        "TanCat walkthrough, step 4 of 4: Evidence and Reports shows the pack overview, trend and coverage.",
+    ),
+    "cli": (
+        "The interactive CLI menu: Configure LLM, Check LLM and Enter User Story, with the provider and model named above them.",
+        "User Story Input: Paste Text chosen, the story and its six acceptance criteria typed under the marker line.",
+        "Target URLs: the Starting URL prompt with http://127.0.0.1:8781/ entered, and the Additional URLs prompt below it.",
+    ),
+}
+
+
+def test_every_walkthrough_frame_carries_its_own_alt_text() -> None:
+    """One alt per frame, and each describes the frame it sits on."""
+    html = _read(LANDING / "index.html")
+    frames = [tuple(re.findall(r'"([^"]+\.png)"', block)) for block in re.findall(r"frames:\s*\[(.*?)\]", html, re.S)]
+    alts = [tuple(re.findall(r'"([^"]*)"', block)) for block in re.findall(r"alts:\s*\[(.*?)\]", html, re.S)]
+    assert len(frames) == 2 and len(alts) == 2, "the viewer no longer has two frame sets"
+    for key, names, texts in zip(("ui", "cli"), frames, alts, strict=True):
+        assert len(names) == len(WALKTHROUGH_ALTS[key]), f"{key}: frame count changed - update the pins"
+        assert texts == WALKTHROUGH_ALTS[key], f"{key}: an alt no longer matches its frame"
+        for name, text in zip(names, texts, strict=True):
+            assert len(text) >= 40, f"{name}: alt is too short to describe the frame - {text!r}"
+
+    # the first frame's alt is in the markup too, not only in the script
+    first = re.search(r'<img alt="([^"]*)"[^>]*id="flow-image"', html)
+    assert first is not None, "the viewer image has no alt in the markup"
+    assert first.group(1) == WALKTHROUGH_ALTS["ui"][0], "the markup alt differs from the first frame's alt"

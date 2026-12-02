@@ -3670,7 +3670,7 @@
       "label": "./landing/index.html",
       "group": "Other",
       "type": "other",
-      "size": 510,
+      "size": 511,
       "color": "#AEB6BF"
     },
     {
@@ -9494,7 +9494,7 @@
       "label": "./tests/test_landing_price.py",
       "group": "Other",
       "type": "test",
-      "size": 263,
+      "size": 265,
       "color": "#AEB6BF"
     },
     {
@@ -10862,7 +10862,7 @@
       "label": "./tests/test_website_site_health.py",
       "group": "Other",
       "type": "test",
-      "size": 418,
+      "size": 463,
       "color": "#AEB6BF"
     },
     {
