@@ -1332,8 +1332,8 @@ label,group,size,color
 ./tests/test_test_plan.py,Other,142,#AEB6BF
 ./tests/test_test_structure_assembler.py,Other,144,#AEB6BF
 ./tests/test_test_table.py,Other,495,#AEB6BF
-./tests/test_tier_retirement.py,Other,112,#AEB6BF
-./tests/test_uat.py,Other,167,#AEB6BF
+./tests/test_tier_retirement.py,Other,115,#AEB6BF
+./tests/test_uat.py,Other,169,#AEB6BF
 ./tests/test_uat_rag_recording.py,Other,63,#AEB6BF
 ./tests/test_uat_script.py,Other,58,#AEB6BF
 ./tests/test_ui_pipeline_scrape_feedback.py,Other,71,#AEB6BF

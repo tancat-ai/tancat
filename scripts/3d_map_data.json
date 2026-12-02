@@ -10686,7 +10686,7 @@
       "label": "./tests/test_tier_retirement.py",
       "group": "Other",
       "type": "test",
-      "size": 112,
+      "size": 115,
       "color": "#AEB6BF"
     },
     {
@@ -10694,7 +10694,7 @@
       "label": "./tests/test_uat.py",
       "group": "Other",
       "type": "test",
-      "size": 167,
+      "size": 169,
       "color": "#AEB6BF"
     },
     {

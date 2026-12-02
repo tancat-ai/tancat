@@ -92,18 +92,18 @@ SITES: dict[str, SiteConfig] = {
             "understand what the product is, how it works, and how to buy or install it."
         ),
         conditions=(
-            "1. Navigate to the TanCat landing page and verify the headline 'The AI test generator that keeps your data on your own machines' is visible\n"
+            "1. Navigate to the TanCat landing page and verify the headline 'Turn a written requirement into Playwright tests.' is visible\n"
             "2. Click the 'How It Works' link in the header navigation\n"
             "3. Verify the 'How It Works' section with the 'Story → Generate → Run → Evidence → Export' heading is visible\n"
             "4. Click the 'Pricing' link in the header navigation\n"
-            "5. Verify the 'Per deployment, not per seat' pricing section is visible\n"
-            "6. Scroll back to the top and click the 'Noir Art' button in the hero panel\n"
-            "7. Verify the noir artwork panel is shown and its image loads (no blank panel)\n"
+            "5. Verify the 'One licence, one machine.' pricing section is visible\n"
+            "6. Scroll back to the top and click the 'CLI' tab in the demo panel\n"
+            "7. Verify the terminal demo frame and its 'Step 1 of 3' caption are visible\n"
             "8. Click the 'Copy Command' button and verify the visible install command contains 'git clone https://github.com/tancat-ai/tancat'\n"
-            "9. Click the 'See how it works' button in the hero and verify the 'See how plain English becomes ground-truth Pytest' heading is visible\n"
+            "9. Click the 'See it work' button in the hero and verify the 'See it work' heading is visible\n"
             "10. Verify the 'Buy Pro' button in the pricing section links to a real purchase URL: assert its href attribute does NOT contain 'TBD'\n"
             "11. Click the 'Install locally' button in the hero and verify the 'Clone + uv sync + run' heading is visible\n"
-            "12. Click the 'See how it works' link in the footer and verify the 'See how plain English becomes ground-truth Pytest' heading is visible\n"
+            "12. Click the 'See it work' link in the header navigation and verify the 'Step 1 of 4' caption is visible\n"
             "(Total: 12 criteria)\n"
         ),
         expected_min_criteria=12,
