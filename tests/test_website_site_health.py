@@ -433,7 +433,7 @@ WALKTHROUGH_ALTS = {
     ),
     "cli": (
         "The interactive CLI menu: Configure LLM, Check LLM and Enter User Story, with the provider and model named above them.",
-        "User Story Input: Paste Text chosen, the story and its six acceptance criteria typed under the marker line.",
+        "User Story Input: Paste Text chosen, the story and its five numbered acceptance criteria typed under the marker line.",
         "Target URLs: the Starting URL prompt with http://127.0.0.1:8781/ entered, and the Additional URLs prompt below it.",
     ),
 }
