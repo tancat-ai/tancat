@@ -49,12 +49,25 @@ matches the Playwright version in the lockfile.
 
 === "CLI"
 
-    ```bash
-    bash launch_cli.sh
+    Windows (PowerShell or Command Prompt):
+
+    ```bat
+    .venv\Scripts\activate
+    tancat
     ```
 
-    The launcher starts the interactive menu. You should see the TanCat header
-    and a numbered main menu.
+    macOS / Linux:
+
+    ```bash
+    source .venv/bin/activate
+    tancat
+    ```
+
+    `python -m cli.main` starts the same menu from the project environment
+    (`.venv\Scripts\python -m cli.main` on Windows, `.venv/bin/python -m cli.main`
+    on macOS/Linux). `bash launch_cli.sh` is a
+    macOS/Linux convenience; it no longer runs a full `uv sync` on every start.
+    You should see the TanCat header and a numbered main menu.
 
 === "Docker"
 

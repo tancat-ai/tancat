@@ -5,7 +5,7 @@ label,group,size,color
 ./.env.example,Configuration,126,#BB8FCE
 ./.gitignore,Configuration,175,#BB8FCE
 ./.python-version,Configuration,1,#BB8FCE
-./AGENTS.md,Documentation,369,#F7DC6F
+./AGENTS.md,Documentation,370,#F7DC6F
 ./BACKLOG.md,Documentation,4714,#F7DC6F
 ./CHANGELOG.md,Documentation,594,#F7DC6F
 ./CONTEXT.md,Documentation,96,#F7DC6F
@@ -14,7 +14,7 @@ label,group,size,color
 ./Dockerfile.action,Other,110,#AEB6BF
 ./LICENSE,Configuration,108,#BB8FCE
 ./NOTICE,Other,26,#AEB6BF
-./README.md,Documentation,225,#F7DC6F
+./README.md,Documentation,238,#F7DC6F
 ./SECURITY.md,Documentation,116,#F7DC6F
 ./SHARED_TASK_NOTES.md,Documentation,39,#F7DC6F
 ./action.yml,Configuration,169,#BB8FCE
@@ -41,7 +41,7 @@ label,group,size,color
 ./docs/ARCHITECTURE.md,Documentation,747,#F7DC6F
 ./docs/DEMO_GUIDE.md,Documentation,367,#F7DC6F
 ./docs/DEMO_GUIDE_PHONE.md,Documentation,47,#F7DC6F
-./docs/PROJECT_KNOWLEDGE.md,Documentation,238,#F7DC6F
+./docs/PROJECT_KNOWLEDGE.md,Documentation,241,#F7DC6F
 ./docs/PROMPT_EXAMPLES.md,Documentation,143,#F7DC6F
 ./docs/agents/domain.md,Documentation,8,#F7DC6F
 ./docs/agents/issue-tracker.md,Documentation,17,#F7DC6F
@@ -250,9 +250,9 @@ label,group,size,color
 ./docs/user/assets/favicon.ico,Other,74,#AEB6BF
 ./docs/user/assets/fonts.css,Other,32,#AEB6BF
 ./docs/user/getting-started/configure-llm.md,Documentation,139,#F7DC6F
-./docs/user/getting-started/first-run.md,Documentation,111,#F7DC6F
-./docs/user/getting-started/install.md,Documentation,135,#F7DC6F
-./docs/user/getting-started/what-is-tancat.md,Documentation,67,#F7DC6F
+./docs/user/getting-started/first-run.md,Documentation,113,#F7DC6F
+./docs/user/getting-started/install.md,Documentation,148,#F7DC6F
+./docs/user/getting-started/what-is-tancat.md,Documentation,68,#F7DC6F
 ./docs/user/guides/evidence.md,Documentation,115,#F7DC6F
 ./docs/user/guides/pipeline.md,Documentation,98,#F7DC6F
 ./docs/user/guides/skips.md,Documentation,90,#F7DC6F
@@ -461,7 +461,7 @@ label,group,size,color
 ./landing/tailwind.css,Other,1,#AEB6BF
 ./landing/tancat-pro-install-and-licence.pdf,Other,561,#AEB6BF
 ./landing/terms.html,Other,121,#AEB6BF
-./launch_cli.sh,Configuration,41,#BB8FCE
+./launch_cli.sh,Configuration,44,#BB8FCE
 ./launch_dev.sh,Configuration,85,#BB8FCE
 ./launch_ui.sh,Configuration,51,#BB8FCE
 ./markdown_docs/README.md,Documentation,140,#F7DC6F
@@ -1108,6 +1108,7 @@ label,group,size,color
 ./tests/test_cli_e2e.py,Other,110,#AEB6BF
 ./tests/test_cli_input_parser.py,Other,156,#AEB6BF
 ./tests/test_cli_journey_builder_fix.py,Other,75,#AEB6BF
+./tests/test_cli_launcher.py,Other,64,#AEB6BF
 ./tests/test_cli_menu_interactive_mock.py,Other,256,#AEB6BF
 ./tests/test_cli_menu_renderer.py,Other,71,#AEB6BF
 ./tests/test_cli_pipeline_runner.py,Other,566,#AEB6BF

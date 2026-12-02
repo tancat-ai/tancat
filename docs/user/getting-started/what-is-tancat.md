@@ -53,7 +53,8 @@ is the published record of that claim.
 
 - **Streamlit UI** - the primary interface, for non-technical testers.
   `bash launch_ui.sh`, then <http://localhost:8501>.
-- **CLI** - an interactive terminal menu. `bash launch_cli.sh`.
+- **CLI** - an interactive terminal menu. Run `tancat` (or `python -m cli.main`)
+  on Windows, macOS or Linux.
 - **Docker** - the image runs the Streamlit UI on port 8080 inside the
   container.
 
