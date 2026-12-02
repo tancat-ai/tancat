@@ -5,7 +5,7 @@ label,group,size,color
 ./.env.example,Configuration,126,#BB8FCE
 ./.gitignore,Configuration,175,#BB8FCE
 ./.python-version,Configuration,1,#BB8FCE
-./AGENTS.md,Documentation,369,#F7DC6F
+./AGENTS.md,Documentation,370,#F7DC6F
 ./BACKLOG.md,Documentation,4714,#F7DC6F
 ./CHANGELOG.md,Documentation,594,#F7DC6F
 ./CONTEXT.md,Documentation,96,#F7DC6F
@@ -14,7 +14,7 @@ label,group,size,color
 ./Dockerfile.action,Other,110,#AEB6BF
 ./LICENSE,Configuration,108,#BB8FCE
 ./NOTICE,Other,26,#AEB6BF
-./README.md,Documentation,225,#F7DC6F
+./README.md,Documentation,238,#F7DC6F
 ./SECURITY.md,Documentation,116,#F7DC6F
 ./SHARED_TASK_NOTES.md,Documentation,39,#F7DC6F
 ./action.yml,Configuration,169,#BB8FCE
@@ -41,7 +41,7 @@ label,group,size,color
 ./docs/ARCHITECTURE.md,Documentation,747,#F7DC6F
 ./docs/DEMO_GUIDE.md,Documentation,367,#F7DC6F
 ./docs/DEMO_GUIDE_PHONE.md,Documentation,47,#F7DC6F
-./docs/PROJECT_KNOWLEDGE.md,Documentation,238,#F7DC6F
+./docs/PROJECT_KNOWLEDGE.md,Documentation,241,#F7DC6F
 ./docs/PROMPT_EXAMPLES.md,Documentation,143,#F7DC6F
 ./docs/agents/domain.md,Documentation,8,#F7DC6F
 ./docs/agents/issue-tracker.md,Documentation,17,#F7DC6F
@@ -66,7 +66,7 @@ label,group,size,color
 ./docs/implementation/pypi-first-release.md,Documentation,77,#F7DC6F
 ./docs/implementation/refactor_audit_2026-05-20.md,Documentation,132,#F7DC6F
 ./docs/implementation/tancat-pro-install-and-licence.html,Other,82,#AEB6BF
-./docs/launch/launch-checklist.html,Other,173,#AEB6BF
+./docs/launch/launch-checklist.html,Other,177,#AEB6BF
 ./docs/licenses/DEPENDENCIES.md,Documentation,428,#F7DC6F
 ./docs/licenses/DOCUMENT_READER_LICENSES.md,Documentation,133,#F7DC6F
 ./docs/parity.md,Documentation,142,#F7DC6F
@@ -126,7 +126,7 @@ label,group,size,color
 ./docs/reference/agents_archive.md,Documentation,293,#F7DC6F
 ./docs/reviews/STATE_OF_NATION_2026-05-17.md,Documentation,296,#F7DC6F
 ./docs/reviews/skip review.md,Documentation,34,#F7DC6F
-./docs/security/egress-audit.md,Documentation,136,#F7DC6F
+./docs/security/egress-audit.md,Documentation,143,#F7DC6F
 ./docs/security/license-key-ops.md,Documentation,137,#F7DC6F
 ./docs/sessions/2026-07-23_ai052_session1_observed_trail.md,Documentation,99,#F7DC6F
 ./docs/sessions/2026-07-23_ai052_session2_plumbing.md,Documentation,90,#F7DC6F
@@ -215,6 +215,7 @@ label,group,size,color
 ./docs/specs/FEATURE_SPEC_B014_step_context_resolution.md,Documentation,301,#F7DC6F
 ./docs/specs/FEATURE_SPEC_B016_assert_role_filtering.md,Documentation,286,#F7DC6F
 ./docs/specs/FEATURE_SPEC_B036_consumer_config.md,Documentation,250,#F7DC6F
+./docs/specs/FEATURE_SPEC_CLI001_cli_surface.md,Documentation,220,#F7DC6F
 ./docs/specs/FEATURE_SPEC_FC07_agent_surface.md,Documentation,457,#F7DC6F
 ./docs/specs/FEATURE_SPEC_URL_ASSERT.md,Documentation,188,#F7DC6F
 ./docs/specs/FEATURE_SPEC_ingestion_local.md,Documentation,266,#F7DC6F
@@ -249,9 +250,9 @@ label,group,size,color
 ./docs/user/assets/favicon.ico,Other,74,#AEB6BF
 ./docs/user/assets/fonts.css,Other,32,#AEB6BF
 ./docs/user/getting-started/configure-llm.md,Documentation,139,#F7DC6F
-./docs/user/getting-started/first-run.md,Documentation,111,#F7DC6F
-./docs/user/getting-started/install.md,Documentation,135,#F7DC6F
-./docs/user/getting-started/what-is-tancat.md,Documentation,67,#F7DC6F
+./docs/user/getting-started/first-run.md,Documentation,113,#F7DC6F
+./docs/user/getting-started/install.md,Documentation,148,#F7DC6F
+./docs/user/getting-started/what-is-tancat.md,Documentation,68,#F7DC6F
 ./docs/user/guides/evidence.md,Documentation,115,#F7DC6F
 ./docs/user/guides/pipeline.md,Documentation,98,#F7DC6F
 ./docs/user/guides/skips.md,Documentation,90,#F7DC6F
@@ -460,7 +461,7 @@ label,group,size,color
 ./landing/tailwind.css,Other,1,#AEB6BF
 ./landing/tancat-pro-install-and-licence.pdf,Other,570,#AEB6BF
 ./landing/terms.html,Other,121,#AEB6BF
-./launch_cli.sh,Configuration,41,#BB8FCE
+./launch_cli.sh,Configuration,44,#BB8FCE
 ./launch_dev.sh,Configuration,85,#BB8FCE
 ./launch_ui.sh,Configuration,51,#BB8FCE
 ./markdown_docs/README.md,Documentation,140,#F7DC6F
@@ -886,11 +887,11 @@ label,group,size,color
 ./src/cli/evidence_generator.py,Other,538,#AEB6BF
 ./src/cli/headless.py,Other,577,#AEB6BF
 ./src/cli/input_parser.py,Other,586,#AEB6BF
-./src/cli/main.py,Other,948,#AEB6BF
-./src/cli/menu_renderer.py,Other,883,#AEB6BF
+./src/cli/main.py,Other,969,#AEB6BF
+./src/cli/menu_renderer.py,Other,881,#AEB6BF
 ./src/cli/pipeline_runner.py,Other,1463,#AEB6BF
 ./src/cli/report_generator.py,Other,450,#AEB6BF
-./src/cli/retro_ui.py,Other,380,#AEB6BF
+./src/cli/retro_ui.py,Other,375,#AEB6BF
 ./src/cli/run_results_display.py,Other,212,#AEB6BF
 ./src/cli/session.py,Other,202,#AEB6BF
 ./src/cli/terminal_adapter.py,Other,145,#AEB6BF
@@ -1107,6 +1108,7 @@ label,group,size,color
 ./tests/test_cli_e2e.py,Other,110,#AEB6BF
 ./tests/test_cli_input_parser.py,Other,156,#AEB6BF
 ./tests/test_cli_journey_builder_fix.py,Other,75,#AEB6BF
+./tests/test_cli_launcher.py,Other,64,#AEB6BF
 ./tests/test_cli_menu_interactive_mock.py,Other,256,#AEB6BF
 ./tests/test_cli_menu_renderer.py,Other,71,#AEB6BF
 ./tests/test_cli_pipeline_runner.py,Other,566,#AEB6BF
@@ -1114,6 +1116,7 @@ label,group,size,color
 ./tests/test_cli_run_results_display.py,Other,406,#AEB6BF
 ./tests/test_cli_saved_package_diagnostics.py,Other,182,#AEB6BF
 ./tests/test_cli_smoke.py,Other,32,#AEB6BF
+./tests/test_cli_spec_fixes.py,Other,136,#AEB6BF
 ./tests/test_cli_surface.py,Other,359,#AEB6BF
 ./tests/test_cli_test_orchestrator.py,Other,91,#AEB6BF
 ./tests/test_code_normalizer.py,Other,189,#AEB6BF

@@ -8,7 +8,7 @@
 ## 1. What This Project Does
 
 Generates Playwright Python test scripts from user stories using a local LLM.
-Primary interface: Streamlit UI (`streamlit_app.py`). Secondary: CLI (`cli/main.py`, launched by `launch_cli.sh`).
+Primary interface: Streamlit UI (`streamlit_app.py`). Secondary: CLI (`cli/main.py`, run with `tancat`; `launch_cli.sh` is the macOS/Linux convenience).
 Tests written to `generated_tests/`, run via pytest, evidence exported as Jira/HTML/JSON.
 
 ---
@@ -104,7 +104,8 @@ uv sync && .venv\Scripts\activate && playwright install chromium
 # Run
 bash launch_ui.sh          # UI only
 bash launch_dev.sh         # UI + mock insurance site
-bash launch_cli.sh         # Interactive CLI
+tancat                     # Interactive CLI (or python -m cli.main)
+bash launch_cli.sh         # macOS/Linux convenience wrapper
 
 # Tests
 pytest -q --tb=short       # Default -n 4 from pytest.ini — the tested sweet spot
