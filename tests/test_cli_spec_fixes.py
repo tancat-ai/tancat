@@ -2,6 +2,7 @@
 
 Each test fails if its fix is reverted. The findings came from driving the CLI as a
 user on 2026-11-04; the owner agreed all five and chose `Quit` as the one leave word.
+On 2026-12-02 the numbered list became actions only: `Q` is the single leave shortcut.
 """
 
 from __future__ import annotations
@@ -35,31 +36,28 @@ def _drive_main_menu(
     return asyncio.run(cli_main.interactive_session()), seen["options"]
 
 
-# Finding 1: one way to leave, one word ("Quit"), no duplicate "Exit".
-def test_main_menu_offers_one_quit_and_no_exit(monkeypatch: pytest.MonkeyPatch) -> None:
-    code, options = _drive_main_menu(monkeypatch, lambda opts: opts.index("Quit"))
+# Finding 1: the numbered list carries actions only; Q is the one leave shortcut.
+def test_main_menu_has_no_numbered_quit_and_no_exit(monkeypatch: pytest.MonkeyPatch) -> None:
+    code, options = _drive_main_menu(monkeypatch, lambda opts: -1)
 
     assert code == 0
-    assert options.count("Quit") == 1
+    assert "Quit" not in options
     assert "Exit" not in options
 
 
-# Finding 5: the leave message says what persists and what does not.
-def test_the_quit_message_names_what_persists(
+def test_the_q_shortcut_is_the_only_leave_path(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    code, _options = _drive_main_menu(monkeypatch, lambda opts: opts.index("Quit"))
+    monkeypatch.setattr(menu_renderer, "_running_in_git_bash", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda prompt="": "q")
+
+    assert menu_renderer.print_menu(["One"], "Choose") == -1
     out = capsys.readouterr().out
-
-    assert code == 0
-    assert "Your story, URL and plan are not saved between runs" in out
-    assert "consent mode" in out
-    assert "POM mode" in out
-    assert "Jira key" in out
-    assert "Quitting without saving" not in out
+    assert "[Q] Quit" in out
 
 
-def test_the_q_shortcut_prints_the_same_leave_message(
+# Finding 5: the leave message says what persists and what does not.
+def test_the_leave_message_names_what_persists(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     code, _options = _drive_main_menu(monkeypatch, lambda opts: -1)
@@ -70,6 +68,7 @@ def test_the_q_shortcut_prints_the_same_leave_message(
     assert "consent mode" in out
     assert "POM mode" in out
     assert "Jira key" in out
+    assert "Quitting without saving" not in out
 
 
 # Finding 2: an empty line finishes the additional-URLs prompt, and the prompt says how.
@@ -95,8 +94,9 @@ def test_additional_urls_empty_line_finishes(
     assert starting == "https://example.com/"
     assert additional == ""
     assert calls["n"] == 1
-    assert "Ctrl+D" in out
-    assert "Ctrl+Z" in out
+    assert "[B] Back" in out
+    assert "[M] Main Menu" in out
+    assert "[Q] Quit" in out
 
 
 # Finding 3: `tancat licence --help` is a real help page and exits 0.

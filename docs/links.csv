@@ -1973,6 +1973,8 @@ source,target,type
 ./tests/test_cli_journey_builder_fix.py,./src/cli/testing_terminal.py,import
 ./tests/test_cli_menu_interactive_mock.py,./src/cli/testing_terminal.py,import
 ./tests/test_cli_menu_interactive_mock.py,./src/journey_scraper.py,import
+./tests/test_cli_navigation.py,./src/cli/session.py,import
+./tests/test_cli_navigation.py,./src/pytest_output_parser.py,import
 ./tests/test_cli_pipeline_runner.py,./src/cli/pipeline_runner.py,import
 ./tests/test_cli_pipeline_runner.py,./src/cli/session.py,import
 ./tests/test_cli_pipeline_runner.py,./src/pipeline_artifact_manager.py,import

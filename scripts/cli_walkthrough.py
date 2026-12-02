@@ -230,7 +230,7 @@ NAV_STEPS: list[dict[str, Any]] = [
     dict(prompt="Enter selection:", send="4", expect="POM Mode: OFF", timeout=30),
     dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
     # 13. Quit
-    dict(prompt="Enter selection:", send="Q", expect="Quitting without saving", timeout=30),
+    dict(prompt="Enter selection:", send="Q", expect="Your story, URL and plan are not saved between runs", timeout=30),
 ]
 
 FULL_STEPS: list[dict[str, Any]] = [
@@ -314,7 +314,7 @@ FULL_STEPS: list[dict[str, Any]] = [
         expect_any=["No locator failures found", "Which failure to repair?"],
         timeout=60,
     ),
-    dict(prompt="Which failure to repair?", send="q", expect="Enter selection:", timeout=15, optional=True),
+    dict(prompt="Which failure to repair?", send="b", expect="Enter selection:", timeout=15, optional=True),
     dict(
         prompt="Enter selection:",
         send="20",
@@ -355,11 +355,8 @@ FULL_STEPS: list[dict[str, Any]] = [
     dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
     dict(prompt="Enter selection:", send="28", expect="Press Enter to continue...", timeout=30),
     dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
-    # Quit - note: after Clear Loaded Package the menu reverts to the
-    # non-package form, so Quit is item 25 (not 29).
-    dict(
-        prompt="Enter selection:", send="25", expect="Your story, URL and plan are not saved between runs", timeout=30
-    ),
+    # Quit - Q is the single leave shortcut; the numbered list carries actions only.
+    dict(prompt="Enter selection:", send="q", expect="Your story, URL and plan are not saved between runs", timeout=30),
 ]
 
 

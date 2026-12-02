@@ -35,7 +35,7 @@ from src.llm_client import LLMClient
 from src.provider_config import get_provider_defaults, resolve_openai_api_key, sync_openai_api_key_to_env
 from src.settings_store import save_setting, save_settings
 
-from .color import green, yellow
+from .color import error, green, print_text, warning, yellow
 from .headless import (
     add_check_llm_parser,
     add_run_parser,
@@ -43,6 +43,7 @@ from .headless import (
 )
 from .headless import run as run_headless
 from .menu_renderer import (
+    NavigationRequest,
     _reset_menu_stack,
     collect_authentication,
     collect_consent_mode,
@@ -51,12 +52,15 @@ from .menu_renderer import (
     collect_user_story,
     configure_llm,
     list_saved_packages,
+    pause_nav,
     pop_menu,
     print_header,
     print_menu,
     push_menu,
     read_optional,
+    render_nav,
     select_saved_package,
+    set_raise_on_nav,
     show_package_metadata,
 )
 from .pipeline_runner import (
@@ -150,213 +154,220 @@ async def interactive_session() -> int:
     _reset_menu_stack()
     exit_code = 0
 
-    while True:
-        print_header("TanCat")
+    set_raise_on_nav(True)
+    try:
+        while True:
+            try:
+                print_header("TanCat")
 
-        # Build dynamic menu based on session state
-        menu_items: list[str] = []
+                # Build dynamic menu based on session state
+                menu_items: list[str] = []
 
-        if not session.raw_requirements:
-            menu_items.extend(["Configure LLM", "Check LLM", "Enter User Story"])
-        else:
-            menu_items.extend(["Re-configure LLM", "Check LLM"])
-            if not session.starting_url:
-                menu_items.append("Enter Target URLs")
-            else:
-                menu_items.append("Re-enter Target URLs")
-
-            menu_items.append("Consent Mode")
-            menu_items.append("POM Mode")
-            menu_items.append("Jira Project Key")
-
-            # Authentication / Journey (AI-009 Phase B)
-            auth_label = "Configure Authentication"
-            if session.credential_profile:
-                auth_label = f"Re-configure Authentication ({session.credential_profile.label})"
-            menu_items.append(auth_label)
-
-            journey_label = "Configure Journey"
-            if session.journey_steps:
-                journey_label = f"Re-configure Journey ({len(session.journey_steps)} steps)"
-            menu_items.append(journey_label)
-
-            if not session.plan_confirmed:
-                menu_items.append("Build Living Test Plan")
-            else:
-                menu_items.append("Review Test Plan")
-                if session.test_table is None or not session.test_table_confirmed:
-                    menu_items.append("Expand into Test Rows")
+                if not session.raw_requirements:
+                    menu_items.extend(["Configure LLM", "Check LLM", "Enter User Story"])
                 else:
-                    menu_items.append("Review Test Rows")
+                    menu_items.extend(["Re-configure LLM", "Check LLM"])
+                    if not session.starting_url:
+                        menu_items.append("Enter Target URLs")
+                    else:
+                        menu_items.append("Re-enter Target URLs")
 
-            menu_items.append("Run Intelligent Pipeline")
+                    menu_items.append("Consent Mode")
+                    menu_items.append("POM Mode")
+                    menu_items.append("Jira Project Key")
 
-        if session.pipeline_results:
-            menu_items.extend(
-                [
-                    "View Generated Code",
-                    "View Skeleton",
-                    "View Scrape Summary",
-                    "Run Generated Tests",
-                    "Re-run Failed Only",
-                    "Generate Reports",
-                    "View Reports",
-                    "View Failure Diagnostics",
-                    "Generate Bug Report",
-                    "Repair Locator",
-                    "Self-Heal Failed Tests",
-                    "Export Clean Package",
-                    "Bundle Evidence (Zip)",
-                    "Generate Evidence HTML",
-                ]
-            )
+                    # Authentication / Journey (AI-009 Phase B)
+                    auth_label = "Configure Authentication"
+                    if session.credential_profile:
+                        auth_label = f"Re-configure Authentication ({session.credential_profile.label})"
+                    menu_items.append(auth_label)
 
-        # AI-026: persisted-package commands (always available)
-        if session.loaded_package_manifest:
-            manifest = session.loaded_package_manifest
-            test_count = len(manifest.generated_test_files)
-            run_count = manifest.run_results_count or 0
-            state_label = f"{test_count} tests, {run_count} runs"
-            menu_items.extend(
-                [
-                    f"Loaded : {manifest.package_name} ({state_label})",
-                    "Show Package Metadata",
-                    "Re-run Saved Suite",
-                    "View Saved Package Diagnostics",
-                    "Clear Loaded Package",
-                ]
-            )
-        else:
-            menu_items.append("Load Existing Generated Tests")
+                    journey_label = "Configure Journey"
+                    if session.journey_steps:
+                        journey_label = f"Re-configure Journey ({len(session.journey_steps)} steps)"
+                    menu_items.append(journey_label)
 
-        menu_items.append("Quit")
+                    if not session.plan_confirmed:
+                        menu_items.append("Build Living Test Plan")
+                    else:
+                        menu_items.append("Review Test Plan")
+                        if session.test_table is None or not session.test_table_confirmed:
+                            menu_items.append("Expand into Test Rows")
+                        else:
+                            menu_items.append("Review Test Rows")
 
-        # Show current state summary
-        state: list[str] = []
-        if session.provider:
-            state.append(f"  LLM : {session.provider} / {session.model_name}")
-        if session.starting_url:
-            state.append(f"  URL : {session.starting_url}")
-        if session.raw_requirements:
-            state.append(f"  Story : {len(session.raw_requirements)} chars")
-            # Mode toggles (Consent Mode / POM Mode) — surfaced here so toggling
-            # produces visible feedback on the redrawn screen.
-            state.append(f"  Consent : {session.consent_mode}")
-            state.append(f"  POM Mode : {'ON' if session.pom_mode else 'OFF'}")
-            state.append(f"  Jira : {session.jira_project_key or 'TEST'}")
-        if session.plan_confirmed:
-            state.append("  Plan : Signed off")
-        if session.pipeline_saved_path:
-            state.append(f"  Out   : {session.pipeline_saved_path}")
-        render_state(state)
-        print()
+                    menu_items.append("Run Intelligent Pipeline")
 
-        # Build context-sensitive shortcuts (Q/Quit is auto-added by menu_renderer)
-        main_shortcuts: list[tuple[str, str]] = []
-        if session.raw_requirements and session.starting_url:
-            main_shortcuts.append(("R", "Run Pipeline"))
-        if session.pipeline_results:
-            main_shortcuts.append(("V", "View Reports"))
+                if session.pipeline_results:
+                    menu_items.extend(
+                        [
+                            "View Generated Code",
+                            "View Skeleton",
+                            "View Scrape Summary",
+                            "Run Generated Tests",
+                            "Re-run Failed Only",
+                            "Generate Reports",
+                            "View Reports",
+                            "View Failure Diagnostics",
+                            "Generate Bug Report",
+                            "Repair Locator",
+                            "Self-Heal Failed Tests",
+                            "Export Clean Package",
+                            "Bundle Evidence (Zip)",
+                            "Generate Evidence HTML",
+                        ]
+                    )
 
-        idx = print_menu(menu_items, "Main menu", shortcuts=main_shortcuts)
+                # AI-026: persisted-package commands (always available)
+                if session.loaded_package_manifest:
+                    manifest = session.loaded_package_manifest
+                    test_count = len(manifest.generated_test_files)
+                    run_count = manifest.run_results_count or 0
+                    state_label = f"{test_count} tests, {run_count} runs"
+                    menu_items.extend(
+                        [
+                            f"Loaded : {manifest.package_name} ({state_label})",
+                            "Show Package Metadata",
+                            "Re-run Saved Suite",
+                            "View Saved Package Diagnostics",
+                            "Clear Loaded Package",
+                        ]
+                    )
+                else:
+                    menu_items.append("Load Existing Generated Tests")
 
-        # print_menu returns -1 when user presses Q (Quit shortcut)
-        if idx < 0:
-            print(yellow(f"  {_LEAVE_MESSAGE}"))
-            return exit_code
+                # Show current state summary
+                state: list[str] = []
+                if session.provider:
+                    state.append(f"  LLM : {session.provider} / {session.model_name}")
+                if session.starting_url:
+                    state.append(f"  URL : {session.starting_url}")
+                if session.raw_requirements:
+                    state.append(f"  Story : {len(session.raw_requirements)} chars")
+                    # Mode toggles (Consent Mode / POM Mode) — surfaced here so toggling
+                    # produces visible feedback on the redrawn screen.
+                    state.append(f"  Consent : {session.consent_mode}")
+                    state.append(f"  POM Mode : {'ON' if session.pom_mode else 'OFF'}")
+                    state.append(f"  Jira : {session.jira_project_key or 'TEST'}")
+                if session.plan_confirmed:
+                    state.append("  Plan : Signed off")
+                if session.pipeline_saved_path:
+                    state.append(f"  Out   : {session.pipeline_saved_path}")
+                render_state(state)
+                print()
 
-        # Route to handler
-        if idx == 0 and (menu_items[0] == "Configure LLM" or menu_items[0] == "Re-configure LLM"):
-            _configure_llm_inline(session)
-        elif menu_items[idx] == "Check LLM":
-            _check_llm_inline(session)
-        elif menu_items[idx] == "Enter User Story":
-            _collect_user_story_inline(session)
-        elif menu_items[idx] in ("Enter Target URLs", "Re-enter Target URLs"):
-            _collect_urls_inline(session)
-        elif menu_items[idx] == "Consent Mode":
-            _collect_consent_inline(session)
-        elif menu_items[idx] == "POM Mode":
-            session.pom_mode = not session.pom_mode
-            save_setting("pom_mode", session.pom_mode)  # B-036 Phase 4: persist
-            if session.pom_mode:
-                print(green("  POM Mode: ON — generated tests will include Page Object Model artifacts"))
-            else:
-                print(yellow("  POM Mode: OFF — generated tests will use inline locators only"))
-            print("  Press Enter to continue...")
-            input()
-        elif menu_items[idx] == "Jira Project Key":
-            new_key = (
-                read_optional(
-                    f"  Jira project key (current: {session.jira_project_key or 'TEST'})",
-                    default=session.jira_project_key or "TEST",
-                )
-                .strip()
-                .upper()
-                or "TEST"
-            )
-            session.jira_project_key = new_key
-            save_setting("jira_project_key", new_key)  # B-036 Phase 4: persist
-            print(green(f"  ✓ Jira project key set to '{new_key}'"))
-            print("  Press Enter to continue...")
-            input()
-        elif "Authentication" in menu_items[idx]:
-            _collect_authentication_inline(session)
-        elif "Journey" in menu_items[idx]:
-            _collect_journey_inline(session)
-        elif menu_items[idx] in ("Build Living Test Plan", "Review Test Plan"):
-            await build_test_plan(session)
-        elif menu_items[idx] in ("Expand into Test Rows", "Review Test Rows"):
-            build_test_table_interactive(session)
-        elif menu_items[idx] == "Run Intelligent Pipeline":
-            # Clear the flag first so the exit code reflects THIS run, not a
-            # stale failure from an earlier one (run_pipeline does not reset it).
-            session.pipeline_error = ""
-            await run_pipeline(session)
-            exit_code = 1 if session.pipeline_error else 0
-        elif menu_items[idx] == "View Generated Code":
-            print_header("Generated Code")
-            print(session.pipeline_results or "")
-        elif menu_items[idx] == "View Skeleton":
-            show_skeleton(session)
-        elif menu_items[idx] == "View Scrape Summary":
-            show_scrape_summary(session)
-        elif menu_items[idx] == "Run Generated Tests":
-            run_generated_tests(session, rerun_failed=False)
-        elif menu_items[idx] == "Re-run Failed Only":
-            run_generated_tests(session, rerun_failed=True)
-        elif menu_items[idx] == "Generate Reports":
-            generate_reports(session)
-        elif menu_items[idx] == "View Reports":
-            view_reports(session)
-        elif menu_items[idx] == "View Failure Diagnostics":
-            view_failure_diagnostics(session)
-        elif menu_items[idx] == "Generate Bug Report":
-            generate_bug_report(session)
-        elif menu_items[idx] == "Repair Locator":
-            repair_locator_cli(session)
-        elif menu_items[idx] == "Self-Heal Failed Tests":
-            self_heal_cli(session)
-        elif menu_items[idx] == "Export Clean Package":
-            export_clean_package(session)
-        elif menu_items[idx] == "Bundle Evidence (Zip)":
-            bundle_evidence_zip(session)
-        elif menu_items[idx] == "Generate Evidence HTML":
-            generate_evidence_html(session)
-        # AI-026: persisted-package commands
-        elif menu_items[idx] == "Load Existing Generated Tests":
-            _load_saved_packages_inline(session)
-        elif menu_items[idx] == "Show Package Metadata":
-            _show_package_metadata_inline(session)
-        elif menu_items[idx] == "Re-run Saved Suite":
-            _rerun_saved_suite(session)
-        elif menu_items[idx] == "View Saved Package Diagnostics":
-            _view_saved_package_diagnostics_inline(session)
-        elif menu_items[idx] == "Clear Loaded Package":
-            _clear_loaded_package(session)
-        elif menu_items[idx] == "Quit":
-            print(yellow(f"  {_LEAVE_MESSAGE}"))
-            return exit_code
+                # Build context-sensitive shortcuts (Q/Quit is auto-added by menu_renderer)
+                main_shortcuts: list[tuple[str, str]] = []
+                if session.raw_requirements and session.starting_url:
+                    main_shortcuts.append(("R", "Run Pipeline"))
+                if session.pipeline_results:
+                    main_shortcuts.append(("V", "View Reports"))
+
+                idx = print_menu(menu_items, "Main menu", shortcuts=main_shortcuts)
+
+                # print_menu returns -1 when user presses Q (Quit shortcut)
+                if idx < 0:
+                    print(yellow(f"  {_LEAVE_MESSAGE}"))
+                    return exit_code
+
+                # Route to handler
+                if idx == 0 and (menu_items[0] == "Configure LLM" or menu_items[0] == "Re-configure LLM"):
+                    _configure_llm_inline(session)
+                elif menu_items[idx] == "Check LLM":
+                    _check_llm_inline(session)
+                elif menu_items[idx] == "Enter User Story":
+                    _collect_user_story_inline(session)
+                elif menu_items[idx] in ("Enter Target URLs", "Re-enter Target URLs"):
+                    _collect_urls_inline(session)
+                elif menu_items[idx] == "Consent Mode":
+                    _collect_consent_inline(session)
+                elif menu_items[idx] == "POM Mode":
+                    session.pom_mode = not session.pom_mode
+                    save_setting("pom_mode", session.pom_mode)  # B-036 Phase 4: persist
+                    if session.pom_mode:
+                        print(green("  POM Mode: ON — generated tests will include Page Object Model artifacts"))
+                    else:
+                        print(yellow("  POM Mode: OFF — generated tests will use inline locators only"))
+                    pause_nav()
+                elif menu_items[idx] == "Jira Project Key":
+                    render_nav()
+                    new_key = (
+                        read_optional(
+                            f"  Jira project key (current: {session.jira_project_key or 'TEST'})",
+                            default=session.jira_project_key or "TEST",
+                        )
+                        .strip()
+                        .upper()
+                        or "TEST"
+                    )
+                    session.jira_project_key = new_key
+                    save_setting("jira_project_key", new_key)  # B-036 Phase 4: persist
+                    print(green(f"  ✓ Jira project key set to '{new_key}'"))
+                    pause_nav()
+                elif "Authentication" in menu_items[idx]:
+                    _collect_authentication_inline(session)
+                elif "Journey" in menu_items[idx]:
+                    _collect_journey_inline(session)
+                elif menu_items[idx] in ("Build Living Test Plan", "Review Test Plan"):
+                    await build_test_plan(session)
+                elif menu_items[idx] in ("Expand into Test Rows", "Review Test Rows"):
+                    build_test_table_interactive(session)
+                elif menu_items[idx] == "Run Intelligent Pipeline":
+                    # Clear the flag first so the exit code reflects THIS run, not a
+                    # stale failure from an earlier one (run_pipeline does not reset it).
+                    session.pipeline_error = ""
+                    await run_pipeline(session)
+                    exit_code = 1 if session.pipeline_error else 0
+                elif menu_items[idx] == "View Generated Code":
+                    print_header("Generated Code")
+                    print(session.pipeline_results or "")
+                elif menu_items[idx] == "View Skeleton":
+                    show_skeleton(session)
+                elif menu_items[idx] == "View Scrape Summary":
+                    show_scrape_summary(session)
+                elif menu_items[idx] == "Run Generated Tests":
+                    run_generated_tests(session, rerun_failed=False)
+                elif menu_items[idx] == "Re-run Failed Only":
+                    run_generated_tests(session, rerun_failed=True)
+                elif menu_items[idx] == "Generate Reports":
+                    generate_reports(session)
+                elif menu_items[idx] == "View Reports":
+                    view_reports(session)
+                elif menu_items[idx] == "View Failure Diagnostics":
+                    view_failure_diagnostics(session)
+                elif menu_items[idx] == "Generate Bug Report":
+                    generate_bug_report(session)
+                elif menu_items[idx] == "Repair Locator":
+                    repair_locator_cli(session)
+                elif menu_items[idx] == "Self-Heal Failed Tests":
+                    self_heal_cli(session)
+                elif menu_items[idx] == "Export Clean Package":
+                    export_clean_package(session)
+                elif menu_items[idx] == "Bundle Evidence (Zip)":
+                    bundle_evidence_zip(session)
+                elif menu_items[idx] == "Generate Evidence HTML":
+                    generate_evidence_html(session)
+                # AI-026: persisted-package commands
+                elif menu_items[idx] == "Load Existing Generated Tests":
+                    _load_saved_packages_inline(session)
+                elif menu_items[idx] == "Show Package Metadata":
+                    _show_package_metadata_inline(session)
+                elif menu_items[idx] == "Re-run Saved Suite":
+                    _rerun_saved_suite(session)
+                elif menu_items[idx] == "View Saved Package Diagnostics":
+                    _view_saved_package_diagnostics_inline(session)
+                elif menu_items[idx] == "Clear Loaded Package":
+                    _clear_loaded_package(session)
+
+            except NavigationRequest as nav:
+                if nav.action == "quit":
+                    print(yellow(f"  {_LEAVE_MESSAGE}"))
+                    return exit_code
+                if nav.action == "main":
+                    _reset_menu_stack()
+                continue
+    finally:
+        set_raise_on_nav(False)
 
 
 # ── Inline wrappers (mutate session via menu_renderer returns) ────────────
@@ -385,13 +396,12 @@ def _check_llm_inline(session: Session) -> None:
     """
     if not session.provider:
         print(yellow("  No LLM provider configured yet — choose 'Configure LLM' first."))
-        print("  Press Enter to continue...")
-        input()
+        pause_nav()
         return
 
     from src.llm_health import build_client, check_llm, render_report
 
-    print("  Checking LLM endpoint…\n")
+    print_text("  Checking LLM endpoint…\n")
     client = build_client(
         session.provider, base_url=session.provider_base_url or None, model=session.model_name or None
     )
@@ -402,8 +412,7 @@ def _check_llm_inline(session: Session) -> None:
         print(green("  ✓ LLM is ready — proceed to enter a user story."))
     else:
         print(yellow("  Fix the issues above, then run 'Check LLM' again."))
-    print("  Press Enter to continue...")
-    input()
+    pause_nav()
 
 
 def _configure_llm_inline_inner(session: Session) -> None:
@@ -440,8 +449,7 @@ def _collect_consent_inline(session: Session) -> None:
             session.consent_mode = mode
             save_setting("consent_mode", mode)  # B-036 Phase 4: persist
             print(green(f"  ✓ Consent mode set to '{mode}'"))
-            print("  Press Enter to continue...")
-            input()
+            pause_nav()
         # Empty/negative result = backed out or quit — keep current mode.
     finally:
         pop_menu()
@@ -516,8 +524,7 @@ def _load_saved_packages_inline(session: Session) -> None:
         packages = list_saved_packages()
         if not packages:
             print(yellow("  No saved test packages found in generated_tests/"))
-            print("  Press Enter to continue...")
-            input()
+            pause_nav()
             return
 
         idx = select_saved_package(packages)
@@ -537,12 +544,11 @@ def _load_saved_packages_inline(session: Session) -> None:
         print(green(f"  ✓ Loaded package: {manifest.package_name}"))
         if manifest.source_story:
             story = manifest.source_story[:80]
-            print(f"  Story : {story}...") if len(manifest.source_story) > 80 else print(f"  Story : {story}")
-        print(f"  Tests : {len(manifest.generated_test_files)}")
-        print(f"  Runs  : {len(run_results) if run_results else 0}")
+            print_text(f"  Story : {story}...") if len(manifest.source_story) > 80 else print_text(f"  Story : {story}")
+        print_text(f"  Tests : {len(manifest.generated_test_files)}")
+        print_text(f"  Runs  : {len(run_results) if run_results else 0}")
         print()
-        print("  Press Enter to continue...")
-        input()
+        pause_nav()
     finally:
         pop_menu()
 
@@ -551,8 +557,7 @@ def _show_package_metadata_inline(session: Session) -> None:
     """Show metadata for the currently loaded package."""
     if not session.loaded_package_manifest:
         print(yellow("  No package loaded. Use 'Load Existing Generated Tests' first."))
-        print("  Press Enter to continue...")
-        input()
+        pause_nav()
         return
 
     package = {"path": str(session.pipeline_saved_path or "")}
@@ -570,8 +575,7 @@ def _rerun_saved_suite(session: Session) -> None:
 
     if not session.loaded_package_manifest or not session.pipeline_saved_path:
         print(yellow("  No package loaded. Use 'Load Existing Generated Tests' first."))
-        print("  Press Enter to continue...")
-        input()
+        pause_nav()
         return
 
     run_saved_test_from_package(session.pipeline_saved_path, session)
@@ -581,14 +585,12 @@ def _view_saved_package_diagnostics_inline(session: Session) -> None:
     """View failure diagnostics for the loaded saved package (AI-026 Step 6)."""
     if not session.loaded_package_manifest or not session.pipeline_saved_path:
         print(yellow("  No package loaded. Use 'Load Existing Generated Tests' first."))
-        print("  Press Enter to continue...")
-        input()
+        pause_nav()
         return
 
     view_saved_package_diagnostics(session.pipeline_saved_path)
     print()
-    print("  Press Enter to continue...")
-    input()
+    pause_nav()
 
 
 def _clear_loaded_package(session: Session) -> None:
@@ -597,8 +599,7 @@ def _clear_loaded_package(session: Session) -> None:
     session.loaded_package_run_results = None
     session.pipeline_saved_path = ""
     print(green("  ✓ Cleared loaded package."))
-    print("  Press Enter to continue...")
-    input()
+    pause_nav()
 
 
 _USAGE = """TanCat - generate Playwright pytest tests from a user story with your own LLM.
@@ -726,15 +727,15 @@ def _run_interactive() -> int:
     try:
         return asyncio.run(interactive_session())
     except KeyboardInterrupt:
-        print("\n\nInterrupted. Goodbye!")
+        print(warning("\n\nInterrupted. Goodbye!"))
         return 130
     except ValueError as exc:
         # d-0132: an unknown LLM_PROVIDER (env or persisted) is refused with the
         # one message, not a traceback and not a silent Ollama default.
-        print(f"ERROR: {exc}", file=sys.stderr)
+        print(error(f"ERROR: {exc}"), file=sys.stderr)
         return 2
     except Exception as exc:  # top-level guard: no raw traceback for the user
-        print(f"\nUnexpected error: {exc}")
+        print(error(f"\nUnexpected error: {exc}"))
         return 1
 
 

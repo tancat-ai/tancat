@@ -14,7 +14,8 @@ import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from .color import _c
+from .color import _c, cursor, selected, warning
+from .color import text as body
 
 # ── Screen management ──────────────────────────────────────────────────────
 
@@ -147,20 +148,21 @@ def _effective_width() -> int:
 
 
 def _green(text: str, bright: bool = False) -> str:
-    """Apply green ANSI colour.
+    """Apply the interactive palette's green.
 
-    *bright=True* → ANSI 1;32 (bold green — more portable than 100)
-    *bright=False* → ANSI  32 (standard green)
-    Falls back to plain text when stdout is not a tty.
+    *bright=True* is the selected item: bright green (1;32). *bright=False* is
+    ordinary text and chrome: the same green (32). Falls back to plain text
+    when stdout is not a tty.
     """
-    # _c() appends 'm' after the code, so pass code without trailing 'm'
-    # Use 1;32 (bold green) instead of 100 — VS Code terminal maps 100 to white
-    code = "1;32" if bright else "32"
-    return _c(text, code)
+    return selected(text) if bright else body(text)
 
 
 def _dim(text: str) -> str:
-    """Apply dim (half-bright) ANSI style."""
+    """Apply dim (half-bright) ANSI style.
+
+    Kept for callers that need a deliberately dim style; the interactive menu
+    no longer uses it for ordinary text.
+    """
     return _c(text, "2")
 
 
@@ -171,7 +173,7 @@ def _bold(text: str) -> str:
 
 def _inverse(text: str) -> str:
     """Apply inverse video (green background, black foreground)."""
-    return _c(text, "7;32")
+    return cursor(text)
 
 
 # ── Public API ─────────────────────────────────────────────────────────────
@@ -242,9 +244,9 @@ def render_menu(
 
 
 def render_state(state_lines: list[str]) -> None:
-    """Render a state summary block in dim green.
+    """Render a state summary block in the same green as the menu.
 
-    Each line is rendered as a key-value pair in dim green.
+    Each line is rendered as a key-value pair in ordinary green; no dim or grey.
 
     Example output::
 
@@ -254,9 +256,9 @@ def render_state(state_lines: list[str]) -> None:
     """
     if not state_lines:
         return
-    print("   " + _dim(_green("State:", bright=False)))
+    print("   " + body("State:"))
     for line in state_lines:
-        print("   " + _dim(_green(line, bright=False)))
+        print("   " + body(line))
 
 
 def render_shortcut_bar(shortcuts: list[tuple[str, str]]) -> None:
@@ -344,7 +346,7 @@ def render_status_bar(
     """
     render_header("AI PLAYWRIGHT TEST GENERATOR", "")
     print()
-    print("   " + _green(message, bright=True))
+    print("   " + body(message))
     print()
     if shortcuts:
         render_shortcut_bar(shortcuts)
@@ -358,11 +360,11 @@ def prompt_input(prompt_text: str, default: str = "") -> str:
 
     Returns the user's input (or *default* on empty input).
     """
-    prompt = _green(prompt_text, bright=True)
+    prompt = prompt_text
     if default:
         prompt += f" (default: {default})"
     prompt += ": "
-    value = input(prompt)
+    value = input(body(prompt))
     return value.strip() or default
 
 
@@ -372,4 +374,4 @@ def prompt_non_empty(prompt_text: str) -> str:
         value = prompt_input(prompt_text)
         if value:
             return value
-        print("   " + _dim("  Input cannot be empty. Please try again."))
+        print("   " + warning("  Input cannot be empty. Please try again."))

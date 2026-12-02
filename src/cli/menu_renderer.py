@@ -27,11 +27,10 @@ from src.provider_config import (
 from src.storage import get_storage
 
 from . import terminal_adapter
-from .color import green, red, yellow
+from .color import green, print_text, red, warning, yellow
+from .color import text as body
 from .retro_ui import (
     clear_screen,
-    prompt_input,
-    prompt_non_empty,
     render_header,
     render_menu,
     render_shortcuts,
@@ -85,6 +84,68 @@ BACK_JOURNEY = -102
 BACK_PACKAGE = -103
 BACK_LLM = -104
 BACK_CONSENT = -105
+
+
+class NavigationRequest(Exception):
+    """A person asked to leave the current screen with Q, B or M.
+
+    It is raised by the uniform navigation helpers and caught by the
+    interactive session, so a screen deep in a menu cannot swallow the key.
+    """
+
+    def __init__(self, action: str) -> None:
+        super().__init__(action)
+        self.action = action
+
+
+#: When True, print_menu raises NavigationRequest instead of returning a
+#: negative sentinel. The interactive session turns this on; direct calls in
+#: tests keep the old return-value contract.
+_RAISE_ON_NAV = False
+
+
+def set_raise_on_nav(value: bool) -> None:
+    global _RAISE_ON_NAV
+    _RAISE_ON_NAV = value
+
+
+def _nav_or_return(action: str, fallback: int) -> int:
+    if _RAISE_ON_NAV:
+        raise NavigationRequest(action)
+    return fallback
+
+
+def nav_entries(back: int | None = BACK_MAIN, main: bool = True) -> list[tuple[str, str]]:
+    """The one footer: B back, M main, Q quit, in that order and wording."""
+    entries: list[tuple[str, str]] = []
+    if back is not None:
+        entries.append(("B", "Back"))
+    if main:
+        entries.append(("M", "Main Menu"))
+    entries.append(("Q", "Quit"))
+    return entries
+
+
+def render_nav(back: int | None = BACK_MAIN, main: bool = True) -> None:
+    """Draw the uniform navigation footer for a non-menu screen."""
+    render_shortcuts(nav_entries(back, main))
+
+
+def nav_check(value: str) -> str:
+    """Raise NavigationRequest when *value* is Q, B or M; otherwise return it."""
+    key = value.strip().upper()
+    if key == "Q":
+        raise NavigationRequest("quit")
+    if key == "B":
+        raise NavigationRequest("back")
+    if key == "M":
+        raise NavigationRequest("main")
+    return value
+
+
+def nav_input(prompt_text: str = "") -> str:
+    """Read one line; Q, B and M leave the screen by raising NavigationRequest."""
+    return nav_check(input(body(prompt_text)))
 
 
 # ── Header ─────────────────────────────────────────────────────────────────
@@ -233,10 +294,9 @@ def print_menu(
         # matter how deep the call site is nested.  Only shown when the menu
         # registers a `back` sentinel (i.e. it has a sensible "previous").
         nav_buttons: list[tuple[str, str]] = []
-        if back is not None and _menu_stack:
+        if back is not None:
             nav_buttons.append(("B", "Back"))
-            if len(_menu_stack) > 1:
-                nav_buttons.append(("M", "Main Menu"))
+            nav_buttons.append(("M", "Main Menu"))
 
         render_menu(options, selected=selected)
         print()
@@ -259,18 +319,18 @@ def print_menu(
             # Piped/Git-Bash path (incl. scripts/cli_walkthrough.py, which keys
             # its input on the "Enter selection:" marker). Prompt before input.
             try:
-                choice = input("   Enter selection: ").strip()
+                choice = input(body("   Enter selection: ")).strip()
             except KeyboardInterrupt, EOFError:
-                print("\n  Interrupted.")
+                print(warning("\n  Interrupted."))
                 return -1
         else:
             try:
                 key = _read_key()
                 if not key:
                     try:
-                        choice = input("   Enter selection: ").strip()
+                        choice = input(body("   Enter selection: ")).strip()
                     except KeyboardInterrupt, EOFError:
-                        print("\n  Interrupted.")
+                        print(warning("\n  Interrupted."))
                         return -1
                 else:
                     if key == "^":
@@ -288,7 +348,7 @@ def print_menu(
 
                     choice = key.strip()
             except KeyboardInterrupt, EOFError:
-                print("\n  Interrupted.")
+                print(warning("\n  Interrupted."))
                 return -1
 
         if not choice:
@@ -297,17 +357,17 @@ def print_menu(
         # ── Single-character keys: navigation, quit, and shortcuts ──────
         if len(choice) == 1 and not choice.isdigit():
             upper = choice.upper()
-            if back is not None and upper == "B" and _menu_stack:
+            if back is not None and upper == "B":
                 _flush_msvcrt_buffer()
-                return back  # caller aborts; its pop_menu() restores the stack
-            if back is not None and upper == "M" and len(_menu_stack) > 1:
+                return _nav_or_return("back", back)  # caller aborts; its pop_menu() restores the stack
+            if back is not None and upper == "M":
                 # Unwind every frame so the session lands on the main menu.
                 _flush_msvcrt_buffer()
                 _reset_menu_stack()
-                return BACK_MAIN
+                return _nav_or_return("main", BACK_MAIN)
             if upper == "Q":
                 _flush_msvcrt_buffer()
-                return -1
+                return _nav_or_return("quit", -1)
             # Registered single-letter shortcuts (e.g. provider / mode keys).
             if shortcuts:
                 for key, _label in shortcuts:
@@ -333,13 +393,24 @@ def print_menu(
 
 
 def read_non_empty(prompt_text: str) -> str:
-    """Read a non-empty line from the user (retro-styled)."""
-    return prompt_non_empty(prompt_text)
+    """Read a non-empty line; Q, B and M leave the screen."""
+    while True:
+        value = nav_input(prompt_text).strip()
+        if value:
+            return value
+        print(warning("  Input cannot be empty. Please try again."))
 
 
 def read_optional(prompt_text: str, default: str = "") -> str:
-    """Read a line, returning *default* on empty input (retro-styled)."""
-    return prompt_input(prompt_text, default)
+    """Read a line, returning *default* on empty input; Q, B and M leave."""
+    return nav_input(prompt_text).strip() or default
+
+
+def pause_nav(back: int | None = BACK_MAIN, main: bool = True) -> None:
+    """Show the uniform footer, then wait for Enter, Q, B or M."""
+    render_nav(back, main)
+    print_text("  Press Enter to continue...")
+    nav_input()
 
 
 # ── LLM configuration ─────────────────────────────────────────────────────
@@ -433,6 +504,7 @@ def _prompt_openai_api_key(provider: str = "openai") -> str:
         use_saved = print_menu(
             ["Use saved key", "Enter a new key", "Remove saved key"],
             "Saved key found",
+            back=BACK_LLM,
         )
         if use_saved == 0:
             return stored
@@ -447,10 +519,12 @@ def _prompt_openai_api_key(provider: str = "openai") -> str:
     # 3. Prompt for new key
     while True:
         key = getpass.getpass(f"  {label}: ")
+        nav_check(key)
         if key.strip():
             save_for_future = print_menu(
                 ["Yes, save encrypted", "No, keep in memory only"],
                 "Save this key for future sessions?",
+                back=BACK_LLM,
             )
             if save_for_future == 0:
                 try:
@@ -489,6 +563,7 @@ def configure_llm(provider: str, base_url: str, model_name: str) -> tuple[str, s
         return provider, base_url, model_name
 
     display_name, provider_key, default_url = providers[idx]
+    render_nav(BACK_LLM)
 
     if provider_requires_openai_api_key(provider_key):
         api_key = _prompt_openai_api_key(provider_key)
@@ -499,11 +574,11 @@ def configure_llm(provider: str, base_url: str, model_name: str) -> tuple[str, s
 
     models = _get_available_models(provider_key, url)
     if models:
-        print(f"\n  Available models ({len(models)}):")
+        print_text(f"\n  Available models ({len(models)}):")
         for i, model in enumerate(models[:15], 1):
-            print(f"    {i}. {model}")
+            print_text(f"    {i}. {model}")
         if len(models) > 15:
-            print(f"    ... and {len(models) - 15} more")
+            print_text(f"    ... and {len(models) - 15} more")
         model_choice = read_optional(
             f"\n  Select model [1-{len(models)}] (default: 1):",
             "1",
@@ -513,7 +588,7 @@ def configure_llm(provider: str, base_url: str, model_name: str) -> tuple[str, s
         else:
             selected_model = models[0]
     else:
-        print(f"\n  Could not auto-detect models for {provider_key}.")
+        print_text(f"\n  Could not auto-detect models for {provider_key}.")
         fallback = model_name or _default_model(provider_key)
         # Compatible providers have no default model: the user must name one.
         selected_model = read_optional("  Model name", fallback) if fallback else read_non_empty("  Model name")
@@ -538,13 +613,15 @@ def collect_user_story() -> str:
         ["Paste Text", "Upload File"],
         "Input method",
         shortcuts=[("P", "Paste"), ("U", "Upload")],
+        back=BACK_MAIN,
     )
 
     if mode == 0:
         _drain_msvcrt_buffer_aggressive()
-        print("\n  Paste your user story and acceptance criteria below.")
-        print("  (End with an empty line or Ctrl+D / Ctrl+Z on Windows)")
-        print("  ---")
+        render_nav()
+        print_text("\n  Paste your user story and acceptance criteria below.")
+        print_text("  (End with an empty line to finish)")
+        print_text("  ---")
         lines: list[str] = []
         try:
             import sys
@@ -552,7 +629,7 @@ def collect_user_story() -> str:
             sys.stdout.flush()
             time.sleep(0.1)
             while True:
-                line = input()
+                line = nav_input()
                 if not line and lines:
                     break
                 lines.append(line)
@@ -561,6 +638,7 @@ def collect_user_story() -> str:
         return "\n".join(lines)
 
     # mode == 1: Upload File
+    render_nav()
     filepath = read_optional("  Enter file path:", "")
     if not filepath:
         print(yellow("  No file provided. Please paste text instead."))
@@ -595,22 +673,23 @@ def collect_urls() -> tuple[str, str]:
     print_menu(
         ["Enter manually"],
         "URL source",
-        shortcuts=[("M", "Manual")],
+        back=BACK_MAIN,
     )
 
     # Validate at entry so an invalid URL fails here, not several steps later
     # at the SSRF guard. An empty line keeps the current (empty) value.
+    render_nav()
     while True:
         starting = read_optional("  Starting URL (e.g. https://your-site.example/):").strip()
         if not starting or _is_valid_target_url(starting):
             break
         print(yellow("  ⚠ Not a valid URL — include the scheme and host, e.g. https://your-site.example/"))
 
-    print("  Additional URLs (one per line; empty line to finish, or Ctrl+D / Ctrl+Z on Windows):")
+    print_text("  Additional URLs (one per line; empty line to finish):")
     urls: list[str] = []
     try:
         while True:
-            line = input()
+            line = nav_input()
             if not line.strip():
                 break
             if _is_valid_target_url(line):
@@ -674,6 +753,7 @@ def collect_authentication() -> dict[str, str] | int | None:
         print(yellow("  Skipping authentication setup."))
         return None
 
+    render_nav(BACK_AUTH)
     label = read_non_empty("  Profile label (e.g. Standard user):")
     username = read_non_empty("  Username:")
     password = read_non_empty("  Password:")
@@ -709,12 +789,13 @@ def collect_journey_steps() -> list[dict[str, str]] | int:
         return []
 
     steps: list[dict[str, str]] = []
-    print("  Define the steps the scraper will follow.")
-    print("  Add a 'scrape' step wherever you want page context collected.\n")
+    render_nav(BACK_JOURNEY)
+    print_text("  Define the steps the scraper will follow.")
+    print_text("  Add a 'scrape' step wherever you want page context collected.\n")
 
     while True:
         if steps:
-            print("  Current journey:")
+            print_text("  Current journey:")
             for i, step in enumerate(steps, 1):
                 desc = step.get("description", "")
                 action = step.get("action", "?")
@@ -729,7 +810,7 @@ def collect_journey_steps() -> list[dict[str, str]] | int:
                         extra = f" [{step['selector']} = {val}]"
                     else:
                         extra = f" [{step['selector']} = <redacted>]"
-                print(f"    {i}. {action}{extra} ({desc})")
+                print_text(f"    {i}. {action}{extra} ({desc})")
             print()
 
         add_choice = print_menu(
@@ -748,7 +829,14 @@ def collect_journey_steps() -> list[dict[str, str]] | int:
         if add_choice < 0:
             return add_choice
 
-        action_idx = print_menu(JOURNEY_STEP_ACTIONS, "Step type", back=BACK_JOURNEY)
+        try:
+            action_idx = print_menu(JOURNEY_STEP_ACTIONS, "Step type", back=BACK_JOURNEY)
+        except NavigationRequest as nav:
+            if nav.action == "back":
+                # B inside the step-type picker returns to the builder loop,
+                # NOT out of the builder (this screen has no own stack frame).
+                continue
+            raise
         if action_idx == BACK_JOURNEY:
             # B inside the step-type picker returns to the builder loop,
             # NOT out of the builder (this screen has no own stack frame).
@@ -836,8 +924,7 @@ def select_saved_package(packages: list[dict[str, str]]) -> int:
 
     if not packages:
         print(yellow("  No saved test packages found in generated_tests/"))
-        print("  Press Enter to continue...")
-        input()
+        pause_nav(BACK_PACKAGE)
         return -1
 
     items = []
@@ -859,23 +946,22 @@ def show_package_metadata(package: dict[str, str]) -> None:
     manifest = load_package_manifest(package_dir, reconstruct=True)
 
     print_header(f"Package: {manifest.package_name}")
-    print(f"  Created     : {manifest.created_at}")
+    print_text(f"  Created     : {manifest.created_at}")
     if manifest.source_story:
         story = manifest.source_story[:80] + "..." if len(manifest.source_story) > 80 else manifest.source_story
-        print(f"  Story       : {story}")
+        print_text(f"  Story       : {story}")
     if manifest.starting_url:
-        print(f"  URL         : {manifest.starting_url}")
+        print_text(f"  URL         : {manifest.starting_url}")
     if manifest.additional_urls:
-        print(f"  Extra URLs  : {len(manifest.additional_urls)}")
+        print_text(f"  Extra URLs  : {len(manifest.additional_urls)}")
     if manifest.provider:
-        print(f"  Provider    : {manifest.provider} / {manifest.model}")
-    print(f"  Tests       : {len(manifest.generated_test_files)}")
-    print(f"  Page objs   : {len(manifest.page_object_files)}")
-    print(f"  Run count   : {manifest.run_results_count}")
+        print_text(f"  Provider    : {manifest.provider} / {manifest.model}")
+    print_text(f"  Tests       : {len(manifest.generated_test_files)}")
+    print_text(f"  Page objs   : {len(manifest.page_object_files)}")
+    print_text(f"  Run count   : {manifest.run_results_count}")
     if manifest.last_run_at:
-        print(f"  Last run    : {manifest.last_run_at}")
+        print_text(f"  Last run    : {manifest.last_run_at}")
     if manifest.reports:
-        print(f"  Reports     : {len(manifest.reports)}")
+        print_text(f"  Reports     : {len(manifest.reports)}")
     print()
-    print("  Press Enter to continue...")
-    input()
+    pause_nav()
