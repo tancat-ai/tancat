@@ -882,16 +882,16 @@ label,group,size,color
 ./src/citation_surfaces.py,Other,212,#AEB6BF
 ./src/citation_verifier.py,Other,277,#AEB6BF
 ./src/cli/__init__.py,Other,21,#AEB6BF
-./src/cli/color.py,Other,62,#AEB6BF
+./src/cli/color.py,Other,107,#AEB6BF
 ./src/cli/config.py,Other,25,#AEB6BF
 ./src/cli/evidence_generator.py,Other,538,#AEB6BF
 ./src/cli/headless.py,Other,577,#AEB6BF
 ./src/cli/input_parser.py,Other,586,#AEB6BF
 ./src/cli/main.py,Other,969,#AEB6BF
-./src/cli/menu_renderer.py,Other,881,#AEB6BF
+./src/cli/menu_renderer.py,Other,882,#AEB6BF
 ./src/cli/pipeline_runner.py,Other,1463,#AEB6BF
 ./src/cli/report_generator.py,Other,450,#AEB6BF
-./src/cli/retro_ui.py,Other,375,#AEB6BF
+./src/cli/retro_ui.py,Other,377,#AEB6BF
 ./src/cli/run_results_display.py,Other,212,#AEB6BF
 ./src/cli/session.py,Other,202,#AEB6BF
 ./src/cli/terminal_adapter.py,Other,145,#AEB6BF
@@ -1104,6 +1104,7 @@ label,group,size,color
 ./tests/test_ci_parity_artifacts.py,Other,223,#AEB6BF
 ./tests/test_ci_report.py,Other,207,#AEB6BF
 ./tests/test_ci_slash_commands.py,Other,123,#AEB6BF
+./tests/test_cli_colour.py,Other,115,#AEB6BF
 ./tests/test_cli_configure_llm.py,Other,46,#AEB6BF
 ./tests/test_cli_e2e.py,Other,110,#AEB6BF
 ./tests/test_cli_input_parser.py,Other,156,#AEB6BF

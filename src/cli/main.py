@@ -35,7 +35,7 @@ from src.llm_client import LLMClient
 from src.provider_config import get_provider_defaults, resolve_openai_api_key, sync_openai_api_key_to_env
 from src.settings_store import save_setting, save_settings
 
-from .color import green, yellow
+from .color import error, green, print_text, warning, yellow
 from .headless import (
     add_check_llm_parser,
     add_run_parser,
@@ -283,7 +283,7 @@ async def interactive_session() -> int:
                 print(green("  POM Mode: ON — generated tests will include Page Object Model artifacts"))
             else:
                 print(yellow("  POM Mode: OFF — generated tests will use inline locators only"))
-            print("  Press Enter to continue...")
+            print_text("  Press Enter to continue...")
             input()
         elif menu_items[idx] == "Jira Project Key":
             new_key = (
@@ -298,7 +298,7 @@ async def interactive_session() -> int:
             session.jira_project_key = new_key
             save_setting("jira_project_key", new_key)  # B-036 Phase 4: persist
             print(green(f"  ✓ Jira project key set to '{new_key}'"))
-            print("  Press Enter to continue...")
+            print_text("  Press Enter to continue...")
             input()
         elif "Authentication" in menu_items[idx]:
             _collect_authentication_inline(session)
@@ -385,13 +385,13 @@ def _check_llm_inline(session: Session) -> None:
     """
     if not session.provider:
         print(yellow("  No LLM provider configured yet — choose 'Configure LLM' first."))
-        print("  Press Enter to continue...")
+        print_text("  Press Enter to continue...")
         input()
         return
 
     from src.llm_health import build_client, check_llm, render_report
 
-    print("  Checking LLM endpoint…\n")
+    print_text("  Checking LLM endpoint…\n")
     client = build_client(
         session.provider, base_url=session.provider_base_url or None, model=session.model_name or None
     )
@@ -402,7 +402,7 @@ def _check_llm_inline(session: Session) -> None:
         print(green("  ✓ LLM is ready — proceed to enter a user story."))
     else:
         print(yellow("  Fix the issues above, then run 'Check LLM' again."))
-    print("  Press Enter to continue...")
+    print_text("  Press Enter to continue...")
     input()
 
 
@@ -440,7 +440,7 @@ def _collect_consent_inline(session: Session) -> None:
             session.consent_mode = mode
             save_setting("consent_mode", mode)  # B-036 Phase 4: persist
             print(green(f"  ✓ Consent mode set to '{mode}'"))
-            print("  Press Enter to continue...")
+            print_text("  Press Enter to continue...")
             input()
         # Empty/negative result = backed out or quit — keep current mode.
     finally:
@@ -516,7 +516,7 @@ def _load_saved_packages_inline(session: Session) -> None:
         packages = list_saved_packages()
         if not packages:
             print(yellow("  No saved test packages found in generated_tests/"))
-            print("  Press Enter to continue...")
+            print_text("  Press Enter to continue...")
             input()
             return
 
@@ -537,11 +537,11 @@ def _load_saved_packages_inline(session: Session) -> None:
         print(green(f"  ✓ Loaded package: {manifest.package_name}"))
         if manifest.source_story:
             story = manifest.source_story[:80]
-            print(f"  Story : {story}...") if len(manifest.source_story) > 80 else print(f"  Story : {story}")
-        print(f"  Tests : {len(manifest.generated_test_files)}")
-        print(f"  Runs  : {len(run_results) if run_results else 0}")
+            print_text(f"  Story : {story}...") if len(manifest.source_story) > 80 else print_text(f"  Story : {story}")
+        print_text(f"  Tests : {len(manifest.generated_test_files)}")
+        print_text(f"  Runs  : {len(run_results) if run_results else 0}")
         print()
-        print("  Press Enter to continue...")
+        print_text("  Press Enter to continue...")
         input()
     finally:
         pop_menu()
@@ -551,7 +551,7 @@ def _show_package_metadata_inline(session: Session) -> None:
     """Show metadata for the currently loaded package."""
     if not session.loaded_package_manifest:
         print(yellow("  No package loaded. Use 'Load Existing Generated Tests' first."))
-        print("  Press Enter to continue...")
+        print_text("  Press Enter to continue...")
         input()
         return
 
@@ -570,7 +570,7 @@ def _rerun_saved_suite(session: Session) -> None:
 
     if not session.loaded_package_manifest or not session.pipeline_saved_path:
         print(yellow("  No package loaded. Use 'Load Existing Generated Tests' first."))
-        print("  Press Enter to continue...")
+        print_text("  Press Enter to continue...")
         input()
         return
 
@@ -581,13 +581,13 @@ def _view_saved_package_diagnostics_inline(session: Session) -> None:
     """View failure diagnostics for the loaded saved package (AI-026 Step 6)."""
     if not session.loaded_package_manifest or not session.pipeline_saved_path:
         print(yellow("  No package loaded. Use 'Load Existing Generated Tests' first."))
-        print("  Press Enter to continue...")
+        print_text("  Press Enter to continue...")
         input()
         return
 
     view_saved_package_diagnostics(session.pipeline_saved_path)
     print()
-    print("  Press Enter to continue...")
+    print_text("  Press Enter to continue...")
     input()
 
 
@@ -597,7 +597,7 @@ def _clear_loaded_package(session: Session) -> None:
     session.loaded_package_run_results = None
     session.pipeline_saved_path = ""
     print(green("  ✓ Cleared loaded package."))
-    print("  Press Enter to continue...")
+    print_text("  Press Enter to continue...")
     input()
 
 
@@ -726,15 +726,15 @@ def _run_interactive() -> int:
     try:
         return asyncio.run(interactive_session())
     except KeyboardInterrupt:
-        print("\n\nInterrupted. Goodbye!")
+        print(warning("\n\nInterrupted. Goodbye!"))
         return 130
     except ValueError as exc:
         # d-0132: an unknown LLM_PROVIDER (env or persisted) is refused with the
         # one message, not a traceback and not a silent Ollama default.
-        print(f"ERROR: {exc}", file=sys.stderr)
+        print(error(f"ERROR: {exc}"), file=sys.stderr)
         return 2
     except Exception as exc:  # top-level guard: no raw traceback for the user
-        print(f"\nUnexpected error: {exc}")
+        print(error(f"\nUnexpected error: {exc}"))
         return 1
 
 

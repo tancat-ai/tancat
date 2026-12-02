@@ -27,7 +27,8 @@ from src.provider_config import (
 from src.storage import get_storage
 
 from . import terminal_adapter
-from .color import green, red, yellow
+from .color import green, print_text, red, warning, yellow
+from .color import text as body
 from .retro_ui import (
     clear_screen,
     prompt_input,
@@ -259,18 +260,18 @@ def print_menu(
             # Piped/Git-Bash path (incl. scripts/cli_walkthrough.py, which keys
             # its input on the "Enter selection:" marker). Prompt before input.
             try:
-                choice = input("   Enter selection: ").strip()
+                choice = input(body("   Enter selection: ")).strip()
             except KeyboardInterrupt, EOFError:
-                print("\n  Interrupted.")
+                print(warning("\n  Interrupted."))
                 return -1
         else:
             try:
                 key = _read_key()
                 if not key:
                     try:
-                        choice = input("   Enter selection: ").strip()
+                        choice = input(body("   Enter selection: ")).strip()
                     except KeyboardInterrupt, EOFError:
-                        print("\n  Interrupted.")
+                        print(warning("\n  Interrupted."))
                         return -1
                 else:
                     if key == "^":
@@ -288,7 +289,7 @@ def print_menu(
 
                     choice = key.strip()
             except KeyboardInterrupt, EOFError:
-                print("\n  Interrupted.")
+                print(warning("\n  Interrupted."))
                 return -1
 
         if not choice:
@@ -499,11 +500,11 @@ def configure_llm(provider: str, base_url: str, model_name: str) -> tuple[str, s
 
     models = _get_available_models(provider_key, url)
     if models:
-        print(f"\n  Available models ({len(models)}):")
+        print_text(f"\n  Available models ({len(models)}):")
         for i, model in enumerate(models[:15], 1):
-            print(f"    {i}. {model}")
+            print_text(f"    {i}. {model}")
         if len(models) > 15:
-            print(f"    ... and {len(models) - 15} more")
+            print_text(f"    ... and {len(models) - 15} more")
         model_choice = read_optional(
             f"\n  Select model [1-{len(models)}] (default: 1):",
             "1",
@@ -513,7 +514,7 @@ def configure_llm(provider: str, base_url: str, model_name: str) -> tuple[str, s
         else:
             selected_model = models[0]
     else:
-        print(f"\n  Could not auto-detect models for {provider_key}.")
+        print_text(f"\n  Could not auto-detect models for {provider_key}.")
         fallback = model_name or _default_model(provider_key)
         # Compatible providers have no default model: the user must name one.
         selected_model = read_optional("  Model name", fallback) if fallback else read_non_empty("  Model name")
@@ -542,9 +543,9 @@ def collect_user_story() -> str:
 
     if mode == 0:
         _drain_msvcrt_buffer_aggressive()
-        print("\n  Paste your user story and acceptance criteria below.")
-        print("  (End with an empty line or Ctrl+D / Ctrl+Z on Windows)")
-        print("  ---")
+        print_text("\n  Paste your user story and acceptance criteria below.")
+        print_text("  (End with an empty line or Ctrl+D / Ctrl+Z on Windows)")
+        print_text("  ---")
         lines: list[str] = []
         try:
             import sys
@@ -606,7 +607,7 @@ def collect_urls() -> tuple[str, str]:
             break
         print(yellow("  ⚠ Not a valid URL — include the scheme and host, e.g. https://your-site.example/"))
 
-    print("  Additional URLs (one per line; empty line to finish, or Ctrl+D / Ctrl+Z on Windows):")
+    print_text("  Additional URLs (one per line; empty line to finish, or Ctrl+D / Ctrl+Z on Windows):")
     urls: list[str] = []
     try:
         while True:
@@ -709,12 +710,12 @@ def collect_journey_steps() -> list[dict[str, str]] | int:
         return []
 
     steps: list[dict[str, str]] = []
-    print("  Define the steps the scraper will follow.")
-    print("  Add a 'scrape' step wherever you want page context collected.\n")
+    print_text("  Define the steps the scraper will follow.")
+    print_text("  Add a 'scrape' step wherever you want page context collected.\n")
 
     while True:
         if steps:
-            print("  Current journey:")
+            print_text("  Current journey:")
             for i, step in enumerate(steps, 1):
                 desc = step.get("description", "")
                 action = step.get("action", "?")
@@ -729,7 +730,7 @@ def collect_journey_steps() -> list[dict[str, str]] | int:
                         extra = f" [{step['selector']} = {val}]"
                     else:
                         extra = f" [{step['selector']} = <redacted>]"
-                print(f"    {i}. {action}{extra} ({desc})")
+                print_text(f"    {i}. {action}{extra} ({desc})")
             print()
 
         add_choice = print_menu(
@@ -836,7 +837,7 @@ def select_saved_package(packages: list[dict[str, str]]) -> int:
 
     if not packages:
         print(yellow("  No saved test packages found in generated_tests/"))
-        print("  Press Enter to continue...")
+        print_text("  Press Enter to continue...")
         input()
         return -1
 
@@ -859,23 +860,23 @@ def show_package_metadata(package: dict[str, str]) -> None:
     manifest = load_package_manifest(package_dir, reconstruct=True)
 
     print_header(f"Package: {manifest.package_name}")
-    print(f"  Created     : {manifest.created_at}")
+    print_text(f"  Created     : {manifest.created_at}")
     if manifest.source_story:
         story = manifest.source_story[:80] + "..." if len(manifest.source_story) > 80 else manifest.source_story
-        print(f"  Story       : {story}")
+        print_text(f"  Story       : {story}")
     if manifest.starting_url:
-        print(f"  URL         : {manifest.starting_url}")
+        print_text(f"  URL         : {manifest.starting_url}")
     if manifest.additional_urls:
-        print(f"  Extra URLs  : {len(manifest.additional_urls)}")
+        print_text(f"  Extra URLs  : {len(manifest.additional_urls)}")
     if manifest.provider:
-        print(f"  Provider    : {manifest.provider} / {manifest.model}")
-    print(f"  Tests       : {len(manifest.generated_test_files)}")
-    print(f"  Page objs   : {len(manifest.page_object_files)}")
-    print(f"  Run count   : {manifest.run_results_count}")
+        print_text(f"  Provider    : {manifest.provider} / {manifest.model}")
+    print_text(f"  Tests       : {len(manifest.generated_test_files)}")
+    print_text(f"  Page objs   : {len(manifest.page_object_files)}")
+    print_text(f"  Run count   : {manifest.run_results_count}")
     if manifest.last_run_at:
-        print(f"  Last run    : {manifest.last_run_at}")
+        print_text(f"  Last run    : {manifest.last_run_at}")
     if manifest.reports:
-        print(f"  Reports     : {len(manifest.reports)}")
+        print_text(f"  Reports     : {len(manifest.reports)}")
     print()
-    print("  Press Enter to continue...")
+    print_text("  Press Enter to continue...")
     input()
