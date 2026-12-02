@@ -1125,7 +1125,7 @@ label,group,size,color
 ./tests/test_code_postprocessor_pom_export.py,Other,517,#AEB6BF
 ./tests/test_code_validator.py,Other,443,#AEB6BF
 ./tests/test_compare_model_baselines.py,Other,232,#AEB6BF
-./tests/test_copyright_identity.py,Other,200,#AEB6BF
+./tests/test_copyright_identity.py,Other,215,#AEB6BF
 ./tests/test_coverage_utils.py,Other,332,#AEB6BF
 ./tests/test_credential_redaction.py,Other,340,#AEB6BF
 ./tests/test_d0050_tests_count_source.py,Other,92,#AEB6BF
