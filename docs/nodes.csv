@@ -558,7 +558,7 @@ label,group,size,color
 ./markdown_docs/src/licensing/entitlement.py.md,Documentation,55,#F7DC6F
 ./markdown_docs/src/licensing/license.py.md,Documentation,58,#F7DC6F
 ./markdown_docs/src/licensing/merchant.py.md,Documentation,31,#F7DC6F
-./markdown_docs/src/licensing/pricing.py.md,Documentation,37,#F7DC6F
+./markdown_docs/src/licensing/pricing.py.md,Documentation,36,#F7DC6F
 ./markdown_docs/src/licensing/tiers.py.md,Documentation,64,#F7DC6F
 ./markdown_docs/src/licensing/window.py.md,Documentation,36,#F7DC6F
 ./markdown_docs/src/link_scoping.py.md,Documentation,59,#F7DC6F
@@ -944,7 +944,7 @@ label,group,size,color
 ./src/licensing/entitlement.py,Other,203,#AEB6BF
 ./src/licensing/license.py,Other,183,#AEB6BF
 ./src/licensing/merchant.py,Other,27,#AEB6BF
-./src/licensing/pricing.py,Other,51,#AEB6BF
+./src/licensing/pricing.py,Other,48,#AEB6BF
 ./src/licensing/tiers.py,Other,191,#AEB6BF
 ./src/licensing/window.py,Other,63,#AEB6BF
 ./src/link_scoping.py,Other,221,#AEB6BF

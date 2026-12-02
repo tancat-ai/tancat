@@ -4494,7 +4494,7 @@
       "label": "./markdown_docs/src/licensing/pricing.py.md",
       "group": "Documentation",
       "type": "doc",
-      "size": 37,
+      "size": 36,
       "color": "#F7DC6F"
     },
     {
@@ -7582,7 +7582,7 @@
       "label": "./src/licensing/pricing.py",
       "group": "Other",
       "type": "src",
-      "size": 51,
+      "size": 48,
       "color": "#AEB6BF"
     },
     {
