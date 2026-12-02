@@ -65,7 +65,7 @@ label,group,size,color
 ./docs/implementation/landing-build/tailwind.input.css,Other,3,#AEB6BF
 ./docs/implementation/pypi-first-release.md,Documentation,77,#F7DC6F
 ./docs/implementation/refactor_audit_2026-05-20.md,Documentation,132,#F7DC6F
-./docs/implementation/tancat-pro-install-and-licence.html,Other,82,#AEB6BF
+./docs/implementation/tancat-pro-install-and-licence.html,Other,80,#AEB6BF
 ./docs/launch/launch-checklist.html,Other,177,#AEB6BF
 ./docs/licenses/DEPENDENCIES.md,Documentation,428,#F7DC6F
 ./docs/licenses/DOCUMENT_READER_LICENSES.md,Documentation,133,#F7DC6F
@@ -459,8 +459,8 @@ label,group,size,color
 ./landing/install.html,Other,156,#AEB6BF
 ./landing/privacy.html,Other,102,#AEB6BF
 ./landing/tailwind.css,Other,1,#AEB6BF
-./landing/tancat-pro-install-and-licence.pdf,Other,570,#AEB6BF
-./landing/terms.html,Other,121,#AEB6BF
+./landing/tancat-pro-install-and-licence.pdf,Other,566,#AEB6BF
+./landing/terms.html,Other,120,#AEB6BF
 ./landing/trust.html,Other,75,#AEB6BF
 ./launch_cli.sh,Configuration,44,#BB8FCE
 ./launch_dev.sh,Configuration,85,#BB8FCE
@@ -1184,7 +1184,7 @@ label,group,size,color
 ./tests/test_landing_asset_guard.py,Other,191,#AEB6BF
 ./tests/test_landing_export_cap.py,Other,62,#AEB6BF
 ./tests/test_landing_no_placeholders.py,Other,66,#AEB6BF
-./tests/test_landing_price.py,Other,264,#AEB6BF
+./tests/test_landing_price.py,Other,260,#AEB6BF
 ./tests/test_landing_seller_identity.py,Other,99,#AEB6BF
 ./tests/test_learning_impact.py,Other,869,#AEB6BF
 ./tests/test_learning_metrics.py,Other,85,#AEB6BF

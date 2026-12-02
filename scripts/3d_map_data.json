@@ -550,7 +550,7 @@
       "label": "./docs/implementation/tancat-pro-install-and-licence.html",
       "group": "Other",
       "type": "other",
-      "size": 82,
+      "size": 80,
       "color": "#AEB6BF"
     },
     {
@@ -3702,7 +3702,7 @@
       "label": "./landing/tancat-pro-install-and-licence.pdf",
       "group": "Other",
       "type": "other",
-      "size": 570,
+      "size": 566,
       "color": "#AEB6BF"
     },
     {
@@ -3710,7 +3710,7 @@
       "label": "./landing/terms.html",
       "group": "Other",
       "type": "other",
-      "size": 121,
+      "size": 120,
       "color": "#AEB6BF"
     },
     {
@@ -9502,7 +9502,7 @@
       "label": "./tests/test_landing_price.py",
       "group": "Other",
       "type": "test",
-      "size": 264,
+      "size": 260,
       "color": "#AEB6BF"
     },
     {

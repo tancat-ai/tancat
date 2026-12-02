@@ -41,8 +41,6 @@ DOCS_LICENSING = REPO_ROOT / "docs" / "user" / "reference" / "licensing.md"
 #: paraphrases them is a different document from the terms.
 #: The unit the owner settled on 2026-12-01: one purchase, one machine (t-1576, d-0189).
 MACHINE_DEFINITION = "One licence, one machine."
-#: The terms define the same machine unit in their own legal voice (t-1588).
-TERMS_MACHINE_DEFINITION = "One machine is one installation of TanCat, and the whole team may use it."
 
 SETTLED_SENTENCES = (
     "This licence is perpetual for the version you receive. It does not expire.",
@@ -149,16 +147,14 @@ def test_the_terms_carry_the_price_from_the_one_source() -> None:
     assert prices == {PRICE_PER_DEPLOYMENT}, f"the terms quote more than one price: {sorted(prices)}"
 
 
-def test_the_card_and_the_terms_define_the_unit_the_owner_settled() -> None:
-    """The unit is a MACHINE (owner, 2026-12-01), and both pages must say which unit they mean.
+def test_the_card_states_the_machine_rule() -> None:
+    """One licence, one machine (owner, 2026-12-01) - the rule, and it is the whole rule.
 
-    The card states the machine licence; the terms still define a "deployment" in
-    their own words, which the owner has not revised yet - so each page is held to
-    its own settled sentence rather than to one shared string. When he revises the
-    terms, move this assertion with it.
+    t-1590: the terms' definition sentence ("One machine is one installation of
+    TanCat ...") was removed on the owner's instruction - he called it filler - so
+    the terms half of this assertion went with it. The card's line stays pinned.
     """
     assert MACHINE_DEFINITION in _flat(INDEX), "the Pro card does not state the machine licence"
-    assert TERMS_MACHINE_DEFINITION in _flat(TERMS), "the terms dropped their definition"
 
 
 def test_every_page_that_states_a_price_states_the_settled_one() -> None:
