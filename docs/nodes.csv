@@ -60,12 +60,12 @@ label,group,size,color
 ./docs/implementation/dependency-notes.md,Documentation,66,#F7DC6F
 ./docs/implementation/fonts/OFL-1.1.md,Documentation,95,#F7DC6F
 ./docs/implementation/fonts/README.md,Documentation,54,#F7DC6F
-./docs/implementation/landing-asset-sources.json,Other,76,#AEB6BF
+./docs/implementation/landing-asset-sources.json,Other,91,#AEB6BF
 ./docs/implementation/landing-build/tailwind.config.js,Other,21,#AEB6BF
 ./docs/implementation/landing-build/tailwind.input.css,Other,3,#AEB6BF
 ./docs/implementation/pypi-first-release.md,Documentation,77,#F7DC6F
 ./docs/implementation/refactor_audit_2026-05-20.md,Documentation,132,#F7DC6F
-./docs/implementation/tancat-pro-install-and-licence.html,Other,81,#AEB6BF
+./docs/implementation/tancat-pro-install-and-licence.html,Other,80,#AEB6BF
 ./docs/launch/launch-checklist.html,Other,177,#AEB6BF
 ./docs/licenses/DEPENDENCIES.md,Documentation,428,#F7DC6F
 ./docs/licenses/DOCUMENT_READER_LICENSES.md,Documentation,133,#F7DC6F
@@ -257,7 +257,7 @@ label,group,size,color
 ./docs/user/guides/pipeline.md,Documentation,98,#F7DC6F
 ./docs/user/guides/skips.md,Documentation,90,#F7DC6F
 ./docs/user/index.md,Documentation,34,#F7DC6F
-./docs/user/reference/licensing.md,Documentation,127,#F7DC6F
+./docs/user/reference/licensing.md,Documentation,128,#F7DC6F
 ./docs/walkthrough.md,Documentation,2040,#F7DC6F
 ./fix.sh,Configuration,13,#BB8FCE
 ./fixtures/golden_package/package_manifest.json,Other,10,#AEB6BF
@@ -455,12 +455,13 @@ label,group,size,color
 ./landing/favicon.ico,Other,74,#AEB6BF
 ./landing/fonts.css,Other,28,#AEB6BF
 ./landing/fonts/OFL-1.1.md,Documentation,96,#F7DC6F
-./landing/index.html,Other,444,#AEB6BF
-./landing/install.html,Other,153,#AEB6BF
+./landing/index.html,Other,511,#AEB6BF
+./landing/install.html,Other,156,#AEB6BF
 ./landing/privacy.html,Other,102,#AEB6BF
 ./landing/tailwind.css,Other,1,#AEB6BF
-./landing/tancat-pro-install-and-licence.pdf,Other,561,#AEB6BF
-./landing/terms.html,Other,121,#AEB6BF
+./landing/tancat-pro-install-and-licence.pdf,Other,566,#AEB6BF
+./landing/terms.html,Other,120,#AEB6BF
+./landing/trust.html,Other,75,#AEB6BF
 ./launch_cli.sh,Configuration,44,#BB8FCE
 ./launch_dev.sh,Configuration,85,#BB8FCE
 ./launch_ui.sh,Configuration,51,#BB8FCE
@@ -557,7 +558,7 @@ label,group,size,color
 ./markdown_docs/src/licensing/entitlement.py.md,Documentation,55,#F7DC6F
 ./markdown_docs/src/licensing/license.py.md,Documentation,58,#F7DC6F
 ./markdown_docs/src/licensing/merchant.py.md,Documentation,31,#F7DC6F
-./markdown_docs/src/licensing/pricing.py.md,Documentation,37,#F7DC6F
+./markdown_docs/src/licensing/pricing.py.md,Documentation,36,#F7DC6F
 ./markdown_docs/src/licensing/tiers.py.md,Documentation,64,#F7DC6F
 ./markdown_docs/src/licensing/window.py.md,Documentation,36,#F7DC6F
 ./markdown_docs/src/link_scoping.py.md,Documentation,59,#F7DC6F
@@ -827,7 +828,7 @@ label,group,size,color
 ./scripts/maintenance/kanban.py,Other,982,#AEB6BF
 ./scripts/maintenance/landing_assets_guard.py,Other,186,#AEB6BF
 ./scripts/maintenance/licence_record.py,Other,541,#AEB6BF
-./scripts/maintenance/make_landing_assets.py,Other,275,#AEB6BF
+./scripts/maintenance/make_landing_assets.py,Other,316,#AEB6BF
 ./scripts/maintenance/make_ocr_scanned_fixture.py,Other,111,#AEB6BF
 ./scripts/maintenance/project_sanitizer.py,Other,490,#AEB6BF
 ./scripts/maintenance/vendor_ocr_models.py,Other,172,#AEB6BF
@@ -943,7 +944,7 @@ label,group,size,color
 ./src/licensing/entitlement.py,Other,203,#AEB6BF
 ./src/licensing/license.py,Other,183,#AEB6BF
 ./src/licensing/merchant.py,Other,27,#AEB6BF
-./src/licensing/pricing.py,Other,51,#AEB6BF
+./src/licensing/pricing.py,Other,48,#AEB6BF
 ./src/licensing/tiers.py,Other,191,#AEB6BF
 ./src/licensing/window.py,Other,63,#AEB6BF
 ./src/link_scoping.py,Other,221,#AEB6BF
@@ -1124,7 +1125,7 @@ label,group,size,color
 ./tests/test_code_postprocessor_pom_export.py,Other,517,#AEB6BF
 ./tests/test_code_validator.py,Other,443,#AEB6BF
 ./tests/test_compare_model_baselines.py,Other,232,#AEB6BF
-./tests/test_copyright_identity.py,Other,200,#AEB6BF
+./tests/test_copyright_identity.py,Other,215,#AEB6BF
 ./tests/test_coverage_utils.py,Other,332,#AEB6BF
 ./tests/test_credential_redaction.py,Other,340,#AEB6BF
 ./tests/test_d0050_tests_count_source.py,Other,92,#AEB6BF
@@ -1183,7 +1184,7 @@ label,group,size,color
 ./tests/test_landing_asset_guard.py,Other,191,#AEB6BF
 ./tests/test_landing_export_cap.py,Other,62,#AEB6BF
 ./tests/test_landing_no_placeholders.py,Other,66,#AEB6BF
-./tests/test_landing_price.py,Other,253,#AEB6BF
+./tests/test_landing_price.py,Other,260,#AEB6BF
 ./tests/test_landing_seller_identity.py,Other,99,#AEB6BF
 ./tests/test_learning_impact.py,Other,869,#AEB6BF
 ./tests/test_learning_metrics.py,Other,85,#AEB6BF
@@ -1332,8 +1333,8 @@ label,group,size,color
 ./tests/test_test_plan.py,Other,142,#AEB6BF
 ./tests/test_test_structure_assembler.py,Other,144,#AEB6BF
 ./tests/test_test_table.py,Other,495,#AEB6BF
-./tests/test_tier_retirement.py,Other,112,#AEB6BF
-./tests/test_uat.py,Other,167,#AEB6BF
+./tests/test_tier_retirement.py,Other,115,#AEB6BF
+./tests/test_uat.py,Other,169,#AEB6BF
 ./tests/test_uat_rag_recording.py,Other,63,#AEB6BF
 ./tests/test_uat_script.py,Other,58,#AEB6BF
 ./tests/test_ui_pipeline_scrape_feedback.py,Other,71,#AEB6BF
@@ -1354,7 +1355,7 @@ label,group,size,color
 ./tests/test_vision_enriched_scoring.py,Other,182,#AEB6BF
 ./tests/test_vision_enricher.py,Other,407,#AEB6BF
 ./tests/test_vision_enricher_integration.py,Other,168,#AEB6BF
-./tests/test_website_site_health.py,Other,415,#AEB6BF
+./tests/test_website_site_health.py,Other,457,#AEB6BF
 ./training_data/model_baseline_modelb_qwen3.8-27b.json,Other,442,#AEB6BF
 ./training_data/model_baseline_modelb_qwen3.8-27b_q4_k_xl.json,Other,442,#AEB6BF
 ./training_data/model_baseline_qwen36_27b_ud_q4_k_xl.json,Other,442,#AEB6BF

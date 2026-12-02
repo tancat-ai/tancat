@@ -139,7 +139,7 @@ def test_the_dpa_keeps_the_retention_and_the_contact_the_privacy_notice_gives() 
 def test_the_price_is_the_settled_one() -> None:
     # Symbol and number come from src/licensing/pricing.py. A literal "$399" was
     # the bug: the store moved to pounds and this pin went stale.
-    assert f"{CURRENCY_SYMBOL}{PRICE_PER_DEPLOYMENT} per deployment" in _text(TERMS), "the price moved"
+    assert f"{CURRENCY_SYMBOL}{PRICE_PER_DEPLOYMENT} per machine" in _text(TERMS), "the price moved"
 
 
 def test_the_refund_window_is_thirty_days() -> None:

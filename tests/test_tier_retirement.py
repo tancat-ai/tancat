@@ -45,7 +45,10 @@ def test_landing_pricing_shows_two_tiers_and_no_top_tier() -> None:
     assert "$1,500" not in html, "the retired tier's price must not be published anywhere"
     # Enterprise stays reachable, as a plain contact link, not a priced tier.
     assert 'href="#contact"' in pricing_section
-    assert "Enterprise arrangement" in pricing_section or "enterprise arrangement" in pricing_section
+    # t-1584: the fragment "Enterprise arrangement" became a full sentence.
+    assert "Enterprise pricing is case by case and is not a published tier." in pricing_section, (
+        "the pricing section no longer says enterprise pricing is case by case and not a published tier"
+    )
 
 
 def test_terms_table_drops_the_retired_tier() -> None:

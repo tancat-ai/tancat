@@ -22,18 +22,17 @@
   strong { color: #000; }
 </style></head><body>
 <h1>TanCat Pro Deployment Licence</h1>
-<p class="sub">Install and licence &mdash; one deployment. This licence is perpetual for the version you receive and includes all updates released within 12 months of purchase.</p>
+<p class="sub">Install and licence, for one machine. This licence is perpetual for the version you receive and includes all updates released within 12 months of purchase.</p>
 
 <h2>1. What this licence covers</h2>
 <ul>
-  <li>One <strong>deployment</strong>: one installation of TanCat serving one organisation.</li>
-  <li>Unlimited test runs and evidence exports on that deployment.</li>
+  <li>Unlimited test runs and evidence exports on that machine.</li>
   <li>This licence is perpetual for the version you receive. It does not expire.</li>
   <li>It includes all updates released within 12 months of purchase.</li>
   <li>Updates released after that are not included and can be bought separately if you want them.</li>
   <li><strong>Nothing renews automatically.</strong> You will not be charged again unless you choose to buy.</li>
   <li>Security fixes and bug fixes for the version you hold are provided at no charge.</li>
-  <li>Not counted per user &mdash; your whole team may use it. Do not share or resell your licence key.</li>
+  <li>There is no per-user charge. Do not share or resell your licence key.</li>
 </ul>
 
 <h2>2. Requirements</h2>
@@ -60,16 +59,16 @@ it is activated against your purchase, and it is stored here and read from here 
   <li><strong>Confirm it:</strong> <code>tancat licence status</code> reports the instance, the activation date, the tier and
     when the update window ends.</li>
 </ul>
-<div class="box"><strong>When it is checked again.</strong> Only when you install a new version &mdash; never in between. Between those moments it works offline: the licence stored on this machine is read, not re-checked. If
+<div class="box"><strong>When it is checked again.</strong> Only when you install a new version. Between those moments it works offline: the licence stored on this machine is read, not re-checked. If
 the store reports the key as revoked or expired, the upgrade is refused and the version you are running keeps working. If
 the check cannot be made, the upgrade goes ahead on the licence stored on your machine. A key the store disables is
 noticed at your next update, not before.</div>
-<div class="box"><strong>Check it worked.</strong> Open the UI &mdash; the sidebar shows <em>License &amp; Usage</em>. An
-activated deployment reports unlimited runs and exports. A missing key, or one the service cannot confirm, leaves the
+<div class="box"><strong>Check it worked.</strong> Open the UI: the sidebar shows <em>License &amp; Usage</em>. An
+activated licence reports unlimited runs and exports. A missing key, or one the service cannot confirm, leaves the
 product working on the free tier; it never locks you out of the free core, and it never asks you to pay again.</div>
 
 <h2>5. Where your data goes</h2>
-<p>Your data stays on your machines when you point TanCat at a local or self-hosted LLM. The product runtime makes outbound calls only to <strong>your</strong> configured LLM endpoint, <strong>your</strong> target site, <strong>our licence service</strong> when you activate a key and again when you install an update (nothing in between), and at most <strong>one version check a day</strong> to pypi.org if you leave the update check on &mdash; no telemetry. The version check sends nothing about you and settings turns it off. Cloud OpenAI and OpenRouter are supported if you choose them. Verified by an audit that runs in CI: <code>docs/security/egress-audit.md</code>.</p>
+<p>Your data stays on your machines when you point TanCat at a local or self-hosted LLM. The product runtime makes outbound calls only to <strong>your</strong> configured LLM endpoint, <strong>your</strong> target site, <strong>our licence service</strong> when you activate a key and again when you install an update (nothing in between), and at most <strong>one version check a day</strong> to pypi.org if you leave the update check on. There is no telemetry. The version check sends nothing about you and settings turns it off. Cloud OpenAI and OpenRouter are supported if you choose them. Verified by an audit that runs in CI: <code>docs/security/egress-audit.md</code>.</p>
 
 <h2>6. Updates</h2>
 <p>Updates are installable Python packages, released on the releases page (github.com/tancat-ai/tancat/releases). You choose when to upgrade, the way you upgrade any Python tool. Installing one is the moment your licence key is checked again.</p>

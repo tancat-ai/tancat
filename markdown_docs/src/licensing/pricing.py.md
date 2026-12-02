@@ -22,7 +22,6 @@ to US dollars on 2026-11-24.
 | `PRICE_PER_DEPLOYMENT` | `499` | one price; no list price, no launch offer |
 | `RENEWAL_PER_YEAR` | `125` | page copy only - never in the terms |
 | `UPDATES_INCLUDED_MONTHS` | `12` | updates inside the window are included |
-| `DEPLOYMENT_DEFINITION` | "one installation serving one organisation" | the card and the terms say the same words |
 
 **The currency is a decision, not a default:** the number and the symbol are one
 choice. Changing one without the other writes a price the buyer cannot be charged.
