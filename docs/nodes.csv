@@ -727,7 +727,7 @@ label,group,size,color
 ./scripts/ci_action_selftest.py,Other,1036,#AEB6BF
 ./scripts/ci_gitlab_real_project_test.py,Other,411,#AEB6BF
 ./scripts/ci_slash_commands.py,Other,190,#AEB6BF
-./scripts/cli_walkthrough.py,Other,478,#AEB6BF
+./scripts/cli_walkthrough.py,Other,594,#AEB6BF
 ./scripts/debug.py,Other,543,#AEB6BF
 ./scripts/debug/cdp_attach.py,Other,125,#AEB6BF
 ./scripts/debug/debug_all.py,Other,166,#AEB6BF
