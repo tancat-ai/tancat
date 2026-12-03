@@ -28,9 +28,6 @@
 <link rel="stylesheet" href="fonts.css"/>
 <style>
   body{background-color:#070b10;color:#e2e8f0;overflow-x:hidden}
-  .film-grain{background-image:radial-gradient(rgba(245,158,11,0.04) 1px,transparent 0);background-size:24px 24px}
-  @keyframes pulseAura{0%,100%{opacity:.45;transform:scale(1)}50%{opacity:.75;transform:scale(1.03)}}
-  .amber-radiance{animation:pulseAura 8s ease-in-out infinite}
   .code-glow{box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 20px 40px -15px rgba(0,0,0,.8)}
   summary{list-style:none}
   summary::-webkit-details-marker{display:none}
@@ -53,7 +50,7 @@
   };
 </script>
 </head>
-<body class="font-sans antialiased selection:bg-amber-500/30 selection:text-amber-200 film-grain min-h-screen">
+<body class="font-sans antialiased selection:bg-amber-500/30 selection:text-amber-200 min-h-screen">
 <header class="sticky top-0 z-50 backdrop-blur-xl bg-midnight/80 border-b border-slate-800/80">
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
 <a class="flex items-center gap-3 group" href="#">
@@ -66,11 +63,11 @@
   <a class="hover:text-amber-400 transition-colors" href="#how-it-works">How It Works</a>
   <a class="hover:text-amber-400 transition-colors" href="#see-it-work">See it work</a>
   <a class="hover:text-amber-400 transition-colors" href="#regulated">Security</a>
-  <a class="hover:text-amber-400 transition-colors" href="#pricing">Pricing</a>
+  <a class="hover:text-amber-400 transition-colors" href="pricing.html">Pricing</a>
 </nav>
 <div class="hidden md:flex items-center gap-3">
   <a class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-700 hover:border-slate-500 bg-slate-900/60 text-xs font-mono text-slate-300 hover:text-white transition-all" href="https://github.com/tancat-ai/tancat" rel="noopener noreferrer" target="_blank">GitHub</a>
-  <a class="inline-flex items-center justify-center px-4 py-1.5 text-xs font-semibold text-slate-950 bg-gradient-to-r from-amber-400 to-amber-500 rounded-lg shadow-amber-glow hover:brightness-110 active:scale-95 transition-all" href="#quickstart">Start free</a>
+  <a class="inline-flex items-center justify-center px-4 py-1.5 text-xs font-semibold text-slate-950 bg-gradient-to-r from-amber-400 to-amber-500 rounded-lg hover:brightness-110 active:scale-95 transition-all" href="#quickstart">Start free</a>
 </div>
 <details class="md:hidden relative" id="mobile-nav">
   <summary aria-label="Open menu" class="inline-flex items-center justify-center w-10 h-10 rounded-lg border border-slate-700 bg-slate-900/60 text-slate-300 hover:text-white hover:border-slate-500 transition-colors cursor-pointer">
@@ -80,7 +77,7 @@
     <a class="px-3 py-2.5 rounded-lg hover:bg-slate-900 hover:text-amber-400 transition-colors" href="#how-it-works">How It Works</a>
     <a class="px-3 py-2.5 rounded-lg hover:bg-slate-900 hover:text-amber-400 transition-colors" href="#see-it-work">See it work</a>
     <a class="px-3 py-2.5 rounded-lg hover:bg-slate-900 hover:text-amber-400 transition-colors" href="#regulated">Security</a>
-    <a class="px-3 py-2.5 rounded-lg hover:bg-slate-900 hover:text-amber-400 transition-colors" href="#pricing">Pricing</a>
+    <a class="px-3 py-2.5 rounded-lg hover:bg-slate-900 hover:text-amber-400 transition-colors" href="pricing.html">Pricing</a>
     <div class="mt-2 pt-2 border-t border-slate-800 flex flex-col gap-2">
       <a class="px-3 py-2 rounded-lg border border-slate-700 bg-slate-900/60 text-center text-xs font-mono text-slate-300" href="https://github.com/tancat-ai/tancat" rel="noopener noreferrer" target="_blank">GitHub</a>
       <a class="px-3 py-2 rounded-lg text-center text-xs font-semibold text-slate-950 bg-gradient-to-r from-amber-400 to-amber-500" href="#quickstart">Start free</a>
@@ -90,16 +87,16 @@
 </div>
 </header>
 <section class="relative pt-12 pb-24 lg:pt-20 lg:pb-32 overflow-hidden">
-<div class="absolute -top-40 left-1/2 -translate-x-1/2 w-[850px] h-[550px] bg-gradient-to-tr from-amber-500/20 via-neonViolet/15 to-cyberBlue/10 blur-[130px] pointer-events-none amber-radiance"></div>
+<div class="absolute -top-40 left-1/2 -translate-x-1/2 w-[850px] h-[550px] bg-gradient-to-tr from-amber-500/20 via-neonViolet/15 to-cyberBlue/10 blur-[130px] pointer-events-none"></div>
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-<div class="text-center max-w-3xl mx-auto mb-10">
+<div class="text-center max-w-5xl mx-auto mb-10">
   <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-300 text-xs font-mono tracking-wide uppercase mb-6 shadow-sm">
     Your model &middot; Your machines &middot; Your data
   </div>
-  <h1 class="text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight text-white leading-[1.08]">Turn a written requirement into <br class="hidden sm:inline"/><span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-amber-400 to-cyberBlue">Playwright tests.</span></h1>
+  <h1 class="text-4xl sm:text-6xl font-extrabold tracking-tight text-white leading-[1.08]">Turn a written requirement<br class="hidden sm:inline"/><span class="text-amber-400"> into Playwright tests.</span></h1>
   <p class="mt-4 text-base sm:text-lg text-slate-400 font-normal leading-relaxed max-w-2xl mx-auto">Paste a user story. TanCat writes the Playwright <code class="text-amber-300 font-mono text-xs bg-slate-900 px-1.5 py-0.5 rounded border border-slate-700">pytest</code> tests, runs them in a real browser, and reports what passed, what failed, and what to fix. It is self-hosted: on your own machines or an on-prem server, pointed at your model, so nothing leaves your network unless you choose a cloud API. Export the tests and the reports.</p>
   <div class="mt-8 flex flex-wrap items-center justify-center gap-4">
-    <a class="px-6 py-3.5 rounded-xl font-semibold text-sm text-slate-950 bg-gradient-to-r from-amber-400 via-amber-300 to-amber-500 hover:brightness-110 shadow-amber-glow active:scale-95 transition-all flex items-center gap-2" href="#quickstart">Start free <svg class="w-4 h-4" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M14 5l7 7m0 0l-7 7m7-7H3" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"></path></svg></a>
+    <a class="px-6 py-3.5 rounded-xl font-semibold text-sm text-slate-950 bg-gradient-to-r from-amber-400 via-amber-300 to-amber-500 hover:brightness-110 active:scale-95 transition-all flex items-center gap-2" href="#quickstart">Start free <svg class="w-4 h-4" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M14 5l7 7m0 0l-7 7m7-7H3" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"></path></svg></a>
     <a class="px-6 py-3.5 rounded-xl font-semibold text-sm text-slate-300 bg-slate-900/90 border border-slate-800 hover:border-slate-600 hover:text-white hover:bg-slate-800/80 transition-all flex items-center gap-2.5" href="#see-it-work"><span class="w-5 h-5 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-[10px] text-amber-400">&#9654;</span> See it work</a>
   </div>
 </div>
@@ -246,25 +243,25 @@
 </div>
 <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-6">
   <div class="md:col-span-3 lg:col-span-2 bg-cardbg rounded-2xl p-7 border border-slate-800 hover:border-amber-500/40 transition-all group flex flex-col justify-between">
-    <div><div class="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center text-xl mb-6 group-hover:scale-105 transition-transform">&#129426;</div><h3 class="text-lg font-bold text-white group-hover:text-amber-300 transition-colors">BYO-LLM Architecture</h3><p class="text-slate-400 text-xs mt-2.5 leading-relaxed">Native compatibility with <strong class="text-slate-200">llama.cpp</strong>, <strong class="text-slate-200">Ollama</strong>, <strong class="text-slate-200">LM Studio</strong>, or an in-cluster private vLLM endpoint. Swap models at any time by changing the endpoint.</p></div>
+    <div><div class="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center text-xl mb-6 group-hover:scale-105 transition-transform"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></svg></div><h3 class="text-lg font-bold text-white group-hover:text-amber-300 transition-colors">BYO-LLM Architecture</h3><p class="text-slate-400 text-xs mt-2.5 leading-relaxed">Native compatibility with <strong class="text-slate-200">llama.cpp</strong>, <strong class="text-slate-200">Ollama</strong>, <strong class="text-slate-200">LM Studio</strong>, or an in-cluster private vLLM endpoint. Swap models at any time by changing the endpoint.</p></div>
     <div class="mt-6 pt-4 border-t border-slate-800/80 font-mono text-xs text-amber-400/90">LLM_PROVIDER=openai-local &middot; OPENAI_BASE_URL=http://127.0.0.1:8080/v1</div>
   </div>
   <div class="md:col-span-3 lg:col-span-2 bg-cardbg rounded-2xl p-7 border border-slate-800 hover:border-cyberBlue/40 transition-all group flex flex-col justify-between">
-    <div><div class="w-12 h-12 rounded-xl bg-cyberBlue/10 border border-cyberBlue/30 text-cyberBlue flex items-center justify-center text-xl mb-6 group-hover:scale-105 transition-transform">&#128737;</div><h3 class="text-lg font-bold text-white group-hover:text-cyberBlue transition-colors">Bounded Egress (Verified in CI)</h3><p class="text-slate-400 text-xs mt-2.5 leading-relaxed">A scan in CI fails the build on any new outbound call site. The next section has the audit, the topology and every caveat.</p></div>
+    <div><div class="w-12 h-12 rounded-xl bg-cyberBlue/10 border border-cyberBlue/30 text-amber-400 flex items-center justify-center text-xl mb-6 group-hover:scale-105 transition-transform"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg></div><h3 class="text-lg font-bold text-white group-hover:text-cyberBlue transition-colors">Bounded Egress (Verified in CI)</h3><p class="text-slate-400 text-xs mt-2.5 leading-relaxed">A scan in CI fails the build on any new outbound call site. The next section has the audit, the topology and every caveat.</p></div>
     <div class="mt-6 pt-4 border-t border-slate-800/80 font-mono text-xs text-emerald-400 flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Audit gate: run in CI</div>
   </div>
   <div class="md:col-span-3 lg:col-span-2 bg-cardbg rounded-2xl p-7 border border-slate-800 hover:border-neonViolet/40 transition-all group flex flex-col justify-between">
-    <div><div class="w-12 h-12 rounded-xl bg-neonViolet/10 border border-neonViolet/30 text-neonViolet flex items-center justify-center text-xl mb-6 group-hover:scale-105 transition-transform">&#129665;</div><h3 class="text-lg font-bold text-white group-hover:text-neonViolet transition-colors">Self-Healing Locators</h3><p class="text-slate-400 text-xs mt-2.5 leading-relaxed">When markup or CSS class names drift, TanCat re-resolves the locator against the live DOM, patches the test, and re-runs it - after a failure, so the fix is proven by the re-run. It is the test maintenance you stop doing by hand.</p></div>
+    <div><div class="w-12 h-12 rounded-xl bg-neonViolet/10 border border-neonViolet/30 text-amber-400 flex items-center justify-center text-xl mb-6 group-hover:scale-105 transition-transform"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 11-2.34-5.66"/><path d="M20 4v5h-5"/><circle cx="12" cy="12" r="3"/></svg></div><h3 class="text-lg font-bold text-white group-hover:text-neonViolet transition-colors">Self-Healing Locators</h3><p class="text-slate-400 text-xs mt-2.5 leading-relaxed">When markup or CSS class names drift, TanCat re-resolves the locator against the live DOM, patches the test, and re-runs it - after a failure, so the fix is proven by the re-run. It is the test maintenance you stop doing by hand.</p></div>
     <div class="mt-6 pt-4 border-t border-slate-800/80 font-mono text-xs text-neonViolet">Re-resolves a drifted locator against the live DOM and re-runs the test.</div>
   </div>
   <div class="md:col-span-3 lg:col-span-3 bg-cardbg rounded-2xl p-7 border border-slate-800 hover:border-amber-500/40 transition-all group">
-    <div class="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center text-xl mb-6 group-hover:scale-105 transition-transform">&#128202;</div>
+    <div class="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center text-xl mb-6 group-hover:scale-105 transition-transform"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div>
     <h3 class="text-lg font-bold text-white group-hover:text-amber-300 transition-colors">Evidence and Reports</h3>
     <p class="text-slate-400 text-xs mt-2.5 leading-relaxed">Real evidence, not just a vague checkmark: HTML reports, CSV logs, JUnit XML, and NDJSON (newline-delimited JSON, one record per line). Every test carries the criterion it came from, so a failure traces back to the requirement.</p>
     <div class="mt-4 flex gap-2"><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300">HTML Reports</span><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300">CSV Logs</span><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300">NDJSON</span><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300">JUnit XML</span></div>
   </div>
   <div class="md:col-span-3 lg:col-span-3 bg-cardbg rounded-2xl p-7 border border-slate-800 hover:border-emerald-400/40 transition-all group">
-    <div class="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center text-xl mb-6 group-hover:scale-105 transition-transform">&#128274;</div>
+    <div class="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-amber-400 flex items-center justify-center text-xl mb-6 group-hover:scale-105 transition-transform"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 118 0v3"/></svg></div>
     <h3 class="text-lg font-bold text-white group-hover:text-emerald-300 transition-colors">Your app stays as it is</h3>
     <p class="text-slate-400 text-xs mt-2.5 leading-relaxed">TanCat drives your application in a browser and writes the tests beside it. Your code, your data and your environment are unchanged, and nothing is hosted by us.</p>
     <div class="mt-4 flex gap-2"><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300">No code changes</span><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300">Nothing hosted</span></div>
@@ -302,33 +299,13 @@
 </div>
 </div>
 </section>
-<section class="py-20 border-t border-slate-800 bg-midnight relative" id="pricing">
+<section class="py-16 border-t border-slate-800 bg-midnight relative" id="pricing">
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-<div class="text-center max-w-3xl mx-auto mb-16">
+<div class="max-w-2xl mx-auto text-center">
   <span class="text-xs font-mono text-amber-400 tracking-wider uppercase font-semibold">Pricing</span>
   <h2 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">One licence, one machine.</h2>
-</div>
-<div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch max-w-4xl mx-auto">
-  <div class="bg-cardbg rounded-2xl p-7 border border-slate-800 hover:border-slate-500 hover:-translate-y-0.5 transition-all flex flex-col justify-between">
-    <div><div class="text-xs font-mono uppercase text-slate-400 tracking-wider">Developer / OSS</div><h3 class="text-xl font-bold text-white mt-1">Free Community</h3><p class="text-slate-400 text-xs mt-2">For solo developers, or for local debugging.</p>
-    <div class="my-6"><span class="text-4xl font-black text-white font-mono">$0</span><span class="text-slate-400 text-xs font-mono"> / forever</span></div>
-    <ul class="space-y-3 text-xs text-slate-300 font-mono"><li class="flex items-center gap-2 text-emerald-400"><span>&#10003;</span><span class="text-slate-300">25 test runs per 30 days</span></li><li class="flex items-center gap-2 text-emerald-400"><span>&#10003;</span><span class="text-slate-300">10 evidence exports per 30 days</span></li><li class="flex items-center gap-2 text-emerald-400"><span>&#10003;</span><span class="text-slate-300">Self-healing locators, remembers your site&rsquo;s DOM</span></li><li class="flex items-center gap-2 text-emerald-400"><span>&#10003;</span><span class="text-slate-300">Your own LLM, bounded egress</span></li><li class="flex items-center gap-2 text-emerald-400"><span>&#10003;</span><span class="text-slate-300">Playwright Pytest test generator</span></li></ul></div>
-    <div class="mt-8"><a class="w-full block text-center py-2.5 px-4 rounded-xl text-xs font-semibold text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 transition-colors" href="#quickstart">Start free</a></div>
-  </div>
-  <div class="bg-gradient-to-b from-cardbg to-slate-950 rounded-2xl p-7 border-2 border-amber-500/60 shadow-amber-glow hover:border-amber-300 hover:-translate-y-0.5 transition-all flex flex-col justify-between relative">
-    <div><div class="text-xs font-mono uppercase text-amber-400 tracking-wider">Engineering Team</div><h3 class="text-xl font-bold text-white mt-1">Pro Deployment</h3><p class="text-slate-400 text-xs mt-2">No run caps, and the Jira export, for teams that bill test work to a project.</p>
-    <div class="my-6"><span class="text-4xl font-black text-white font-mono">$499</span><span class="text-slate-400 text-xs font-mono"> / machine</span></div>
-    <div class="-mt-4 mb-6 text-xs font-mono text-slate-400">One licence, one machine. Perpetual for the version you receive, with all updates released within 12 months of purchase. <a class="text-amber-300 hover:underline" href="#contact">Request a licence</a>.</div>
-    <div class="-mt-4 mb-6 text-[11px] font-mono text-slate-400">Renewal after the first 12 months: <span class="text-slate-300">$125 a year</span> for further updates, if you want them. Nothing renews automatically.</div>
-    <ul class="space-y-3 text-xs text-slate-300 font-mono"><li class="flex items-center gap-2 text-emerald-400"><span>&#10003;</span><span class="text-slate-300">Unlimited test runs &amp; evidence exports</span></li><li class="flex items-center gap-2 text-emerald-400"><span>&#10003;</span><span class="text-slate-300">Jira evidence export</span></li><li class="flex items-center gap-2 text-emerald-400"><span>&#10003;</span><span class="text-slate-300">Email support - direct from the developer</span></li><li class="flex items-center gap-2 text-emerald-400"><span>&#10003;</span><span class="text-slate-300">Perpetual licence &middot; one licence key, activated once &middot; 12 months of updates included</span></li></ul></div>
-    <div class="mt-8"><a class="w-full block text-center py-2.5 px-4 rounded-xl text-xs font-bold text-slate-950 bg-gradient-to-r from-amber-400 to-amber-300 hover:brightness-110 shadow-md transition-all" href="#contact" id="buy-pro" data-checkout-state="not-configured">Buy Pro</a></div>
-    <p class="mt-3 text-center text-xs font-mono text-slate-400"><a class="text-amber-300 hover:underline" href="install.html">install &amp; licence guide</a></p>
-  </div>
-</div>
-<div class="text-center mt-10 text-xs font-mono text-slate-400">* Prices include tax.</div>
-<div class="text-center mt-3 text-xs font-mono text-slate-400">Update policy: a licence is perpetual for the version you receive and includes all updates released within 12 months of purchase. Updates after that are paid. Security fixes and bug fixes in your version line stay free. Updates are released as installable Python packages on the <a class="text-amber-300 hover:underline" href="https://github.com/tancat-ai/tancat/releases" rel="noopener noreferrer" target="_blank">releases page</a>, and you upgrade the way you upgrade any Python tool. You choose when to install one. A key is checked once at activation and once when you install an update; between those it works offline. TanCat also makes a version check at most once a day when the update check is on. The <a class="text-amber-300 hover:underline" href="install.html">install page</a> has the detail.</div></div>
-<div class="text-center mt-6 text-sm text-slate-400">
-  Need a custom arrangement? <a class="text-amber-400 hover:text-amber-300 underline underline-offset-4" href="#contact">Talk to us</a>. Enterprise pricing is case by case and is not a published tier.
+  <p class="text-slate-400 text-sm mt-3">Free Community, or Pro Deployment at <strong class="text-slate-200">USD 499.00 per machine</strong>, paid once, with a licence key issued with your order. Activate the key once; the product then works offline. There is no per-user charge; prices include tax.</p>
+  <p class="mt-6"><a class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-slate-950 bg-gradient-to-r from-amber-400 to-amber-300 hover:brightness-110 transition-all" href="pricing.html">See the plans <span aria-hidden="true">&rarr;</span></a></p>
 </div>
 </div>
 </section>
@@ -362,21 +339,6 @@
 </div>
 </div>
 </section>
-<section class="py-20 bg-midnight border-t border-slate-800 relative" id="contact">
-<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-<div class="text-center max-w-2xl mx-auto mb-10">
-  <span class="text-xs font-mono text-amber-400 tracking-wider uppercase font-semibold">Get Started</span>
-  <h2 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">Contact us</h2>
-  <p class="text-slate-400 text-sm mt-3">Tell us about your setup: your stack, your LLM, whether it runs online or fully offline. We&rsquo;ll send a licence and the install steps.</p>
-</div>
-<div class="mx-auto max-w-md bg-cardbg border border-slate-800 rounded-2xl p-6 text-center">
-  <div class="text-xs font-mono text-slate-400 uppercase tracking-wider">Email us</div>
-  <a class="mt-2 block text-lg font-bold text-amber-300 font-mono hover:text-amber-200 transition-colors" href="mailto:hello@tancat.dev">hello@tancat.dev</a>
-  <p class="mt-3 text-xs font-mono text-slate-400">Support is by email at <a class="text-amber-300 hover:underline" href="mailto:hello@tancat.dev">hello@tancat.dev</a>, from the developer who builds TanCat. We aim to reply within two working days, Monday to Friday, UK business hours.</p>
-  <p class="mt-2 text-xs font-mono text-slate-400">Your message is used only to answer you; see <a class="text-amber-300 hover:underline" href="privacy.html">Privacy</a>.</p>
-</div>
-</div>
-</section>
 <footer class="bg-midnight border-t border-slate-800/80 py-12 text-slate-400 text-xs">
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-6">
   <div class="flex items-center gap-3">
@@ -388,6 +350,7 @@
     <a class="hover:text-amber-400 transition-colors" href="https://tancat.dev/docs/">Docs</a>
     <a class="hover:text-amber-400 transition-colors" href="https://github.com/tancat-ai/tancat/blob/main/SECURITY.md" rel="noopener noreferrer" target="_blank">Security</a>
     <a class="hover:text-amber-400 transition-colors" href="trust.html">Trust</a>
+    <a class="hover:text-amber-400 transition-colors" href="pricing.html">Pricing</a>
     <a class="hover:text-amber-400 transition-colors" href="privacy.html">Privacy</a>
     <a class="hover:text-amber-400 transition-colors" href="terms.html">Terms</a>
     <a class="hover:text-amber-400 transition-colors" href="install.html">Install and licence</a>

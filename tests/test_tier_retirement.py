@@ -23,20 +23,22 @@ from src.licensing.license import LicenseStatus, license_status
 from src.licensing.tiers import RETIRED_TIERS, is_published_tier, published_tiers, tier_claims
 
 _LANDING = Path(__file__).resolve().parent.parent / "landing" / "index.html"
+_PRICING = Path(__file__).resolve().parent.parent / "landing" / "pricing.html"
 _TERMS = Path(__file__).resolve().parent.parent / "landing" / "terms.html"
 
 
 def _pricing_cards(html: str) -> list[str]:
     """Return the tier names shown as pricing card headings."""
     section = html.split('id="pricing"', 1)[1].split("</section>", 1)[0]
-    return re.findall(r"<h3[^>]*>([^<]+)</h3>", section)
+    # t-1601: the cards sit on the pricing page under an h1, so their headings are h2.
+    return re.findall(r"<h2[^>]*>([^<]+)</h2>", section)
 
 
 # -- the landing page ---------------------------------------------------------
 
 
 def test_landing_pricing_shows_two_tiers_and_no_top_tier() -> None:
-    html = _LANDING.read_text(encoding="utf-8")
+    html = _PRICING.read_text(encoding="utf-8")
     cards = _pricing_cards(html)
     assert cards == ["Free Community", "Pro Deployment"]
 
