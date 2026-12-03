@@ -279,7 +279,7 @@ def scenario_menu_navigation(child: Any, snapshot_dir: Path) -> ScenarioResult:
     try:
         w = CliWalkthrough(child, snapshot_dir)
 
-        child.expect(r"AI Playwright|Main menu", timeout=10.0)
+        child.expect(r"TanCat|Configure LLM|Enter User Story", timeout=10.0)
         w.log("Initial menu", "<wait>")
 
         child.sendline("1")
@@ -311,7 +311,7 @@ def scenario_provider_selection(child: Any, snapshot_dir: Path) -> ScenarioResul
     try:
         w = CliWalkthrough(child, snapshot_dir)
 
-        child.expect(r"AI Playwright|Configure LLM", timeout=10.0)
+        child.expect(r"TanCat|Configure LLM", timeout=10.0)
         w.log("Initial menu", "<wait>")
 
         child.sendline("1")
@@ -347,7 +347,7 @@ def scenario_quit_shortcut(child: Any, snapshot_dir: Path) -> ScenarioResult:
     try:
         w = CliWalkthrough(child, snapshot_dir)
 
-        child.expect(r"AI Playwright|Quit", timeout=10.0)
+        child.expect(r"TanCat|Quit", timeout=10.0)
         w.log("Main menu", "<wait>")
 
         child.sendline("q")
@@ -375,7 +375,7 @@ def scenario_screen_clipping(child: Any, snapshot_dir: Path) -> ScenarioResult:
     try:
         w = CliWalkthrough(child, snapshot_dir)
 
-        child.expect(r"AI Playwright", timeout=10.0)
+        child.expect(r"TanCat", timeout=10.0)
         w.log("Main menu", "<wait>")
 
         child.sendline("1")
@@ -418,7 +418,7 @@ def scenario_duplicate_shortcut(child: Any, snapshot_dir: Path) -> ScenarioResul
     try:
         w = CliWalkthrough(child, snapshot_dir)
 
-        child.expect(r"AI Playwright|Configure LLM", timeout=10.0)
+        child.expect(r"TanCat|Configure LLM", timeout=10.0)
         w.log("Main menu", "<wait>")
 
         # Navigate to a screen that has both numeric shortcuts and
