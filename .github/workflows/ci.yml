@@ -49,6 +49,48 @@ jobs:
       - name: Run smoke test
         run: uv run python scripts/smoke.py --json
 
+  # Gate 0b: the scripts that drive the interactive menu. This is a
+  # menu-drift alarm: it runs the NAV walkthrough and the debugger with no
+  # model and no live site. The FULL walkthrough needs an LLM and
+  # https://automationexercise.com/ and stays manual.
+  cli-navigation:
+    name: CLI Navigation (menu drift)
+    runs-on: ubuntu-latest
+    # Measured locally: NAV 19s + debugger 25s = 44s of script time. The
+    # budget covers a cached `uv sync --frozen`; a cold cache is the reason
+    # this is 5 minutes, not 2.
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Run the CLI navigation walkthrough (no LLM)
+        run: uv run python scripts/cli_walkthrough.py --pass nav
+
+      - name: Run the CLI interactive debugger (no LLM)
+        run: uv run python scripts/debug/debug_cli_interactive.py --output "$RUNNER_TEMP/cli_debug_snapshots"
+
+      - name: Explain a CLI menu-drift failure
+        if: failure()
+        run: |
+          echo "::error::CLI menu drift: the menu changed; update the labels in scripts/cli_walkthrough.py and the expectations in scripts/debug/debug_cli_interactive.py."
+          echo "This is a script-drift alarm, not a product failure. The FULL walkthrough (LLM + live site) is not covered by this job."
+
   # ── Gate 1: Project integrity (parallel with smoke) ──────────────────
   sanitizer:
     name: Project Sanitizer
