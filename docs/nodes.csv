@@ -1185,6 +1185,7 @@ label,group,size,color
 ./tests/test_kanban_private_content.py,Other,92,#AEB6BF
 ./tests/test_killed_story_record.py,Other,214,#AEB6BF
 ./tests/test_landing_asset_guard.py,Other,191,#AEB6BF
+./tests/test_landing_ci_snippet.py,Other,82,#AEB6BF
 ./tests/test_landing_export_cap.py,Other,64,#AEB6BF
 ./tests/test_landing_no_placeholders.py,Other,66,#AEB6BF
 ./tests/test_landing_price.py,Other,265,#AEB6BF
