@@ -455,14 +455,14 @@ label,group,size,color
 ./landing/favicon.ico,Other,74,#AEB6BF
 ./landing/fonts.css,Other,28,#AEB6BF
 ./landing/fonts/OFL-1.1.md,Documentation,96,#F7DC6F
-./landing/index.html,Other,519,#AEB6BF
+./landing/index.html,Other,506,#AEB6BF
 ./landing/install.html,Other,156,#AEB6BF
-./landing/pricing.html,Other,153,#AEB6BF
+./landing/pricing.html,Other,154,#AEB6BF
 ./landing/privacy.html,Other,102,#AEB6BF
 ./landing/tailwind.css,Other,1,#AEB6BF
 ./landing/tancat-pro-install-and-licence.pdf,Other,566,#AEB6BF
 ./landing/terms.html,Other,120,#AEB6BF
-./landing/trust.html,Other,75,#AEB6BF
+./landing/trust.html,Other,105,#AEB6BF
 ./launch_cli.sh,Configuration,44,#BB8FCE
 ./launch_dev.sh,Configuration,85,#BB8FCE
 ./launch_ui.sh,Configuration,51,#BB8FCE
@@ -1186,6 +1186,7 @@ label,group,size,color
 ./tests/test_killed_story_record.py,Other,214,#AEB6BF
 ./tests/test_landing_asset_guard.py,Other,191,#AEB6BF
 ./tests/test_landing_ci_snippet.py,Other,82,#AEB6BF
+./tests/test_landing_contact_and_audit.py,Other,65,#AEB6BF
 ./tests/test_landing_export_cap.py,Other,64,#AEB6BF
 ./tests/test_landing_no_placeholders.py,Other,66,#AEB6BF
 ./tests/test_landing_price.py,Other,265,#AEB6BF
