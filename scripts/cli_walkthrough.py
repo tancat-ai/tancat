@@ -22,7 +22,10 @@ Full output is logged to scripts/archive/cli_snapshots/cli_walkthrough_<ts>.log
 from __future__ import annotations
 
 import argparse
+import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -120,6 +123,21 @@ class CliDriver:
         with self.lock:
             return len(self.buffer)
 
+    def choose(self, label: str) -> str | None:
+        """Return the number of the current menu item whose label contains *label*.
+
+        The menu is the block before the most recent "Enter selection:" prompt.
+        Searching from the end makes a repeated label use the current menu.
+        """
+        with self.lock:
+            text = self.buffer
+        prompt_at = text.rfind("Enter selection:")
+        menu = text[:prompt_at] if prompt_at != -1 else text
+        for number, item in reversed(re.findall(r"\[(\d+)\]\s+([^\n]+)", menu)):
+            if label.lower() in item.lower():
+                return number
+        return None
+
     def has_seen(self, text: str, since: int) -> bool:
         """True if *text* appears in output received after index *since*."""
         with self.lock:
@@ -167,85 +185,98 @@ class CliDriver:
 # When `send` is None, the step only waits for `expect` (no input consumed).
 
 NAV_STEPS: list[dict[str, Any]] = [
-    # 1. Configure LLM → OpenAI-Compatible (local) → default URL + model
-    dict(prompt="Enter selection:", send="1", expect="LLM Configuration", timeout=30),
-    dict(prompt="Enter selection:", send="3", expect="Base URL", timeout=30),
-    dict(send="", expect="Select model", timeout=60),  # prompt already on screen
+    # 1. Configure LLM -> OpenAI-Compatible (local) -> default URL + model
+    dict(prompt="Enter selection:", choice="Configure LLM", expect="LLM Configuration", timeout=30),
+    dict(prompt="Enter selection:", choice="OpenAI-Compatible (local)", expect="Base URL", timeout=30),
+    # With a model server the next prompt is "Select model"; without one it is
+    # "Model name". Either is the product's model step, so accept both.
+    dict(send="", expect_any=["Select model", "Model name"], timeout=60),
     dict(send="", expect="✓ Provider: openai-local", timeout=30),
-    # 2. Load Existing Generated Tests → first package
-    dict(prompt="Enter selection:", send="3", expect="Saved Test Packages", timeout=30),
+    # 2. Load Existing Generated Tests -> first package
+    dict(prompt="Enter selection:", choice="Load Existing Generated Tests", expect="Saved Test Packages", timeout=30),
     dict(prompt="Enter selection:", send="1", expect="✓ Loaded package:", timeout=60),
     dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
     # 3. Show Package Metadata
-    dict(prompt="Enter selection:", send="4", expect="Press Enter to continue...", timeout=30),
+    dict(prompt="Enter selection:", choice="Show Package Metadata", expect="Press Enter to continue...", timeout=30),
     dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
     # 4. View Saved Package Diagnostics
-    dict(prompt="Enter selection:", send="6", expect="Press Enter to continue...", timeout=60),
+    dict(
+        prompt="Enter selection:",
+        choice="View Saved Package Diagnostics",
+        expect="Press Enter to continue...",
+        timeout=60,
+    ),
     dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
     # 5. Clear Loaded Package
-    dict(prompt="Enter selection:", send="7", expect="Press Enter to continue...", timeout=30),
+    dict(prompt="Enter selection:", choice="Clear Loaded Package", expect="Press Enter to continue...", timeout=30),
     dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
     # 6. Enter User Story (paste)
-    dict(prompt="Enter selection:", send="2", expect="User Story Input", timeout=30),
-    dict(prompt="Enter selection:", send="1", expect="Paste your user story", timeout=30),
+    dict(prompt="Enter selection:", choice="Enter User Story", expect="User Story Input", timeout=30),
+    dict(prompt="Enter selection:", choice="Paste Text", expect="Paste your user story", timeout=30),
     dict(prompt="Paste your user story", send=STORY, expect="Enter selection:", timeout=60),
-    # 7. Enter Target URLs -> manual entry (baseline preset removed, t-0597).
-    #    The URL menu is now a single option: pick it, give the starting URL,
-    #    then one extra URL (deduped) + a blank line to end the extra list.
-    dict(prompt="Enter selection:", send="2", expect="Target URLs", timeout=30),
-    dict(prompt="Enter selection:", send="1", expect="Starting URL", timeout=30),
+    # 7. Enter Target URLs -> manual entry
+    dict(prompt="Enter selection:", choice="Target URL", expect="Target URLs", timeout=30),
+    dict(prompt="Enter selection:", choice="Enter manually", expect="Starting URL", timeout=30),
     dict(
         prompt="Starting URL",
         send="https://automationexercise.com/\nhttps://automationexercise.com/\n",
         expect="Enter selection:",
         timeout=30,
     ),
-    # 8. Consent Mode → auto-dismiss (opens a submenu, then pick option)
-    dict(prompt="Enter selection:", send="3", expect="Enter selection:", timeout=30),
+    # 8. Consent Mode -> auto-dismiss
+    dict(prompt="Enter selection:", choice="Consent Mode", expect="Enter selection:", timeout=30),
     dict(send="1", expect="Consent mode set", timeout=30),
     dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
-    # 9. POM Mode → ON
-    dict(prompt="Enter selection:", send="4", expect="POM Mode: ON", timeout=30),
+    # 9. POM Mode -> ON
+    dict(prompt="Enter selection:", choice="POM Mode", expect="POM Mode: ON", timeout=30),
     dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
     # 10. Configure Authentication (credentials)
-    dict(prompt="Enter selection:", send="5", expect="Authentication (optional)", timeout=30),
-    dict(prompt="Enter selection:", send="1", expect="Profile label", timeout=30),
+    dict(prompt="Enter selection:", choice="Authentication", expect="Authentication (optional)", timeout=30),
+    dict(prompt="Enter selection:", choice="Configure credentials", expect="Profile label", timeout=30),
     dict(prompt="Profile label", send="Test user", expect="Username:", timeout=30),
     dict(prompt="Username:", send="demo", expect="Password:", timeout=30),
     dict(prompt="Password:", send="secret", expect="✓ Credential profile", timeout=30),
     # 11. Configure Journey (navigate + scrape steps)
-    dict(prompt="Enter selection:", send="6", expect="Journey Builder (optional)", timeout=30),
-    dict(prompt="Enter selection:", send="1", expect="Define the steps", timeout=30),
-    dict(prompt="Enter selection:", send="1", expect="navigate", timeout=30),
-    dict(prompt="Enter selection:", send="1", expect="Description for this navigate step", timeout=30),
+    dict(prompt="Enter selection:", choice="Journey", expect="Journey Builder (optional)", timeout=30),
+    dict(prompt="Enter selection:", choice="Build journey steps", expect="Define the steps", timeout=30),
+    dict(prompt="Enter selection:", choice="Add step", expect="navigate", timeout=30),
+    dict(prompt="Enter selection:", choice="navigate", expect="Description for this navigate step", timeout=30),
     dict(prompt="Description for this navigate step", send="Go to home", expect="URL to navigate to:", timeout=30),
     dict(
-        prompt="URL to navigate to:", send="https://automationexercise.com/", expect="✓ Added navigate step", timeout=30
+        prompt="URL to navigate to:",
+        send="https://automationexercise.com/",
+        expect="✓ Added navigate step",
+        timeout=30,
     ),
-    dict(prompt="Enter selection:", send="1", expect="scrape", timeout=30),
-    dict(prompt="Enter selection:", send="5", expect="Description for this scrape step", timeout=30),
+    dict(prompt="Enter selection:", choice="Add step", expect="scrape", timeout=30),
+    dict(prompt="Enter selection:", choice="scrape", expect="Description for this scrape step", timeout=30),
     dict(prompt="Description for this scrape step", send="Capture products", expect="✓ Added scrape step", timeout=30),
-    dict(prompt="Enter selection:", send="2", expect="✓ Journey configured with 2 step(s)", timeout=30),
-    # 12. POM Mode → OFF (toggle back)
-    dict(prompt="Enter selection:", send="4", expect="POM Mode: OFF", timeout=30),
+    dict(prompt="Enter selection:", choice="Done building", expect="✓ Journey configured with 2 step(s)", timeout=30),
+    # 12. POM Mode -> OFF (toggle back)
+    dict(prompt="Enter selection:", choice="POM Mode", expect="POM Mode: OFF", timeout=30),
     dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
     # 13. Quit
-    dict(prompt="Enter selection:", send="Q", expect="Your story, URL and plan are not saved between runs", timeout=30),
+    dict(
+        prompt="Enter selection:",
+        send="Q",
+        expect="Your story, URL and plan are not saved between runs",
+        timeout=30,
+    ),
 ]
 
 FULL_STEPS: list[dict[str, Any]] = [
     # LLM config
-    dict(prompt="Enter selection:", send="1", expect="LLM Configuration", timeout=30),
-    dict(prompt="Enter selection:", send="3", expect="Base URL", timeout=30),
-    dict(send="", expect="Select model", timeout=60),
+    dict(prompt="Enter selection:", choice="Configure LLM", expect="LLM Configuration", timeout=30),
+    dict(prompt="Enter selection:", choice="OpenAI-Compatible (local)", expect="Base URL", timeout=30),
+    dict(send="", expect_any=["Select model", "Model name"], timeout=60),
     dict(send="", expect="✓ Provider: openai-local", timeout=30),
     # Story
-    dict(prompt="Enter selection:", send="2", expect="User Story Input", timeout=30),
-    dict(prompt="Enter selection:", send="1", expect="Paste your user story", timeout=30),
+    dict(prompt="Enter selection:", choice="Enter User Story", expect="User Story Input", timeout=30),
+    dict(prompt="Enter selection:", choice="Paste Text", expect="Paste your user story", timeout=30),
     dict(prompt="Paste your user story", send=STORY, expect="Enter selection:", timeout=60),
-    # URLs -> manual entry (baseline preset removed, t-0597)
-    dict(prompt="Enter selection:", send="2", expect="Target URLs", timeout=30),
-    dict(prompt="Enter selection:", send="1", expect="Starting URL", timeout=30),
+    # URLs -> manual entry
+    dict(prompt="Enter selection:", choice="Target URL", expect="Target URLs", timeout=30),
+    dict(prompt="Enter selection:", choice="Enter manually", expect="Starting URL", timeout=30),
     dict(
         prompt="Starting URL",
         send="https://automationexercise.com/\nhttps://automationexercise.com/\n",
@@ -253,71 +284,81 @@ FULL_STEPS: list[dict[str, Any]] = [
         timeout=30,
     ),
     # Consent / POM
-    dict(prompt="Enter selection:", send="3", expect="Enter selection:", timeout=30),
+    dict(prompt="Enter selection:", choice="Consent Mode", expect="Enter selection:", timeout=30),
     dict(send="1", expect="Consent mode set", timeout=30),
     dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
-    dict(prompt="Enter selection:", send="4", expect="POM Mode: ON", timeout=30),
+    dict(prompt="Enter selection:", choice="POM Mode", expect="POM Mode: ON", timeout=30),
     dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
     # Auth skip / Journey skip
-    dict(prompt="Enter selection:", send="5", expect="Authentication (optional)", timeout=30),
-    dict(prompt="Enter selection:", send="2", expect="Skipping authentication setup.", timeout=30),
-    dict(prompt="Enter selection:", send="6", expect="Journey Builder (optional)", timeout=30),
-    dict(prompt="Enter selection:", send="2", expect="Skipping journey builder", timeout=30),
-    # Build Living Test Plan → sign off
-    dict(prompt="Enter selection:", send="7", expect="Plan built:", timeout=900),
-    dict(prompt="Enter selection:", send="2", expect="Tester name:", timeout=30),
+    dict(prompt="Enter selection:", choice="Authentication", expect="Authentication (optional)", timeout=30),
+    dict(
+        prompt="Enter selection:",
+        choice="Skip (no authentication needed)",
+        expect="Skipping authentication setup.",
+        timeout=30,
+    ),
+    dict(prompt="Enter selection:", choice="Journey", expect="Journey Builder (optional)", timeout=30),
+    dict(
+        prompt="Enter selection:",
+        choice="Skip (use static URL scraping)",
+        expect="Skipping journey builder",
+        timeout=30,
+    ),
+    # Build Living Test Plan -> sign off
+    dict(prompt="Enter selection:", choice="Build Living Test Plan", expect="Plan built:", timeout=900),
+    dict(prompt="Enter selection:", choice="Sign off and confirm", expect="Tester name:", timeout=30),
     dict(prompt="Tester name:", send="", expect="Sign-off notes", timeout=30),
     dict(prompt="Sign-off notes", send="", expect="Plan signed off.", timeout=30),
-    # Expand into Test Rows → confirm
-    dict(prompt="Enter selection:", send="8", expect="Confirm all rows", timeout=900),
-    dict(prompt="Enter selection:", send="3", expect="All test rows confirmed.", timeout=30),
+    # Expand into Test Rows -> confirm
+    dict(prompt="Enter selection:", choice="Expand into Test Rows", expect="Confirm all rows", timeout=900),
+    dict(prompt="Enter selection:", choice="Confirm all rows", expect="All test rows confirmed.", timeout=30),
     # Run Intelligent Pipeline (LLM + scrape + generation)
     dict(
         prompt="Enter selection:",
-        send="9",
+        choice="Run Intelligent Pipeline",
         expect_any=["✓ Tests saved to:", "✗ Pipeline failed", "Pipeline failed", "All placeholders resolved"],
         timeout=1800,
     ),
     # Post-pipeline views
-    dict(prompt="Enter selection:", send="10", expect="Generated Code", timeout=30),
-    dict(prompt="Enter selection:", send="11", expect="Generated Skeleton", timeout=30),
-    dict(prompt="Enter selection:", send="12", expect="Scrape Summary", timeout=30),
+    dict(prompt="Enter selection:", choice="View Generated Code", expect="Generated Code", timeout=30),
+    dict(prompt="Enter selection:", choice="View Skeleton", expect="Generated Skeleton", timeout=30),
+    dict(prompt="Enter selection:", choice="View Scrape Summary", expect="Scrape Summary", timeout=30),
     # Run Generated Tests + Re-run Failed Only
     dict(
         prompt="Enter selection:",
-        send="13",
+        choice="Run Generated Tests",
         expect_any=["All tests passed!", "Tests completed with return code"],
         timeout=900,
     ),
     dict(
         prompt="Enter selection:",
-        send="14",
+        choice="Re-run Failed Only",
         expect_any=["All tests passed!", "Tests completed with return code"],
         timeout=600,
     ),
     # Reports
-    dict(prompt="Enter selection:", send="15", expect="Local report:", timeout=120),
-    dict(prompt="Enter selection:", send="16", expect="Local report (", timeout=30),
-    dict(prompt="Enter selection:", send="1", expect="Opening report", timeout=30),
+    dict(prompt="Enter selection:", choice="Generate Reports", expect="Local report:", timeout=120),
+    dict(prompt="Enter selection:", choice="View Reports", expect="Local report (", timeout=30),
+    dict(prompt="Enter selection:", choice="Local report", expect="Opening report", timeout=30),
     dict(send=None, expect="Enter selection:", timeout=30),  # preview ends, no input
     # Diagnostics / bug report / repair / self-heal
-    dict(prompt="Enter selection:", send="17", expect="Failure Diagnostics", timeout=30),
+    dict(prompt="Enter selection:", choice="View Failure Diagnostics", expect="Failure Diagnostics", timeout=30),
     dict(
         prompt="Enter selection:",
-        send="18",
+        choice="Generate Bug Report",
         expect_any=["No failures — nothing to report.", "Bug report saved to:"],
         timeout=900,
     ),
     dict(
         prompt="Enter selection:",
-        send="19",
+        choice="Repair Locator",
         expect_any=["No locator failures found", "Which failure to repair?"],
         timeout=60,
     ),
     dict(prompt="Which failure to repair?", send="b", expect="Enter selection:", timeout=15, optional=True),
     dict(
         prompt="Enter selection:",
-        send="20",
+        choice="Self-Heal Failed Tests",
         expect_any=["nothing to heal", "Run tests now?", "still failing", "All failures fixed!"],
         timeout=1200,
     ),
@@ -326,37 +367,61 @@ FULL_STEPS: list[dict[str, Any]] = [
     # (re-run / interactive repair / return). Enter returns to the menu.
     dict(prompt="Choice:", send="", expect="Enter selection:", timeout=15, optional=True),
     # Export / bundle / evidence
-    dict(prompt="Enter selection:", send="21", expect="Flat (inline locators)", timeout=30),
-    dict(prompt="Enter selection:", send="1", expect="Press Enter to continue...", reject="Export failed", timeout=120),
-    dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
+    dict(prompt="Enter selection:", choice="Export Clean Package", expect="Flat (inline locators)", timeout=30),
     dict(
-        prompt="Enter selection:", send="22", expect="Press Enter to continue...", reject="Export failed", timeout=120
+        prompt="Enter selection:",
+        choice="Flat (inline locators)",
+        expect="Press Enter to continue...",
+        reject="Export failed",
+        timeout=120,
     ),
-    dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
-    dict(
-        prompt="Enter selection:", send="23", expect="Press Enter to continue...", reject="Export failed", timeout=120
-    ),
-    dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
-    # Load existing package (the one just created)
-    dict(prompt="Enter selection:", send="24", expect="Saved Test Packages", timeout=30),
-    dict(prompt="Enter selection:", send="1", expect="✓ Loaded package:", timeout=60),
-    dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
-    # Package commands
-    dict(prompt="Enter selection:", send="25", expect="Press Enter to continue...", timeout=30),
     dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
     dict(
         prompt="Enter selection:",
-        send="26",
+        choice="Bundle Evidence (Zip)",
+        expect="Press Enter to continue...",
+        reject="Export failed",
+        timeout=120,
+    ),
+    dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
+    dict(
+        prompt="Enter selection:",
+        choice="Generate Evidence HTML",
+        expect="Press Enter to continue...",
+        reject="Export failed",
+        timeout=120,
+    ),
+    dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
+    # Load existing package (the one just created)
+    dict(prompt="Enter selection:", choice="Load Existing Generated Tests", expect="Saved Test Packages", timeout=30),
+    dict(prompt="Enter selection:", send="1", expect="✓ Loaded package:", timeout=60),
+    dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
+    # Package commands
+    dict(prompt="Enter selection:", choice="Show Package Metadata", expect="Press Enter to continue...", timeout=30),
+    dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
+    dict(
+        prompt="Enter selection:",
+        choice="Re-run Saved Suite",
         expect_any=["Show raw pytest output?", "All tests passed!", "Tests completed with return code"],
         timeout=900,
     ),
     dict(prompt="Show raw pytest output?", send="n", expect="Enter selection:", timeout=15, optional=True),
-    dict(prompt="Enter selection:", send="27", expect="Press Enter to continue...", timeout=60),
+    dict(
+        prompt="Enter selection:",
+        choice="View Saved Package Diagnostics",
+        expect="Press Enter to continue...",
+        timeout=60,
+    ),
     dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
-    dict(prompt="Enter selection:", send="28", expect="Press Enter to continue...", timeout=30),
+    dict(prompt="Enter selection:", choice="Clear Loaded Package", expect="Press Enter to continue...", timeout=30),
     dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
     # Quit - Q is the single leave shortcut; the numbered list carries actions only.
-    dict(prompt="Enter selection:", send="q", expect="Your story, URL and plan are not saved between runs", timeout=30),
+    dict(
+        prompt="Enter selection:",
+        send="q",
+        expect="Your story, URL and plan are not saved between runs",
+        timeout=30,
+    ),
 ]
 
 
@@ -376,6 +441,7 @@ def run_steps(driver: CliDriver, steps: list[dict[str, Any]], label: str) -> int
     for i, step in enumerate(steps, 1):
         prompt = step.get("prompt")
         send_text = step.get("send")
+        choice_label = step.get("choice")
         expect = step.get("expect")
         expect_any = step.get("expect_any")
         reject = step.get("reject")
@@ -393,10 +459,25 @@ def run_steps(driver: CliDriver, steps: list[dict[str, Any]], label: str) -> int
                         continue
                     ok = False
                     detail = f"prompt '{prompt}' not seen (timeout {timeout:.0f}s)"
-            if ok and send_text is not None:
-                driver.send(send_text)
+            if ok:
+                if choice_label:
+                    number = driver.choose(choice_label)
+                    if number is None:
+                        ok = False
+                        detail = f"menu item '{choice_label}' not found"
+                    else:
+                        driver.send(number)
+                elif send_text is not None:
+                    driver.send(send_text)
         elif send_text is not None:
             driver.send(send_text)
+        elif choice_label:
+            number = driver.choose(choice_label)
+            if number is None:
+                ok = False
+                detail = f"menu item '{choice_label}' not found"
+            else:
+                driver.send(number)
 
         if ok and expect_any:
             hit, _ = driver.wait_for_any(expect_any, timeout) or (None, "")
@@ -432,6 +513,38 @@ def run_steps(driver: CliDriver, steps: list[dict[str, Any]], label: str) -> int
     return failed
 
 
+def _create_nav_fixture() -> Path:
+    """Seed one saved package so the nav pass can exercise the package screens.
+
+    The pass runs in a clean checkout, where generated_tests/ holds no package.
+    The fixture is removed in the finally block, whether the pass passes or not.
+    """
+    sys.path.insert(0, str(REPO_ROOT))
+    from src.storage import get_storage
+
+    package = get_storage().generated_tests_dir() / "_walkthrough_fixture"
+    package.mkdir(parents=True, exist_ok=True)
+    (package / "test_01_walkthrough.py").write_text("def test_01():\n    pass\n", encoding="utf-8")
+    manifest = {
+        "package_name": "_walkthrough_fixture",
+        "created_at": "2026-12-02T00:00:00",
+        "source_story": "Walkthrough fixture",
+        "starting_url": "https://automationexercise.com/",
+        "additional_urls": [],
+        "provider": "openai-local",
+        "model": "llama",
+        "generated_test_files": ["test_01_walkthrough.py"],
+        "page_object_files": [],
+        "scrape_manifest_path": "",
+        "reports": [],
+        "evidence_paths": [],
+        "run_results_count": 0,
+        "last_run_at": "",
+    }
+    (package / "package_manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    return package
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -458,6 +571,7 @@ def main() -> int:
 
     for pass_name in passes:
         steps = NAV_STEPS if pass_name == "nav" else FULL_STEPS
+        fixture = _create_nav_fixture() if pass_name == "nav" else None
         driver = CliDriver(log_path)
         driver.start()
         try:
@@ -466,6 +580,8 @@ def main() -> int:
                 driver.stop()
         finally:
             driver.stop()
+            if fixture is not None:
+                shutil.rmtree(fixture, ignore_errors=True)
 
     print(f"\n===== Walkthrough complete: {total_failed} failed step(s) =====", flush=True)
     print(f"Full log: {log_path}", flush=True)
