@@ -42,6 +42,17 @@ ul{padding-left:20px}
 .card{background:#111823;border:1px solid #1e293b;border-radius:14px;padding:18px 20px;margin:22px 0}
 .card p{margin:6px 0}
 footer{margin-top:56px;padding-top:20px;border-top:1px solid #1e293b;font:12px ui-monospace,monospace;color:#94a3b8}
+.topo{border:1px solid #1e293b;border-radius:14px;padding:16px 18px;margin:18px 0;font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#cbd5e1}
+.topo-head{display:flex;justify-content:space-between;border-bottom:1px solid #1e293b;padding-bottom:8px;margin-bottom:14px;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em}
+.topo-ok{color:#34d399}
+.topo-engine{border:1px solid rgba(245,158,11,.45);border-radius:8px;background:#0f172a;color:#fcd34d;text-align:center;padding:8px 10px;font-weight:600}
+.topo-arrow{text-align:center;color:#94a3b8;padding:8px 0}
+.topo-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.topo-box{border:1px solid #1e293b;border-radius:8px;background:#0f172a;padding:8px 10px;text-align:center}
+.topo-label{display:block;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;font-size:12px}
+.topo-cyan{color:#22d3ee;font-weight:600}
+.topo-emerald{color:#34d399;font-weight:600}
+.topo-foot{margin-top:12px;border-top:1px solid #1e293b;padding-top:10px;text-align:center;color:#fb7185}
 </style>
 </head>
 <body>
@@ -49,7 +60,7 @@ footer{margin-top:56px;padding-top:20px;border-top:1px solid #1e293b;font:12px u
 <a class="brand" href="index.html"><img alt="TanCat logo" src="logo_transparent.png"/><span>Tan<em>Cat</em></span></a>
 
 <h1>Trust</h1>
-<p class="meta">Last updated: 2 December 2026</p>
+<p class="meta">Last updated: 3 December 2026</p>
 
 <p>Everything we can show you about how TanCat handles your data is on this page, and nothing here asks you to take our word for it. The security policy and the egress audit are in the public repository, so you can read them, diff them and watch the audit run in CI. These are the pages a buyer reads before purchase.</p>
 
@@ -57,11 +68,30 @@ footer{margin-top:56px;padding-top:20px;border-top:1px solid #1e293b;font:12px u
 <div class="card">
 <ul>
   <li><a href="https://github.com/tancat-ai/tancat/blob/main/SECURITY.md" rel="noopener noreferrer" target="_blank">Security policy</a> - how to report a vulnerability, and what we commit to when you do.</li>
-  <li><a href="https://github.com/tancat-ai/tancat/blob/main/docs/security/egress-audit.md" rel="noopener noreferrer" target="_blank">Published egress audit</a> - every outbound call site in the product runtime, with the caveats stated.</li>
+  <li><a href="https://github.com/tancat-ai/tancat/blob/main/docs/security/egress-audit.md" rel="noopener noreferrer" target="_blank">Published egress audit</a> - every outbound call site in the product runtime; the caveats are just below.</li>
   <li><a href="dpa.html">Data processing agreement</a> - the processor terms, if you need them on file.</li>
   <li><a href="privacy.html">Privacy notice</a> - what this website collects, why, and your rights.</li>
   <li><a href="terms.html">Terms of use</a> - the licence terms, refunds, and what support covers.</li>
 </ul>
+</div>
+
+<h2 id="egress">What leaves your machine</h2>
+<p>Every outbound call site in the product runtime is audited, and a scan in CI fails the build if a new one appears. The runtime makes outbound calls only to <strong>your LLM endpoint</strong> and <strong>your own target site</strong>. This is the topology the audit describes, and the caveats that go with it.</p>
+
+<div class="topo" role="img" aria-label="Bounded egress topology: the TanCat engine on your host, with audited links to your local LLM and the target application's DOM, and no other product runtime egress.">
+  <div class="topo-head"><span>Bounded egress topology</span><span class="topo-ok">Isolated</span></div>
+  <div class="topo-engine">TanCat engine (your host)</div>
+  <div class="topo-arrow">Egress-audited / localhost / private IP</div>
+  <div class="topo-pair">
+    <div class="topo-box"><span class="topo-label">In-perimeter</span><span class="topo-cyan">Local LLM</span></div>
+    <div class="topo-box"><span class="topo-label">In-perimeter</span><span class="topo-emerald">Target app DOM</span></div>
+  </div>
+  <div class="topo-foot">Product runtime egress: LLM + target only</div>
+</div>
+
+<div class="card">
+<p><strong>The caveats.</strong> No background calls to PyPI and no tracking beacons. Two optional pieces download model files the first time they run: the document-retrieval embedder, and a GPU OCR backend that is off by default and that we have not tested on GPU hardware. Both can be pre-loaded, so an air-gapped machine runs offline with no first-run download. Nothing else leaves your machines. A scan in CI fails the build if a new outbound call site appears. Model traffic goes only to the endpoint you configure, and requests to your target site are checked, so a test cannot be pointed at cloud metadata or link-local addresses.</p>
+<p>The audit itself is in the public repository: <a href="https://github.com/tancat-ai/tancat/blob/main/docs/security/egress-audit.md" rel="noopener noreferrer" target="_blank">published egress audit</a>, and the <a href="https://github.com/tancat-ai/tancat/blob/main/SECURITY.md" rel="noopener noreferrer" target="_blank">security policy</a> sits beside it.</p>
 </div>
 
 <h2>Ask a person</h2>
