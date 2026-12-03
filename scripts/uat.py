@@ -92,21 +92,30 @@ SITES: dict[str, SiteConfig] = {
             "understand what the product is, how it works, and how to buy or install it."
         ),
         conditions=(
-            "1. Navigate to the TanCat landing page and verify the headline 'Turn a written requirement into Playwright tests.' is visible\n"
-            "2. Click the 'How It Works' link in the header navigation\n"
-            "3. Verify the 'How It Works' section with the 'Story → Generate → Run → Evidence → Export' heading is visible\n"
-            "4. Click the 'Pricing' link in the header navigation and verify the pricing page loads\n"
-            "5. Verify the 'One licence, one machine.' heading is visible on the pricing page\n"
-            "6. Scroll back to the top and click the 'CLI' tab in the demo panel\n"
-            "7. Verify the terminal demo frame and its 'Step 1 of 3' caption are visible\n"
-            "8. Click the 'Copy Command' button and verify the visible install command contains 'git clone https://github.com/tancat-ai/tancat'\n"
-            "9. Click the 'See it work' button in the hero and verify the 'See it work' heading is visible\n"
-            "10. Verify the 'Buy Pro' button on the pricing page links to a real purchase URL: assert its href attribute does NOT contain 'TBD'\n"
-            "11. Click the 'Start free' button in the hero and verify the 'Clone + uv sync + run' heading is visible\n"
-            "12. Click the 'See it work' link in the header navigation and verify the 'Step 1 of 4' caption is visible\n"
-            "(Total: 12 criteria)\n"
+            "1. Navigate to the TanCat landing page and verify the headline "
+            "'Testing that keeps up with AI-written code.' is visible\n"
+            "2. Verify the label 'For testers who do not write automation' is visible above the headline\n"
+            "3. Click the 'See it work' button in the hero and verify the 'See it work' heading is visible\n"
+            "4. Verify the first demo caption reads 'The requirement' and names 'Run Intelligent Pipeline'\n"
+            "5. Verify the 'Nothing runs until you sign the plan off.' heading in the plan gate section is visible\n"
+            "6. Click the 'How It Works' link in the header navigation and verify the "
+            "'Where the derived tests come from' heading is visible\n"
+            "7. Verify the evidence section heading 'Every run leaves the evidence behind.' is visible\n"
+            "8. Verify the 'What the evidence does not prove' caveat is visible below the evidence cards\n"
+            "9. Scroll back to the top and click the 'CLI' tab in the demo panel\n"
+            "10. Verify the terminal demo frame and its 'Step 1 of 3' caption are visible\n"
+            "11. Click the 'Copy Command' button and verify the visible install command contains "
+            "'git clone https://github.com/tancat-ai/tancat'\n"
+            "12. Click the 'Why us' link in the header navigation and verify the "
+            "'Why a team picks this over a cloud test tool.' heading is visible\n"
+            "13. Click the 'Pricing' link in the header navigation and verify the "
+            "'One licence, one machine.' heading is visible on the pricing page\n"
+            "14. Verify the 'Buy Pro' button on the pricing page links to a real purchase URL: "
+            "assert its href attribute does NOT contain 'TBD'\n"
+            "15. Click the 'Start free' button in the hero and verify the 'Clone + uv sync + run' heading is visible\n"
+            "(Total: 15 criteria)\n"
         ),
-        expected_min_criteria=12,
+        expected_min_criteria=15,
     ),
     "automationexercise": SiteConfig(
         name="automationexercise.com",

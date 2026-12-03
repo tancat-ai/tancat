@@ -16,6 +16,16 @@ The product (TanCat) is built, renamed, and gated, but there is **no place a pro
 
 ## 2. Positioning (the one-line pitch — verified in research)
 
+> **Superseded 2026-12-03 (t-1607).** The framing in this section was an agent's competitive
+> research reading, not the owner's. The owner stated what the product is for himself on
+> 2026-12-03, and the landing page is now built from that: developers generate code with AI, their
+> output has outgrown the team's testing, and TanCat takes a manual tester who does not write
+> automation from the requirement to runnable Playwright tests. The tester reviews the derived
+> plan and keeps, adds or drops conditions before anything runs; the run then leaves the
+> screenshots, logs and reports behind. Self-hosting, BYO model and bounded egress are why a team
+> picks it over a cloud tool, not the reason it exists. What follows is kept as the record of
+> what was proposed at the time, not as the copy brief.
+
 > **"The AI test generator that never touches your data."**
 
 This is the defensible differentiator (`RESEARCH_COMPETITIVE_LANDSCAPE.md`): every incumbent (testRigor, Mabl, QA Wolf, Functionize, Keploy) is **cloud SaaS** that routes your app's DOM/test data through *their* servers. **Nobody sells BYO-LLM, no-egress test generation.** TanCat deploys on *your* infra, pointed at *your* LLM, handling *your* data — the LLM calls go to your endpoint and nothing else (the no-egress claim is literally true, proven by the egress audit, `docs/security/egress-audit.md`).

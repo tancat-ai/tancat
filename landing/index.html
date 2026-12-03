@@ -2,9 +2,9 @@
 <html class="scroll-smooth" lang="en"><head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<meta name="description" content="TanCat writes Playwright pytest tests from a written requirement, runs them in a real browser, and reports what passed and what failed. Runs against your own model."/>
+<meta name="description" content="TanCat takes a manual tester from a written requirement to runnable Playwright tests. It derives the tests, you keep, add or drop what it found before anything runs, then it runs them and leaves the screenshots, logs and reports behind."/>
 <meta name="theme-color" content="#070b10"/>
-<title>TanCat - turn a written requirement into Playwright tests</title>
+<title>TanCat - testing that keeps up with AI-written code</title>
 <link rel="canonical" href="https://tancat.dev/"/>
 <link rel="icon" href="favicon.ico" sizes="any"/>
 <link rel="icon" href="icon-192.png" type="image/png" sizes="192x192"/>
@@ -13,16 +13,16 @@
 <meta property="og:site_name" content="TanCat"/>
 <meta property="og:locale" content="en_GB"/>
 <meta property="og:url" content="https://tancat.dev/"/>
-<meta property="og:title" content="TanCat - turn a written requirement into Playwright tests"/>
-<meta property="og:description" content="TanCat writes Playwright pytest tests from a written requirement, runs them in a real browser, and reports what passed and what failed. Runs against your own model."/>
+<meta property="og:title" content="TanCat - testing that keeps up with AI-written code"/>
+<meta property="og:description" content="TanCat takes a manual tester from a written requirement to runnable Playwright tests. It derives the tests, you keep, add or drop what it found before anything runs, then it runs them and leaves the screenshots, logs and reports behind."/>
 <meta property="og:image" content="https://tancat.dev/og-card.png"/>
 <meta property="og:image:type" content="image/png"/>
 <meta property="og:image:width" content="1200"/>
 <meta property="og:image:height" content="630"/>
-<meta property="og:image:alt" content="TanCat: a written requirement becomes Playwright tests."/>
+<meta property="og:image:alt" content="TanCat: a written requirement becomes Playwright tests a tester has reviewed."/>
 <meta name="twitter:card" content="summary_large_image"/>
-<meta name="twitter:title" content="TanCat - turn a written requirement into Playwright tests"/>
-<meta name="twitter:description" content="TanCat writes Playwright pytest tests from a written requirement, runs them in a real browser, and reports what passed and what failed. Runs against your own model."/>
+<meta name="twitter:title" content="TanCat - testing that keeps up with AI-written code"/>
+<meta name="twitter:description" content="TanCat takes a manual tester from a written requirement to runnable Playwright tests. It derives the tests, you keep, add or drop what it found before anything runs, then it runs them and leaves the screenshots, logs and reports behind."/>
 <meta name="twitter:image" content="https://tancat.dev/og-card.png"/>
 <link rel="stylesheet" href="tailwind.css">
 <link rel="stylesheet" href="fonts.css"/>
@@ -62,7 +62,7 @@
 <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-slate-300">
   <a class="hover:text-amber-400 transition-colors" href="#how-it-works">How It Works</a>
   <a class="hover:text-amber-400 transition-colors" href="#see-it-work">See it work</a>
-  <a class="hover:text-amber-400 transition-colors" href="#regulated">Security</a>
+  <a class="hover:text-amber-400 transition-colors" href="#regulated">Why us</a>
   <a class="hover:text-amber-400 transition-colors" href="pricing.html">Pricing</a>
 </nav>
 <div class="hidden md:flex items-center gap-3">
@@ -76,7 +76,7 @@
   <div class="absolute right-0 top-12 w-60 rounded-2xl border border-slate-800 bg-slate-950 shadow-2xl p-3 flex flex-col gap-1 text-sm font-medium text-slate-300">
     <a class="px-3 py-2.5 rounded-lg hover:bg-slate-900 hover:text-amber-400 transition-colors" href="#how-it-works">How It Works</a>
     <a class="px-3 py-2.5 rounded-lg hover:bg-slate-900 hover:text-amber-400 transition-colors" href="#see-it-work">See it work</a>
-    <a class="px-3 py-2.5 rounded-lg hover:bg-slate-900 hover:text-amber-400 transition-colors" href="#regulated">Security</a>
+    <a class="px-3 py-2.5 rounded-lg hover:bg-slate-900 hover:text-amber-400 transition-colors" href="#regulated">Why us</a>
     <a class="px-3 py-2.5 rounded-lg hover:bg-slate-900 hover:text-amber-400 transition-colors" href="pricing.html">Pricing</a>
     <div class="mt-2 pt-2 border-t border-slate-800 flex flex-col gap-2">
       <a class="px-3 py-2 rounded-lg border border-slate-700 bg-slate-900/60 text-center text-xs font-mono text-slate-300" href="https://github.com/tancat-ai/tancat" rel="noopener noreferrer" target="_blank">GitHub</a>
@@ -91,18 +91,18 @@
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
 <div class="text-center max-w-5xl mx-auto mb-10">
   <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-300 text-xs font-mono tracking-wide uppercase mb-6 shadow-sm">
-    Your model &middot; Your machines &middot; Your data
+    For testers who do not write automation
   </div>
-  <h1 class="text-4xl sm:text-6xl font-extrabold tracking-tight text-white leading-[1.08]">Turn a written requirement<br class="hidden sm:inline"/><span class="text-amber-400"> into Playwright tests.</span></h1>
-  <p class="mt-4 text-base sm:text-lg text-slate-400 font-normal leading-relaxed max-w-2xl mx-auto">Paste a user story. TanCat writes the Playwright <code class="text-amber-300 font-mono text-xs bg-slate-900 px-1.5 py-0.5 rounded border border-slate-700">pytest</code> tests, runs them in a real browser, and reports what passed, what failed, and what to fix. It is self-hosted: on your own machines or an on-prem server, pointed at your model, so nothing leaves your network unless you choose a cloud API. Export the tests and the reports.</p>
+  <h1 class="text-4xl sm:text-6xl font-extrabold tracking-tight text-white leading-[1.08]">Testing that <span class="text-amber-400">keeps up</span><br class="hidden sm:inline"/> with AI-written code.</h1>
+  <p class="mt-4 text-base sm:text-lg text-slate-400 font-normal leading-relaxed max-w-2xl mx-auto">TanCat takes a manual tester who does not write automation from the requirement to runnable Playwright <code class="text-amber-300 font-mono text-xs bg-slate-900 px-1.5 py-0.5 rounded border border-slate-700">pytest</code> tests. It derives the tests, you keep, add or drop what it found before anything runs, then it runs them in a real browser and leaves the screenshots, logs and reports behind. The repetitive work goes; your judgement stays.</p>
   <div class="mt-8 flex flex-wrap items-center justify-center gap-4">
     <a class="px-6 py-3.5 rounded-xl font-semibold text-sm text-slate-950 bg-gradient-to-r from-amber-400 via-amber-300 to-amber-500 hover:brightness-110 active:scale-95 transition-all flex items-center gap-2" href="#quickstart">Start free <svg class="w-4 h-4" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M14 5l7 7m0 0l-7 7m7-7H3" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"></path></svg></a>
-    <a class="px-6 py-3.5 rounded-xl font-semibold text-sm text-slate-300 bg-slate-900/90 border border-slate-800 hover:border-slate-600 hover:text-white hover:bg-slate-800/80 transition-all flex items-center gap-2.5" href="#see-it-work"><span class="w-5 h-5 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-[10px] text-amber-400">&#9654;</span> See it work</a>
+    <a class="px-6 py-3.5 rounded-xl font-semibold text-sm text-slate-300 bg-slate-900/90 border border-slate-800 hover:border-slate-600 hover:text-white hover:bg-slate-800/80 transition-all flex items-center gap-2.5" href="#see-it-work"><span class="w-5 h-5 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-[11px] text-amber-400">&#9654;</span> See it work</a>
   </div>
 </div>
 <div class="mt-16 text-center" id="see-it-work">
   <h2 class="text-2xl sm:text-3xl font-extrabold text-white">See it work</h2>
-  <p class="text-slate-400 text-sm mt-2">The four steps in order: what the person did, then what they saw.</p>
+  <p class="text-slate-400 text-sm mt-2">The loop in four real screens: the requirement, the plan you review, the run, the evidence.</p>
 </div>
 <div class="mt-6 relative">
 <div class="absolute -inset-1.5 bg-gradient-to-r from-amber-500/40 via-neonViolet/30 to-cyberBlue/40 rounded-3xl blur-xl opacity-70"></div>
@@ -128,23 +128,23 @@
     <ol class="space-y-4 max-w-4xl" id="flow-captions-ui">
       <li class="flow-caption" data-step="0">
         <div class="text-xs font-mono text-amber-400">Step 1 of 4</div>
-        <h3 class="text-base font-bold text-white mt-1">Paste the story</h3>
-        <p class="text-sm text-slate-400 mt-1 leading-relaxed">You paste the story and its acceptance criteria, then press <code class="text-amber-300 font-mono text-xs">Run Intelligent Pipeline</code>. That is the whole input.</p>
+        <h3 class="text-base font-bold text-white mt-1">The requirement</h3>
+        <p class="text-sm text-slate-400 mt-1 leading-relaxed">You paste the story and its acceptance criteria, then press <code class="text-amber-300 font-mono text-xs">Run Intelligent Pipeline</code>. That is the whole input: no framework to set up and no syntax to learn.</p>
       </li>
       <li class="flow-caption" hidden data-step="1">
         <div class="text-xs font-mono text-amber-400">Step 2 of 4</div>
-        <h3 class="text-base font-bold text-white mt-1">Build the plan</h3>
-        <p class="text-sm text-slate-400 mt-1 leading-relaxed">TanCat derives the conditions and unlocks <strong class="text-slate-200">Build Living Test Plan</strong>, so you can read and edit what it understood before a single test is written.</p>
+        <h3 class="text-base font-bold text-white mt-1">The plan you review</h3>
+        <p class="text-sm text-slate-400 mt-1 leading-relaxed">TanCat derives the conditions and opens <strong class="text-slate-200">Build Living Test Plan</strong>: keep what is right, add what is missing, drop what is wrong. Nothing is written until you sign it off.</p>
       </li>
       <li class="flow-caption" hidden data-step="2">
         <div class="text-xs font-mono text-amber-400">Step 3 of 4</div>
-        <h3 class="text-base font-bold text-white mt-1">Read the tests</h3>
-        <p class="text-sm text-slate-400 mt-1 leading-relaxed">On <strong class="text-slate-200">Run &amp; Fix</strong>, Final Code shows the pytest file it wrote, with the base URL and one test per condition.</p>
+        <h3 class="text-base font-bold text-white mt-1">The run</h3>
+        <p class="text-sm text-slate-400 mt-1 leading-relaxed">On <strong class="text-slate-200">Run &amp; Fix</strong>, Final Code is the pytest file it wrote, with the base URL and one test per condition, and the run happens here in a real browser.</p>
       </li>
       <li class="flow-caption" hidden data-step="3">
         <div class="text-xs font-mono text-amber-400">Step 4 of 4</div>
-        <h3 class="text-base font-bold text-white mt-1">Open the evidence</h3>
-        <p class="text-sm text-slate-400 mt-1 leading-relaxed">On <strong class="text-slate-200">Evidence &amp; Reports</strong>, the pack overview, the health trend and the coverage donut sit above a search across every test.</p>
+        <h3 class="text-base font-bold text-white mt-1">The evidence</h3>
+        <p class="text-sm text-slate-400 mt-1 leading-relaxed">On <strong class="text-slate-200">Evidence &amp; Reports</strong>, the pack overview, the health trend and the coverage donut sit above a search across every test, and the report files are already written.</p>
       </li>
     </ol>
     <p class="mt-4 text-xs text-slate-400 leading-relaxed max-w-4xl" id="flow-provenance-ui">Four real screens from the app, in the order you meet them, each with what you do and what appears. The first two are from this machine; the last two are from a session with run history. A walkthrough built from real captures, not a recording.</p>
@@ -175,32 +175,90 @@
 </div>
 </div>
 </section>
+<section class="py-20 border-t border-slate-800/80 bg-midnight relative" id="plan-gate">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+<div class="text-center max-w-3xl mx-auto mb-12">
+  <span class="text-xs font-mono text-amber-400 tracking-wider uppercase font-semibold">The plan gate</span>
+  <h2 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">Nothing runs until you sign the plan off.</h2>
+  <p class="text-slate-400 text-sm mt-3">TanCat derives the conditions from the requirement and the live page. You decide which of them become tests. That review is the product, not a settings screen.</p>
+</div>
+<div class="grid grid-cols-1 lg:grid-cols-6 gap-6">
+  <div class="lg:col-span-2 bg-cardbg rounded-2xl p-7 border border-slate-800">
+    <div class="text-xs font-mono text-amber-400 uppercase tracking-widest">Keep</div>
+    <h3 class="text-lg font-bold text-white mt-2">What it derived right</h3>
+    <p class="text-slate-400 text-xs mt-2.5 leading-relaxed">Every condition read out of the requirement sits on the plan as a step you can read. The ones that are what you would have picked stay exactly as they are.</p>
+  </div>
+  <div class="lg:col-span-2 bg-cardbg rounded-2xl p-7 border border-slate-800">
+    <div class="text-xs font-mono text-cyberBlue uppercase tracking-widest">Add</div>
+    <h3 class="text-lg font-bold text-white mt-2">What it missed</h3>
+    <p class="text-slate-400 text-xs mt-2.5 leading-relaxed">A case the model did not derive is written on the plan, in your words, before anything runs. You are not editing generated code to add it.</p>
+  </div>
+  <div class="lg:col-span-2 bg-cardbg rounded-2xl p-7 border border-slate-800">
+    <div class="text-xs font-mono text-emerald-400 uppercase tracking-widest">Drop</div>
+    <h3 class="text-lg font-bold text-white mt-2">What does not belong</h3>
+    <p class="text-slate-400 text-xs mt-2.5 leading-relaxed">A condition that is wrong or out of scope comes off the plan before it costs a run, and before it reaches a reader who would have to work out why it was there.</p>
+  </div>
+</div>
+<div class="max-w-3xl mx-auto mt-10 text-center">
+  <p class="text-slate-300 text-sm leading-relaxed">The bar we build to: a tester reads the derived tests and says <span class="text-amber-300">&ldquo;most of these are what I would have picked&rdquo;</span>, changes the rest, and signs it off.</p>
+  <p class="text-slate-400 text-xs mt-4 leading-relaxed">Conditions are matched against real elements on the page and scored. Where a match cannot be made, the step is reported as a skip, never as a guess, so a step it could not ground is not counted as a pass.</p>
+</div>
+</div>
+</section>
 <section class="py-16 border-t border-slate-800/80 bg-slate-950/60 relative" id="how-it-works">
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 <div class="text-center max-w-2xl mx-auto mb-12">
   <span class="text-xs font-mono text-amber-400 uppercase tracking-widest">How It Works</span>
-  <h2 class="text-2xl sm:text-3xl font-bold text-white mt-2">Story &rarr; Generate &rarr; Run &rarr; Evidence &rarr; Export</h2>
-  <p class="text-slate-400 text-sm mt-3">One loop that runs end to end, with locators taken from the real rendered DOM.</p>
+  <h2 class="text-2xl sm:text-3xl font-bold text-white mt-2">Where the derived tests come from</h2>
+  <p class="text-slate-400 text-sm mt-3">Locators are taken from the page as it renders today, not written from memory, and the file you keep is plain pytest.</p>
 </div>
 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
   <div class="relative bg-cardbg border border-slate-800 p-6 rounded-2xl hover:border-amber-500/40 transition-all group">
     <div class="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400 font-mono font-bold flex items-center justify-center mb-4">1</div>
-    <h3 class="text-base font-semibold text-white group-hover:text-amber-300 transition-colors">Paste a User Story</h3>
+    <h3 class="text-base font-semibold text-white group-hover:text-amber-300 transition-colors">The requirement goes in</h3>
     <p class="text-xs text-slate-400 mt-2 leading-relaxed">Paste a Jira ticket, acceptance criteria, or a markdown spec. That is the only input: there is no syntax to learn and no framework to set up. Upload the spec document too and TanCat reads it before it writes anything.</p>
     <div class="mt-4 text-xs font-mono text-slate-400 bg-slate-900/80 p-2.5 rounded-lg border border-slate-800/80">&ldquo;As an admin, clicking 'Revoke Token' opens confirm modal.&rdquo;</div>
   </div>
   <div class="relative bg-cardbg border border-slate-800 p-6 rounded-2xl hover:border-cyberBlue/40 transition-all group">
     <div class="w-8 h-8 rounded-lg bg-cyberBlue/10 border border-cyberBlue/30 text-cyberBlue font-mono font-bold flex items-center justify-center mb-4">2</div>
-    <h3 class="text-base font-semibold text-white group-hover:text-cyberBlue transition-colors">Generate against the live DOM</h3>
-    <p class="text-xs text-slate-400 mt-2 leading-relaxed">TanCat launches headless Chromium (the only browser it drives), inspects real DOM nodes, builds a page skeleton, and feeds exact attributes to your own LLM. Resolution is score-gated: an unresolved criterion is reported as a skip, never as a guess.</p>
+    <h3 class="text-base font-semibold text-white group-hover:text-cyberBlue transition-colors">Read against the live page</h3>
+    <p class="text-xs text-slate-400 mt-2 leading-relaxed">TanCat launches headless Chromium, the only browser it drives, inspects real DOM nodes, builds a page skeleton, and gives your own model the exact attributes. A locator comes from what the page rendered, not from a picture of it.</p>
     <div class="mt-4 text-xs font-mono text-slate-400 bg-slate-900/80 p-2.5 rounded-lg border border-slate-800/80">Resolved: button[data-testid="revoke-access-confirm"]</div>
   </div>
   <div class="relative bg-cardbg border border-slate-800 p-6 rounded-2xl hover:border-emerald-400/40 transition-all group">
     <div class="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono font-bold flex items-center justify-center mb-4">3</div>
-    <h3 class="text-base font-semibold text-white group-hover:text-emerald-300 transition-colors">Run, Evidence, Export</h3>
-    <p class="text-xs text-slate-400 mt-2 leading-relaxed">TanCat runs the test in a real browser, saves screenshots with credentials masked, and writes evidence you can hand over: a suite heatmap for the product owner, a timeline for the test manager, and HTML, JUnit XML, CSV and NDJSON for everyone else.</p>
-    <div class="mt-4 text-[11px] font-mono text-emerald-400/80 bg-emerald-950/20 p-2.5 rounded-lg border border-emerald-800/40 flex items-center justify-between"><span>PASSED 1/1 (0.84s)</span><span class="text-slate-400">test_report.html</span></div>
+    <h3 class="text-base font-semibold text-white group-hover:text-emerald-300 transition-colors">One test per condition</h3>
+    <p class="text-xs text-slate-400 mt-2 leading-relaxed">What comes out is an ordinary pytest file, one test per condition on the plan, which you can read, edit, keep and run where your tests already run. Export it and it is a normal file in your repository.</p>
+    <div class="mt-4 text-xs font-mono bg-emerald-950/20 p-2.5 rounded-lg border border-emerald-800/40"><span class="block text-emerald-400/80">def test_login_opens_confirm_modal()</span><span class="block text-slate-400 mt-1">test_login.py</span></div>
   </div>
+</div>
+</div>
+</section>
+<section class="py-20 border-t border-slate-800 bg-slate-950 relative" id="evidence">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+<div class="text-center max-w-3xl mx-auto mb-12">
+  <span class="text-xs font-mono text-amber-400 tracking-wider uppercase font-semibold">Evidence</span>
+  <h2 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">Every run leaves the evidence behind.</h2>
+  <p class="text-slate-400 text-sm mt-3">Nobody has to remember the screenshot, wonder what was not looked at, or collate the results by hand. Each run leaves the screenshots, the logs and the reports behind, whether the test passed or failed.</p>
+</div>
+<div class="grid grid-cols-1 lg:grid-cols-6 gap-6">
+  <div class="lg:col-span-2 bg-cardbg rounded-2xl p-7 border border-slate-800">
+    <h3 class="text-lg font-bold text-white">Captured, not remembered</h3>
+    <p class="text-slate-400 text-xs mt-2.5 leading-relaxed">A screenshot per test, taken by the run itself on the way through, with credentials masked. Nobody has to be at the machine to take it, and it is not left to whoever happens to be watching the run.</p>
+  </div>
+  <div class="lg:col-span-2 bg-cardbg rounded-2xl p-7 border border-slate-800">
+    <h3 class="text-lg font-bold text-white">One record per test</h3>
+    <p class="text-slate-400 text-xs mt-2.5 leading-relaxed">Every test carries the criterion it came from and the result it got, so a failure traces back to the requirement instead of to a line in a log somebody has to interpret.</p>
+  </div>
+  <div class="lg:col-span-2 bg-cardbg rounded-2xl p-7 border border-slate-800">
+    <h3 class="text-lg font-bold text-white">The formats you already read</h3>
+    <p class="text-slate-400 text-xs mt-2.5 leading-relaxed">HTML for the report, JUnit XML for the pipeline, CSV for the spreadsheet, NDJSON for the log store, and a Jira export for the ticket. Nobody has to convert anything by hand.</p>
+    <div class="mt-4 flex flex-wrap gap-2"><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300">HTML</span><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300">JUnit XML</span><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300">CSV</span><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300">NDJSON</span><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300">Jira</span></div>
+  </div>
+</div>
+<div class="max-w-3xl mx-auto mt-10 rounded-2xl border border-slate-800 bg-midnight p-6">
+  <h3 class="text-sm font-bold text-white">What the evidence does not prove</h3>
+  <p class="text-slate-400 text-xs mt-2 leading-relaxed">A green run is evidence for the conditions on the plan, in the browser that ran them. It is not proof that the feature is correct, and it says nothing about what nobody asked. We do not put a coverage figure on it.</p>
 </div>
 </div>
 </section>
@@ -237,28 +295,22 @@
 <section class="py-20 border-t border-slate-800 bg-midnight relative" id="regulated">
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 <div class="text-center max-w-3xl mx-auto mb-16">
-  <span class="text-xs font-mono text-amber-400 tracking-wider uppercase font-semibold">Security &amp; Architecture</span>
-  <h2 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">Security for teams that cannot send their data to a vendor cloud.</h2>
-  <p class="text-slate-400 text-sm mt-3">Your LLM, your machines, no vendor cloud. TanCat runs on your machines, pointed at your own LLM, so your customer data stays where you put it, which is what data residency rules ask for.</p>
+  <span class="text-xs font-mono text-amber-400 tracking-wider uppercase font-semibold">Your model, your machines</span>
+  <h2 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">Why a team picks this over a cloud test tool.</h2>
+  <p class="text-slate-400 text-sm mt-3">The work above can be done by sending your pages and your test data to someone else's servers. Most tools do. TanCat runs on your machines, against a model you point at, and we host nothing, so the pages stay where they already are. That is the reason to choose it, not the reason it exists.</p>
 </div>
 <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-6">
-  <div class="md:col-span-3 lg:col-span-2 bg-cardbg rounded-2xl p-7 border border-slate-800 hover:border-amber-500/40 transition-all group flex flex-col justify-between">
+  <div class="md:col-span-3 lg:col-span-3 bg-cardbg rounded-2xl p-7 border border-slate-800 hover:border-amber-500/40 transition-all group flex flex-col justify-between">
     <div><div class="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center text-xl mb-6 group-hover:scale-105 transition-transform"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></svg></div><h3 class="text-lg font-bold text-white group-hover:text-amber-300 transition-colors">BYO-LLM Architecture</h3><p class="text-slate-400 text-xs mt-2.5 leading-relaxed">Native compatibility with <strong class="text-slate-200">llama.cpp</strong>, <strong class="text-slate-200">Ollama</strong>, <strong class="text-slate-200">LM Studio</strong>, or an in-cluster private vLLM endpoint. Swap models at any time by changing the endpoint.</p></div>
     <div class="mt-6 pt-4 border-t border-slate-800/80 font-mono text-xs text-amber-400/90">LLM_PROVIDER=openai-local &middot; OPENAI_BASE_URL=http://127.0.0.1:8080/v1</div>
   </div>
-  <div class="md:col-span-3 lg:col-span-2 bg-cardbg rounded-2xl p-7 border border-slate-800 hover:border-cyberBlue/40 transition-all group flex flex-col justify-between">
-    <div><div class="w-12 h-12 rounded-xl bg-cyberBlue/10 border border-cyberBlue/30 text-amber-400 flex items-center justify-center text-xl mb-6 group-hover:scale-105 transition-transform"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg></div><h3 class="text-lg font-bold text-white group-hover:text-cyberBlue transition-colors">Bounded Egress (Verified in CI)</h3><p class="text-slate-400 text-xs mt-2.5 leading-relaxed">A scan in CI fails the build on any new outbound call site. The next section has the audit, the topology and every caveat.</p></div>
+  <div class="md:col-span-3 lg:col-span-3 bg-cardbg rounded-2xl p-7 border border-slate-800 hover:border-cyberBlue/40 transition-all group flex flex-col justify-between">
+    <div><div class="w-12 h-12 rounded-xl bg-cyberBlue/10 border border-cyberBlue/30 text-amber-400 flex items-center justify-center text-xl mb-6 group-hover:scale-105 transition-transform"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg></div><h3 class="text-lg font-bold text-white group-hover:text-cyberBlue transition-colors">Bounded Egress (Verified in CI)</h3><p class="text-slate-400 text-xs mt-2.5 leading-relaxed">A scan in CI fails the build on any new outbound call site. The panel below is the audit: the topology, the caveats, and the run that proves it.</p></div>
     <div class="mt-6 pt-4 border-t border-slate-800/80 font-mono text-xs text-emerald-400 flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Audit gate: run in CI</div>
   </div>
-  <div class="md:col-span-3 lg:col-span-2 bg-cardbg rounded-2xl p-7 border border-slate-800 hover:border-neonViolet/40 transition-all group flex flex-col justify-between">
+  <div class="md:col-span-3 lg:col-span-3 bg-cardbg rounded-2xl p-7 border border-slate-800 hover:border-neonViolet/40 transition-all group flex flex-col justify-between">
     <div><div class="w-12 h-12 rounded-xl bg-neonViolet/10 border border-neonViolet/30 text-amber-400 flex items-center justify-center text-xl mb-6 group-hover:scale-105 transition-transform"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 11-2.34-5.66"/><path d="M20 4v5h-5"/><circle cx="12" cy="12" r="3"/></svg></div><h3 class="text-lg font-bold text-white group-hover:text-neonViolet transition-colors">Self-Healing Locators</h3><p class="text-slate-400 text-xs mt-2.5 leading-relaxed">When markup or CSS class names drift, TanCat re-resolves the locator against the live DOM, patches the test, and re-runs it - after a failure, so the fix is proven by the re-run. It is the test maintenance you stop doing by hand.</p></div>
     <div class="mt-6 pt-4 border-t border-slate-800/80 font-mono text-xs text-neonViolet">Re-resolves a drifted locator against the live DOM and re-runs the test.</div>
-  </div>
-  <div class="md:col-span-3 lg:col-span-3 bg-cardbg rounded-2xl p-7 border border-slate-800 hover:border-amber-500/40 transition-all group">
-    <div class="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center text-xl mb-6 group-hover:scale-105 transition-transform"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div>
-    <h3 class="text-lg font-bold text-white group-hover:text-amber-300 transition-colors">Evidence and Reports</h3>
-    <p class="text-slate-400 text-xs mt-2.5 leading-relaxed">Real evidence, not just a vague checkmark: HTML reports, CSV logs, JUnit XML, and NDJSON (newline-delimited JSON, one record per line). Every test carries the criterion it came from, so a failure traces back to the requirement.</p>
-    <div class="mt-4 flex gap-2"><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300">HTML Reports</span><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300">CSV Logs</span><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300">NDJSON</span><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300">JUnit XML</span></div>
   </div>
   <div class="md:col-span-3 lg:col-span-3 bg-cardbg rounded-2xl p-7 border border-slate-800 hover:border-emerald-400/40 transition-all group">
     <div class="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-amber-400 flex items-center justify-center text-xl mb-6 group-hover:scale-105 transition-transform"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 118 0v3"/></svg></div>
@@ -267,12 +319,7 @@
     <div class="mt-4 flex gap-2"><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300">No code changes</span><span class="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] font-mono text-slate-300">Nothing hosted</span></div>
   </div>
 </div>
-</div>
-</section>
-<section class="py-20 bg-slate-950 relative overflow-hidden" id="egress-audit">
-<div class="absolute right-0 top-1/2 -translate-y-1/2 w-96 h-96 bg-emerald-500/10 blur-3xl pointer-events-none"></div>
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-<div class="rounded-3xl border border-emerald-500/30 bg-gradient-to-br from-cardbg to-slate-950 p-8 sm:p-12 shadow-2xl relative">
+<div class="mt-10 rounded-3xl border border-emerald-500/30 bg-gradient-to-br from-cardbg to-slate-950 p-8 sm:p-12 shadow-2xl relative" id="egress-audit">
 <div class="flex flex-col lg:flex-row items-center justify-between gap-10">
   <div class="max-w-2xl">
     <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-mono mb-4"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Egress Audit Verified (Automated CI Gate)</div>

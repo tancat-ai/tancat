@@ -219,7 +219,7 @@ label,group,size,color
 ./docs/specs/FEATURE_SPEC_FC07_agent_surface.md,Documentation,457,#F7DC6F
 ./docs/specs/FEATURE_SPEC_URL_ASSERT.md,Documentation,188,#F7DC6F
 ./docs/specs/FEATURE_SPEC_ingestion_local.md,Documentation,266,#F7DC6F
-./docs/specs/FEATURE_SPEC_landing_page.md,Documentation,114,#F7DC6F
+./docs/specs/FEATURE_SPEC_landing_page.md,Documentation,124,#F7DC6F
 ./docs/specs/FEATURE_SPEC_phase1_multi_agent.md,Documentation,552,#F7DC6F
 ./docs/specs/FEATURE_SPEC_phase2_self_healing.md,Documentation,131,#F7DC6F
 ./docs/specs/FEATURE_SPEC_phase3_rag.md,Documentation,288,#F7DC6F
@@ -455,7 +455,7 @@ label,group,size,color
 ./landing/favicon.ico,Other,74,#AEB6BF
 ./landing/fonts.css,Other,28,#AEB6BF
 ./landing/fonts/OFL-1.1.md,Documentation,96,#F7DC6F
-./landing/index.html,Other,474,#AEB6BF
+./landing/index.html,Other,521,#AEB6BF
 ./landing/install.html,Other,156,#AEB6BF
 ./landing/pricing.html,Other,153,#AEB6BF
 ./landing/privacy.html,Other,102,#AEB6BF
@@ -851,7 +851,7 @@ label,group,size,color
 ./scripts/smoke.py,Other,344,#AEB6BF
 ./scripts/synthesize_stories.py,Other,786,#AEB6BF
 ./scripts/train_27b_qlora.py,Other,100,#AEB6BF
-./scripts/uat.py,Other,901,#AEB6BF
+./scripts/uat.py,Other,910,#AEB6BF
 ./scripts/uat/uat_automationexercise.py,Other,415,#AEB6BF
 ./scripts/uat/uat_test_table.py,Other,147,#AEB6BF
 ./scripts/validate_report_artifacts.py,Other,157,#AEB6BF
@@ -1337,7 +1337,7 @@ label,group,size,color
 ./tests/test_test_structure_assembler.py,Other,144,#AEB6BF
 ./tests/test_test_table.py,Other,495,#AEB6BF
 ./tests/test_tier_retirement.py,Other,117,#AEB6BF
-./tests/test_uat.py,Other,169,#AEB6BF
+./tests/test_uat.py,Other,170,#AEB6BF
 ./tests/test_uat_rag_recording.py,Other,63,#AEB6BF
 ./tests/test_uat_script.py,Other,58,#AEB6BF
 ./tests/test_ui_pipeline_scrape_feedback.py,Other,71,#AEB6BF
