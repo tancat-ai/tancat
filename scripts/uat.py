@@ -97,7 +97,7 @@ SITES: dict[str, SiteConfig] = {
             "2. Verify the label 'For testers who do not write automation' is visible above the headline\n"
             "3. Click the 'See it work' button in the hero and verify the 'See it work' heading is visible\n"
             "4. Verify the first demo caption reads 'The requirement' and names 'Run Intelligent Pipeline'\n"
-            "5. Verify the 'Nothing runs until you sign the plan off.' heading in the plan gate section is visible\n"
+            "5. Verify the 'You review the plan before anything runs.' heading in the plan gate section is visible\n"
             "6. Click the 'How It Works' link in the header navigation and verify the "
             "'Where the derived tests come from' heading is visible\n"
             "7. Verify the evidence section heading 'Every run leaves the evidence behind.' is visible\n"
