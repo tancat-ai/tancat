@@ -161,6 +161,11 @@ def test_table_rows(table: TestTable) -> list[dict[str, object]]:
     return [
         {
             "reviewed": row.id in table.confirmed_row_ids,
+            "basis": (
+                "bulk"
+                if row.id in table.bulk_confirmed_row_ids
+                else ("read" if row.id in table.reviewed_row_ids else "")
+            ),
             "id": row.id,
             "condition_ref": row.condition_ref,
             "intent": row.intent,

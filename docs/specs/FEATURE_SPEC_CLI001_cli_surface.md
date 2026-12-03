@@ -104,10 +104,10 @@ Verified behaviour the spec keeps, plus the fixes the findings imply:
   (Verified: the piped path prints "Interrupted." from menus; the top-level handler exists
   in `_run_interactive`.)
 - **The plan gate**: after "Build Living Test Plan", the conditions table prints, then a
-  review menu: Edit a condition / Sign off and confirm / Skip sign-off. Signing off asks
+  review menu: Edit a condition / Sign off and confirm / Cancel. Signing off asks
   tester name (default "Anonymous") and optional notes, then "Plan signed off. Generation
   unlocked." The pipeline refuses to run an unsigned plan with a clear message. Keep this
-  gate exactly; fix only the "Skip sign-off" wording (finding 10).
+  gate exactly; the cancel item says what it does (finding 10).
 
 ## 5. How it starts
 
@@ -184,10 +184,11 @@ CI depends on these; the spec pins them:
 9. **`tancat run` conflates a malformed URL with a non-allow-listed one.**
    `--url not-a-url` produces the allow-list error ("not on the safe allow-list ... Set
    --danger-zone"). *Fix*: parse first; a malformed URL is a different, shorter error.
-10. **"Skip sign-off" wording.** Choosing it prints "Plan not signed off. Generation will
-    be locked." but the main menu still offers "Run Intelligent Pipeline", which then
-    refuses. The label implies you skip ahead; the truth is you cannot generate. *Fix*:
-    rename to "Leave unsigned (locks generation)" or offer the sign-off prompt inline.
+10. **"Skip sign-off" wording.** Choosing it printed "Plan not signed off. Generation
+    will be locked." but the main menu still offered "Run Intelligent Pipeline", which
+    then refused. The label implied you skip ahead; the truth is you cannot generate.
+    *Fix (2026-12-03)*: the item is now "Cancel", with the C shortcut. The test-table
+    menu's "Skip" is now "Use the plan as it is", with S.
 11. **Double colon in the URL prompt.** Rendered as
     `Starting URL (e.g. https://your-site.example/)::` - the prompt already ends in a
     colon and `read_optional` appends another. *Fix*: strip one.
