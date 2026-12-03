@@ -3670,7 +3670,7 @@
       "label": "./landing/index.html",
       "group": "Other",
       "type": "other",
-      "size": 511,
+      "size": 474,
       "color": "#AEB6BF"
     },
     {
@@ -9046,7 +9046,7 @@
       "label": "./tests/test_copyright_identity.py",
       "group": "Other",
       "type": "test",
-      "size": 215,
+      "size": 216,
       "color": "#AEB6BF"
     },
     {
@@ -9518,7 +9518,7 @@
       "label": "./tests/test_landing_price.py",
       "group": "Other",
       "type": "test",
-      "size": 260,
+      "size": 263,
       "color": "#AEB6BF"
     },
     {
@@ -10710,7 +10710,7 @@
       "label": "./tests/test_tier_retirement.py",
       "group": "Other",
       "type": "test",
-      "size": 115,
+      "size": 117,
       "color": "#AEB6BF"
     },
     {
@@ -10886,7 +10886,7 @@
       "label": "./tests/test_website_site_health.py",
       "group": "Other",
       "type": "test",
-      "size": 457,
+      "size": 458,
       "color": "#AEB6BF"
     },
     {

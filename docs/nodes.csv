@@ -455,7 +455,7 @@ label,group,size,color
 ./landing/favicon.ico,Other,74,#AEB6BF
 ./landing/fonts.css,Other,28,#AEB6BF
 ./landing/fonts/OFL-1.1.md,Documentation,96,#F7DC6F
-./landing/index.html,Other,511,#AEB6BF
+./landing/index.html,Other,474,#AEB6BF
 ./landing/install.html,Other,156,#AEB6BF
 ./landing/privacy.html,Other,102,#AEB6BF
 ./landing/tailwind.css,Other,1,#AEB6BF
@@ -1127,7 +1127,7 @@ label,group,size,color
 ./tests/test_code_postprocessor_pom_export.py,Other,517,#AEB6BF
 ./tests/test_code_validator.py,Other,443,#AEB6BF
 ./tests/test_compare_model_baselines.py,Other,232,#AEB6BF
-./tests/test_copyright_identity.py,Other,215,#AEB6BF
+./tests/test_copyright_identity.py,Other,216,#AEB6BF
 ./tests/test_coverage_utils.py,Other,332,#AEB6BF
 ./tests/test_credential_redaction.py,Other,340,#AEB6BF
 ./tests/test_d0050_tests_count_source.py,Other,92,#AEB6BF
@@ -1186,7 +1186,7 @@ label,group,size,color
 ./tests/test_landing_asset_guard.py,Other,191,#AEB6BF
 ./tests/test_landing_export_cap.py,Other,62,#AEB6BF
 ./tests/test_landing_no_placeholders.py,Other,66,#AEB6BF
-./tests/test_landing_price.py,Other,260,#AEB6BF
+./tests/test_landing_price.py,Other,263,#AEB6BF
 ./tests/test_landing_seller_identity.py,Other,99,#AEB6BF
 ./tests/test_learning_impact.py,Other,869,#AEB6BF
 ./tests/test_learning_metrics.py,Other,85,#AEB6BF
@@ -1335,7 +1335,7 @@ label,group,size,color
 ./tests/test_test_plan.py,Other,142,#AEB6BF
 ./tests/test_test_structure_assembler.py,Other,144,#AEB6BF
 ./tests/test_test_table.py,Other,495,#AEB6BF
-./tests/test_tier_retirement.py,Other,115,#AEB6BF
+./tests/test_tier_retirement.py,Other,117,#AEB6BF
 ./tests/test_uat.py,Other,169,#AEB6BF
 ./tests/test_uat_rag_recording.py,Other,63,#AEB6BF
 ./tests/test_uat_script.py,Other,58,#AEB6BF
@@ -1357,7 +1357,7 @@ label,group,size,color
 ./tests/test_vision_enriched_scoring.py,Other,182,#AEB6BF
 ./tests/test_vision_enricher.py,Other,407,#AEB6BF
 ./tests/test_vision_enricher_integration.py,Other,168,#AEB6BF
-./tests/test_website_site_health.py,Other,457,#AEB6BF
+./tests/test_website_site_health.py,Other,458,#AEB6BF
 ./training_data/model_baseline_modelb_qwen3.8-27b.json,Other,442,#AEB6BF
 ./training_data/model_baseline_modelb_qwen3.8-27b_q4_k_xl.json,Other,442,#AEB6BF
 ./training_data/model_baseline_qwen36_27b_ud_q4_k_xl.json,Other,442,#AEB6BF

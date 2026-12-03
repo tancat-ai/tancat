@@ -32,6 +32,9 @@ from src.licensing.pricing import (
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 INDEX = REPO_ROOT / "landing" / "index.html"
+#: t-1601: the two cards, the footnote, the update policy and the contact block moved
+#: off the home page onto their own pricing page; the card assertions follow them.
+PRICING_PAGE = REPO_ROOT / "landing" / "pricing.html"
 TERMS = REPO_ROOT / "landing" / "terms.html"
 INSTALL = REPO_ROOT / "landing" / "install.html"
 LANDING = REPO_ROOT / "landing"
@@ -134,7 +137,7 @@ def test_the_currency_is_stated_once_and_no_name_carries_it() -> None:
 
 
 def test_the_card_carries_the_price_from_the_one_source() -> None:
-    page = _flat(INDEX)
+    page = _flat(PRICING_PAGE)
     assert f"{CURRENCY_SYMBOL}{PRICE_PER_DEPLOYMENT}" in page, "the Pro card does not show the settled price"
     assert "Pricing announced at launch" not in page, "the placeholder price is still on the page"
 
@@ -154,7 +157,7 @@ def test_the_card_states_the_machine_rule() -> None:
     TanCat ...") was removed on the owner's instruction - he called it filler - so
     the terms half of this assertion went with it. The card's line stays pinned.
     """
-    assert MACHINE_DEFINITION in _flat(INDEX), "the Pro card does not state the machine licence"
+    assert MACHINE_DEFINITION in _flat(PRICING_PAGE), "the Pro card does not state the machine licence"
 
 
 def test_every_page_that_states_a_price_states_the_settled_one() -> None:
@@ -195,13 +198,15 @@ def test_the_docs_state_the_price_in_dollars() -> None:
 
 
 def test_the_card_states_the_update_window_from_the_one_source() -> None:
-    page = _flat(INDEX)
+    page = _flat(PRICING_PAGE)
     assert f"{UPDATES_INCLUDED_MONTHS} months of purchase" in page
 
 
 def test_the_renewal_price_is_on_the_pricing_page_and_not_in_the_terms() -> None:
     """Owner's decision: the renewal price is a page figure, not a contract term."""
-    assert f"{CURRENCY_SYMBOL}{RENEWAL_PER_YEAR} a year" in _flat(INDEX), "the pricing page does not state the renewal"
+    assert f"{CURRENCY_SYMBOL}{RENEWAL_PER_YEAR} a year" in _flat(PRICING_PAGE), (
+        "the pricing page does not state the renewal"
+    )
     terms = _flat(TERMS)
     assert f"{CURRENCY_SYMBOL}{RENEWAL_PER_YEAR}" not in terms, "the renewal price leaked into the terms"
     assert "a year" not in terms, "the terms talk about a yearly figure"

@@ -44,6 +44,7 @@ EXPECTED_LANDING_PAGES = (
     "dpa.html",
     "index.html",
     "install.html",
+    "pricing.html",
     "privacy.html",
     "terms.html",
     "trust.html",
