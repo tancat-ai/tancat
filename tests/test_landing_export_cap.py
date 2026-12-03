@@ -16,6 +16,8 @@ from src.licensing.tiers import tiers
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TERMS = REPO_ROOT / "landing" / "terms.html"
 INDEX = REPO_ROOT / "landing" / "index.html"
+#: t-1601: the free card moved to its own pricing page; the caps are quoted there.
+PRICING_PAGE = REPO_ROOT / "landing" / "pricing.html"
 
 
 def _free_cap(name: str) -> int:
@@ -35,7 +37,7 @@ def test_the_landing_card_quotes_both_caps_from_the_code() -> None:
     """Both numbers on the card are code-owned; both are held to tiers.py."""
     exports_cap = _free_cap("evidence_exports")
     runs_cap = _free_cap("runs")
-    html = INDEX.read_text(encoding="utf-8")
+    html = PRICING_PAGE.read_text(encoding="utf-8")
     assert f"{runs_cap} test runs per 30 days" in html
     assert f"{exports_cap} evidence exports per 30 days" in html
 

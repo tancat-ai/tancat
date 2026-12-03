@@ -457,6 +457,7 @@ label,group,size,color
 ./landing/fonts/OFL-1.1.md,Documentation,96,#F7DC6F
 ./landing/index.html,Other,474,#AEB6BF
 ./landing/install.html,Other,156,#AEB6BF
+./landing/pricing.html,Other,153,#AEB6BF
 ./landing/privacy.html,Other,102,#AEB6BF
 ./landing/tailwind.css,Other,1,#AEB6BF
 ./landing/tancat-pro-install-and-licence.pdf,Other,566,#AEB6BF
@@ -1184,9 +1185,9 @@ label,group,size,color
 ./tests/test_kanban_private_content.py,Other,92,#AEB6BF
 ./tests/test_killed_story_record.py,Other,214,#AEB6BF
 ./tests/test_landing_asset_guard.py,Other,191,#AEB6BF
-./tests/test_landing_export_cap.py,Other,62,#AEB6BF
+./tests/test_landing_export_cap.py,Other,64,#AEB6BF
 ./tests/test_landing_no_placeholders.py,Other,66,#AEB6BF
-./tests/test_landing_price.py,Other,263,#AEB6BF
+./tests/test_landing_price.py,Other,265,#AEB6BF
 ./tests/test_landing_seller_identity.py,Other,99,#AEB6BF
 ./tests/test_learning_impact.py,Other,869,#AEB6BF
 ./tests/test_learning_metrics.py,Other,85,#AEB6BF
