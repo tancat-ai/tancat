@@ -56,7 +56,7 @@ label,group,size,color
 ./docs/archived/session_04_final_polish.md,Documentation,23,#F7DC6F
 ./docs/archived/session_05_pipeline_rebuild_plan.md,Documentation,300,#F7DC6F
 ./docs/benchmarks/README.md,Documentation,99,#F7DC6F
-./docs/ci.md,Documentation,338,#F7DC6F
+./docs/ci.md,Documentation,360,#F7DC6F
 ./docs/implementation/dependency-notes.md,Documentation,66,#F7DC6F
 ./docs/implementation/fonts/OFL-1.1.md,Documentation,95,#F7DC6F
 ./docs/implementation/fonts/README.md,Documentation,54,#F7DC6F
@@ -455,7 +455,7 @@ label,group,size,color
 ./landing/favicon.ico,Other,74,#AEB6BF
 ./landing/fonts.css,Other,28,#AEB6BF
 ./landing/fonts/OFL-1.1.md,Documentation,96,#F7DC6F
-./landing/index.html,Other,521,#AEB6BF
+./landing/index.html,Other,519,#AEB6BF
 ./landing/install.html,Other,156,#AEB6BF
 ./landing/pricing.html,Other,153,#AEB6BF
 ./landing/privacy.html,Other,102,#AEB6BF

@@ -478,7 +478,7 @@
       "label": "./docs/ci.md",
       "group": "Documentation",
       "type": "doc",
-      "size": 338,
+      "size": 360,
       "color": "#F7DC6F"
     },
     {
@@ -3670,7 +3670,7 @@
       "label": "./landing/index.html",
       "group": "Other",
       "type": "other",
-      "size": 521,
+      "size": 519,
       "color": "#AEB6BF"
     },
     {

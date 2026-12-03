@@ -64,6 +64,28 @@ tool's opinion. CI never mutates silently.
     github-token: ${{ secrets.GITHUB_TOKEN }}
 ```
 
+### The token for the pull-request comment
+
+Commenting on a pull request is the only thing the action needs a token for, and you do not
+create one and you do not paste one anywhere. GitHub gives every workflow run a token called
+`GITHUB_TOKEN`: it is issued to that run, scoped to the repository the run is in, and it expires
+when the run ends. The action reads it through the standard `secrets.GITHUB_TOKEN` expression,
+which is the runner handing its own automatic value to a step. There is nothing for a customer
+to generate, store or send.
+
+The one thing the job has to be allowed to do is write to pull requests:
+
+```yaml
+permissions:
+  contents: read
+  pull-requests: write
+```
+
+With `github-token` set, the action posts the result as a comment on the pull request. Leave it
+out and the action writes the same comment into the run directory as a payload and posts
+nothing, which is also what happens on pull requests from forks, where GitHub does not give the
+run a write token.
+
 Key inputs (full list in `action.yml`): `mode`, `story`, `url`, `tests`
 (run-existing), `pom`, `provider`, `model`, `llm-base-url`, `llm-api-key`,
 `credential-profile`, `ignore-file`, `danger-zone`, `allowed-domains`,

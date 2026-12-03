@@ -270,9 +270,8 @@
   <p class="text-slate-400 text-sm mt-3">The tests run where your tests already run, on your own machine, against your own model endpoint.</p>
 </div>
 <div class="max-w-4xl mx-auto bg-midnight border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
-  <div class="flex items-center justify-between px-5 py-3 border-b border-slate-800/80 font-mono text-xs text-slate-400">
-    <span class="text-amber-400 font-semibold"># .github/workflows/tests.yml</span>
-    <span class="text-[11px]">paste this step</span>
+  <div class="px-5 py-3 border-b border-slate-800/80 font-mono text-xs text-amber-400">
+    Add this step to your workflow, in .github/workflows/tests.yml
   </div>
   <pre class="p-5 overflow-x-auto font-mono text-xs leading-relaxed text-slate-300"><code>- uses: tancat-ai/tancat@v1
   with:
@@ -282,13 +281,12 @@
     url: https://staging.example.com
     provider: openai-local
     llm-base-url: http://localhost:8080/v1
-    workspace: ai-test-workspace
-    github-token: ${{ secrets.GITHUB_TOKEN }}</code></pre>
+    workspace: ai-test-workspace</code></pre>
 </div>
 <div class="max-w-4xl mx-auto mt-6 space-y-2 text-sm text-slate-400 leading-relaxed">
   <p>In a pull request it writes the tests on your runner, runs pytest, comments the result, and fails the job when pytest fails.</p>
   <p>A red run means pytest failed or generation stopped with an error, and the job says which.</p>
-  <p class="text-xs">POM mode is included with Pro. GitLab is supported by an include template; the <a class="text-amber-300 hover:underline" href="https://github.com/tancat-ai/tancat/blob/main/docs/ci.md" rel="noopener noreferrer" target="_blank">CI reference</a> shows both.</p>
+  <p class="text-xs">POM mode is included with Pro. GitLab is supported by an include template; the <a class="text-amber-300 hover:underline" href="https://github.com/tancat-ai/tancat/blob/main/docs/ci.md" rel="noopener noreferrer" target="_blank">CI reference</a> shows both, and covers the one optional setting that lets the job comment on a pull request.</p>
 </div>
 </div>
 </section>
