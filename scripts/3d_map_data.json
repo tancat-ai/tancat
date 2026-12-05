@@ -86,7 +86,7 @@
       "label": "./CHANGELOG.md",
       "group": "Documentation",
       "type": "doc",
-      "size": 594,
+      "size": 595,
       "color": "#F7DC6F"
     },
     {
@@ -6902,7 +6902,7 @@
       "label": "./services/licence-relay/wrangler.toml",
       "group": "Other",
       "type": "other",
-      "size": 29,
+      "size": 30,
       "color": "#AEB6BF"
     },
     {
@@ -9614,7 +9614,7 @@
       "label": "./tests/test_licence_relay_contract.py",
       "group": "Other",
       "type": "test",
-      "size": 553,
+      "size": 564,
       "color": "#AEB6BF"
     },
     {

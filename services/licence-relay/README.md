@@ -46,9 +46,9 @@ docs site; nothing else gets CORS headers.
 | | |
 |---|---|
 | Address | `https://tancat-licence-relay.licence-relay.workers.dev` |
-| Deployed | 2026-11-28 by t-1539 (address), t-1540 (store base) |
-| Store base | `https://test-api.creem.io` - test mode. Live is `https://api.creem.io`. |
-| Secret | `API_KEY`, set. Test mode: the live merchant key is not used. |
+| Deployed | 2026-11-28 by t-1539 (address), t-1540 (store base); live store since 2026-12-03 by t-1614 |
+| Store base | `https://api.creem.io` - the **live** store since 2026-12-03. Test mode is `https://test-api.creem.io`. |
+| Secret | `API_KEY`, set. The **live** merchant key since 2026-12-03. |
 | Proved | `POST /activate` with an invalid key answers `404 {"error":"not_recognised"}` |
 
 That address is the product's default (`src/licensing/activation.py`,

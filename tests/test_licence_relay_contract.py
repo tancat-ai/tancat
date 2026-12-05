@@ -285,18 +285,26 @@ def test_the_merchant_key_comes_from_the_environment_only() -> None:
     assert "x-api-key" in worker.lower() or "x-api-key" in worker
 
 
-def test_the_upstream_base_is_the_test_store_and_holds_no_secret() -> None:
-    """The committed deploy file must point at the TEST store, and hold no key.
+def test_the_upstream_base_is_the_live_store_and_holds_no_secret() -> None:
+    """The committed deploy file must point at the LIVE store, and hold no key.
 
-    Replaces the older "the upstream host is not committed" rule. That rule existed
-    while the relay was undeployed: ``API_BASE`` was ``https://test-api.example.invalid``
-    and the host was set at deploy time. The relay is deployed now (t-1539), so the test
-    host is committed and pinned here instead - and the risk the old rule really
-    guarded is kept, one step sharper: **never the live host**. A deploy from a clean
+    History, because this rule has now been inverted once. The first version of this
+    test required the base NOT to be committed, while the relay was undeployed and the
+    host was set at deploy time. t-1539 committed the test host and pinned *never the
+    live host*, because test mode was the only store we had and a deploy from a clean
     checkout must not be able to touch a live buyer's key.
 
-    Read the COMMITTED file, as before: a deployed machine may hold a live host in its
-    working tree, and that is the case this must refuse.
+    The store went live on 2026-12-03 (t-1614). The relay answers the live store, and
+    the failure to guard against has flipped with it: a committed TEST base would deploy
+    a relay that refuses every paying customer's key, silently, with the same
+    ``not_recognised`` a bogus key gets. So this pins the live host exactly, forbids the
+    test host, and does not accept a near-miss spelling or a plain-HTTP variant.
+
+    What it still protects, unchanged: the merchant key is a Worker secret and must
+    never be a value in this file, and the file must hold a base at all.
+
+    Read the COMMITTED file, not the working tree: the deploy itself is made from a
+    working tree, and the committed value is what a clean checkout would deploy.
     """
     config = subprocess.run(
         ["git", "show", f"HEAD:{CONFIG.relative_to(REPO_ROOT).as_posix()}"],
@@ -310,8 +318,11 @@ def test_the_upstream_base_is_the_test_store_and_holds_no_secret() -> None:
     assert assigned, "wrangler.toml has no API_BASE value"
     value = assigned.group(1)
     assert ".invalid" not in value, f"API_BASE is still a placeholder that cannot reach the store: {value}"
-    assert value == "https://test-api.creem.io", f"API_BASE must be the store's TEST base, not {value!r}"
-    assert value != "https://api.creem.io", "the committed deploy must never hold the LIVE store base"
+    assert value == "https://api.creem.io", (
+        f"API_BASE must be the store's LIVE base, not {value!r}: a test-mode deploy refuses every paying customer's key"
+    )
+    assert value != "https://test-api.creem.io", "the committed deploy must not hold the TEST store base"
+    assert value.startswith("https://"), "the store base must be HTTPS"
     # The merchant key is a Worker secret; a value in this file would put it in git.
     assert not re.search(r"^\s*API_KEY\s*=", config, re.MULTILINE), (
         "the merchant key must never be a value in wrangler.toml"

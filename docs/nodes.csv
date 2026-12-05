@@ -7,7 +7,7 @@ label,group,size,color
 ./.python-version,Configuration,1,#BB8FCE
 ./AGENTS.md,Documentation,370,#F7DC6F
 ./BACKLOG.md,Documentation,4714,#F7DC6F
-./CHANGELOG.md,Documentation,594,#F7DC6F
+./CHANGELOG.md,Documentation,595,#F7DC6F
 ./CONTEXT.md,Documentation,96,#F7DC6F
 ./CONTRIBUTING.md,Documentation,270,#F7DC6F
 ./Dockerfile,Configuration,112,#BB8FCE
@@ -859,7 +859,7 @@ label,group,size,color
 ./scripts/verify_production_baseline.json,Other,45,#AEB6BF
 ./services/licence-relay/README.md,Documentation,101,#F7DC6F
 ./services/licence-relay/src/index.js,Other,256,#AEB6BF
-./services/licence-relay/wrangler.toml,Other,29,#AEB6BF
+./services/licence-relay/wrangler.toml,Other,30,#AEB6BF
 ./src/__init__.py,utility,1,#98D8C8
 ./src/accessibility_enricher.py,context,411,#96CEB4
 ./src/agents/__init__.py,Other,75,#AEB6BF
@@ -1198,7 +1198,7 @@ label,group,size,color
 ./tests/test_licence_enforcement.py,Other,113,#AEB6BF
 ./tests/test_licence_key_activation.py,Other,546,#AEB6BF
 ./tests/test_licence_record.py,Other,102,#AEB6BF
-./tests/test_licence_relay_contract.py,Other,553,#AEB6BF
+./tests/test_licence_relay_contract.py,Other,564,#AEB6BF
 ./tests/test_licence_secrets.py,Other,103,#AEB6BF
 ./tests/test_licence_window_tier.py,Other,209,#AEB6BF
 ./tests/test_license.py,Other,161,#AEB6BF
