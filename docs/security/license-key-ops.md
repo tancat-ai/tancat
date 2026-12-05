@@ -90,15 +90,15 @@ README holds the deploy steps and the smoke test.
 Why it exists: the store's licence API needs the merchant key, and a key in a shipped
 package is a key in every customer's hands.
 
-### 3a. Where it is, and what it talks to (2026-11-28)
+### 3a. Where it is, and what it talks to (2026-11-28, live since 2026-12-03)
 
 | | |
 |---|---|
 | Address | `https://tancat-licence-relay.licence-relay.workers.dev` |
 | Shipped default | `src/licensing/activation.py` `DEFAULT_RELAY_URL` - the address above; `AITEST_LICENCE_RELAY_URL` overrides it |
-| Store base | `https://test-api.creem.io` (test mode; live is `https://api.creem.io`), in `services/licence-relay/wrangler.toml` |
-| Merchant key | a Cloudflare secret on the Worker; **test mode today**, the live key is not deployed |
-| Proved | `POST /activate` with an invalid key answers `404 {"error":"not_recognised"}` |
+| Store base | `https://api.creem.io` (the **live** store, since 2026-12-03), in `services/licence-relay/wrangler.toml` |
+| Merchant key | a Cloudflare secret on the Worker; the **live** key, set 2026-12-03 |
+| Proved | `POST /activate` with an invalid key answers `404 {"error":"not_recognised"}` against the live store (3 December 2026); `GET /` answers 405 `method_not_allowed`, `POST /unknown` answers 404 `not_found` |
 
 **Why the default had to change:** it was `https://licence.tancat.dev`, a host that does
 not resolve, and every licence test passed anyway - each test replaces the address with a
