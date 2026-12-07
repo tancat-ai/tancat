@@ -19,6 +19,7 @@ import json
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import Literal, cast
 
 from src.llm_client import LLMClient
@@ -122,6 +123,8 @@ class TestTable:
 
     rows: list[TestRow] = field(default_factory=list)
     confirmed_ids: set[str] = field(default_factory=set)
+    #: Confirmed in bulk with "Confirm all remaining", not read one by one.
+    bulk_confirmed_ids: set[str] = field(default_factory=set)
 
     @property
     def row_ids(self) -> set[str]:
@@ -132,6 +135,16 @@ class TestTable:
     def confirmed_row_ids(self) -> set[str]:
         """Return confirmed ids that still exist in the table."""
         return self.confirmed_ids.intersection(self.row_ids)
+
+    @property
+    def bulk_confirmed_row_ids(self) -> set[str]:
+        """Return bulk-confirmed ids that still exist in the table."""
+        return self.bulk_confirmed_ids.intersection(self.row_ids)
+
+    @property
+    def reviewed_row_ids(self) -> set[str]:
+        """Return row ids the tester read and ticked individually."""
+        return self.confirmed_row_ids.difference(self.bulk_confirmed_ids)
 
     @property
     def unreviewed_row_ids(self) -> set[str]:
@@ -152,10 +165,27 @@ class TestTable:
         return len(self.rows_for_condition(condition_ref))
 
     def to_dict(self) -> dict[str, object]:
-        """Return a JSON/session-state friendly representation."""
+        """Return a JSON/session-state friendly representation.
+
+        ``reviewed_ids`` are the rows the tester read and ticked; the
+        ``bulk_confirmed_ids`` are the rows covered by "Confirm all remaining".
+        ``confirmed_ids`` is their union, kept for existing callers.
+        """
+        rows: list[dict[str, object]] = []
+        for row in self.rows:
+            data = row.to_dict()
+            if row.id in self.bulk_confirmed_row_ids:
+                data["review"] = "bulk"
+            elif row.id in self.confirmed_row_ids:
+                data["review"] = "read"
+            else:
+                data["review"] = "unreviewed"
+            rows.append(data)
         return {
-            "rows": [row.to_dict() for row in self.rows],
+            "rows": rows,
             "confirmed_ids": sorted(self.confirmed_row_ids),
+            "reviewed_ids": sorted(self.reviewed_row_ids),
+            "bulk_confirmed_ids": sorted(self.bulk_confirmed_row_ids),
         }
 
     @classmethod
@@ -176,7 +206,8 @@ class TestTable:
         """Remove one row and any stale confirmation entry."""
         updated_rows = [row for row in self.rows if row.id != row_id]
         updated_confirmed = {rid for rid in self.confirmed_row_ids if rid != row_id}
-        return replace(self, rows=updated_rows, confirmed_ids=updated_confirmed)
+        updated_bulk = {rid for rid in self.bulk_confirmed_row_ids if rid != row_id}
+        return replace(self, rows=updated_rows, confirmed_ids=updated_confirmed, bulk_confirmed_ids=updated_bulk)
 
     def update_row(self, row_id: str, updated: TestRow) -> TestTable:
         """Replace one row by id, preserving its confirmation state."""
@@ -185,24 +216,45 @@ class TestTable:
         return replace(self, rows=updated_rows, confirmed_ids=updated_confirmed)
 
     def confirm(self, row_id: str, *, confirmed: bool = True) -> TestTable:
-        """Mark one row reviewed or unreviewed."""
+        """Mark one row read and reviewed, or unreviewed."""
         updated_confirmed = set(self.confirmed_row_ids)
+        updated_bulk = set(self.bulk_confirmed_row_ids)
         if confirmed and row_id in self.row_ids:
             updated_confirmed.add(row_id)
+            updated_bulk.discard(row_id)
         else:
             updated_confirmed.discard(row_id)
-        return replace(self, confirmed_ids=updated_confirmed)
+            updated_bulk.discard(row_id)
+        return replace(self, confirmed_ids=updated_confirmed, bulk_confirmed_ids=updated_bulk)
+
+    def confirm_bulk(self, row_ids: set[str]) -> TestTable:
+        """Confirm *row_ids* in bulk, recording that they were not read one by one."""
+        valid = set(row_ids).intersection(self.row_ids)
+        if not valid:
+            return self
+        return replace(
+            self,
+            confirmed_ids=set(self.confirmed_row_ids) | valid,
+            bulk_confirmed_ids=set(self.bulk_confirmed_row_ids) | valid,
+        )
+
+    def confirm_all_remaining(self) -> TestTable:
+        """Confirm every still-unreviewed row in one recorded bulk action."""
+        return self.confirm_bulk(self.unreviewed_row_ids)
 
     def confirm_condition(self, condition_ref: str, *, confirmed: bool = True) -> TestTable:
         """Mark all rows of one condition reviewed or unreviewed together."""
         condition_row_ids = {row.id for row in self.rows_for_condition(condition_ref)}
         updated_confirmed = set(self.confirmed_row_ids)
+        updated_bulk = set(self.bulk_confirmed_row_ids)
         for row_id in condition_row_ids:
             if confirmed:
                 updated_confirmed.add(row_id)
+                updated_bulk.discard(row_id)
             else:
                 updated_confirmed.discard(row_id)
-        return replace(self, confirmed_ids=updated_confirmed)
+                updated_bulk.discard(row_id)
+        return replace(self, confirmed_ids=updated_confirmed, bulk_confirmed_ids=updated_bulk)
 
 
 def next_row_id(rows: Sequence[TestRow], *, prefix: str = "T") -> str:
@@ -439,7 +491,8 @@ def build_table(
 ) -> TestTable:
     """Expand conditions and build a TestTable with sequential row ids.
 
-    Rows start fully confirmed — the tester can unconfirm or edit before sign-off.
+    Rows start unreviewed. The tester ticks them while reading, or uses
+    "Confirm all remaining" to record a bulk confirmation.
 
     Args:
         on_condition: Optional progress hook, called once per condition with
@@ -449,13 +502,17 @@ def build_table(
     """
     expander = expander or TestTableExpander()
     rows = expander.expand_conditions(list(conditions), on_condition=on_condition)
-    return TestTable.from_rows(rows)
+    # New rows start unreviewed: the tester ticks them while reading, or uses
+    # "Confirm all remaining" (recorded as bulk). A new table must not arrive
+    # already confirmed - that would make the count a lie.
+    return TestTable.from_rows(rows, confirmed_ids=set())
 
 
 def apply_editor_rows(table: TestTable, rows: list[dict[str, object]]) -> TestTable:
     """Return a table updated from editable table rows (mirrors ``apply_editor_rows``)."""
     updated_rows: list[TestRow] = []
     updated_confirmed: set[str] = set()
+    updated_bulk: set[str] = set()
 
     for index, row in enumerate(rows, start=1):
         row_id = str(row.get("id", "")).strip()
@@ -470,10 +527,41 @@ def apply_editor_rows(table: TestTable, rows: list[dict[str, object]]) -> TestTa
             row_index=index,
         )
         updated_rows.append(test_row)
-        if bool(row.get("reviewed", True)):
+        if bool(row.get("reviewed", False)):
             updated_confirmed.add(row_id)
+            # Keep a row that was already bulk-confirmed; a newly ticked row
+            # is an individual review.
+            if row_id in table.confirmed_row_ids and row_id in table.bulk_confirmed_row_ids:
+                updated_bulk.add(row_id)
 
-    return replace(table, rows=updated_rows, confirmed_ids=updated_confirmed)
+    return replace(table, rows=updated_rows, confirmed_ids=updated_confirmed, bulk_confirmed_ids=updated_bulk)
+
+
+def review_count_label(table: TestTable) -> str:
+    """The always-visible count: confirmed rows, with the bulk share named."""
+    total = len(table.rows)
+    confirmed = len(table.confirmed_row_ids)
+    bulk = len(table.bulk_confirmed_row_ids)
+    if bulk:
+        return f"{confirmed} of {total} rows reviewed or confirmed ({bulk} in bulk)"
+    return f"{confirmed} of {total} rows reviewed"
+
+
+def generation_ready(table: TestTable | None) -> bool:
+    """True when no table exists, or every row is reviewed or bulk-confirmed."""
+    return table is None or table.is_fully_confirmed
+
+
+def write_table_record(table: TestTable, package_dir: str | Path, *, filename: str = "test_table.json") -> Path:
+    """Write the table's review record beside the generated package.
+
+    The record keeps reviewed rows and bulk-confirmed rows apart, so a report
+    can say which rows the tester actually read. It is a sidecar because the
+    package manifest has no test-table field today.
+    """
+    path = Path(package_dir) / filename
+    path.write_text(json.dumps(table.to_dict(), indent=2), encoding="utf-8")
+    return path
 
 
 __all__ = [
@@ -484,8 +572,11 @@ __all__ = [
     "TestTableExpander",
     "apply_editor_rows",
     "build_table",
+    "generation_ready",
+    "review_count_label",
     "next_row_id",
     "normalize_action",
     "single_row_for_condition",
     "table_to_conditions",
+    "write_table_record",
 ]

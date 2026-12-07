@@ -215,7 +215,7 @@ label,group,size,color
 ./docs/specs/FEATURE_SPEC_B014_step_context_resolution.md,Documentation,301,#F7DC6F
 ./docs/specs/FEATURE_SPEC_B016_assert_role_filtering.md,Documentation,286,#F7DC6F
 ./docs/specs/FEATURE_SPEC_B036_consumer_config.md,Documentation,250,#F7DC6F
-./docs/specs/FEATURE_SPEC_CLI001_cli_surface.md,Documentation,223,#F7DC6F
+./docs/specs/FEATURE_SPEC_CLI001_cli_surface.md,Documentation,224,#F7DC6F
 ./docs/specs/FEATURE_SPEC_FC07_agent_surface.md,Documentation,457,#F7DC6F
 ./docs/specs/FEATURE_SPEC_URL_ASSERT.md,Documentation,188,#F7DC6F
 ./docs/specs/FEATURE_SPEC_ingestion_local.md,Documentation,266,#F7DC6F
@@ -891,7 +891,7 @@ label,group,size,color
 ./src/cli/input_parser.py,Other,586,#AEB6BF
 ./src/cli/main.py,Other,970,#AEB6BF
 ./src/cli/menu_renderer.py,Other,967,#AEB6BF
-./src/cli/pipeline_runner.py,Other,1484,#AEB6BF
+./src/cli/pipeline_runner.py,Other,1500,#AEB6BF
 ./src/cli/report_generator.py,Other,450,#AEB6BF
 ./src/cli/retro_ui.py,Other,377,#AEB6BF
 ./src/cli/run_results_display.py,Other,215,#AEB6BF
@@ -1014,7 +1014,7 @@ label,group,size,color
 ./src/test_generator.py,intelligence,142,#45B7D1
 ./src/test_plan.py,intelligence,217,#45B7D1
 ./src/test_structure_assembler.py,orchestration,152,#4ECDC4
-./src/test_table.py,intelligence,491,#45B7D1
+./src/test_table.py,intelligence,582,#45B7D1
 ./src/ui/__init__.py,Other,1,#AEB6BF
 ./src/ui/shared.py,Other,81,#AEB6BF
 ./src/ui/ui_downloads.py,Other,51,#AEB6BF
@@ -1026,7 +1026,7 @@ label,group,size,color
 ./src/ui/ui_run_results.py,Other,1375,#AEB6BF
 ./src/ui/ui_saved_packages.py,Other,411,#AEB6BF
 ./src/ui/ui_sidebar.py,Other,554,#AEB6BF
-./src/ui_pipeline.py,interface,515,#FF6B6B
+./src/ui_pipeline.py,interface,520,#FF6B6B
 ./src/url_guard.py,Other,350,#AEB6BF
 ./src/url_inference.py,refinement,49,#FFEAA7
 ./src/url_resolver.py,refinement,307,#FFEAA7
@@ -1038,7 +1038,7 @@ label,group,size,color
 ./src/version_check.py,Other,398,#AEB6BF
 ./src/version_info.py,Other,49,#AEB6BF
 ./src/vision_enricher.py,intelligence,307,#45B7D1
-./streamlit_app.py,interface,1015,#FF6B6B
+./streamlit_app.py,interface,1043,#FF6B6B
 ./tests/__init__.py,Other,1,#AEB6BF
 ./tests/adversarial/__init__.py,Other,0,#AEB6BF
 ./tests/adversarial/test_overlay_and_error_pages.py,Other,146,#AEB6BF
@@ -1115,7 +1115,7 @@ label,group,size,color
 ./tests/test_cli_menu_interactive_mock.py,Other,256,#AEB6BF
 ./tests/test_cli_menu_renderer.py,Other,71,#AEB6BF
 ./tests/test_cli_navigation.py,Other,198,#AEB6BF
-./tests/test_cli_pipeline_runner.py,Other,566,#AEB6BF
+./tests/test_cli_pipeline_runner.py,Other,621,#AEB6BF
 ./tests/test_cli_report_generator.py,Other,72,#AEB6BF
 ./tests/test_cli_run_results_display.py,Other,406,#AEB6BF
 ./tests/test_cli_saved_package_diagnostics.py,Other,182,#AEB6BF
@@ -1310,6 +1310,7 @@ label,group,size,color
 ./tests/test_streamlit_evidence_exports.py,Other,60,#AEB6BF
 ./tests/test_streamlit_layout.py,Other,187,#AEB6BF
 ./tests/test_streamlit_pipeline_flow.py,Other,150,#AEB6BF
+./tests/test_streamlit_row_review.py,Other,104,#AEB6BF
 ./tests/test_streamlit_session_state.py,Other,72,#AEB6BF
 ./tests/test_streamlit_widgets.py,Other,329,#AEB6BF
 ./tests/test_submit_preference.py,Other,135,#AEB6BF
@@ -1337,13 +1338,13 @@ label,group,size,color
 ./tests/test_terms_and_dpa.py,Other,328,#AEB6BF
 ./tests/test_test_plan.py,Other,142,#AEB6BF
 ./tests/test_test_structure_assembler.py,Other,144,#AEB6BF
-./tests/test_test_table.py,Other,495,#AEB6BF
+./tests/test_test_table.py,Other,588,#AEB6BF
 ./tests/test_tier_retirement.py,Other,117,#AEB6BF
 ./tests/test_uat.py,Other,170,#AEB6BF
 ./tests/test_uat_rag_recording.py,Other,63,#AEB6BF
 ./tests/test_uat_script.py,Other,58,#AEB6BF
 ./tests/test_ui_pipeline_scrape_feedback.py,Other,71,#AEB6BF
-./tests/test_ui_pipeline_test_table.py,Other,189,#AEB6BF
+./tests/test_ui_pipeline_test_table.py,Other,205,#AEB6BF
 ./tests/test_ui_provider_config.py,Other,27,#AEB6BF
 ./tests/test_ui_run_comparison.py,Other,83,#AEB6BF
 ./tests/test_ui_saved_packages.py,Other,58,#AEB6BF

@@ -38,7 +38,7 @@ from src.settings_store import load_setting, save_setting
 from src.spec_analyzer import single_condition_warning
 from src.storage import get_storage, init_storage
 from src.test_plan import TestPlan, apply_editor_rows
-from src.test_table import TestTable, table_to_conditions
+from src.test_table import TestTable, generation_ready, review_count_label, table_to_conditions, write_table_record
 from src.test_table import apply_editor_rows as apply_test_table_rows
 from src.ui.ui_evidence import EvidenceViewer
 from src.ui.ui_journey import render_credential_profiles, render_journey_builder
@@ -572,6 +572,9 @@ def generator_page() -> None:
                                 state="complete",
                             )
                         st.session_state.test_table = table
+                        st.session_state.test_table_editor_version = (
+                            int(st.session_state.get("test_table_editor_version", 0)) + 1
+                        )
                         st.session_state.pipeline_error = ""
                         st.rerun()
                     except Exception as exc:
@@ -582,9 +585,8 @@ def generator_page() -> None:
                 current_table = st.session_state.test_table
                 if isinstance(current_table, TestTable):
                     total_rows = len(current_table.rows)
-                    reviewed_rows = len(current_table.confirmed_row_ids)
                     expanded_conditions = len({row.condition_ref for row in current_table.rows})
-                    st.write(f"Test rows reviewed: `{reviewed_rows}/{total_rows}`")
+                    st.write(review_count_label(current_table))
                     st.write(f"Conditions expanded: `{expanded_conditions}` → `{total_rows}` rows")
                 else:
                     st.write("Expand the plan to preview the concrete test rows that will be generated.")
@@ -595,9 +597,10 @@ def generator_page() -> None:
                     test_table_rows(current_table),
                     width="stretch",
                     num_rows="dynamic",
-                    key="test_table_editor",
+                    key=f"test_table_editor_{st.session_state.get('test_table_editor_version', 0)}",
                     column_config={
                         "reviewed": st.column_config.CheckboxColumn("Reviewed"),
+                        "basis": st.column_config.TextColumn("Basis", disabled=True),
                         "id": st.column_config.TextColumn("ID", disabled=True),
                         "condition_ref": st.column_config.TextColumn("Condition", disabled=True),
                         "intent": st.column_config.TextColumn("Intent"),
@@ -613,23 +616,32 @@ def generator_page() -> None:
                 else:
                     table_edited_rows = list(table_rows_raw)
 
-                table_action_col, table_confirm_col = st.columns([3, 2])
-                with table_action_col:
-                    if st.button("Save Test Table Edits", type="secondary"):
-                        st.session_state.test_table = apply_test_table_rows(current_table, table_edited_rows)
-                with table_confirm_col:
-                    if st.button("Confirm All Test Rows", type="primary"):
-                        saved_table = apply_test_table_rows(current_table, table_edited_rows)
-                        st.session_state.test_table = TestTable(
-                            rows=saved_table.rows,
-                            confirmed_ids=set(saved_table.row_ids),
-                        )
+                edited_table = apply_test_table_rows(current_table, table_edited_rows)
+                remaining = len(edited_table.unreviewed_row_ids)
+                if st.button(
+                    f"Confirm all remaining ({remaining})",
+                    type="primary",
+                    disabled=remaining == 0,
+                ):
+                    edited_table = edited_table.confirm_all_remaining()
+                    st.session_state.test_table = edited_table
+                    # The editor widget still holds the old unchecked boxes;
+                    # give it a new key so it redraws from the bulk-confirmed table.
+                    st.session_state.test_table_editor_version = (
+                        int(st.session_state.get("test_table_editor_version", 0)) + 1
+                    )
+                    st.rerun()
+                if edited_table != current_table:
+                    # A tick (or an edit) applies as soon as it changes; the
+                    # review is a record of reading, not a second pass.
+                    st.session_state.test_table = edited_table
+                    st.rerun()
 
-                if not current_table.is_fully_confirmed:
-                    pending_rows = ", ".join(sorted(current_table.unreviewed_row_ids))
+                if not edited_table.is_fully_confirmed:
+                    pending_rows = ", ".join(sorted(edited_table.unreviewed_row_ids))
                     st.warning(f"Rows pending review: {pending_rows}")
                 else:
-                    st.success("All test rows are confirmed.")
+                    st.success("Every test row is reviewed or explicitly confirmed.")
 
     # ------------------------------------------------------------------
     # Credential profiles & journey builder
@@ -643,7 +655,11 @@ def generator_page() -> None:
     # ------------------------------------------------------------------
     # Pipeline execution
     # ------------------------------------------------------------------
-    run_disabled = bool(raw_requirements.strip()) and not bool(st.session_state.plan_confirmed)
+    table_for_run = st.session_state.get("test_table")
+    table_ready = generation_ready(table_for_run if isinstance(table_for_run, TestTable) else None)
+    if bool(raw_requirements.strip()) and st.session_state.plan_confirmed and not isinstance(table_for_run, TestTable):
+        st.caption("No test table expanded: generation will use the plan conditions.")
+    run_disabled = bool(raw_requirements.strip()) and (not bool(st.session_state.plan_confirmed) or not table_ready)
     if st.button("Run Intelligent Pipeline", type="primary", disabled=run_disabled):
         st.session_state.pipeline_error = ""
         st.session_state.run_tests_error = ""
@@ -682,6 +698,8 @@ def generator_page() -> None:
             st.session_state.pipeline_error = "Please provide acceptance criteria."
         elif not st.session_state.plan_confirmed:
             st.session_state.pipeline_error = "Build, review, and sign off the Living Test Plan before generation."
+        elif isinstance(st.session_state.get("test_table"), TestTable) and not table_ready:
+            st.session_state.pipeline_error = "Review every test row, or use Confirm all remaining, before generation."
         else:
             try:
                 with st.status("Executing intelligent pipeline...", expanded=True) as status:
@@ -748,6 +766,16 @@ def generator_page() -> None:
                         value = session.get(key)
                         if value is not None:
                             st.session_state[key] = value
+                    saved_table = st.session_state.get("test_table")
+                    saved_path = st.session_state.get("pipeline_saved_path")
+                    if isinstance(saved_table, TestTable) and saved_path:
+                        package_dir = Path(str(saved_path))
+                        if package_dir.is_file():
+                            package_dir = package_dir.parent
+                        try:
+                            write_table_record(saved_table, package_dir)
+                        except OSError as exc:
+                            st.warning(f"Could not write the test-table review record: {exc}")
                     status.update(label="Pipeline complete", state="complete", expanded=False)
             except Exception as exc:
                 st.session_state.pipeline_error = str(exc)

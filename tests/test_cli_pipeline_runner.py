@@ -28,6 +28,51 @@ from src.pipeline_artifact_manager import PackageManifest
 from src.pipeline_run_service import PipelineExecutionResult
 from src.pytest_output_parser import RunResult
 
+# ── Living Test Plan gate ────────────────────────────────────────────────
+
+
+def test_plan_gate_cancel_leaves_generation_locked(capsys: pytest.CaptureFixture) -> None:
+    """Cancel is not a back door: it returns without signing the plan off."""
+    import asyncio
+
+    from src.cli import pipeline_runner
+    from src.spec_analyzer import TestCondition
+    from src.test_plan import TestPlan
+
+    plan = TestPlan.from_conditions(
+        story_ref="story_x",
+        sprint="Backlog",
+        conditions=[
+            TestCondition(
+                id="TC01.03",
+                type="happy_path",
+                text="filters A-Z and Z-A",
+                expected="Works",
+                source="AC 3",
+                src="manual",
+            )
+        ],
+    )
+    session = Session(raw_requirements="As a user I want to filter products")
+    seen: list[str] = []
+
+    def fake_menu(options: list[str], *args: object, **kwargs: object) -> int:
+        seen.extend(options)
+        return 2
+
+    with (
+        patch.object(pipeline_runner, "parse_requirements", return_value=("story", "criteria")),
+        patch.object(pipeline_runner, "ui_build_test_plan", return_value=plan),
+        patch.object(pipeline_runner, "print_menu", side_effect=fake_menu),
+    ):
+        asyncio.run(pipeline_runner.build_test_plan(session))
+
+    assert session.plan_confirmed is False
+    assert "Cancel" in seen
+    assert "Skip sign-off" not in seen
+    assert "Plan not signed off" in capsys.readouterr().out
+
+
 # ── parse_target_urls ───────────────────────────────────────────────────
 
 
@@ -341,21 +386,31 @@ class TestTestTableInteractive:
         assert session.test_table is not None
         assert session.test_table_confirmed is True
         assert len(session.test_table.rows) == 2  # type: ignore[union-attr]
+        assert session.test_table.bulk_confirmed_row_ids == {"T01", "T02"}  # type: ignore[union-attr]
         captured = capsys.readouterr()
-        assert "confirmed" in captured.out
+        assert "bulk" in captured.out
 
-    def test_skip_leaves_table_unconfirmed(self, capsys: pytest.CaptureFixture) -> None:
+    def test_use_plan_as_it_is_leaves_table_unconfirmed(self, capsys: pytest.CaptureFixture) -> None:
         session = self._session()
+        seen: list[str] = []
+
+        def fake_menu(options: list[str], *args: object, **kwargs: object) -> int:
+            seen.extend(options)
+            return 3
+
         with (
             patch("src.cli.pipeline_runner.ui_build_test_table", return_value=self._expanded_table()),
-            patch("src.cli.pipeline_runner.print_menu", return_value=3),
+            patch("src.cli.pipeline_runner.print_menu", side_effect=fake_menu),
         ):
             build_test_table_interactive(session)
 
         assert session.test_table is not None
         assert session.test_table_confirmed is False
+        assert "Use the plan as it is" in seen
+        assert "Skip" not in seen
         captured = capsys.readouterr()
-        assert "not confirmed" in captured.out
+        assert "Using the plan as it is" in captured.out
+        assert "without row confirmation" in captured.out
 
     def test_requires_signed_off_plan(self, capsys: pytest.CaptureFixture) -> None:
         session = self._session()

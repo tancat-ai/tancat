@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import cast
 from unittest.mock import MagicMock
 
@@ -162,12 +163,72 @@ def test_is_fully_confirmed() -> None:
     assert table.is_fully_confirmed is True
 
 
+def test_confirm_all_remaining_is_recorded_as_bulk() -> None:
+    table = _sample_table()
+    table = table.confirm_all_remaining()
+
+    assert table.is_fully_confirmed is True
+    assert table.confirmed_row_ids == {"T01", "T02", "T03"}
+    assert table.reviewed_row_ids == {"T01"}
+    assert table.bulk_confirmed_row_ids == {"T02", "T03"}
+    payload = table.to_dict()
+    assert payload["reviewed_ids"] == ["T01"]
+    assert payload["bulk_confirmed_ids"] == ["T02", "T03"]
+    assert payload["confirmed_ids"] == ["T01", "T02", "T03"]
+
+
+def test_confirming_one_row_clears_its_bulk_mark() -> None:
+    table = _sample_table().confirm_all_remaining()
+    table = table.confirm("T02", confirmed=False).confirm("T02")
+
+    assert "T02" in table.confirmed_row_ids
+    assert "T02" in table.reviewed_row_ids
+    assert "T02" not in table.bulk_confirmed_row_ids
+
+
+def test_generation_ready_requires_every_row() -> None:
+    from src.test_table import generation_ready
+
+    table = _sample_table()
+    assert generation_ready(table) is False
+    assert generation_ready(table.confirm_all_remaining()) is True
+    assert generation_ready(None) is True
+
+
+def test_review_count_label_names_the_bulk_share() -> None:
+    from src.test_table import review_count_label
+
+    table = _sample_table().confirm_all_remaining()
+
+    assert review_count_label(table) == "3 of 3 rows reviewed or confirmed (2 in bulk)"
+    assert review_count_label(_sample_table()) == "1 of 3 rows reviewed"
+
+
+def test_write_table_record_distinguishes_review_and_bulk(tmp_path: Path) -> None:
+    import json
+
+    from src.test_table import write_table_record
+
+    table = _sample_table().confirm_all_remaining()
+    path = write_table_record(table, tmp_path)
+    payload = json.loads(path.read_text(encoding="utf-8"))
+
+    assert payload["reviewed_ids"] == ["T01"]
+    assert payload["bulk_confirmed_ids"] == ["T02", "T03"]
+    assert payload["confirmed_ids"] == ["T01", "T02", "T03"]
+    by_id = {row["id"]: row for row in payload["rows"]}
+    assert by_id["T01"]["review"] == "read"
+    assert by_id["T02"]["review"] == "bulk"
+    assert by_id["T03"]["review"] == "bulk"
+
+
 def test_to_dict_round_trip() -> None:
     table = _sample_table()
     payload = table.to_dict()
     restored = TestTable(
         rows=[TestRow.from_dict(row) for row in cast("list[dict[str, object]]", payload["rows"])],
         confirmed_ids=set(cast("list[str]", payload["confirmed_ids"])),
+        bulk_confirmed_ids=set(cast("list[str]", payload.get("bulk_confirmed_ids", []))),
     )
     assert restored == table
 
@@ -314,7 +375,7 @@ def test_expand_conditions_assigns_sequential_ids() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_build_table_expands_and_confirms_all() -> None:
+def test_build_table_expands_unreviewed() -> None:
     mock_llm = _mock_llm(
         """[
         {"intent": "Filter A-Z", "expected_action": "SELECT"},
@@ -324,7 +385,8 @@ def test_build_table_expands_and_confirms_all() -> None:
     expander = TestTableExpander(llm_client=mock_llm)
     table = build_table([_condition("TC01.03")], expander=expander)
     assert table.tests_count_for("TC01.03") == 2
-    assert table.is_fully_confirmed is True
+    assert table.confirmed_row_ids == set()
+    assert table.is_fully_confirmed is False
 
 
 def test_build_table_fallback_single_row_per_condition() -> None:
@@ -362,6 +424,37 @@ def test_apply_editor_rows_round_trip() -> None:
     assert [row.id for row in updated.rows] == ["T01", "T02"]
     assert updated.confirmed_row_ids == {"T01"}
     assert updated.rows[0].expected_action == "SELECT"
+
+
+def test_new_editor_row_starts_unreviewed() -> None:
+    table = TestTable()
+    updated = apply_editor_rows(
+        table,
+        [{"condition_ref": "TC1", "intent": "A new row", "expected_action": "ASSERT"}],
+    )
+
+    assert len(updated.rows) == 1
+    assert updated.confirmed_row_ids == set()
+
+
+def test_apply_editor_rows_preserves_bulk_confirmation() -> None:
+    table = TestTable(
+        rows=[
+            TestRow(id="T01", condition_ref="TC01.03", intent="Filter A-Z"),
+            TestRow(id="T02", condition_ref="TC01.03", intent="Filter Z-A"),
+        ],
+        confirmed_ids={"T01", "T02"},
+        bulk_confirmed_ids={"T02"},
+    )
+    edited = [
+        {"id": "T01", "condition_ref": "TC01.03", "intent": "Filter A-Z", "reviewed": True},
+        {"id": "T02", "condition_ref": "TC01.03", "intent": "Filter Z-A", "reviewed": True},
+    ]
+    updated = apply_editor_rows(table, edited)
+
+    assert updated.confirmed_row_ids == {"T01", "T02"}
+    assert updated.reviewed_row_ids == {"T01"}
+    assert updated.bulk_confirmed_row_ids == {"T02"}
 
 
 def test_apply_editor_rows_assigns_missing_ids() -> None:

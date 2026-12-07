@@ -2326,6 +2326,9 @@ source,target,type
 ./tests/test_streamlit_evidence_exports.py,./src/ui/ui_evidence.py,import
 ./tests/test_streamlit_evidence_exports.py,./src/usage_meter.py,import
 ./tests/test_streamlit_layout.py,./tests/streamlit_app_test_helpers.py,import
+./tests/test_streamlit_row_review.py,./src/spec_analyzer.py,import
+./tests/test_streamlit_row_review.py,./src/test_plan.py,import
+./tests/test_streamlit_row_review.py,./src/test_table.py,import
 ./tests/test_streamlit_widgets.py,./src/provider_config.py,import
 ./tests/test_streamlit_widgets.py,./tests/streamlit_app_test_helpers.py,import
 ./tests/test_submit_preference.py,./src/placeholder_resolver.py,import

@@ -177,7 +177,23 @@ def test_test_table_rows_editable_dicts() -> None:
     assert rows[0]["condition_ref"] == "TC01.03"
     assert rows[0]["expected_action"] == "SELECT"
     assert rows[0]["reviewed"] is True
+    assert rows[0]["basis"] == "read"
     assert all("row_index" not in row for row in rows)  # presentation-only fields excluded
+
+
+def test_test_table_rows_basis_distinguishes_read_from_bulk() -> None:
+    table = TestTable(
+        rows=[
+            TestRow(id="T01", condition_ref="TC01.03", intent="Filter A-Z"),
+            TestRow(id="T02", condition_ref="TC01.03", intent="Filter Z-A"),
+        ],
+        confirmed_ids={"T01", "T02"},
+        bulk_confirmed_ids={"T02"},
+    )
+    rows = ui_test_table_rows(table)
+
+    assert rows[0]["basis"] == "read"
+    assert rows[1]["basis"] == "bulk"
 
 
 def test_test_table_rows_reviewed_flag_mirrors_confirmation() -> None:
