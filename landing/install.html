@@ -30,6 +30,7 @@
 <style>
   body{background-color:#070b10;color:#e2e8f0;overflow-x:hidden}
   .film-grain{background-image:radial-gradient(rgba(245,158,11,0.04) 1px,transparent 0);background-size:24px 24px}
+  pre{overflow-x:auto}
   pre code{display:block;white-space:pre}
 </style>
 </head>
@@ -55,7 +56,8 @@
 
   <section class="mt-10">
     <h2 class="text-lg font-bold text-white">1. Install</h2>
-    <p class="text-slate-400 text-xs mt-1">You need Python 3.14+, <code class="text-amber-300 font-mono">uv</code>, <code class="text-amber-300 font-mono">git</code>, Chromium, and an OpenAI-compatible LLM endpoint you control (llama.cpp, Ollama, or LM Studio). The endpoint has to be running before you start TanCat; <a class="text-amber-300 hover:underline" href="https://tancat.dev/docs/getting-started/configure-llm/">how to point TanCat at your model</a>.</p>
+    <p class="text-slate-400 text-xs mt-1">You install two things yourself: <a class="text-amber-300 hover:underline" href="https://docs.astral.sh/uv/getting-started/installation/" rel="noopener noreferrer" target="_blank"><code class="text-amber-300 font-mono">uv</code></a>, the package manager, and <a class="text-amber-300 hover:underline" href="https://git-scm.com/downloads" rel="noopener noreferrer" target="_blank"><code class="text-amber-300 font-mono">git</code></a>. <code class="text-amber-300 font-mono">uv</code> fetches a Python 3.14 interpreter for you, so you do not install Python separately, and Chromium is installed in step 3.</p>
+    <p class="text-slate-400 text-xs mt-2">You also need an OpenAI-compatible LLM endpoint you control (llama.cpp, Ollama, or LM Studio), running before you start TanCat: <a class="text-amber-300 hover:underline" href="https://tancat.dev/docs/getting-started/configure-llm/">how to point TanCat at your model</a>.</p>
     <p class="text-slate-400 text-xs mt-2">Four steps. Do them in order, and check the line each step says you should see.</p>
 
     <div class="mt-3 bg-midnight border border-slate-800 rounded-2xl p-4 font-mono text-xs text-slate-300 shadow-xl">
@@ -74,12 +76,13 @@ uv run tancat
 uv run streamlit run streamlit_app.py</code></pre>
     </div>
 
-    <p class="text-slate-400 text-xs mt-3"><strong class="text-slate-200">You should see.</strong> Step 1 creates a <code class="text-amber-300 font-mono">tancat</code> directory. Step 2 ends with a summary such as <code class="text-amber-300 font-mono">Installed 120 packages in 12s</code> followed by the package names, and no error lines; a second run says <code class="text-amber-300 font-mono">Audited 120 packages</code> instead. Step 3 ends with a line naming each browser it downloaded, <code class="text-amber-300 font-mono">Chromium ... downloaded to ...</code>. Step 4 opens the CLI menu, or the Streamlit page in your browser.</p>
+    <p class="text-slate-400 text-xs mt-3"><strong class="text-slate-200">You should see.</strong> Step 1 creates a <code class="text-amber-300 font-mono">tancat</code> directory. Step 2 ends with a short <code class="text-amber-300 font-mono">Resolved N packages</code> line, then a line saying what it did - <code class="text-amber-300 font-mono">Installed N packages</code>, or <code class="text-amber-300 font-mono">Checked N packages</code> when everything is already there - and no error lines. Step 3 prints <code class="text-amber-300 font-mono">Chromium ... downloaded to ...</code> when that browser is not there yet; when it is, the step has nothing to do and may print a line about removing an older build. Step 4 opens the CLI menu, or the Streamlit page in your browser.</p>
     <p class="text-slate-400 text-xs mt-2"><code class="text-amber-300 font-mono">uv run</code> finds the project's own environment, so nothing needs activating. If you would rather activate it:</p>
     <ul class="mt-1 space-y-1 text-xs text-slate-400">
       <li>macOS or Linux: <code class="text-amber-300 font-mono">source .venv/bin/activate</code></li>
       <li>Windows PowerShell: <code class="text-amber-300 font-mono">.venv\Scripts\Activate.ps1</code></li>
     </ul>
+    <p class="text-slate-400 text-xs mt-2">Windows PowerShell can refuse that script with &ldquo;running scripts is disabled on this system&rdquo;. Either run <code class="text-amber-300 font-mono">Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass</code> in that session, which changes nothing outside it, or skip activation and use <code class="text-amber-300 font-mono">uv run tancat</code>.</p>
     <p class="text-slate-400 text-xs mt-2">With it active, plain <code class="text-amber-300 font-mono">tancat</code> and <code class="text-amber-300 font-mono">streamlit run streamlit_app.py</code> work too, and <code class="text-amber-300 font-mono">bash launch_ui.sh</code> still starts the UI.</p>
   </section>
 
@@ -144,7 +147,11 @@ Updates to:   2027-11-26</code></pre>
     <p class="text-slate-400 text-xs mt-1">Updates released after that are not included and can be bought separately if you want them.</p>
     <p class="text-slate-400 text-xs mt-1"><strong class="text-slate-200">Nothing renews automatically.</strong> You will not be charged again unless you choose to buy.</p>
     <p class="text-slate-400 text-xs mt-1">Security fixes and bug fixes for the version you hold are provided at no charge.</p>
-    <p class="text-slate-400 text-xs mt-2">Updates are released as installable Python packages on the <a class="text-amber-300 hover:underline" href="https://github.com/tancat-ai/tancat/releases" rel="noopener noreferrer" target="_blank">releases page</a>, and you upgrade the way you upgrade any Python tool. You choose when to install one. The product makes <strong class="text-slate-200">exactly one automatic call</strong> - a version check at most once a day if you leave it on. Licensing is offline: your licence file is verified locally. It has <strong class="text-slate-200">no automatic upgrade</strong> - you choose when to install one.</p>
+    <p class="text-slate-400 text-xs mt-2">Updates are released as installable Python packages on the <a class="text-amber-300 hover:underline" href="https://github.com/tancat-ai/tancat/releases" rel="noopener noreferrer" target="_blank">releases page</a>, and you choose when to install one. From the clone you made in step 1, that is:</p>
+    <pre class="mt-2 bg-midnight border border-slate-800 rounded-lg p-3 font-mono text-xs text-emerald-300"><code>cd tancat
+git pull
+uv sync</code></pre>
+    <p class="text-slate-400 text-xs mt-2">If the new version brings a new Playwright, run <code class="text-amber-300 font-mono">uv run playwright install chromium</code> once after the <code class="text-amber-300 font-mono">uv sync</code>, then start it as before. The product makes <strong class="text-slate-200">exactly one automatic call</strong> - a version check at most once a day if you leave it on. Licensing is offline: your licence file is verified locally. It has <strong class="text-slate-200">no automatic upgrade</strong> - you choose when to install one.</p>
   </section>
 
   <section class="mt-10">
