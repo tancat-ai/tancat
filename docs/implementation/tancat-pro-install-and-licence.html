@@ -38,22 +38,40 @@
 <h2>2. Requirements</h2>
 <ul>
   <li>Python 3.14+ and <code>uv</code></li>
-  <li>An OpenAI-compatible LLM endpoint you control (llama.cpp, Ollama, LM Studio, or similar)</li>
-  <li>Chromium, installed by Playwright</li>
+  <li><code>git</code>, because the install below clones the repository</li>
+  <li>An OpenAI-compatible LLM endpoint you control (llama.cpp, Ollama, LM Studio, or similar), running before you start TanCat</li>
+  <li>Chromium, installed by Playwright in step 3</li>
 </ul>
 
 <h2>3. Install</h2>
-<pre>git clone https://github.com/tancat-ai/tancat
-cd tancat &amp;&amp; uv sync &amp;&amp; playwright install chromium</pre>
-<pre>bash launch_ui.sh      # Streamlit UI
-bash launch_cli.sh     # interactive CLI</pre>
+<pre># 1. get the code
+git clone https://github.com/tancat-ai/tancat
+cd tancat
+
+# 2. install the dependencies
+uv sync
+
+# 3. install the browser TanCat drives
+uv run playwright install chromium
+
+# 4. start the CLI, or the UI
+uv run tancat
+uv run streamlit run streamlit_app.py</pre>
+<p><code>uv run</code> finds the project's own environment, so nothing needs activating. If you would rather activate it:
+<code>source .venv/bin/activate</code> on macOS and Linux, <code>.venv\Scripts\Activate.ps1</code> in Windows PowerShell. With it
+active, plain <code>tancat</code> works too, and <code>bash launch_ui.sh</code> or <code>bash launch_cli.sh</code> still start the UI and the CLI.</p>
+<p>You should see: a new <code>tancat</code> directory after step 1; a summary such as <code>Installed 120 packages in 12s</code> after
+step 2, and no error lines; a line naming each browser it downloaded after step 3; the CLI menu or the Streamlit page after step 4.</p>
 
 <h2>4. Activate your licence key</h2>
 <p>Your licence is a <strong>key issued with your order</strong>. Enter it once on the machine that will run TanCat:
 it is activated against your purchase, and it is stored here and read from here from then on.</p>
 <ul>
   <li><strong>Activate:</strong> <code>tancat licence activate XXXX-XXXX-XXXX-XXXX-XXXX</code>, or the same field in the
-    sidebar&rsquo;s <em>License &amp; Usage</em> panel.</li>
+    sidebar&rsquo;s <em>License &amp; Usage</em> panel (left column, under the LLM check). The key is in your order email.</li>
+  <li><strong>If the key is already on its maximum number of machines:</strong> one licence covers one machine. Run
+    <code>tancat licence release</code> on the old machine, then activate here. If you no longer have that machine, write to
+    hello@tancat.dev and we will release it for you.</li>
   <li><strong>Where it is stored:</strong> <code>tancat licence status</code> prints the path and what is stored. For CI,
     keep that file and point at it: <code>AITEST_LICENCE_FILE=/etc/tancat/licence.json</code></li>
   <li><strong>Confirm it:</strong> <code>tancat licence status</code> reports the instance, the activation date, the tier and
