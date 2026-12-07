@@ -533,6 +533,13 @@ class SidebarConfig:
         level = SidebarConfig.licence_level(status)
         if level in ("pro", "inactive", "window_closed"):
             st.sidebar.caption("Checked again when you update.")
+            from src.licensing.entitlement import resolve
+
+            state = resolve()
+            if state.activation is not None and state.activation.activated_on is not None:
+                st.sidebar.caption(f"Activated: {state.activation.activated_on.isoformat()}")
+            if status.window_end:
+                st.sidebar.caption(f"Updates to: {status.window_end}")
             return
         if level == "invalid":
             st.sidebar.caption("Delete that file, or activate the key again below.")

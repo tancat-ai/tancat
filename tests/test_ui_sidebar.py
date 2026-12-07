@@ -65,9 +65,11 @@ class _FakeSidebar:
 
 
 class _FakeSt:
-    def __init__(self, **sidebar_kwargs: Any) -> None:
+    def __init__(self, *, submitted: bool = False, token: str = "", **sidebar_kwargs: Any) -> None:
         self.sidebar = _FakeSidebar(**sidebar_kwargs)
         self.session_state: dict[str, Any] = {}
+        self._submitted = submitted
+        self._token = token
 
     def rerun(self) -> None:
         self.sidebar.calls.append(("rerun", ""))
@@ -88,11 +90,11 @@ class _FakeSt:
 
     def text_input(self, *args: Any, **kwargs: Any) -> str:  # noqa: ARG002
         self.sidebar.calls.append(("text_input", args[0] if args else ""))
-        return str(kwargs.get("value", "") or "")
+        return self._token
 
     def form_submit_button(self, *args: Any, **kwargs: Any) -> bool:  # noqa: ARG002
         self.sidebar.calls.append(("form_submit_button", args[0] if args else ""))
-        return False
+        return self._submitted
 
 
 def _seeded_store(path: Path) -> FlowMemoryStore:
@@ -171,6 +173,109 @@ def test_the_licence_panel_is_quiet_when_a_licence_is_valid(monkeypatch: Any) ->
     assert not [c for c in fake.sidebar.calls if c[0] in ("form", "text_input", "form_submit_button")], (
         "a licence already in force must not ask for the key again"
     )
+
+
+# ---------------------------------------------------------------------------
+# Sidebar activation, through the real form (no relay, temp cache)
+# ---------------------------------------------------------------------------
+
+
+class _RelayResponse:
+    def __init__(self, status: int, body: dict[str, Any]) -> None:
+        self.status = status
+        self._raw = __import__("json").dumps(body).encode("utf-8")
+
+    def read(self) -> bytes:
+        return self._raw
+
+    def __enter__(self) -> _RelayResponse:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+
+def _relay(monkeypatch: Any, status: int, body: dict[str, Any]) -> list[str]:
+    sent: list[str] = []
+
+    def fake_urlopen(request: Any, timeout: float = 0) -> _RelayResponse:
+        sent.append(getattr(request, "full_url", ""))
+        return _RelayResponse(status, body)
+
+    monkeypatch.setattr("src.licensing.activation.urllib.request.urlopen", fake_urlopen)
+    return sent
+
+
+def _activation_body() -> dict[str, Any]:
+    return {
+        "activation": {
+            "key": "00000-00000-00000-00000-00000",
+            "status": "active",
+            "created_at": "2026-11-26T00:04:47.460Z",
+            "expires_at": "",
+            "activation_limit": 1,
+            "instance": {"id": "lki_test", "name": "acme-laptop", "status": "active"},
+        }
+    }
+
+
+def _sidebar_with_key(monkeypatch: Any, *, submitted: bool = True, token: str = "00000-00000-00000-00000-00000") -> Any:
+    fake = _FakeSt(submitted=submitted, token=token)
+    monkeypatch.setattr("src.ui.ui_sidebar.st", fake)
+    return fake
+
+
+def test_sidebar_activation_valid_key_sets_pro_and_shows_dates(tmp_path: Path, monkeypatch: Any) -> None:
+    from src.licensing.license import LicenseResult, LicenseStatus, license_status
+
+    cache = tmp_path / "licence.json"
+    monkeypatch.setenv("AITEST_LICENCE_FILE", str(cache))
+    _relay(monkeypatch, 200, _activation_body())
+    fake = _sidebar_with_key(monkeypatch)
+
+    SidebarConfig._render_license_entry(LicenseResult(LicenseStatus.UNLICENSED))
+
+    assert cache.exists()
+    assert any(kind == "success" for kind, _ in fake.sidebar.calls)
+    status = license_status()
+    assert status.tier == "pro"
+    assert status.window_end == "2027-11-26"
+
+    panel = _sidebar_with_key(monkeypatch, submitted=False)
+    SidebarConfig._render_license_entry(status)
+    captions = [text for kind, text in panel.sidebar.calls if kind == "caption"]
+    assert any("Activated: 2026-11-26" in c for c in captions), captions
+    assert any("Updates to: 2027-11-26" in c for c in captions), captions
+    assert any("Checked again when you update" in c for c in captions), captions
+
+
+def test_sidebar_activation_invalid_key_stays_free_with_own_wording(tmp_path: Path, monkeypatch: Any) -> None:
+    from src.licensing.license import LicenseResult, LicenseStatus, license_status
+
+    monkeypatch.setenv("AITEST_LICENCE_FILE", str(tmp_path / "licence.json"))
+    _relay(monkeypatch, 404, {})
+    fake = _sidebar_with_key(monkeypatch, token="WRONG-KEY")
+
+    SidebarConfig._render_license_entry(LicenseResult(LicenseStatus.UNLICENSED))
+
+    errors = [text for kind, text in fake.sidebar.calls if kind == "error"]
+    assert any("not recognised" in e for e in errors), errors
+    assert license_status().tier == "free"
+
+
+def test_sidebar_activation_limit_says_maximum_machines(tmp_path: Path, monkeypatch: Any) -> None:
+    from src.licensing import activation as keys
+    from src.licensing.license import LicenseResult, LicenseStatus, license_status
+
+    monkeypatch.setenv("AITEST_LICENCE_FILE", str(tmp_path / "licence.json"))
+    _relay(monkeypatch, 403, {"error": keys.ACTIVATION_LIMIT})
+    fake = _sidebar_with_key(monkeypatch)
+
+    SidebarConfig._render_license_entry(LicenseResult(LicenseStatus.UNLICENSED))
+
+    errors = [text for kind, text in fake.sidebar.calls if kind == "error"]
+    assert any("maximum number of machines" in e for e in errors), errors
+    assert license_status().tier == "free"
 
 
 # ---------------------------------------------------------------------------

@@ -162,6 +162,91 @@ def test_release_removes_the_stored_licence(
     assert "released" in capsys.readouterr().out.lower()
 
 
+def test_the_whole_cli_licence_round_trip(
+    home: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """activate -> status -> release -> re-activate, with no real relay."""
+
+    def fake_urlopen(request: Any, timeout: float = 0) -> _Response:
+        url = getattr(request, "full_url", "")
+        if url.endswith("/activate"):
+            return _Response(
+                200,
+                {
+                    "activation": {
+                        "key": "00000-00000-00000-00000-00000",
+                        "status": "active",
+                        "created_at": "2026-11-26T00:04:47.460Z",
+                        "expires_at": "",
+                        "activation_limit": 1,
+                        "instance": {"id": "lki_testinstance000000000000", "name": "acme-laptop"},
+                    }
+                },
+            )
+        if url.endswith("/deactivate"):
+            return _Response(200, {"released": True})
+        return _Response(200, {})
+
+    monkeypatch.setattr(keys.urllib.request, "urlopen", fake_urlopen)
+
+    assert cli_main.main(["licence", "activate", "00000-00000-00000-00000-00000", "acme-laptop"]) == 0
+    assert "Licence key activated on this machine" in capsys.readouterr().out
+    assert home.exists()
+
+    assert cli_main.main(["licence", "status"]) == 0
+    active = capsys.readouterr().out
+    assert "Tier:         pro" in active
+    assert "Updates to:   2027-11-26" in active
+
+    assert cli_main.main(["licence", "release"]) == 0
+    assert not home.exists()
+
+    assert cli_main.main(["licence", "status"]) == 0
+    released = capsys.readouterr().out
+    assert "Free Community" in released
+
+    assert cli_main.main(["licence", "activate", "00000-00000-00000-00000-00000", "acme-laptop"]) == 0
+    assert home.exists()
+    assert cli_main.main(["licence", "status"]) == 0
+    again = capsys.readouterr().out
+    assert "Tier:         pro" in again
+    assert "Updates to:   2027-11-26" in again
+
+
+def test_a_copied_licence_file_works_for_ci_without_network(
+    home: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """CI: activate once, copy the file, point AITEST_LICENCE_FILE at it."""
+    _write_licence(home)
+
+    def _explode(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("a copied licence file must not call the relay")
+
+    monkeypatch.setattr(keys.urllib.request, "urlopen", _explode)
+
+    assert cli_main.main(["licence", "status"]) == 0
+    out = capsys.readouterr().out
+    assert "activated licence key" in out
+    assert "Tier:         pro" in out
+    assert "Updates to:   2027-11-26" in out
+
+
+def test_a_missing_ci_licence_file_stays_free_and_says_what_to_do(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("AITEST_LICENCE_FILE", str(tmp_path / "absent.json"))
+
+    def _explode(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("a missing licence file must not call the relay")
+
+    monkeypatch.setattr(keys.urllib.request, "urlopen", _explode)
+
+    assert cli_main.main(["licence", "status"]) == 0
+    out = capsys.readouterr().out
+    assert "Free Community" in out
+    assert "To activate: run 'tancat licence activate" in out
+
+
 def test_the_startup_backstop_refuses_a_build_after_the_window(
     home: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
