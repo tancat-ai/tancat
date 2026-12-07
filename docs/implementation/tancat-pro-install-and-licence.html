@@ -37,10 +37,10 @@
 
 <h2>2. Requirements</h2>
 <ul>
-  <li>Python 3.14+ and <code>uv</code></li>
-  <li><code>git</code>, because the install below clones the repository</li>
+  <li><code>uv</code> (the package manager) and <code>git</code>: the two things you install yourself</li>
+  <li>Python 3.14+: <code>uv</code> fetches it for you, so you do not install it separately</li>
   <li>An OpenAI-compatible LLM endpoint you control (llama.cpp, Ollama, LM Studio, or similar), running before you start TanCat</li>
-  <li>Chromium, installed by Playwright in step 3</li>
+  <li>Chromium: installed in step 3</li>
 </ul>
 
 <h2>3. Install</h2>
@@ -58,10 +58,13 @@ uv run playwright install chromium
 uv run tancat
 uv run streamlit run streamlit_app.py</pre>
 <p><code>uv run</code> finds the project's own environment, so nothing needs activating. If you would rather activate it:
-<code>source .venv/bin/activate</code> on macOS and Linux, <code>.venv\Scripts\Activate.ps1</code> in Windows PowerShell. With it
-active, plain <code>tancat</code> works too, and <code>bash launch_ui.sh</code> or <code>bash launch_cli.sh</code> still start the UI and the CLI.</p>
-<p>You should see: a new <code>tancat</code> directory after step 1; a summary such as <code>Installed 120 packages in 12s</code> after
-step 2, and no error lines; a line naming each browser it downloaded after step 3; the CLI menu or the Streamlit page after step 4.</p>
+<code>source .venv/bin/activate</code> on macOS and Linux, <code>.venv\Scripts\Activate.ps1</code> in Windows PowerShell, which can refuse the script with
+&ldquo;running scripts is disabled on this system&rdquo;: run
+<code>Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass</code> in that session, or use
+<code>uv run tancat</code> and skip activation. With it active, plain <code>tancat</code> works too, and <code>bash launch_ui.sh</code> or <code>bash launch_cli.sh</code> still start the UI and the CLI.</p>
+<p>You should see: a new <code>tancat</code> directory after step 1; a short <code>Resolved N packages</code> line after step 2, then
+<code>Installed N packages</code> or <code>Checked N packages</code>, and no error lines; <code>Chromium ... downloaded to ...</code> after
+step 3, or a line about removing an older build when the browser is already there; the CLI menu or the Streamlit page after step 4.</p>
 
 <h2>4. Activate your licence key</h2>
 <p>Your licence is a <strong>key issued with your order</strong>. Enter it once on the machine that will run TanCat:
@@ -89,7 +92,11 @@ product working on the free tier; it never locks you out of the free core, and i
 <p>Your data stays on your machines when you point TanCat at a local or self-hosted LLM. The product runtime makes outbound calls only to <strong>your</strong> configured LLM endpoint, <strong>your</strong> target site, <strong>our licence service</strong> when you activate a key and again when you install an update (nothing in between), and at most <strong>one version check a day</strong> to pypi.org if you leave the update check on. There is no telemetry. The version check sends nothing about you and settings turns it off. Cloud OpenAI and OpenRouter are supported if you choose them. Verified by an audit that runs in CI: <code>docs/security/egress-audit.md</code>.</p>
 
 <h2>6. Updates</h2>
-<p>Updates are installable Python packages, released on the releases page (github.com/tancat-ai/tancat/releases). You choose when to upgrade, the way you upgrade any Python tool. Installing one is the moment your licence key is checked again.</p>
+<p>Updates are installable Python packages, released on the releases page (github.com/tancat-ai/tancat/releases). You choose when to upgrade. From the clone you made in step 1:</p>
+<pre>cd tancat
+git pull
+uv sync</pre>
+<p>If the new version brings a new Playwright, run <code>uv run playwright install chromium</code> once after the <code>uv sync</code>, then start it as before. Installing one is the moment your licence key is checked again.</p>
 
 <h2>7. Support</h2>
 <p>Support is provided by email at <strong>hello@tancat.dev</strong>, by the developer who builds TanCat. You get help with installation, licensing, and defects in TanCat. We aim to reply within two working days, Monday to Friday, UK business hours. Support does not include custom development, third-party systems, or on-site work, and we do not offer telephone or out-of-hours support. A contractual service level is available on request.</p>
