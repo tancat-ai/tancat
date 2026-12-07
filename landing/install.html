@@ -50,6 +50,11 @@
 </header>
 
 <main class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+  <section class="mb-6 rounded-2xl border-2 border-emerald-500/60 bg-emerald-500/10 p-5" id="paid-banner" aria-label="Payment confirmation" hidden>
+    <p class="text-lg font-extrabold text-emerald-300">Payment received</p>
+    <p class="mt-1.5 text-sm text-slate-200">Your licence key is in the order email we have just sent to the address you used. Paste it at step 2 below to activate it.</p>
+    <p class="mt-2 text-xs text-slate-400">If the email has not arrived, check your spam folder, then write to <a class="text-amber-300 hover:underline" href="mailto:hello@tancat.dev">hello@tancat.dev</a> with your order reference.</p>
+  </section>
   <span class="text-xs font-mono text-amber-400 tracking-wider uppercase font-semibold">Pro licence</span>
   <h1 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">Install and add your licence</h1>
   <p class="text-slate-400 text-sm mt-3">One licence covers one machine. You receive a <strong class="text-slate-200">licence key</strong> with your order; you activate it once on this machine, and it is checked again only when you install an update. Between those moments it works offline. This page mirrors the PDF that ships with every order.</p>
@@ -176,4 +181,18 @@ uv sync</code></pre>
     </div>
   </div>
 </footer>
+<script>
+  /* A buyer arriving from the store's success redirect carries ?paid=1. That is the
+     only thing this page knows, so the confirmation says the payment was received and
+     where the key is - it does not claim the key is activated or the software installed.
+     Without the parameter the block stays hidden and the page reads as it always has. */
+  (function () {
+    var params = new URLSearchParams(window.location.search);
+    if (params.get("paid") !== "1") return;
+    var banner = document.getElementById("paid-banner");
+    if (!banner) return;
+    banner.hidden = false;
+    window.scrollTo(0, 0);
+  })();
+</script>
 </body></html>
