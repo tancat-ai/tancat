@@ -97,6 +97,26 @@ project across a new port or host. `tancat run --workspace <project>` sets the
 store half too, but not the scope. Leave both unset and the CLI keeps the legacy
 `default` workspace and the host[:port] identity.
 
+## CI and headless runs
+
+A licence is activated once, not once per build. For CI:
+
+1. Activate on a machine you control:
+
+   ```bash
+   tancat licence activate XXXX-XXXX-XXXX-XXXX-XXXX
+   ```
+
+2. Copy the licence file. `tancat licence status` prints its path.
+
+3. In CI, set `AITEST_LICENCE_FILE` to that file's path:
+
+   ```bash
+   AITEST_LICENCE_FILE=/path/to/licence.json tancat run --story story.md --url https://staging.example.com
+   ```
+
+Every run reads the stored licence with no relay call. Do not activate the same key in each build. If the file is missing, TanCat runs on the Free tier; `tancat licence status` says how to activate.
+
 ## Docker Compose
 
 `docker-compose.yml` starts the app together with a bundled Ollama service and

@@ -2038,7 +2038,7 @@
       "label": "./docs/user/getting-started/install.md",
       "group": "Documentation",
       "type": "doc",
-      "size": 148,
+      "size": 168,
       "color": "#F7DC6F"
     },
     {
@@ -2086,7 +2086,7 @@
       "label": "./docs/user/reference/licensing.md",
       "group": "Documentation",
       "type": "doc",
-      "size": 128,
+      "size": 137,
       "color": "#F7DC6F"
     },
     {
@@ -8230,7 +8230,7 @@
       "label": "./src/ui/ui_sidebar.py",
       "group": "Other",
       "type": "src",
-      "size": 554,
+      "size": 561,
       "color": "#AEB6BF"
     },
     {
@@ -9646,7 +9646,7 @@
       "label": "./tests/test_licensing_cli.py",
       "group": "Other",
       "type": "test",
-      "size": 187,
+      "size": 272,
       "color": "#AEB6BF"
     },
     {
@@ -10814,7 +10814,7 @@
       "label": "./tests/test_ui_sidebar.py",
       "group": "Other",
       "type": "test",
-      "size": 588,
+      "size": 693,
       "color": "#AEB6BF"
     },
     {
