@@ -3686,7 +3686,7 @@
       "label": "./landing/pricing.html",
       "group": "Other",
       "type": "other",
-      "size": 158,
+      "size": 159,
       "color": "#AEB6BF"
     },
     {
@@ -3694,7 +3694,7 @@
       "label": "./landing/privacy.html",
       "group": "Other",
       "type": "other",
-      "size": 102,
+      "size": 103,
       "color": "#AEB6BF"
     },
     {
@@ -3726,7 +3726,7 @@
       "label": "./landing/trust.html",
       "group": "Other",
       "type": "other",
-      "size": 105,
+      "size": 114,
       "color": "#AEB6BF"
     },
     {
@@ -9686,7 +9686,7 @@
       "label": "./tests/test_licensing_outbound_wording.py",
       "group": "Other",
       "type": "test",
-      "size": 433,
+      "size": 508,
       "color": "#AEB6BF"
     },
     {
