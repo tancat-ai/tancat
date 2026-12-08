@@ -4,6 +4,18 @@ description: Your first TanCat run - one user story end to end, from paste to ge
 
 # Your first run
 
+!!! tip "If you have not chosen a model yet"
+
+    On a fresh install TanCat looks for a local model server before it shows the
+    settings: llama.cpp on `http://127.0.0.1:8080`, Ollama on `http://127.0.0.1:11434`,
+    and LM Studio on `http://127.0.0.1:1234`, one second each. If one answers, the sidebar
+    offers it - "Use it" saves the provider, base URL and model, and the settings form is
+    already correct. The CLI does the same at startup and opens "Configure LLM" on what it
+    found. Nothing answers: TanCat says so once and points at
+    [Configure your LLM](configure-llm.md). The probe only touches those three loopback
+    addresses, and never runs on a machine that already has a provider saved or set in
+    the environment.
+
 This page takes one real story through the whole pipeline. It is the same story
 the project uses as a CLI baseline, so the output below is what the tool
 actually produces.
