@@ -55,7 +55,7 @@ Every package declared in `pyproject.toml`, with the licence it resolved to.
 | pillow | 13.0.0 | MIT-CMU | Note |
 | pyyaml | 6.0.4 | MIT License |  |
 | pytest-timeout | 2.4.0 | DFSG approved; MIT License |  |
-| cryptography | 50.0.2 | Apache-2.0 OR BSD-3-Clause |  |
+| cryptography | 51.0.0 | Apache-2.0 OR BSD-3-Clause |  |
 | pymilvus | 3.0.0 | Apache Software License |  |
 | sentence-transformers | 6.3.0 | Apache-2.0 |  |
 | milvus-lite | 3.2.2 | Apache Software License |  |
@@ -198,7 +198,7 @@ against the build machine.
 therefore cannot carry a hand-written note), so this originality record lives
 here instead.
 
-## Appendix: full locked set (221 entries)
+## Appendix: full locked set (222 entries)
 
 The complete resolved environment, including transitive dependencies, for
 completeness. TanCat itself is described at the top of this file. Sorted by name.
@@ -224,6 +224,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | cachetools | 7.1.6 | MIT | https://github.com/tkem/cachetools/ |
 | certifi | 2026.10.18 | Mozilla Public License 2.0 (MPL 2.0) | https://github.com/certifi/python-certifi |
 | cffi | 2.1.0 | MIT-0 | https://cffi.readthedocs.io/en/latest/whatsnew.html |
+| cffi | 2.1.1 | MIT-0 | https://cffi.readthedocs.io/en/latest/whatsnew.html |
 | cfgv | 3.5.0 | MIT | https://github.com/asottile/cfgv |
 | charset-normalizer | 3.4.9 | MIT | https://github.com/jawah/charset_normalizer/blob/master/CHANGELOG.md |
 | click | 8.4.2 | BSD-3-Clause | https://github.com/pallets/click/ |
@@ -231,7 +232,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | colorlog | 6.12.0 | MIT License | https://github.com/borntyping/python-colorlog |
 | comm | 0.2.3 | BSD License | https://github.com/ipython/comm |
 | coverage | 7.18.0 | Apache-2.0 | https://github.com/coveragepy/coveragepy |
-| cryptography | 50.0.2 | Apache-2.0 OR BSD-3-Clause | https://github.com/pyca/cryptography |
+| cryptography | 51.0.0 | Apache-2.0 OR BSD-3-Clause | https://github.com/pyca/cryptography |
 | debugpy | 1.8.21 | MIT License | https://aka.ms/debugpy |
 | decorator | 5.3.1 | BSD-2-Clause | UNKNOWN |
 | defusedxml | 0.7.1 | Python Software Foundation License | https://github.com/tiran/defusedxml |
