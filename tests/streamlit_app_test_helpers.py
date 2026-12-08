@@ -135,6 +135,10 @@ def build_sidebar_app(models: list[str] | None = None) -> AppTest:
         # test_sidebar_button_set_is_exact.
         patch("src.rag_bundled.store_stats", return_value={}),
         patch("src.flow_memory.FlowMemoryStore.stats", return_value={"patterns": 0}),
+        # t-1633: the first-run model probe reads this machine's loopback ports. Stub it,
+        # for the same reason as the stores above: the inventory must describe the build,
+        # not whatever LLM server the host happens to have running.
+        patch("src.llm_discovery.first_run_suggestion", return_value=None),
     ):
         at = AppTest.from_file(APP_PATH, default_timeout=15)
         at.run(timeout=15)

@@ -7,7 +7,7 @@ label,group,size,color
 ./.python-version,Configuration,1,#BB8FCE
 ./AGENTS.md,Documentation,370,#F7DC6F
 ./BACKLOG.md,Documentation,4714,#F7DC6F
-./CHANGELOG.md,Documentation,596,#F7DC6F
+./CHANGELOG.md,Documentation,597,#F7DC6F
 ./CONTEXT.md,Documentation,96,#F7DC6F
 ./CONTRIBUTING.md,Documentation,272,#F7DC6F
 ./Dockerfile,Configuration,112,#BB8FCE
@@ -250,7 +250,7 @@ label,group,size,color
 ./docs/user/assets/favicon.ico,Other,74,#AEB6BF
 ./docs/user/assets/fonts.css,Other,32,#AEB6BF
 ./docs/user/getting-started/configure-llm.md,Documentation,139,#F7DC6F
-./docs/user/getting-started/first-run.md,Documentation,113,#F7DC6F
+./docs/user/getting-started/first-run.md,Documentation,125,#F7DC6F
 ./docs/user/getting-started/install.md,Documentation,168,#F7DC6F
 ./docs/user/getting-started/what-is-tancat.md,Documentation,68,#F7DC6F
 ./docs/user/guides/evidence.md,Documentation,115,#F7DC6F
@@ -891,7 +891,7 @@ label,group,size,color
 ./src/cli/evidence_generator.py,Other,538,#AEB6BF
 ./src/cli/headless.py,Other,577,#AEB6BF
 ./src/cli/input_parser.py,Other,586,#AEB6BF
-./src/cli/main.py,Other,987,#AEB6BF
+./src/cli/main.py,Other,1014,#AEB6BF
 ./src/cli/menu_renderer.py,Other,967,#AEB6BF
 ./src/cli/pipeline_runner.py,Other,1500,#AEB6BF
 ./src/cli/report_generator.py,Other,450,#AEB6BF
@@ -953,6 +953,7 @@ label,group,size,color
 ./src/link_scoping.py,Other,221,#AEB6BF
 ./src/llm_cache.py,Other,265,#AEB6BF
 ./src/llm_client.py,intelligence,574,#45B7D1
+./src/llm_discovery.py,Other,142,#AEB6BF
 ./src/llm_errors.py,intelligence,29,#45B7D1
 ./src/llm_health.py,Other,433,#AEB6BF
 ./src/llm_providers/__init__.py,intelligence,802,#45B7D1
@@ -1040,7 +1041,7 @@ label,group,size,color
 ./src/version_check.py,Other,398,#AEB6BF
 ./src/version_info.py,Other,49,#AEB6BF
 ./src/vision_enricher.py,intelligence,307,#45B7D1
-./streamlit_app.py,interface,1043,#FF6B6B
+./streamlit_app.py,interface,1080,#FF6B6B
 ./tests/__init__.py,Other,1,#AEB6BF
 ./tests/adversarial/__init__.py,Other,0,#AEB6BF
 ./tests/adversarial/test_overlay_and_error_pages.py,Other,146,#AEB6BF
@@ -1058,7 +1059,7 @@ label,group,size,color
 ./tests/resilience/test_persistence_resilience.py,Other,153,#AEB6BF
 ./tests/resilience/test_rag_store_lock.py,Other,190,#AEB6BF
 ./tests/resolver_test_helpers.py,Other,65,#AEB6BF
-./tests/streamlit_app_test_helpers.py,Other,141,#AEB6BF
+./tests/streamlit_app_test_helpers.py,Other,145,#AEB6BF
 ./tests/test_16b_phase2.py,Other,189,#AEB6BF
 ./tests/test_16b_phase3.py,Other,459,#AEB6BF
 ./tests/test_16b_phase4.py,Other,296,#AEB6BF
@@ -1211,6 +1212,7 @@ label,group,size,color
 ./tests/test_licensing_outbound_wording.py,Other,508,#AEB6BF
 ./tests/test_llm_cache.py,Other,190,#AEB6BF
 ./tests/test_llm_client.py,Other,494,#AEB6BF
+./tests/test_llm_discovery.py,Other,184,#AEB6BF
 ./tests/test_llm_errors.py,Other,26,#AEB6BF
 ./tests/test_llm_health.py,Other,374,#AEB6BF
 ./tests/test_llm_provider_env_default.py,Other,84,#AEB6BF
@@ -1313,7 +1315,7 @@ label,group,size,color
 ./tests/test_storage.py,Other,290,#AEB6BF
 ./tests/test_streamlit_evidence_exports.py,Other,60,#AEB6BF
 ./tests/test_streamlit_layout.py,Other,187,#AEB6BF
-./tests/test_streamlit_pipeline_flow.py,Other,150,#AEB6BF
+./tests/test_streamlit_pipeline_flow.py,Other,152,#AEB6BF
 ./tests/test_streamlit_row_review.py,Other,104,#AEB6BF
 ./tests/test_streamlit_session_state.py,Other,72,#AEB6BF
 ./tests/test_streamlit_widgets.py,Other,329,#AEB6BF

@@ -33,7 +33,7 @@ if sys.stdout.encoding and sys.stdout.encoding.upper() not in ("UTF-8", "UTF8", 
 from src.journey_scraper import CredentialProfile, JourneyStep
 from src.llm_client import LLMClient
 from src.provider_config import get_provider_defaults, resolve_openai_api_key, sync_openai_api_key_to_env
-from src.settings_store import save_setting, save_settings
+from src.settings_store import load_setting, save_setting, save_settings
 
 from .color import error, green, print_text, warning, yellow
 from .headless import (
@@ -146,11 +146,38 @@ def _apply_project_storage() -> None:
     init_storage(workspace=project_workspace(stored_project, os.environ.get("WORKSPACE", "")))
 
 
+def _offer_found_endpoint(session: Session) -> None:
+    """t-1633: on first start, offer the model the probe found instead of asking.
+
+    The same helper the Streamlit sidebar uses. Silent on a machine with a provider
+    saved or set in the environment; one line and a short wait otherwise. "Configure
+    LLM" then opens on the found provider, so accepting is the default action.
+    """
+    from src.llm_discovery import NOTHING_FOUND, first_run_suggestion, should_probe
+
+    persisted = str(load_setting("provider", "") or "")
+    env = os.environ.get("LLM_PROVIDER", "")
+    if not should_probe(persisted=persisted, env=env):
+        return
+
+    suggestion = first_run_suggestion(persisted=persisted, env=env)
+    if suggestion is None:
+        print_text(f"  {NOTHING_FOUND}\n")
+        return
+
+    session.provider = suggestion.endpoint.provider
+    session.provider_base_url = suggestion.endpoint.base_url
+    session.model_name = suggestion.model
+    _apply_session_llm_config(session)
+    print_text(f"  Found {suggestion.endpoint.label} at {suggestion.endpoint.base_url} - using it.\n")
+
+
 async def interactive_session() -> int:
     """Run the full interactive CLI session. Returns the process exit code."""
     _apply_project_storage()
     session = create_session()  # type: ignore[call-arg]
     _apply_session_llm_config(session)
+    _offer_found_endpoint(session)
     _reset_menu_stack()
     exit_code = 0
 

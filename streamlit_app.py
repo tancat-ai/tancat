@@ -124,6 +124,43 @@ _init_session_state()
 # instead of leaking stale values from a different provider.
 _previous_provider = str(load_setting("provider", "") or "")
 
+# t-1633: on a machine with no provider chosen, find the model instead of asking.
+# Probed once per session (three endpoints, one second each), never when a provider is
+# saved or set in the environment. "Use it" saves the choice, so the settings form below
+# is already correct and the user never has to touch it.
+if "llm_first_run" not in st.session_state:
+    from src.llm_discovery import first_run_suggestion, should_probe
+
+    _first_run_env = os.environ.get("LLM_PROVIDER", "")
+    st.session_state["llm_first_run_probed"] = should_probe(persisted=_previous_provider, env=_first_run_env)
+    st.session_state["llm_first_run"] = first_run_suggestion(
+        persisted=_previous_provider,
+        env=_first_run_env,
+    )
+
+_llm_found = st.session_state.get("llm_first_run")
+if _llm_found is not None and not st.session_state.get("llm_found_answered"):
+    st.sidebar.success(_llm_found.message())
+    _found_yes, _found_no = st.sidebar.columns(2)
+    if _found_yes.button("Use it", key="llm_found_use", use_container_width=True):
+        save_setting("provider", _llm_found.endpoint.provider)
+        save_setting("provider_base_url", _llm_found.endpoint.base_url)
+        save_setting("model_name", _llm_found.model)
+        st.session_state["llm_found_answered"] = True
+        st.rerun()
+    if _found_no.button("Choose my own", key="llm_found_own", use_container_width=True):
+        st.session_state["llm_found_answered"] = True
+        st.rerun()
+elif (
+    st.session_state.get("llm_first_run_probed")
+    and _llm_found is None
+    and not st.session_state.get("llm_none_announced")
+):
+    from src.llm_discovery import NOTHING_FOUND
+
+    st.session_state["llm_none_announced"] = True
+    st.sidebar.info(NOTHING_FOUND)
+
 config = SidebarConfig.render()
 provider = config["provider"]
 pom_mode = config.get("pom_mode", False)
