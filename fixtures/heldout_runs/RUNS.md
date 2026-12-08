@@ -3,6 +3,9 @@
 One row per leg. The row is an **index, not a source**: each number here is copied from the file
 that owns it, and the row names that file. If a row and its owner disagree, the owner is right.
 
+**The other register.** The front door's `C:\Users\l_a_c\.clowder\RUNS.md` holds the group ids,
+step ids and evidence paths for these same runs, and never a score.
+
 **Why this file exists.** The store's own tests (`tests/test_eval_runs_store.py`) name three homes
 for a run's numbers - the `eval_runs` database, the `fixtures/heldout_runs/` directories, and "a
 hand-written `RUNS.md`". The first two existed. This file did not; it was created 2026-12-08 (t-1643)
