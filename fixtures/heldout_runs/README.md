@@ -3,6 +3,9 @@
 Committed re-score input for the live held-out gate runs, so a recorded gate number can be
 recomputed from the repository alone - no model, no browser, no live site.
 
+Every leg in one table: **`RUNS.md`** in this directory - one row per leg, each row naming the
+file that owns its number (created 2026-12-08, t-1643; it is an index, not a second source).
+
 Layout: one directory per run, named for the run date. The files are exactly what
 `scripts/eval/eval_evidence.py` reads:
 

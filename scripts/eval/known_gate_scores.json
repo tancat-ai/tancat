@@ -1090,5 +1090,134 @@
         }
       ]
     }
+  },
+  "full_mode_2026_12_08_qwen4": {
+    "cells": {
+      "rag_on_bundled": {
+        "gate1_correct": 96,
+        "gate1_total": 114,
+        "gate1_accuracy_pct": 84.2,
+        "mode": "full --regenerate leg: the local model writes and runs the tests (model + generated tests + live sites)",
+        "seed": "bundled pack, RAG enabled and the embedder loaded (all-MiniLM-L6-v2@384); patterns are project-scoped, so a pattern curated for another site is skipped",
+        "split": "full dataset: all 9 story files, 114 placeholders (nothing held out)",
+        "split_key": "all-114",
+        "split_kind": "full",
+        "label": "96/114 (84.2%) - mode: full --regenerate leg: the local model writes and runs the tests (model + generated tests + live sites); seed: bundled pack, RAG enabled and the embedder loaded (all-MiniLM-L6-v2@384); patterns are project-scoped, so a pattern curated for another site is skipped; split: full dataset: all 9 story files, 114 placeholders (nothing held out)",
+        "split_files": [
+          "eval-001_saucedemo_login_checkout.json",
+          "eval-002_automationexercise_browse_cart.json",
+          "eval-003_demoqa_forms.json",
+          "eval-004_theinternet_alerts.json",
+          "eval-005_lv_insurance_quote.json",
+          "eval-006_ecommerce_mock.json",
+          "eval-007_banking_mock.json",
+          "eval-008_goto_navigation.json",
+          "eval-010_ambiguous_mock.json"
+        ],
+        "note": "The product configuration, with RAG genuinely on: the embedder loaded (SentenceTransformerEmbedder -> all-MiniLM-L6-v2@384, checked before the run and recorded in the evidence launch-settings.json) and the run's log carries no 'degrading to no patterns' line. Patterns are project-scoped, so a golden curated for another site is skipped rather than used. eval-005 caveat: killed by the per-file clock at 738.2 s against a 730 s limit - 6 tests ran (all 6 failed), 4 never ran, and the kill state is carried in results.json; its 25 placeholders still score 17/25, and gate 2 is blind on the 4 tests that never ran. Wall clock 39 min 28 s (18:49:18 -> 19:28:46). 9 checks skipped for want of evidence are excluded from the 70.7% pass rate. LIMIT OF THIS CELL: it is not a clean control against the 27B cell it will be read beside. The 27B's 102/114 ran at repo commit d61bca7 on build b11871 (Vulkan, no graphs flag); this leg ran at 03611c19 on b13072 (ROCm) with HIP graph replay DISABLED and the 20B n-gram table on the host, because the weights are 36.24 GB against a 32 GiB GPU carve-out. Those are execution facts, not quality levers, but they are not shared. A future run with the table in VRAM (after the BIOS split change) is a DIFFERENT CELL, not a correction of this one - it gets its own entry, with its own settings. WHY GRAPHS ARE OFF (do not re-enable them without knowing this): with HIP graphs on, this build kills the server on the first multi-turn request - 0xC0000005 (access violation) inside amdhip64_7.dll hipGraphLaunch(), raised from a draft-mtp step (hist size 372, call_count 1665). Reproduced twice, at the same place, in the speed leg. Recorded in llm-benchmarks analysis/2026-12-08_qwen4_moe_speed.md.",
+        "rag_switches": {
+          "RAG_ENABLED": "default (on - unset)",
+          "embedder": "all-MiniLM-L6-v2@384, loaded",
+          "retrieval_failures": 0
+        },
+        "server": {
+          "model_file": "Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf (split model: shard 2 of 2 auto-loaded)",
+          "ctx_size": 131072,
+          "cache_type_k": "q8_0",
+          "cache_type_v": "q8_0",
+          "flash_attn": "on",
+          "temp": 0.0,
+          "thinking": "off",
+          "build": "b13072-ad10e73c0",
+          "backend": "ROCm",
+          "base_url": "http://127.0.0.1:8080/v1",
+          "arch": "qwen4exp - 41 blocks (30 SSM + 11 full-attention with a sparse indexer), 256 experts / 8 active",
+          "spec_type": "draft-mtp",
+          "spec_draft_n_max": 5,
+          "spec_draft_p_min": 0.75,
+          "graphs_disabled": true,
+          "graphs_env": "GGML_CUDA_DISABLE_GRAPHS=1",
+          "override_tensor": "per_layer_token_embd.weight=CPU,token_embd.weight=ROCm0",
+          "placement": "23563.51 MiB of weights on ROCm0; the 10986.57 MiB per_layer_token_embd (the 20B n-gram table) on the CPU slice"
+        },
+        "commit": "03611c195ca83d39e3fa1c045ec06ad34ca348ba",
+        "gate2_false_greens": 4,
+        "gate2_false_positive_rate_pct": 6.9,
+        "tests_executed": 58,
+        "tests_passed": 41,
+        "wall_clock": "39 min 28 s (18:49:18 -> 19:28:46)",
+        "evidence_dir": "fixtures/heldout_runs/2026-12-08-qwen4-moe-ragon",
+        "comparability": "Comparable with rag_off_bundled in this block and with nothing else: same model, same server, same sampling, RAG the only intended difference (the two legs also differ by repo commit, 03611c19 against 450e9950, which is stated). NOT comparable with the 27B cells (full_mode_2026_10_31: a different model at a different commit, Vulkan build, graphs on, no host-placed table), with any held-out cell (different split) or with the static full-114 cells (same split, different mode, no model). A later run of this model with the n-gram table in VRAM is a different cell.",
+        "comparable_with": [
+          "rag_off_bundled"
+        ]
+      },
+      "rag_off_bundled": {
+        "gate1_correct": 95,
+        "gate1_total": 114,
+        "gate1_accuracy_pct": 83.3,
+        "mode": "full --regenerate leg: the local model writes and runs the tests (model + generated tests + live sites)",
+        "seed": "no patterns in effect - RAG_ENABLED was on but retrieval failed on all 9 stories (embedder never loaded); not the RAG_ENABLED=0 switch",
+        "split": "full dataset: all 9 story files, 114 placeholders (nothing held out)",
+        "split_key": "all-114",
+        "split_kind": "full",
+        "label": "95/114 (83.3%) - mode: full --regenerate leg: the local model writes and runs the tests (model + generated tests + live sites); seed: no patterns in effect - RAG_ENABLED was on but retrieval failed on all 9 stories (embedder never loaded); not the RAG_ENABLED=0 switch; split: full dataset: all 9 story files, 114 placeholders (nothing held out)",
+        "split_files": [
+          "eval-001_saucedemo_login_checkout.json",
+          "eval-002_automationexercise_browse_cart.json",
+          "eval-003_demoqa_forms.json",
+          "eval-004_theinternet_alerts.json",
+          "eval-005_lv_insurance_quote.json",
+          "eval-006_ecommerce_mock.json",
+          "eval-007_banking_mock.json",
+          "eval-008_goto_navigation.json",
+          "eval-010_ambiguous_mock.json"
+        ],
+        "note": "NOT a deliberate RAG_ENABLED=0 leg: RAG was on in the master switch but the embedder never loaded (import torch.distributed failed under the interpreter that ran), so the harness logged 'RAG retrieval failed - degrading to no patterns' on all nine stories. Its effective seed is no patterns. It also ran 37 commits behind origin/main (local 450e9950 against 03611c19). It is recorded here for ONE purpose: with the leg above it shows what RAG was worth on this model, every other setting being identical. Do not read it as a RAG-off cell of the product. eval-005 caveat: killed by the per-file clock at 735.4 s against 730 s - 5 tests ran (4 failed), 5 never ran; its 25 placeholders score 18/25. Wall clock 40 min 02 s. Same server and same placement as the leg above, including GGML_CUDA_DISABLE_GRAPHS=1 and the n-gram table on the host.",
+        "rag_switches": {
+          "RAG_ENABLED": "default (on - unset)",
+          "embedder": "failed to load (import torch.distributed)",
+          "retrieval_failures": 9
+        },
+        "server": {
+          "model_file": "Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf (split model: shard 2 of 2 auto-loaded)",
+          "ctx_size": 131072,
+          "cache_type_k": "q8_0",
+          "cache_type_v": "q8_0",
+          "flash_attn": "on",
+          "temp": 0.0,
+          "thinking": "off",
+          "build": "b13072-ad10e73c0",
+          "backend": "ROCm",
+          "base_url": "http://127.0.0.1:8080/v1",
+          "arch": "qwen4exp - 41 blocks (30 SSM + 11 full-attention with a sparse indexer), 256 experts / 8 active",
+          "spec_type": "draft-mtp",
+          "spec_draft_n_max": 5,
+          "spec_draft_p_min": 0.75,
+          "graphs_disabled": true,
+          "graphs_env": "GGML_CUDA_DISABLE_GRAPHS=1",
+          "override_tensor": "per_layer_token_embd.weight=CPU,token_embd.weight=ROCm0",
+          "placement": "23563.51 MiB of weights on ROCm0; the 10986.57 MiB per_layer_token_embd (the 20B n-gram table) on the CPU slice"
+        },
+        "commit": "450e995077f6efb4431a6d02c4400d288db512c1",
+        "gate2_false_greens": 5,
+        "gate2_false_positive_rate_pct": 8.8,
+        "tests_executed": 57,
+        "tests_passed": 41,
+        "wall_clock": "40 min 02 s (17:55:26 -> 18:35:28)",
+        "evidence_dir": "fixtures/heldout_runs/2026-12-08-qwen4-moe",
+        "comparability": "Kept only as the RAG companion of rag_on_bundled: same model, same server, same sampling, and the only intended difference is whether retrieval worked - across a repo-commit difference (450e9950 against 03611c19) that its note states. NOT comparable with the 27B cells, with any held-out cell, or with the static full-114 cells.",
+        "comparable_with": [
+          "rag_on_bundled"
+        ]
+      }
+    },
+    "commands": {
+      "rag_on_bundled": ".venv\\Scripts\\python.exe scripts/eval/eval_harness.py run --mode full --regenerate --run-group 2026-12-08-qwen4-moe-ragon --evidence-dir fixtures/heldout_runs/2026-12-08-qwen4-moe-ragon --settings-json fixtures/heldout_runs/2026-12-08-qwen4-moe-ragon/launch-settings.json",
+      "rag_off_bundled": ".venv\\Scripts\\python.exe scripts/eval/eval_harness.py run --mode full --regenerate --run-group 2026-12-08-qwen4-moe-rocpm --evidence-dir fixtures/heldout_runs/2026-12-08-qwen4-moe --settings-json fixtures/heldout_runs/2026-12-08-qwen4-moe/launch-settings.json",
+      "re_score_either_leg": "python scripts/eval/rescore.py --run-dir <evidence_dir>"
+    },
+    "what_the_pair_shows": "RAG was worth +1 placeholder on this model (95 -> 96 of 114) and one fewer hollow pass (gate 2 5 -> 4). Eight of the nine stories are unchanged to the placeholder; the whole of it sits in eval-001 (+2: 'Finish' and 'Thank You page' stop being answered with #login-button and a URL assertion) and eval-005 (-1). That is the same size the 27B legs recorded for RAG in full mode (+1: 102 against 101 of 113), registered with one caveat - this is one leg pair on one model, and two placeholders move one way while one moves the other.",
+    "what_the_legs_say_about_the_model": "The loss is one habit, unchanged by RAG: locator collapse - 9 of the 18 misses are a locator reused for a different criterion (#addressLine1 answers four different eval-005 fields, #registeredKeeper two different clicks, h1.text-center all three of eval-003's misses), 3 are a page-arrival assertion where an element was asked for, 2 resolve nothing, 4 are single wrong picks. The two banking mock stories score 13/13 and 13/13 with no false positives in both legs."
   }
 }
