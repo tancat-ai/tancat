@@ -241,7 +241,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | executing | 2.2.1 | MIT License | https://github.com/alexmojaki/executing |
 | faiss-cpu | 1.14.3 | MIT | https://github.com/facebookresearch/faiss |
 | fastjsonschema | 2.22.1 | BSD License | https://github.com/horejsek/python-fastjsonschema |
-| filelock | 4.2.1 | MIT | https://github.com/tox-dev/py-filelock |
+| filelock | 4.3.0 | MIT | https://github.com/tox-dev/py-filelock |
 | fqdn | 1.5.1 | Mozilla Public License 2.0 (MPL 2.0) | https://github.com/ypcrts/fqdn |
 | fsspec | 2026.7.0 | BSD-3-Clause | https://github.com/fsspec/filesystem_spec |
 | ghp-import | 2.1.0 | Apache Software License | https://github.com/c-w/ghp-import |
