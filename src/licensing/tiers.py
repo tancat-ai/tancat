@@ -18,7 +18,7 @@ They are unpublished: see :data:`RETIRED_TIERS` and :func:`published_tiers`.
 
 | Published tier | Claims (additive)                              | Limits                  |
 |-----------------|------------------------------------------------|-------------------------|
-| free            | core generate, evidence export (CSV/JSON/HTML), self-heal, RAG/flow learning | runs 25/mo, exports 10/mo |
+| free            | core generate, evidence export (CSV/JSON/HTML), self-heal, RAG/flow learning | runs 5/mo, exports 3/mo |
 | pro             | + Jira export, POM mode, CI runs, support | unlimited               |
 
 Retired (still resolvable, not sold, no price):
@@ -69,7 +69,7 @@ class TierSpec:
     key: str
     label: str
     claims: frozenset[str] = field(default_factory=frozenset)
-    limits: dict[str, int] = field(default_factory=dict)  # e.g. {"runs_per_month": 25}
+    limits: dict[str, int] = field(default_factory=dict)  # e.g. {"runs_per_month": 5}
 
 
 FREE_TIER = "free"
@@ -97,7 +97,7 @@ def _tiers() -> dict[str, TierSpec]:
     free_claims = {"generate", "evidence_export", "self_heal", "rag_learning"}
     return {
         "free": TierSpec(
-            "free", "Free", frozenset(free_claims), {"runs_per_month": 25, "evidence_exports_per_month": 10}
+            "free", "Free", frozenset(free_claims), {"runs_per_month": 5, "evidence_exports_per_month": 3}
         ),
         # Retired: kept resolvable so an issued licence keeps verifying (B-085).
         "self-serve": TierSpec("self-serve", "Self-Serve (retired)", frozenset(free_claims | {"jira_export"})),

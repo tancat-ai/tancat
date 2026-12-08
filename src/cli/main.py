@@ -780,6 +780,21 @@ again only when you install a new version.
 """
 
 
+def _print_free_usage() -> None:
+    """Show the free-tier count in ``licence status`` before the cap bites."""
+    from src.usage_meter import UsageMeter, free_tier_limit_line, free_tier_line
+
+    summary = UsageMeter().summary()
+    line = free_tier_line(summary)
+    if not line:
+        return
+    print()
+    print(line)
+    limit_line = free_tier_limit_line(summary)
+    if limit_line:
+        print(limit_line)
+
+
 def _licence_command(argv: list[str]) -> int:
     """``tancat licence`` - activate, show, or release the licence key.
 
@@ -826,6 +841,7 @@ def _licence_command(argv: list[str]) -> int:
             target = state.path or entitlement.default_licence_path()
             suffix = "(present, but could not be used)" if state.path else "(not present)"
             print(f"Licence file:  {target} {suffix}")
+            _print_free_usage()
             print()
             print("To activate: run 'tancat licence activate <KEY>' with the key from your order email.")
             return 0
@@ -843,6 +859,7 @@ def _licence_command(argv: list[str]) -> int:
         if not state.allows_build(build):
             print()
             print(entitlement.startup_check().message)
+        _print_free_usage()
         return 0
 
     print("Usage: tancat licence [activate <KEY> | status | release]", file=sys.stderr)

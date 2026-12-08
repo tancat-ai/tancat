@@ -2,9 +2,9 @@
 purpose: >
   Per-deployment usage meter + free-tier cap (Phase 6e, spec §5.5). Counts runs from the existing
   evidence/run_results.sqlite (30-day window), evidence exports from a local ledger, and storage
-  used from the workspace; enforces the free tier (25 runs / 10 exports per month by default)
+  used from the workspace; enforces the free tier (5 runs / 3 exports per month by default)
   with an upgrade prompt. Local only — no telemetry, no network.
-lines: ~352
+lines: ~490
 created: "2026-09-05"
 ---
 
@@ -19,8 +19,8 @@ demand. LLM tokens are reported as `None` (a provider may not report `usage` —
 accepts unknown).
 
 Free tier: N runs + M evidence exports per 30 days. At the limit, new **runs** block with an
-upgrade prompt; paid tiers are unlimited. Config, all local: `AITEST_FREE_TIER_RUNS` (25),
-`AITEST_FREE_TIER_EXPORTS` (10), `AITEST_ENFORCE_FREE_TIER=0` (self-hoster override).
+upgrade prompt; paid tiers are unlimited. Config, all local: `AITEST_FREE_TIER_RUNS` (5),
+`AITEST_FREE_TIER_EXPORTS` (3), `AITEST_ENFORCE_FREE_TIER=0` (self-hoster override).
 The gate never fires for paid tiers (a valid license's tier has no caps).
 
 ## Public API

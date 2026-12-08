@@ -112,8 +112,8 @@ class TestPastTheWindow:
         monkeypatch.delenv("AITEST_FREE_TIER_EXPORTS", raising=False)
         meter = UsageMeter()
 
-        assert meter.runs_limit == 25
-        assert meter.exports_limit == 10
+        assert meter.runs_limit == 5
+        assert meter.exports_limit == 3
 
 
 class TestStatusRule:
@@ -156,7 +156,7 @@ class TestStatusRule:
 
         assert result.status == "unlicensed"
         assert result.tier == "free"
-        assert UsageMeter().runs_limit == 25
+        assert UsageMeter().runs_limit == 5
 
 
 def result_end(licence: Path) -> str:

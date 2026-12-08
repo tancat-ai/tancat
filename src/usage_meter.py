@@ -12,8 +12,8 @@ block with an upgrade prompt; evidence **exports** block the non-core formats
 (CSV/NDJSON/JUnit are core; Jira export is the gated one — a clear, honest
 line). Configuration, all local, no network:
 
-- ``AITEST_FREE_TIER_RUNS`` (default 25) — monthly run cap on the free tier.
-- ``AITEST_FREE_TIER_EXPORTS`` (default 10) — monthly evidence-export cap.
+- ``AITEST_FREE_TIER_RUNS`` (default 5) — monthly run cap on the free tier.
+- ``AITEST_FREE_TIER_EXPORTS`` (default 3) — monthly evidence-export cap.
 - ``AITEST_ENFORCE_FREE_TIER=0`` — disable the hard stop (self-hoster override).
 - ``AITEST_GRACE_DAYS`` is handled by the license layer.
 
@@ -39,6 +39,9 @@ logger = logging.getLogger(__name__)
 __all__ = [
     "FreeTierLimitError",
     "UsageMeter",
+    "UsageSummary",
+    "free_tier_limit_line",
+    "free_tier_line",
     "monthly_window",
 ]
 
@@ -64,10 +67,7 @@ def _parse_iso(value: str | None) -> datetime | None:
     return dt
 
 
-_UPGRADE_PROMPT = (
-    "You've hit the free-tier limit. Upgrade to a paid tier for unlimited runs and exports — "
-    "request a license at tancat.dev."
-)
+_UPGRADE_PROMPT = "Pro removes the cap and adds Jira export, POM and CI runs; request a licence at tancat.dev."
 
 
 class FreeTierLimitError(RuntimeError):
@@ -98,6 +98,10 @@ class UsageSummary:
     storage_bytes: int = 0
     llm_tokens: int | None = None
     enforcement_on: bool = True
+    #: When the oldest run/export leaves the rolling 30-day window. Empty when
+    #: that counter has no usage yet.
+    next_run_free_at: str = ""
+    next_export_free_at: str = ""
 
     @property
     def runs_remaining(self) -> int | None:
@@ -121,11 +125,13 @@ class UsageSummary:
                 "used": self.runs_used,
                 "limit": self.runs_limit,
                 "remaining": self.runs_remaining,
+                "next_free_at": self.next_run_free_at,
             },
             "evidence_exports": {
                 "used": self.exports_used,
                 "limit": self.exports_limit,
                 "remaining": self.exports_remaining,
+                "next_free_at": self.next_export_free_at,
             },
             "storage_bytes": self.storage_bytes,
             "llm_tokens": self.llm_tokens,
@@ -195,14 +201,14 @@ class UsageMeter:
         tier = effective_tier()
         if is_paid_tier(tier):
             return None
-        return self._int_env("AITEST_FREE_TIER_RUNS", limit_for("free", "runs_per_month", 25) or 25)
+        return self._int_env("AITEST_FREE_TIER_RUNS", limit_for("free", "runs_per_month", 5) or 5)
 
     @property
     def exports_limit(self) -> int | None:
         tier = effective_tier()
         if is_paid_tier(tier):
             return None
-        return self._int_env("AITEST_FREE_TIER_EXPORTS", limit_for("free", "evidence_exports_per_month", 10) or 10)
+        return self._int_env("AITEST_FREE_TIER_EXPORTS", limit_for("free", "evidence_exports_per_month", 3) or 3)
 
     @property
     def enforcement_on(self) -> bool:
@@ -268,6 +274,37 @@ class UsageMeter:
                 count += 1
         return count
 
+    def _oldest_run_at(self, now: datetime | None = None) -> datetime | None:
+        """When the oldest run still inside the window happened, if any."""
+        start_iso, _end = monthly_window(now or self._now)
+        db = self._db_path()
+        if not db.exists():
+            return None
+        try:
+            conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=5)
+            try:
+                row = conn.execute(
+                    "SELECT created_at FROM runs WHERE created_at >= ? ORDER BY created_at ASC LIMIT 1",
+                    (start_iso,),
+                ).fetchone()
+                return _parse_iso(row[0]) if row else None
+            finally:
+                conn.close()
+        except sqlite3.Error as exc:  # pragma: no cover - defensive
+            logger.warning("UsageMeter cannot read run history at %s: %s", db, exc)
+            return None
+
+    def _oldest_export_at(self, now: datetime | None = None) -> datetime | None:
+        """When the oldest export still inside the window happened, if any."""
+        start, _end = monthly_window(now or self._now)
+        start_dt = _parse_iso(start)
+        times: list[datetime] = []
+        for entry in self._load_ledger().get("exports", []):
+            at = _parse_iso(entry.get("at"))
+            if at is not None and start_dt is not None and at >= start_dt:
+                times.append(at)
+        return min(times) if times else None
+
     # -- storage --------------------------------------------------------------
     def storage_bytes(self) -> int:
         root = self._root()
@@ -294,6 +331,8 @@ class UsageMeter:
         status = license_status()
         tier = effective_tier()
         start, end = monthly_window(now)
+        oldest_run = self._oldest_run_at(now)
+        oldest_export = self._oldest_export_at(now)
         return UsageSummary(
             tier=tier,
             license_status=status.status,
@@ -306,6 +345,8 @@ class UsageMeter:
             storage_bytes=self.storage_bytes(),
             llm_tokens=None,
             enforcement_on=self.enforcement_on,
+            next_run_free_at=(oldest_run + timedelta(days=30)).isoformat() if oldest_run else "",
+            next_export_free_at=(oldest_export + timedelta(days=30)).isoformat() if oldest_export else "",
         )
 
     def assert_run_allowed(self) -> None:
@@ -315,9 +356,11 @@ class UsageMeter:
         summary = self.summary()
         remaining = summary.runs_remaining
         if remaining is not None and remaining <= 0:
+            reset_day = _day_month(summary.next_run_free_at)
+            resets = f" Your next free run returns on {reset_day}." if reset_day else ""
             raise FreeTierLimitError(
-                f"Free tier run limit reached ({summary.runs_used}/{summary.runs_limit} runs in the current 30-day window). "
-                f"{_UPGRADE_PROMPT}",
+                f"Free tier run limit reached ({summary.runs_used}/{summary.runs_limit} runs in the current 30-day window)."
+                f"{resets} {_UPGRADE_PROMPT}",
                 run_remaining=remaining,
                 export_remaining=summary.exports_remaining or 0,
             )
@@ -346,10 +389,12 @@ class UsageMeter:
             # tier has no limit here.
             summary = self.summary()
             if summary.exports_limit is not None and summary.exports_used >= summary.exports_limit:
+                reset_day = _day_month(summary.next_export_free_at)
+                resets = f" Your next free export returns on {reset_day}." if reset_day else ""
                 raise FreeTierLimitError(
                     f"Free tier evidence-export limit reached "
-                    f"({summary.exports_used}/{summary.exports_limit} exports in the current 30-day window). "
-                    f"{_UPGRADE_PROMPT}",
+                    f"({summary.exports_used}/{summary.exports_limit} exports in the current 30-day window)."
+                    f"{resets} {_UPGRADE_PROMPT}",
                     run_remaining=summary.runs_remaining or 0,
                     export_remaining=0,
                 )
@@ -362,6 +407,78 @@ class UsageMeter:
             run_remaining=summary.runs_remaining or 0,
             export_remaining=summary.exports_remaining or 0,
         )
+
+
+_MONTHS = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+)
+
+
+def _day_month(value: str | None) -> str:
+    """An ISO timestamp as ``12 January`` for the sidebar and the CLI."""
+    dt = _parse_iso(value)
+    if dt is None:
+        return ""
+    return f"{dt.day} {_MONTHS[dt.month - 1]}"
+
+
+def free_tier_line(summary: UsageSummary) -> str:
+    """The one line that says how much free capacity is left, and when it returns."""
+    if summary.runs_limit is None:
+        return ""
+    remaining = f"Free tier: {summary.runs_remaining} of {summary.runs_limit} runs left this month"
+    if summary.exports_limit is not None:
+        remaining += f"; {summary.exports_remaining} of {summary.exports_limit} evidence exports left"
+    line = f"{remaining}."
+    resets: list[str] = []
+    run_day = _day_month(summary.next_run_free_at)
+    if run_day:
+        resets.append(f"next run resets on {run_day}")
+    export_day = _day_month(summary.next_export_free_at)
+    if export_day:
+        resets.append(f"next export resets on {export_day}")
+    if resets:
+        joined = "; ".join(resets)
+        line += " " + joined[:1].upper() + joined[1:] + "."
+    return line
+
+
+def free_tier_limit_line(summary: UsageSummary) -> str:
+    """The one sentence shown at a limit: when it returns, and what Pro changes."""
+    if summary.runs_limit is None:
+        return ""
+    returns: list[str] = []
+    run_day = _day_month(summary.next_run_free_at)
+    if summary.runs_remaining == 0:
+        returns.append(
+            f"your next free run returns on {run_day}"
+            if run_day
+            else "your next free run returns when the oldest run leaves the 30-day window"
+        )
+    export_day = _day_month(summary.next_export_free_at)
+    if summary.exports_limit is not None and summary.exports_remaining == 0:
+        returns.append(
+            f"your next free export returns on {export_day}"
+            if export_day
+            else "your next free export returns when the oldest export leaves the 30-day window"
+        )
+    if not returns:
+        return ""
+    caps = "these caps" if len(returns) == 2 else "this cap"
+    return (
+        f"Free-tier limit reached: {' and '.join(returns)}; Pro removes {caps} and adds Jira export, POM and CI runs."
+    )
 
 
 def _epoch(now: datetime | None) -> int | None:

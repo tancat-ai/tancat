@@ -17,7 +17,7 @@ code changes:
 
 | Tier | Claims (additive) | Limits |
 |------|-------------------|--------|
-| `free` | generate, evidence_export, self_heal, rag_learning | runs 25/mo, exports 10/mo |
+| `free` | generate, evidence_export, self_heal, rag_learning | runs 5/mo, exports 3/mo |
 | `self-serve` | + jira_export | unlimited |
 | `pro` | + pom, multi_site, ci_runs | unlimited |
 | `airgap` | + private_network, support | unlimited |
