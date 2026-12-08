@@ -412,7 +412,7 @@ class SidebarConfig:
         """
         try:
             from src.licensing.license import license_status
-            from src.usage_meter import UsageMeter
+            from src.usage_meter import UsageMeter, free_tier_limit_line, free_tier_line
 
             status = license_status()
             meter = UsageMeter()
@@ -452,13 +452,20 @@ class SidebarConfig:
                 return f"{label}: {used} (unlimited)"
             return f"{label}: {used}/{limit} this month"
 
-        st.sidebar.caption(_line("Runs", runs, runs_limit))
-        st.sidebar.caption(_line("Evidence exports", exports, exports_limit))
+        if runs_limit is not None:
+            # Say how much is left *and* when the next slot returns, before the run
+            # is refused. A rolling window has no single reset date, so the date is
+            # the oldest use leaving it (the first slot that comes back).
+            st.sidebar.caption(free_tier_line(summary))
+        else:
+            st.sidebar.caption(_line("Runs", runs, runs_limit))
+            st.sidebar.caption(_line("Evidence exports", exports, exports_limit))
         if summary.storage_bytes:
             mb = summary.storage_bytes / (1024 * 1024)
             st.sidebar.caption(f"Storage: {mb:.1f} MB")
-        if summary.enforcement_on and (summary.runs_remaining == 0 or summary.exports_remaining == 0):
-            st.sidebar.warning("Free-tier limit reached. Request a license for unlimited runs and exports.")
+        limit_line = free_tier_limit_line(summary)
+        if summary.enforcement_on and limit_line:
+            st.sidebar.warning(limit_line)
 
     @staticmethod
     def licence_level(status: Any) -> str:
@@ -533,6 +540,13 @@ class SidebarConfig:
         level = SidebarConfig.licence_level(status)
         if level in ("pro", "inactive", "window_closed"):
             st.sidebar.caption("Checked again when you update.")
+            from src.licensing.entitlement import resolve
+
+            state = resolve()
+            if state.activation is not None and state.activation.activated_on is not None:
+                st.sidebar.caption(f"Activated: {state.activation.activated_on.isoformat()}")
+            if status.window_end:
+                st.sidebar.caption(f"Updates to: {status.window_end}")
             return
         if level == "invalid":
             st.sidebar.caption("Delete that file, or activate the key again below.")

@@ -44,14 +44,14 @@ Every package declared in `pyproject.toml`, with the licence it resolved to.
 
 | Package | Version | Licence | Flag |
 |---|---|---|---|
-| playwright | 1.65.2 | Apache-2.0 |  |
+| playwright | 1.65.3 | Apache-2.0 |  |
 | pytest-playwright | 0.10.0 | Apache Software License |  |
 | python-dotenv | 1.2.4 | BSD-3-Clause |  |
-| streamlit | 1.67.0 | Apache-2.0 |  |
+| streamlit | 1.68.0 | Apache-2.0 |  |
 | httpx | 0.29.0 | BSD-3-Clause |  |
 | beautifulsoup4 | 4.15.0 | MIT License |  |
 | plotly | 7.2.0 | MIT |  |
-| pandas | 3.1.1 | BSD-3-Clause |  |
+| pandas | 3.1.2 | BSD-3-Clause |  |
 | pillow | 13.0.0 | MIT-CMU | Note |
 | pyyaml | 6.0.4 | MIT License |  |
 | pytest-timeout | 2.4.0 | DFSG approved; MIT License |  |
@@ -59,7 +59,7 @@ Every package declared in `pyproject.toml`, with the licence it resolved to.
 | pymilvus | 3.0.0 | Apache Software License |  |
 | sentence-transformers | 6.3.0 | Apache-2.0 |  |
 | milvus-lite | 3.2.2 | Apache Software License |  |
-| langgraph | 1.2.24 | MIT |  |
+| langgraph | 1.2.25 | MIT |  |
 | torch | 2.15.0+cpu | Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND ISC AND MIT AND Zlib |  |
 
 ### PDF extra (`[project.optional-dependencies].pdf`)
@@ -92,13 +92,13 @@ Every package declared in `pyproject.toml`, with the licence it resolved to.
 | pytest-cov | 7.1.0 | MIT |  |
 | pytest-xdist | 3.8.0 | MIT |  |
 | pre-commit | 4.7.0 | MIT |  |
-| pandas-stubs | 3.1.0.261029 | BSD-3-Clause |  |
+| pandas-stubs | 3.1.2.261202 | BSD-3-Clause |  |
 | types-PyYAML | 6.0.12.20261122 | Apache-2.0 |  |
 | jupyter | 1.1.1 | BSD License |  |
 | ipykernel | 7.4.0 | BSD-3-Clause |  |
 | nest-asyncio | 1.6.0 | BSD License |  |
 | pytest-asyncio | 1.5.0 | Apache-2.0 |  |
-| coverage | 7.17.5 | Apache-2.0 |  |
+| coverage | 7.18.0 | Apache-2.0 |  |
 
 ## Flagged: non-permissive or unclear
 
@@ -231,7 +231,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | colorama | 0.4.6 | BSD License | https://github.com/tartley/colorama |
 | colorlog | 6.12.0 | MIT License | https://github.com/borntyping/python-colorlog |
 | comm | 0.2.3 | BSD License | https://github.com/ipython/comm |
-| coverage | 7.17.5 | Apache-2.0 | https://github.com/coveragepy/coveragepy |
+| coverage | 7.18.0 | Apache-2.0 | https://github.com/coveragepy/coveragepy |
 | cryptography | 51.0.0 | Apache-2.0 OR BSD-3-Clause | https://github.com/pyca/cryptography |
 | debugpy | 1.8.21 | MIT License | https://aka.ms/debugpy |
 | decorator | 5.3.1 | BSD-2-Clause | UNKNOWN |
@@ -242,7 +242,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | executing | 2.2.1 | MIT License | https://github.com/alexmojaki/executing |
 | faiss-cpu | 1.14.3 | MIT | https://github.com/facebookresearch/faiss |
 | fastjsonschema | 2.22.1 | BSD License | https://github.com/horejsek/python-fastjsonschema |
-| filelock | 4.2.1 | MIT | https://github.com/tox-dev/py-filelock |
+| filelock | 4.3.0 | MIT | https://github.com/tox-dev/py-filelock |
 | fqdn | 1.5.1 | Mozilla Public License 2.0 (MPL 2.0) | https://github.com/ypcrts/fqdn |
 | fsspec | 2026.7.0 | BSD-3-Clause | https://github.com/fsspec/filesystem_spec |
 | ghp-import | 2.1.0 | Apache Software License | https://github.com/c-w/ghp-import |
@@ -285,7 +285,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | jupyterlab-widgets | 3.0.16 | BSD License | https://github.com/jupyter-widgets/ipywidgets |
 | langchain-core | 1.5.2 | MIT License | https://docs.langchain.com/ |
 | langchain-protocol | 0.0.18 | MIT License | https://github.com/langchain-ai/agent-protocol/tree/main/streaming |
-| langgraph | 1.2.24 | MIT | https://docs.langchain.com/oss/python/langgraph/overview |
+| langgraph | 1.2.25 | MIT | https://docs.langchain.com/oss/python/langgraph/overview |
 | langgraph-checkpoint | 4.3.2 | MIT | https://github.com/langchain-ai/langgraph/tree/main/libs/checkpoint |
 | langgraph-prebuilt | 1.1.3 | MIT | https://github.com/langchain-ai/langgraph/tree/main/libs/prebuilt |
 | langgraph-sdk | 0.4.6 | MIT | https://github.com/langchain-ai/langgraph/tree/main/libs/sdk-py |
@@ -324,8 +324,8 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | ormsgpack | 1.12.2 | Apache-2.0 OR MIT | https://github.com/ormsgpack/ormsgpack |
 | packaging | 26.3 | Apache-2.0 OR BSD-2-Clause | https://github.com/pypa/packaging |
 | paginate | 0.5.7 | MIT License | https://github.com/Signum/paginate |
-| pandas | 3.1.1 | BSD-3-Clause | https://pandas.pydata.org |
-| pandas-stubs | 3.1.0.261029 | BSD-3-Clause | https://pandas.pydata.org |
+| pandas | 3.1.2 | BSD-3-Clause | https://pandas.pydata.org |
+| pandas-stubs | 3.1.2.261202 | BSD-3-Clause | https://pandas.pydata.org |
 | pandocfilters | 1.5.1 | BSD License | http://github.com/jgm/pandocfilters |
 | parso | 0.8.7 | MIT License | https://github.com/davidhalter/parso |
 | pathspec | 1.1.1 | Mozilla Public License 2.0 (MPL 2.0) | https://python-path-specification.readthedocs.io/en/latest/index.html |
@@ -334,7 +334,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | pexpect | 4.9.0 | ISC License (ISCL) | https://pexpect.readthedocs.io/ |
 | pillow | 13.0.0 | MIT-CMU | https://python-pillow.org |
 | platformdirs | 4.11.0 | MIT | https://github.com/tox-dev/platformdirs |
-| playwright | 1.65.2 | Apache-2.0 | https://github.com/Microsoft/playwright-python |
+| playwright | 1.65.3 | Apache-2.0 | https://github.com/Microsoft/playwright-python |
 | plotly | 7.2.0 | MIT | https://plotly.com/python/ |
 | pluggy | 1.6.0 | MIT License | UNKNOWN |
 | pre-commit | 4.7.0 | MIT | https://github.com/pre-commit/pre-commit |
@@ -394,7 +394,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | soupsieve | 4.0 | MIT | https://github.com/facelessuser/soupsieve |
 | stack-data | 0.6.3 | MIT License | http://github.com/alexmojaki/stack_data |
 | starlette | 1.3.1 | BSD-3-Clause | https://github.com/Kludex/starlette |
-| streamlit | 1.67.0 | Apache-2.0 | https://streamlit.io |
+| streamlit | 1.68.0 | Apache-2.0 | https://streamlit.io |
 | sympy | 1.14.0 | BSD License | https://sympy.org |
 | tenacity | 9.1.4 | Apache Software License | https://github.com/jd/tenacity |
 | terminado | 0.18.1 | BSD License | https://github.com/jupyter/terminado |

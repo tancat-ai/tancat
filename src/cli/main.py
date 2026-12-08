@@ -33,7 +33,7 @@ if sys.stdout.encoding and sys.stdout.encoding.upper() not in ("UTF-8", "UTF8", 
 from src.journey_scraper import CredentialProfile, JourneyStep
 from src.llm_client import LLMClient
 from src.provider_config import get_provider_defaults, resolve_openai_api_key, sync_openai_api_key_to_env
-from src.settings_store import save_setting, save_settings
+from src.settings_store import load_setting, save_setting, save_settings
 
 from .color import error, green, print_text, warning, yellow
 from .headless import (
@@ -146,11 +146,38 @@ def _apply_project_storage() -> None:
     init_storage(workspace=project_workspace(stored_project, os.environ.get("WORKSPACE", "")))
 
 
+def _offer_found_endpoint(session: Session) -> None:
+    """t-1633: on first start, offer the model the probe found instead of asking.
+
+    The same helper the Streamlit sidebar uses. Silent on a machine with a provider
+    saved or set in the environment; one line and a short wait otherwise. "Configure
+    LLM" then opens on the found provider, so accepting is the default action.
+    """
+    from src.llm_discovery import NOTHING_FOUND, first_run_suggestion, should_probe
+
+    persisted = str(load_setting("provider", "") or "")
+    env = os.environ.get("LLM_PROVIDER", "")
+    if not should_probe(persisted=persisted, env=env):
+        return
+
+    suggestion = first_run_suggestion(persisted=persisted, env=env)
+    if suggestion is None:
+        print_text(f"  {NOTHING_FOUND}\n")
+        return
+
+    session.provider = suggestion.endpoint.provider
+    session.provider_base_url = suggestion.endpoint.base_url
+    session.model_name = suggestion.model
+    _apply_session_llm_config(session)
+    print_text(f"  Found {suggestion.endpoint.label} at {suggestion.endpoint.base_url} - using it.\n")
+
+
 async def interactive_session() -> int:
     """Run the full interactive CLI session. Returns the process exit code."""
     _apply_project_storage()
     session = create_session()  # type: ignore[call-arg]
     _apply_session_llm_config(session)
+    _offer_found_endpoint(session)
     _reset_menu_stack()
     exit_code = 0
 
@@ -753,6 +780,21 @@ again only when you install a new version.
 """
 
 
+def _print_free_usage() -> None:
+    """Show the free-tier count in ``licence status`` before the cap bites."""
+    from src.usage_meter import UsageMeter, free_tier_limit_line, free_tier_line
+
+    summary = UsageMeter().summary()
+    line = free_tier_line(summary)
+    if not line:
+        return
+    print()
+    print(line)
+    limit_line = free_tier_limit_line(summary)
+    if limit_line:
+        print(limit_line)
+
+
 def _licence_command(argv: list[str]) -> int:
     """``tancat licence`` - activate, show, or release the licence key.
 
@@ -799,6 +841,7 @@ def _licence_command(argv: list[str]) -> int:
             target = state.path or entitlement.default_licence_path()
             suffix = "(present, but could not be used)" if state.path else "(not present)"
             print(f"Licence file:  {target} {suffix}")
+            _print_free_usage()
             print()
             print("To activate: run 'tancat licence activate <KEY>' with the key from your order email.")
             return 0
@@ -816,6 +859,7 @@ def _licence_command(argv: list[str]) -> int:
         if not state.allows_build(build):
             print()
             print(entitlement.startup_check().message)
+        _print_free_usage()
         return 0
 
     print("Usage: tancat licence [activate <KEY> | status | release]", file=sys.stderr)

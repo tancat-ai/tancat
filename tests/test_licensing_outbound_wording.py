@@ -347,9 +347,42 @@ def test_a_planted_signed_file_sentence_is_caught() -> None:
         target.write_text(original, encoding="utf-8")
 
 
-#: Providers that a buyer document must never name: the store is not chosen yet,
-#: and naming one promises a route that does not exist.
+#: The store is signed now (Creem, 2026-12-07, t-1623). A buyer document may name
+#: Creem in prose when the same document links creem.io; the link is what makes the
+#: name a route a buyer can follow. Any other provider, Creem with no link, or a Creem
+#: sentence that claims a guarantee we cannot back still fails. The checkout URL on
+#: the pricing page is separately pinned by
+#: ``tests/test_landing_price.py::test_the_checkout_url_is_https_and_at_the_store``.
 PROVIDER_NAMES = ("lemon squeezy", "lemonsqueezy", "paddle", "polar", "creem", "fastspring", "gumroad", "stripe")
+
+#: The only provider that may be named in prose, and the host that must be linked.
+PROVIDER_HOSTS = {"creem": re.compile(r"https?://(?:www\.)?creem\.io\b", re.IGNORECASE)}
+
+#: Things we cannot promise on Creem's behalf. "Handles payment, tax and refunds"
+#: is allowed; "guarantees" is not.
+UNBACKED_PROVIDER_CLAIM = re.compile(
+    r"\b(guarantee|guarantees|guaranteed|promise|promises|will always|ensures?)\b",
+    re.IGNORECASE,
+)
+
+
+def _provider_problems(text: str) -> list[str]:
+    """Problems with a buyer document's provider prose, with URLs removed first."""
+    prose = re.sub(r"https?://\S+", "", text).lower()
+    names = [provider for provider in PROVIDER_NAMES if provider in prose]
+    problems: list[str] = []
+    if "creem" in names and not PROVIDER_HOSTS["creem"].search(text):
+        problems.append("creem is named without a creem.io link")
+    for sentence in SENTENCE_END.split(prose):
+        low = sentence.lower()
+        for provider in names:
+            if provider not in low:
+                continue
+            if provider != "creem":
+                problems.append(f"{provider} is not the signed provider")
+            elif UNBACKED_PROVIDER_CLAIM.search(low):
+                problems.append("creem carries a claim we cannot back")
+    return sorted(set(problems))
 
 
 #: Copy in the product that a buyer can read: string literals, not docstrings.
@@ -374,15 +407,68 @@ def _product_copy_strings() -> list[tuple[str, str]]:
     return found
 
 
-def test_no_buyer_document_names_a_provider() -> None:
-    """No store is signed, so no page may promise one - terms.html included."""
+def test_no_buyer_document_names_an_unbacked_provider() -> None:
+    """Name Creem only with a creem.io link, and never with a guarantee claim.
+
+    The name is allowed now because the store exists. The rule still protects the
+    buyer from an unsigned provider, a name with no route to follow, and a promise
+    made on Creem's behalf that we cannot back.
+    """
     offenders: dict[str, list[str]] = {}
     for name, text in _buyer_documents():
-        low = text.lower()
-        found = [provider for provider in PROVIDER_NAMES if provider in low]
-        if found:
-            offenders[name] = found
-    assert offenders == {}, f"document(s) naming a provider that is not signed: {offenders}"
+        problems = _provider_problems(text)
+        if problems:
+            offenders[name] = problems
+    assert offenders == {}, f"document(s) with unbacked provider prose: {offenders}"
+
+
+def test_a_linked_creem_sentence_is_allowed() -> None:
+    assert _provider_problems("Payments are handled by Creem, our merchant of record. See https://creem.io.") == []
+
+
+def test_creem_without_a_link_is_caught() -> None:
+    assert _provider_problems("Payments are handled by Creem, our merchant of record.")
+
+
+def test_creem_with_a_claim_we_cannot_back_is_caught() -> None:
+    assert _provider_problems("Creem guarantees every refund. https://creem.io")
+
+
+def test_an_unsigned_provider_with_a_link_is_still_caught() -> None:
+    assert _provider_problems("Polar handles payments. https://polar.sh")
+
+
+@pytest.mark.parametrize(
+    "page,phrases",
+    [
+        (
+            "terms.html",
+            ("Creem", "seller of record", "payment, tax and refunds", "under its own terms", "https://creem.io"),
+        ),
+        (
+            "privacy.html",
+            (
+                "Creem",
+                "payment is processed by",
+                "merchant of record",
+                "card details never reach us",
+                "https://creem.io",
+            ),
+        ),
+        (
+            "trust.html",
+            ("Who handles what", "Creem", "payment, tax and refunds", "https://creem.io"),
+        ),
+        (
+            "pricing.html",
+            ("Payments and tax are handled by", "Creem", "our merchant of record", "https://creem.io"),
+        ),
+    ],
+)
+def test_the_signed_store_is_named_on_each_page(page: str, phrases: tuple[str, ...]) -> None:
+    text = _flat(LANDING / page)
+    missing = [phrase for phrase in phrases if phrase not in text]
+    assert missing == [], f"{page} is missing the signed-store wording: {missing}"
 
 
 def test_no_product_copy_names_a_provider() -> None:

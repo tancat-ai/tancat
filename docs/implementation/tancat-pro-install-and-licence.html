@@ -35,31 +35,54 @@
   <li>There is no per-user charge. Do not share or resell your licence key.</li>
 </ul>
 
-<h2>2. Requirements</h2>
+<h2>2. Before you start</h2>
 <ul>
-  <li>Python 3.14+ and <code>uv</code></li>
-  <li>An OpenAI-compatible LLM endpoint you control (llama.cpp, Ollama, LM Studio, or similar)</li>
-  <li>Chromium, installed by Playwright</li>
+  <li><code>uv</code> (the package manager) and <code>git</code>: the two things you install yourself</li>
+  <li>Python 3.14+: <code>uv</code> fetches it for you, so you do not install it separately</li>
+  <li>A model endpoint TanCat can reach: a local server such as llama.cpp, Ollama or LM Studio, or a cloud
+    provider over an API. It has to be reachable before TanCat starts.</li>
+  <li>Chromium: installed in step 3</li>
 </ul>
 
 <h2>3. Install</h2>
-<pre>git clone https://github.com/tancat-ai/tancat
-cd tancat &amp;&amp; uv sync &amp;&amp; playwright install chromium</pre>
-<pre>bash launch_ui.sh      # Streamlit UI
-bash launch_cli.sh     # interactive CLI</pre>
+<pre># 1. get the code
+git clone https://github.com/tancat-ai/tancat
+cd tancat
+
+# 2. install the dependencies
+uv sync
+
+# 3. install the browser TanCat drives
+uv run playwright install chromium
+
+# 4. start the CLI, or the UI
+uv run tancat
+uv run streamlit run streamlit_app.py</pre>
+<p><code>uv run</code> finds the project's own environment, so nothing needs activating. If you would rather activate it:
+<code>source .venv/bin/activate</code> on macOS and Linux, <code>.venv\Scripts\Activate.ps1</code> in Windows PowerShell, which can refuse the script with
+&ldquo;running scripts is disabled on this system&rdquo;: run
+<code>Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass</code> in that session, or use
+<code>uv run tancat</code> and skip activation. With it active, plain <code>tancat</code> works too.</p>
+<p>What each step prints when it worked: step 1 leaves a new <code>tancat</code> directory; step 2 prints
+<code>Resolved N packages</code>, then <code>Installed N packages</code> or <code>Checked N packages</code>, with no error lines;
+step 3 prints <code>Chromium ... downloaded to ...</code>, or nothing to do when the browser is already there;
+step 4 opens the CLI menu or the Streamlit page.</p>
 
 <h2>4. Activate your licence key</h2>
 <p>Your licence is a <strong>key issued with your order</strong>. Enter it once on the machine that will run TanCat:
-it is activated against your purchase, and it is stored here and read from here from then on.</p>
+it is activated against your purchase, and it is stored on the machine you install it on and read from there from then on.</p>
 <ul>
   <li><strong>Activate:</strong> <code>tancat licence activate XXXX-XXXX-XXXX-XXXX-XXXX</code>, or the same field in the
-    sidebar&rsquo;s <em>License &amp; Usage</em> panel.</li>
+    sidebar&rsquo;s <em>License &amp; Usage</em> panel (left column, under the LLM check). The key is in your order email.</li>
+  <li><strong>If the key is already on its maximum number of machines:</strong> one licence covers one machine. Run
+    <code>tancat licence release</code> on the old machine, then activate here. If you no longer have that machine, write to
+    hello@tancat.dev and we will release it for you.</li>
   <li><strong>Where it is stored:</strong> <code>tancat licence status</code> prints the path and what is stored. For CI,
     keep that file and point at it: <code>AITEST_LICENCE_FILE=/etc/tancat/licence.json</code></li>
   <li><strong>Confirm it:</strong> <code>tancat licence status</code> reports the instance, the activation date, the tier and
     when the update window ends.</li>
 </ul>
-<div class="box"><strong>When it is checked again.</strong> Only when you install a new version. Between those moments it works offline: the licence stored on this machine is read, not re-checked. If
+<div class="box"><strong>When it is checked again.</strong> Only when you install a new version. Between those moments it works offline: the licence stored on your machine is read, not re-checked. If
 the store reports the key as revoked or expired, the upgrade is refused and the version you are running keeps working. If
 the check cannot be made, the upgrade goes ahead on the licence stored on your machine. A key the store disables is
 noticed at your next update, not before.</div>
@@ -71,7 +94,11 @@ product working on the free tier; it never locks you out of the free core, and i
 <p>Your data stays on your machines when you point TanCat at a local or self-hosted LLM. The product runtime makes outbound calls only to <strong>your</strong> configured LLM endpoint, <strong>your</strong> target site, <strong>our licence service</strong> when you activate a key and again when you install an update (nothing in between), and at most <strong>one version check a day</strong> to pypi.org if you leave the update check on. There is no telemetry. The version check sends nothing about you and settings turns it off. Cloud OpenAI and OpenRouter are supported if you choose them. Verified by an audit that runs in CI: <code>docs/security/egress-audit.md</code>.</p>
 
 <h2>6. Updates</h2>
-<p>Updates are installable Python packages, released on the releases page (github.com/tancat-ai/tancat/releases). You choose when to upgrade, the way you upgrade any Python tool. Installing one is the moment your licence key is checked again.</p>
+<p>Updates are installable Python packages, released on the releases page (github.com/tancat-ai/tancat/releases). You choose when to upgrade. From the clone you made in step 1:</p>
+<pre>cd tancat
+git pull
+uv sync</pre>
+<p>If the new version brings a new Playwright, run <code>uv run playwright install chromium</code> once after the <code>uv sync</code>, then start it as before. Installing one is the moment your licence key is checked again.</p>
 
 <h2>7. Support</h2>
 <p>Support is provided by email at <strong>hello@tancat.dev</strong>, by the developer who builds TanCat. You get help with installation, licensing, and defects in TanCat. We aim to reply within two working days, Monday to Friday, UK business hours. Support does not include custom development, third-party systems, or on-site work, and we do not offer telephone or out-of-hours support. A contractual service level is available on request.</p>

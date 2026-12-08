@@ -27,7 +27,7 @@ from src.pytest_output_parser import RunResult, is_run_result
 from src.run_result_persistence import load_all_run_results
 from src.spec_analyzer import TestCondition
 from src.storage import get_storage
-from src.test_table import TestRow, TestTable, table_to_conditions
+from src.test_table import TestRow, TestTable, table_to_conditions, write_table_record
 from src.ui_pipeline import (
     PipelineSessionState,
     parse_requirements_text,
@@ -159,9 +159,9 @@ async def build_test_plan(session: Any) -> None:
         print()
 
         action = print_menu(
-            ["Edit a condition", "Sign off and confirm", "Skip sign-off"],
+            ["Edit a condition", "Sign off and confirm", "Cancel"],
             "Review actions",
-            shortcuts=[("E", "Edit"), ("S", "Sign off"), ("K", "Skip")],
+            shortcuts=[("E", "Edit"), ("S", "Sign off"), ("C", "Cancel")],
             back=BACK_MAIN,
         )
 
@@ -372,9 +372,9 @@ def build_test_table_interactive(session: Any) -> None:
         print()
 
         action = print_menu(
-            ["Edit a test row", "Re-expand rows", "Confirm all rows", "Skip"],
+            ["Edit a test row", "Re-expand rows", "Confirm all rows", "Use the plan as it is"],
             "Test table actions",
-            shortcuts=[("E", "Edit"), ("R", "Re-expand"), ("C", "Confirm"), ("K", "Skip")],
+            shortcuts=[("E", "Edit"), ("R", "Re-expand"), ("C", "Confirm"), ("S", "Use plan")],
             back=BACK_MAIN,
         )
 
@@ -401,12 +401,20 @@ def build_test_table_interactive(session: Any) -> None:
             continue
         elif action == 2:
             table = session.test_table
-            session.test_table = TestTable(rows=table.rows, confirmed_ids=set(table.row_ids))
+            # CLI confirm-all is a bulk confirmation, not a claim that every
+            # row was read. Record it that way.
+            session.test_table = TestTable(
+                rows=table.rows,
+                confirmed_ids=set(table.row_ids),
+                bulk_confirmed_ids=set(table.row_ids),
+            )
             session.test_table_confirmed = True
-            print(green("  All test rows confirmed. Generation unlocked."))
+            print(green("  All test rows confirmed in bulk. Generation unlocked."))
             return
         else:
-            print(yellow("  Test table not confirmed. Generation will use plan conditions."))
+            print(
+                yellow("  Using the plan as it is - generation will use the plan conditions without row confirmation.")
+            )
             return
 
 
@@ -570,6 +578,14 @@ async def run_pipeline(session: Any) -> None:
 
     if session.pipeline_saved_path:
         print(green(f"  ✓ Tests saved to: {session.pipeline_saved_path}"))
+        if session.test_table is not None:
+            package_dir = Path(str(session.pipeline_saved_path))
+            if package_dir.is_file():
+                package_dir = package_dir.parent
+            try:
+                write_table_record(session.test_table, package_dir)
+            except OSError as exc:
+                print(yellow(f"  ⚠ Could not write the test-table review record: {exc}"))
     else:
         print(yellow("  ⚠ Pipeline completed, but no test artifact path was produced."))
 

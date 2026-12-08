@@ -29,8 +29,9 @@ def _free_cap(name: str) -> int:
     return value
 
 
-def test_the_free_export_cap_is_a_real_number_in_the_code() -> None:
-    assert _free_cap("evidence_exports") == 10
+def test_the_free_caps_are_real_numbers_in_the_code() -> None:
+    assert _free_cap("runs") == 5
+    assert _free_cap("evidence_exports") == 3
 
 
 def test_the_landing_card_quotes_both_caps_from_the_code() -> None:
@@ -40,6 +41,7 @@ def test_the_landing_card_quotes_both_caps_from_the_code() -> None:
     html = PRICING_PAGE.read_text(encoding="utf-8")
     assert f"{runs_cap} test runs per 30 days" in html
     assert f"{exports_cap} evidence exports per 30 days" in html
+    assert "5 runs and 3 exports per 30 days - enough to try it on a feature or two" in html
 
 
 def test_the_terms_quote_the_cap_from_the_code() -> None:
@@ -58,6 +60,7 @@ def test_the_terms_free_row_quotes_both_caps_from_the_code() -> None:
     assert free_row, "the terms free-tier row is gone"
 
     assert f"{runs_cap} test runs per 30 days" in free_row
+    assert f"{exports_cap} evidence exports per 30 days" in free_row
     export_mentions = re.findall(r"(\d+|unlimited)\s+evidence exports", free_row, re.IGNORECASE)
     assert export_mentions == [str(exports_cap)], (
         f"the free row reads {export_mentions} for evidence exports; the code enforces {exports_cap}"

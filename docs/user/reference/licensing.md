@@ -24,17 +24,20 @@ tells the app what the licence allows.
 | Price | Free | $499 per machine |
 | Support | - | Email support - direct from the developer |
 | Updates | - | All updates released within 12 months of purchase; later updates optional and paid |
-| Runs | 25 per 30 days | Unlimited |
-| Evidence exports | 10 per 30 days | Unlimited |
+| Runs | 5 per 30 days | Unlimited |
+| Evidence exports | 3 per 30 days | Unlimited |
 
 **Support.** Support is provided by email at hello@tancat.dev, by the developer who builds TanCat. You get help with installation, licensing, and defects in TanCat. We aim to reply within two working days, Monday to Friday, UK business hours. Support does not include custom development, third-party systems, or on-site work, and we do not offer telephone or out-of-hours support. A contractual service level is available on request.
 
-The two counters are shown live in the UI sidebar.
+The two counters are shown live in the UI sidebar and in `tancat licence status`, with the runs and exports left and the date the next free slot returns.
 
-![The License & Usage panel in the sidebar: the current tier, the run counter,
-the evidence-export counter and storage used.](../assets/streamlit-license-usage.png)
+Both counters are local. Nothing is sent anywhere. Hitting a limit pauses new runs or exports until a slot returns; it does not switch the product off or lock you out of the core.
 
-*The License & Usage panel. The counters reset every 30 days.*
+![The License & Usage panel in the sidebar: the current tier, the runs and
+evidence exports left, and the date the next free slot returns.](../assets/streamlit-license-usage.png)
+
+*The License & Usage panel. A 30-day window is rolling, so the date shown is when
+the oldest use leaves it and the first slot comes back.*
 
 ## Updates
 
@@ -105,8 +108,17 @@ Each answer is one sentence, and none of them asks you to pay again:
 | The licence service cannot be reached | the product runs on the free tier until you connect and retry |
 
 A refused activation never removes a licence this machine already holds. For CI,
-store the licence file (the path `tancat licence status` prints) and point at it
-with `AITEST_LICENCE_FILE=/etc/tancat/licence.json`.
+see [CI and headless runs](#ci-and-headless-runs).
+
+## CI and headless runs
+
+Activate once, then reuse the stored licence:
+
+1. Run `tancat licence activate <KEY>` on a machine you control.
+2. Copy the licence file. `tancat licence status` prints its path.
+3. Set `AITEST_LICENCE_FILE` to that path in CI. Every run and `tancat run` reads it, with no relay call.
+
+Do not activate the same key in each build: activation is once per machine, and a build is a new machine. If the file is missing, the product runs on the Free tier, and `tancat licence status` says how to activate it.
 
 ## When the licence is checked
 
