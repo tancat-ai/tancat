@@ -35,11 +35,12 @@
   <li>There is no per-user charge. Do not share or resell your licence key.</li>
 </ul>
 
-<h2>2. Requirements</h2>
+<h2>2. Before you start</h2>
 <ul>
   <li><code>uv</code> (the package manager) and <code>git</code>: the two things you install yourself</li>
   <li>Python 3.14+: <code>uv</code> fetches it for you, so you do not install it separately</li>
-  <li>An OpenAI-compatible LLM endpoint you control (llama.cpp, Ollama, LM Studio, or similar), running before you start TanCat</li>
+  <li>A model endpoint TanCat can reach: a local server such as llama.cpp, Ollama or LM Studio, or a cloud
+    provider over an API. It has to be reachable before TanCat starts.</li>
   <li>Chromium: installed in step 3</li>
 </ul>
 
@@ -61,14 +62,15 @@ uv run streamlit run streamlit_app.py</pre>
 <code>source .venv/bin/activate</code> on macOS and Linux, <code>.venv\Scripts\Activate.ps1</code> in Windows PowerShell, which can refuse the script with
 &ldquo;running scripts is disabled on this system&rdquo;: run
 <code>Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass</code> in that session, or use
-<code>uv run tancat</code> and skip activation. With it active, plain <code>tancat</code> works too, and <code>bash launch_ui.sh</code> or <code>bash launch_cli.sh</code> still start the UI and the CLI.</p>
-<p>You should see: a new <code>tancat</code> directory after step 1; a short <code>Resolved N packages</code> line after step 2, then
-<code>Installed N packages</code> or <code>Checked N packages</code>, and no error lines; <code>Chromium ... downloaded to ...</code> after
-step 3, or a line about removing an older build when the browser is already there; the CLI menu or the Streamlit page after step 4.</p>
+<code>uv run tancat</code> and skip activation. With it active, plain <code>tancat</code> works too.</p>
+<p>What each step prints when it worked: step 1 leaves a new <code>tancat</code> directory; step 2 prints
+<code>Resolved N packages</code>, then <code>Installed N packages</code> or <code>Checked N packages</code>, with no error lines;
+step 3 prints <code>Chromium ... downloaded to ...</code>, or nothing to do when the browser is already there;
+step 4 opens the CLI menu or the Streamlit page.</p>
 
 <h2>4. Activate your licence key</h2>
 <p>Your licence is a <strong>key issued with your order</strong>. Enter it once on the machine that will run TanCat:
-it is activated against your purchase, and it is stored here and read from here from then on.</p>
+it is activated against your purchase, and it is stored on the machine you install it on and read from there from then on.</p>
 <ul>
   <li><strong>Activate:</strong> <code>tancat licence activate XXXX-XXXX-XXXX-XXXX-XXXX</code>, or the same field in the
     sidebar&rsquo;s <em>License &amp; Usage</em> panel (left column, under the LLM check). The key is in your order email.</li>
@@ -80,7 +82,7 @@ it is activated against your purchase, and it is stored here and read from here 
   <li><strong>Confirm it:</strong> <code>tancat licence status</code> reports the instance, the activation date, the tier and
     when the update window ends.</li>
 </ul>
-<div class="box"><strong>When it is checked again.</strong> Only when you install a new version. Between those moments it works offline: the licence stored on this machine is read, not re-checked. If
+<div class="box"><strong>When it is checked again.</strong> Only when you install a new version. Between those moments it works offline: the licence stored on your machine is read, not re-checked. If
 the store reports the key as revoked or expired, the upgrade is refused and the version you are running keeps working. If
 the check cannot be made, the upgrade goes ahead on the licence stored on your machine. A key the store disables is
 noticed at your next update, not before.</div>
