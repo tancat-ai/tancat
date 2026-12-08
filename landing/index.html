@@ -37,8 +37,8 @@
      Owner: paste the checkout URL from the merchant of record once the
      store is live, then save and re-deploy the site.
      The pricing card's "Buy Pro" button reads this value, so no layout
-     edit is ever needed. Leave it as "" until the store is live: the button
-     then falls back to the contact section below.
+     edit is ever needed. The store went live on 2026-12-07, so the live payment
+     link is in place below; an empty string would fall back to the contact block.
      Example:
        checkoutUrl: "https://checkout.example.com/buy/PRODUCT-ID"
      ===================================================================== -->
@@ -46,7 +46,9 @@
   window.TANCAT_CONFIG = {
     // Checkout URL for "TanCat Pro Deployment" (the product page or its
     // shareable checkout link). Empty string = use #contact.
-    checkoutUrl: ""
+    // Live since 2026-12-07. The Buy Pro button itself is on pricing.html, which
+    // carries the same value; this copy keeps the two pages from disagreeing.
+    checkoutUrl: "https://www.creem.io/payment/prod_2JKKKU4U8kXS0cwTkVs06m"
   };
 </script>
 </head>
