@@ -1,0 +1,25 @@
+{
+ "created_at": "2026-12-08T19:28:46.888674+00:00",
+ "stories": [
+  "eval-001",
+  "eval-002",
+  "eval-003",
+  "eval-004",
+  "eval-005",
+  "eval-006",
+  "eval-007",
+  "eval-008",
+  "eval-010"
+ ],
+ "gate1_accuracy_pct": 84.2,
+ "gate1_placeholders_total": 114,
+ "gate1_placeholders_correct": 96,
+ "gate2_false_greens": 4,
+ "tests_executed": 58,
+ "tests_passed": 41,
+ "mode": "full",
+ "dataset": "C:\\Users\\l_a_c\\code\\AI-Playwright-Test-Generator\\scripts\\eval\\dataset",
+ "pipeline": "linear",
+ "generation_mode": "regenerated",
+ "git_commit": "03611c195ca83d39e3fa1c045ec06ad34ca348ba"
+}
