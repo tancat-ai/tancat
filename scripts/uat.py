@@ -113,9 +113,11 @@ SITES: dict[str, SiteConfig] = {
             "14. Verify the 'Buy Pro' button on the pricing page links to a real purchase URL: "
             "assert its href attribute does NOT contain 'TBD'\n"
             "15. Click the 'Start free' button in the hero and verify the 'Clone + uv sync + run' heading is visible\n"
-            "(Total: 15 criteria)\n"
+            "16. Return to the pricing page and verify the Free Community card says "
+            "'5 runs and 3 exports per 30 days - enough to try it on a feature or two'\n"
+            "(Total: 16 criteria)\n"
         ),
-        expected_min_criteria=15,
+        expected_min_criteria=16,
     ),
     "automationexercise": SiteConfig(
         name="automationexercise.com",

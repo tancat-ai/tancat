@@ -115,8 +115,8 @@ def test_tancat_conditions_target_controls_that_exist_now() -> None:
     for control in ("See it work", "Start free"):
         assert control in conditions, f"replacement control missing: {control!r}"
     # t-1607: the story follows the re-anchored page (plan gate, evidence caveat, Why us).
-    assert config.expected_min_criteria == 15
-    assert "(Total: 15 criteria)" in conditions
+    assert config.expected_min_criteria == 16
+    assert "(Total: 16 criteria)" in conditions
 
 
 def test_tancat_conditions_match_the_landing_page() -> None:

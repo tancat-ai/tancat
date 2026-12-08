@@ -19,6 +19,12 @@ from src.usage_meter import UsageMeter
 CSV_HEADER = "test_name\nx\n"
 
 
+@pytest.fixture(autouse=True)
+def _no_real_licence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A developer machine may hold a real Pro licence; the cap needs free."""
+    monkeypatch.setenv("AITEST_LICENCE_FILE", str(tmp_path / "no-licence.json"))
+
+
 def _entries(count: int) -> list[dict[str, str]]:
     now = datetime.now(UTC).isoformat()
     return [{"format": "csv", "output": "", "at": now} for _ in range(count)]

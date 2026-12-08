@@ -29,7 +29,7 @@ def _run(monkeypatch: pytest.MonkeyPatch, *, refuse: bool) -> AppTest:
 
         def _refuse(self: object, format_name: str) -> None:
             raise FreeTierLimitError(
-                "Free tier evidence-export limit reached (10/10 exports in the current 30-day "
+                "Free tier evidence-export limit reached (3/3 exports in the current 30-day "
                 "window). Upgrade to a paid tier for unlimited runs and exports."
             )
 

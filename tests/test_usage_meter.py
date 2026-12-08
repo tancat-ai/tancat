@@ -16,7 +16,20 @@ from typing import Any
 
 import pytest
 
-from src.usage_meter import FreeTierLimitError, UsageMeter, monthly_window
+from src.usage_meter import (
+    FreeTierLimitError,
+    UsageMeter,
+    UsageSummary,
+    free_tier_limit_line,
+    free_tier_line,
+    monthly_window,
+)
+
+
+@pytest.fixture(autouse=True)
+def _no_real_licence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A developer machine may hold a real Pro licence; these tests need free."""
+    monkeypatch.setenv("AITEST_LICENCE_FILE", str(tmp_path / "no-licence.json"))
 
 
 def _now() -> datetime:
@@ -101,31 +114,31 @@ def test_export_outside_window_excluded(tmp_path: Path) -> None:
 
 def test_free_tier_hard_stop(tmp_path: Path) -> None:
     db = tmp_path / "run_results.sqlite"
-    _seed_run_db(db, 25)  # at the limit (AITEST_FREE_TIER_RUNS=25)
+    _seed_run_db(db, 5)  # at the limit (AITEST_FREE_TIER_RUNS=5)
     m = _meter(tmp_path)
     with pytest.raises(FreeTierLimitError) as exc:
         m.assert_run_allowed()
-    assert "upgrade" in str(exc.value).lower() or "Upgrade" in exc.value.upgrade_prompt
+    assert "pro" in exc.value.upgrade_prompt.lower()
     assert exc.value.run_remaining == 0
 
 
 def test_free_tier_runs_remaining(tmp_path: Path) -> None:
     db = tmp_path / "run_results.sqlite"
-    _seed_run_db(db, 10)
+    _seed_run_db(db, 3)
     m = _meter(tmp_path)
-    m.assert_run_allowed()  # 15 remaining — allowed
+    m.assert_run_allowed()  # 2 remaining — allowed
     summary = m.summary()
-    assert summary.runs_remaining == 15
+    assert summary.runs_remaining == 2
 
 
 def test_free_tier_cap_configurable(tmp_path: Path) -> None:
     db = tmp_path / "run_results.sqlite"
-    _seed_run_db(db, 12)
-    m = _meter(tmp_path, env={"AITEST_FREE_TIER_RUNS": "10"})
+    _seed_run_db(db, 3)
+    m = _meter(tmp_path, env={"AITEST_FREE_TIER_RUNS": "2"})
     with pytest.raises(FreeTierLimitError):
         m.assert_run_allowed()
-    m2 = _meter(tmp_path, env={"AITEST_FREE_TIER_RUNS": "25"})
-    m2.assert_run_allowed()  # 12 < 25
+    m2 = _meter(tmp_path, env={"AITEST_FREE_TIER_RUNS": "6"})
+    m2.assert_run_allowed()  # 3 < 6
 
 
 def test_enforcement_off_disables_cap(tmp_path: Path) -> None:
@@ -191,10 +204,60 @@ def test_summary_json_shape(tmp_path: Path) -> None:
     m = _meter(tmp_path)
     d = m.summary().to_dict()
     assert d["runs"]["used"] == 2
-    assert d["runs"]["limit"] == 25
-    assert d["runs"]["remaining"] == 23
+    assert d["runs"]["limit"] == 5
+    assert d["runs"]["remaining"] == 3
     assert d["tier"] == "free"
     assert "storage_bytes" in d
+
+
+def _summary(**overrides: Any) -> UsageSummary:
+    values: dict[str, Any] = {
+        "tier": "free",
+        "license_status": "unlicensed",
+        "windows_start": "2025-12-13T00:00:00+00:00",
+        "windows_end": "2026-01-12T00:00:00+00:00",
+        "runs_used": 3,
+        "runs_limit": 5,
+        "exports_used": 2,
+        "exports_limit": 3,
+        "next_run_free_at": "2026-01-12T00:00:00+00:00",
+        "next_export_free_at": "2026-01-14T00:00:00+00:00",
+    }
+    values.update(overrides)
+    return UsageSummary(**values)
+
+
+def test_the_free_tier_defaults_are_five_runs_and_three_exports(tmp_path: Path) -> None:
+    meter = _meter(tmp_path)
+    assert meter.runs_limit == 5
+    assert meter.exports_limit == 3
+
+
+def test_the_sidebar_line_shows_what_is_left_and_when_it_returns() -> None:
+    line = free_tier_line(_summary())
+    assert "2 of 5 runs left" in line
+    assert "1 of 3 evidence exports left" in line
+    assert "next run resets on 12 january" in line.lower()
+    assert "next export resets on 14 january" in line.lower()
+
+
+def test_the_sidebar_line_is_silent_on_a_paid_tier() -> None:
+    assert free_tier_line(_summary(tier="pro", runs_limit=None, exports_limit=None)) == ""
+
+
+def test_the_limit_line_names_the_return_date_and_what_pro_changes() -> None:
+    line = free_tier_limit_line(_summary(runs_used=5, exports_used=3))
+    assert "your next free run returns on 12 January" in line
+    assert "your next free export returns on 14 January" in line
+    assert "Pro removes these caps" in line
+    assert "Jira export, POM and CI runs" in line
+
+
+def test_the_summary_fills_in_when_the_next_slot_returns(tmp_path: Path) -> None:
+    db = tmp_path / "run_results.sqlite"
+    _seed_run_db(db, 2)
+    summary = _meter(tmp_path).summary()
+    assert summary.next_run_free_at, "a used counter must say when its next slot returns"
 
 
 def test_export_gate_jira_only_on_free(tmp_path: Path) -> None:

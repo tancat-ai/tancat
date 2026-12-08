@@ -1415,6 +1415,7 @@ source,target,type
 ./src/cli/main.py,./src/run_result_persistence.py,import
 ./src/cli/main.py,./src/settings_store.py,import
 ./src/cli/main.py,./src/storage.py,import
+./src/cli/main.py,./src/usage_meter.py,import
 ./src/cli/main.py,./src/version_info.py,import
 ./src/cli/menu_renderer.py,./src/pipeline_artifact_manager.py,import
 ./src/cli/menu_renderer.py,./src/provider_config.py,import
@@ -2064,6 +2065,8 @@ source,target,type
 ./tests/test_flow_memory.py,./src/flow_memory.py,import
 ./tests/test_flow_memory.py,./src/pipeline_models.py,import
 ./tests/test_flow_memory.py,./src/placeholder_orchestrator.py,import
+./tests/test_free_tier_visibility.py,./src/ui/ui_sidebar.py,import
+./tests/test_free_tier_visibility.py,./src/usage_meter.py,import
 ./tests/test_gantt_utils.py,./src/gantt_utils.py,import
 ./tests/test_global_best_resolution.py,./src/placeholder_orchestrator.py,import
 ./tests/test_heatmap_alignment.py,./src/heatmap_alignment.py,import
@@ -2108,6 +2111,7 @@ source,target,type
 ./tests/test_licence_window_tier.py,./src/usage_meter.py,import
 ./tests/test_license.py,./src/licensing/license.py,import
 ./tests/test_license.py,./src/licensing/tiers.py,import
+./tests/test_licensing_cli.py,./src/usage_meter.py,import
 ./tests/test_llm_cache.py,./src/llm_cache.py,import
 ./tests/test_llm_cache.py,./src/semantic_candidate_ranker.py,import
 ./tests/test_llm_client.py,./src/llm_client.py,import

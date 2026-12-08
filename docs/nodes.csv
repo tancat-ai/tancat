@@ -7,7 +7,7 @@ label,group,size,color
 ./.python-version,Configuration,1,#BB8FCE
 ./AGENTS.md,Documentation,370,#F7DC6F
 ./BACKLOG.md,Documentation,4714,#F7DC6F
-./CHANGELOG.md,Documentation,595,#F7DC6F
+./CHANGELOG.md,Documentation,596,#F7DC6F
 ./CONTEXT.md,Documentation,96,#F7DC6F
 ./CONTRIBUTING.md,Documentation,272,#F7DC6F
 ./Dockerfile,Configuration,112,#BB8FCE
@@ -257,7 +257,7 @@ label,group,size,color
 ./docs/user/guides/pipeline.md,Documentation,98,#F7DC6F
 ./docs/user/guides/skips.md,Documentation,90,#F7DC6F
 ./docs/user/index.md,Documentation,34,#F7DC6F
-./docs/user/reference/licensing.md,Documentation,137,#F7DC6F
+./docs/user/reference/licensing.md,Documentation,140,#F7DC6F
 ./docs/walkthrough.md,Documentation,2040,#F7DC6F
 ./fix.sh,Configuration,13,#BB8FCE
 ./fixtures/golden_package/package_manifest.json,Other,10,#AEB6BF
@@ -461,7 +461,7 @@ label,group,size,color
 ./landing/privacy.html,Other,103,#AEB6BF
 ./landing/tailwind.css,Other,1,#AEB6BF
 ./landing/tancat-pro-install-and-licence.pdf,Other,636,#AEB6BF
-./landing/terms.html,Other,120,#AEB6BF
+./landing/terms.html,Other,121,#AEB6BF
 ./landing/trust.html,Other,114,#AEB6BF
 ./launch_cli.sh,Configuration,44,#BB8FCE
 ./launch_dev.sh,Configuration,85,#BB8FCE
@@ -635,7 +635,7 @@ label,group,size,color
 ./markdown_docs/src/ui/ui_run_comparison.py.md,Documentation,54,#F7DC6F
 ./markdown_docs/src/ui/ui_run_results.py.md,Documentation,141,#F7DC6F
 ./markdown_docs/src/ui/ui_saved_packages.py.md,Documentation,74,#F7DC6F
-./markdown_docs/src/ui/ui_sidebar.py.md,Documentation,76,#F7DC6F
+./markdown_docs/src/ui/ui_sidebar.py.md,Documentation,78,#F7DC6F
 ./markdown_docs/src/ui_pipeline.py.md,Documentation,59,#F7DC6F
 ./markdown_docs/src/url_guard.py.md,Documentation,50,#F7DC6F
 ./markdown_docs/src/url_inference.py.md,Documentation,56,#F7DC6F
@@ -853,7 +853,7 @@ label,group,size,color
 ./scripts/smoke.py,Other,344,#AEB6BF
 ./scripts/synthesize_stories.py,Other,786,#AEB6BF
 ./scripts/train_27b_qlora.py,Other,100,#AEB6BF
-./scripts/uat.py,Other,910,#AEB6BF
+./scripts/uat.py,Other,912,#AEB6BF
 ./scripts/uat/uat_automationexercise.py,Other,415,#AEB6BF
 ./scripts/uat/uat_test_table.py,Other,147,#AEB6BF
 ./scripts/validate_report_artifacts.py,Other,157,#AEB6BF
@@ -891,7 +891,7 @@ label,group,size,color
 ./src/cli/evidence_generator.py,Other,538,#AEB6BF
 ./src/cli/headless.py,Other,577,#AEB6BF
 ./src/cli/input_parser.py,Other,586,#AEB6BF
-./src/cli/main.py,Other,970,#AEB6BF
+./src/cli/main.py,Other,987,#AEB6BF
 ./src/cli/menu_renderer.py,Other,967,#AEB6BF
 ./src/cli/pipeline_runner.py,Other,1500,#AEB6BF
 ./src/cli/report_generator.py,Other,450,#AEB6BF
@@ -1027,13 +1027,13 @@ label,group,size,color
 ./src/ui/ui_run_comparison.py,Other,117,#AEB6BF
 ./src/ui/ui_run_results.py,Other,1375,#AEB6BF
 ./src/ui/ui_saved_packages.py,Other,411,#AEB6BF
-./src/ui/ui_sidebar.py,Other,561,#AEB6BF
+./src/ui/ui_sidebar.py,Other,568,#AEB6BF
 ./src/ui_pipeline.py,interface,520,#FF6B6B
 ./src/url_guard.py,Other,350,#AEB6BF
 ./src/url_inference.py,refinement,49,#FFEAA7
 ./src/url_resolver.py,refinement,307,#FFEAA7
 ./src/url_utils.py,utility,91,#98D8C8
-./src/usage_meter.py,Other,372,#AEB6BF
+./src/usage_meter.py,Other,489,#AEB6BF
 ./src/user_story_parser.py,intelligence,311,#45B7D1
 ./src/verification_strength.py,Other,228,#AEB6BF
 ./src/verify_baseline.py,Other,276,#AEB6BF
@@ -1156,7 +1156,7 @@ label,group,size,color
 ./tests/test_eval_url_assertion_no_fallthrough.py,Other,115,#AEB6BF
 ./tests/test_eval_verification_persistence.py,Other,293,#AEB6BF
 ./tests/test_evidence_export.py,Other,491,#AEB6BF
-./tests/test_evidence_export_cli_cap.py,Other,88,#AEB6BF
+./tests/test_evidence_export_cli_cap.py,Other,94,#AEB6BF
 ./tests/test_evidence_image_format.py,Other,205,#AEB6BF
 ./tests/test_evidence_index.py,Other,493,#AEB6BF
 ./tests/test_evidence_loader.py,Other,260,#AEB6BF
@@ -1170,6 +1170,7 @@ label,group,size,color
 ./tests/test_failure_classifier.py,Other,176,#AEB6BF
 ./tests/test_failure_reporter.py,Other,250,#AEB6BF
 ./tests/test_flow_memory.py,Other,878,#AEB6BF
+./tests/test_free_tier_visibility.py,Other,107,#AEB6BF
 ./tests/test_fresh_install_page.py,Other,129,#AEB6BF
 ./tests/test_gantt_utils.py,Other,73,#AEB6BF
 ./tests/test_gitleaks_scan.py,Other,58,#AEB6BF
@@ -1189,7 +1190,7 @@ label,group,size,color
 ./tests/test_landing_asset_guard.py,Other,191,#AEB6BF
 ./tests/test_landing_ci_snippet.py,Other,82,#AEB6BF
 ./tests/test_landing_contact_and_audit.py,Other,65,#AEB6BF
-./tests/test_landing_export_cap.py,Other,64,#AEB6BF
+./tests/test_landing_export_cap.py,Other,67,#AEB6BF
 ./tests/test_landing_no_placeholders.py,Other,66,#AEB6BF
 ./tests/test_landing_paid_confirmation.py,Other,57,#AEB6BF
 ./tests/test_landing_price.py,Other,317,#AEB6BF
@@ -1205,7 +1206,7 @@ label,group,size,color
 ./tests/test_licence_secrets.py,Other,103,#AEB6BF
 ./tests/test_licence_window_tier.py,Other,209,#AEB6BF
 ./tests/test_license.py,Other,161,#AEB6BF
-./tests/test_licensing_cli.py,Other,272,#AEB6BF
+./tests/test_licensing_cli.py,Other,319,#AEB6BF
 ./tests/test_licensing_docs.py,Other,92,#AEB6BF
 ./tests/test_licensing_outbound_wording.py,Other,508,#AEB6BF
 ./tests/test_llm_cache.py,Other,190,#AEB6BF
@@ -1246,7 +1247,7 @@ label,group,size,color
 ./tests/test_pipeline_graph_document_mode.py,Other,357,#AEB6BF
 ./tests/test_pipeline_models.py,Other,63,#AEB6BF
 ./tests/test_pipeline_output_validation.py,Other,189,#AEB6BF
-./tests/test_pipeline_report_service.py,Other,108,#AEB6BF
+./tests/test_pipeline_report_service.py,Other,114,#AEB6BF
 ./tests/test_pipeline_run_service.py,Other,259,#AEB6BF
 ./tests/test_pipeline_writer.py,Other,234,#AEB6BF
 ./tests/test_placeholder_orchestrator_pom_mode.py,Other,432,#AEB6BF
@@ -1358,7 +1359,7 @@ label,group,size,color
 ./tests/test_url_inference.py,Other,139,#AEB6BF
 ./tests/test_url_resolver.py,Other,308,#AEB6BF
 ./tests/test_url_utils.py,Other,76,#AEB6BF
-./tests/test_usage_meter.py,Other,215,#AEB6BF
+./tests/test_usage_meter.py,Other,278,#AEB6BF
 ./tests/test_user_story_parser.py,Other,471,#AEB6BF
 ./tests/test_verify_baseline.py,Other,239,#AEB6BF
 ./tests/test_verify_production_baseline_cli.py,Other,114,#AEB6BF

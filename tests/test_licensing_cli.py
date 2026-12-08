@@ -71,6 +71,53 @@ def test_status_on_a_free_install_names_the_path_and_the_command(
     assert "tancat licence activate" in out
 
 
+def _free_summary(*, runs_used: int = 3, exports_used: int = 2) -> Any:
+    from src.usage_meter import UsageSummary
+
+    return UsageSummary(
+        tier="free",
+        license_status="unlicensed",
+        windows_start="2025-12-13T00:00:00+00:00",
+        windows_end="2026-01-12T00:00:00+00:00",
+        runs_used=runs_used,
+        runs_limit=5,
+        exports_used=exports_used,
+        exports_limit=3,
+        next_run_free_at="2026-01-12T00:00:00+00:00",
+        next_export_free_at="2026-01-14T00:00:00+00:00",
+    )
+
+
+def _pin_summary(monkeypatch: pytest.MonkeyPatch, summary: Any) -> None:
+    from src.usage_meter import UsageMeter
+
+    monkeypatch.setattr(UsageMeter, "summary", lambda self: summary)
+
+
+def test_status_on_a_free_install_shows_runs_left_and_the_reset_date(
+    home: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _pin_summary(monkeypatch, _free_summary())
+
+    assert cli_main.main(["licence", "status"]) == 0
+    out = capsys.readouterr().out
+    assert "Free tier: 2 of 5 runs left" in out
+    assert "1 of 3 evidence exports left" in out
+    assert "next run resets on 12 january" in out.lower()
+
+
+def test_status_at_the_free_limit_says_when_it_returns_and_what_pro_changes(
+    home: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _pin_summary(monkeypatch, _free_summary(runs_used=5, exports_used=3))
+
+    assert cli_main.main(["licence", "status"]) == 0
+    out = capsys.readouterr().out
+    assert "Free-tier limit reached" in out
+    assert "your next free run returns on 12 January" in out
+    assert "Pro removes these caps" in out
+
+
 def test_status_with_an_activated_key_names_what_is_stored(home: Path, capsys: pytest.CaptureFixture[str]) -> None:
     _write_licence(home)
 

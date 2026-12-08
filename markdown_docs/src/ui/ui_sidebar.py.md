@@ -31,7 +31,9 @@ Renders the one-line licence state, then where the licence file belongs: with no
 names the path the product reads (`.../licence.signed.json`) and the command that confirms it
 (`tancat licence status`); with a valid licence it shows the path alone. There is nothing to
 paste - the licence is a signed file, verified offline (j-0309), and the paste panel was deleted
-with the token route (t-1468).
+with the token route (t-1468). On the free tier the same panel says how many runs and evidence
+exports are left, when the next free slot returns, and - at a limit - one sentence saying when it
+returns and what Pro changes.
 
 ## How It Works (Internals)
 
