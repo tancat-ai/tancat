@@ -7,7 +7,8 @@ guardrail around it:
   that, and it advertises that the paid tier is optional);
 - updates are **installable packages** with no runtime call - "delivered as files
   on Lemon Squeezy" was true of an older build and is now false;
-- Lemon Squeezy is named **once**, in the payment clause, as merchant of record;
+- the signed store (Creem) is named **once**, in the payment clause, linked, as
+  merchant of record and seller of record; no other provider is named;
 - support is the company's, answered by the developer;
 - the perpetual licence is stated as a feature: nothing switches off;
 - the business/consumer sentence is present;
@@ -63,14 +64,59 @@ def test_the_updates_clause_describes_installable_packages_and_no_runtime_call()
     assert "choose when to install" in page, "the clause does not say the buyer chooses when to install"
 
 
-def test_the_merchant_of_record_is_named_by_role_not_by_company() -> None:
-    """No provider is signed yet, and no licence has been sold through one."""
+#: The store signed on 2026-12-07, so Creem may be named. Every other provider
+#: still promises a route that does not exist.
+SIGNED_PROVIDER = "Creem"
+SIGNED_PROVIDER_HOST = re.compile(r"https?://(?:www\.)?creem\.io\b", re.IGNORECASE)
+UNSIGNED_PROVIDERS = ("Lemon Squeezy", "Paddle", "Polar", "Stripe", "Gumroad", "FastSpring")
+UNBACKED_PROVIDER_CLAIM = re.compile(
+    r"\b(guarantee|guarantees|guaranteed|promise|promises|will always|ensures?)\b",
+    re.IGNORECASE,
+)
+
+
+def _provider_offenders(text: str) -> list[str]:
+    """Problems with a provider name: unsigned, unlinked, or an unbacked promise."""
+    prose = re.sub(r"https?://\S+", "", text)
+    low = prose.lower()
+    problems = [provider for provider in UNSIGNED_PROVIDERS if provider.lower() in low]
+    if "creem" in low:
+        if not SIGNED_PROVIDER_HOST.search(text):
+            problems.append("Creem is named without a creem.io link")
+        for sentence in re.split(r"(?<=[.!?])\s+", prose):
+            if "creem" in sentence.lower() and UNBACKED_PROVIDER_CLAIM.search(sentence):
+                problems.append("Creem carries a claim we cannot back")
+    return sorted(set(problems))
+
+
+def test_the_merchant_of_record_is_named_by_role_and_signed_provider() -> None:
+    """The role wording stays; any company named must be Creem, linked, with no promise.
+
+    The store is signed now, so the old blanket ban would be a false failure. The
+    rule still refuses an unsigned provider, Creem without a creem.io link, and a
+    Creem sentence that guarantees something we cannot back.
+    """
     raw = TERMS.read_text(encoding="utf-8")
     payment = _text(TERMS).split("Payment and refunds", 1)[1].split("Ending the licence", 1)[0]
     assert "merchant of record" in payment, "the payment clause does not name the merchant of record"
     assert "seller of record" in payment, "the payment clause does not say who sells the transaction"
-    for provider in ("Lemon Squeezy", "Paddle", "Polar", "Stripe", "Gumroad", "Creem"):
-        assert provider not in raw, f"{provider} is named in the terms, but no provider is signed"
+    assert _provider_offenders(raw) == [], f"the terms name a provider without a link: {_provider_offenders(raw)}"
+
+
+def test_an_unsigned_provider_in_the_terms_is_refused() -> None:
+    sample = _text(TERMS).replace(SIGNED_PROVIDER, "Polar")
+    problems = _provider_offenders(sample)
+    assert "Polar" in problems, problems
+
+
+def test_creem_without_a_link_in_the_terms_is_refused() -> None:
+    sample = re.sub(r"https?://(?:www\.)?creem\.io", "https://example.com", _text(TERMS))
+    assert any("without a creem.io link" in problem for problem in _provider_offenders(sample))
+
+
+def test_a_creem_guarantee_in_the_terms_is_refused() -> None:
+    sample = _text(TERMS).replace("handles payment", "guarantees payment")
+    assert any("claim we cannot back" in problem for problem in _provider_offenders(sample))
 
 
 def test_the_company_provides_support_and_the_developer_answers_it() -> None:

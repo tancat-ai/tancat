@@ -1339,7 +1339,7 @@ label,group,size,color
 ./tests/test_t1239_outcomes.py,Other,605,#AEB6BF
 ./tests/test_t1251_dialog_vs_banner.py,Other,307,#AEB6BF
 ./tests/test_terminal_adapter_injection.py,Other,27,#AEB6BF
-./tests/test_terms_and_dpa.py,Other,328,#AEB6BF
+./tests/test_terms_and_dpa.py,Other,374,#AEB6BF
 ./tests/test_test_plan.py,Other,142,#AEB6BF
 ./tests/test_test_structure_assembler.py,Other,144,#AEB6BF
 ./tests/test_test_table.py,Other,588,#AEB6BF
