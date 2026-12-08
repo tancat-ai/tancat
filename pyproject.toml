@@ -15,11 +15,11 @@ dependencies = [
     "playwright>=1.40.0",
     "pytest-playwright>=0.4.0",
     "python-dotenv>=1.1.1",
-    "streamlit==1.67.0",
+    "streamlit==1.68.0",
     "httpx>=0.28.1",
     "beautifulsoup4>=4.14.3",
     "plotly==7.2.0",
-    "pandas==3.1.1",
+    "pandas==3.1.2",
     "pillow>=12.1.1,<14",
     "pyyaml>=6.0.0",
     "pytest-timeout>=2.4.0",
@@ -112,7 +112,7 @@ dev = [
     "ipykernel>=7.2.0",
     "nest-asyncio>=1.6.0",
     "pytest-asyncio>=1.4.0",
-    "coverage==7.17.5",
+    "coverage==7.18.0",
 ]
 [tool.hatch.build.targets.wheel]
 packages = ["src", "cli"]
