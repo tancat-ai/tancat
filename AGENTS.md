@@ -272,6 +272,12 @@ python scripts/eval/eval_harness.py dataset --validate         # Validate golden
 
 **Maintenance:** Golden keys decay — re-validate locators against live sites every 3-6 months.
 
+**A run's numbers have two homes and this repo owns one of them.** Scores, gate 2, wall clock
+and the file that owns each value live in `fixtures/heldout_runs/RUNS.md`, backed by
+`evidence/run_results.sqlite` (read it with `scripts/eval/eval_harness.py runs`). The front
+door's `C:\Users\l_a_c\.clowder\RUNS.md` deliberately holds no scores - it keeps group ids,
+step ids and evidence paths. Do not copy a score into it, and do not create a third list.
+
 ### Debug CLI
 - **`python scripts/debug.py --help`** — unified entry point
 - `text-validation` / `skeleton` — offline, no browser or LLM needed
