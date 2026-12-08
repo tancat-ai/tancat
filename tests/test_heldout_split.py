@@ -500,6 +500,52 @@ class TestSplitIsRecordedOnEveryFigure:
                 f"{name}: the ctx value must be pinned to the captured manifests, not left to the handover"
             )
 
+    def test_the_qwen4_moe_block_obeys_the_record_rule(self) -> None:
+        """The 2026-12-08 Qwen4 MoE block validates, and its settings travel with the number.
+
+        Owner's decision, 2026-12-08: record the leg on condition that the settings travel with
+        the number, because he intends to change the BIOS memory split and re-run with the 20B
+        n-gram table in VRAM. So this pins the settings that made the leg what it was, the crash
+        that keeps graph replay off, the reason the table is on the host, and the statement that a
+        re-run under a new split is a different cell rather than a correction of this one.
+        """
+        payload = json.loads((_EVAL_DIR / "known_gate_scores.json").read_text(encoding="utf-8"))
+
+        block = payload.get("full_mode_2026_12_08_qwen4")
+        assert block is not None, "the 2026-12-08 Qwen4 MoE leg is not recorded as a cell"
+        assert gate_record.validate_record(payload, cells_key="full_mode_2026_12_08_qwen4") == []
+
+        cells = block["cells"]
+        assert set(cells) == {"rag_on_bundled", "rag_off_bundled"}
+        on, off = cells["rag_on_bundled"], cells["rag_off_bundled"]
+        assert (on["gate1_correct"], on["gate1_total"], on["gate2_false_greens"]) == (96, 114, 4)
+        assert (off["gate1_correct"], off["gate1_total"], off["gate2_false_greens"]) == (95, 114, 5)
+
+        for name, cell in cells.items():
+            assert cell["split_kind"] == "full", name
+            assert cell["split_key"] == "all-114", name
+            server = cell["server"]
+            assert server["ctx_size"] == 131072, name
+            assert server["cache_type_k"] == "q8_0" and server["cache_type_v"] == "q8_0", name
+            assert server["flash_attn"] == "on", name
+            assert server["spec_type"] == "draft-mtp", name
+            assert (server["spec_draft_n_max"], server["spec_draft_p_min"]) == (5, 0.75), name
+            assert server["graphs_disabled"] is True, name
+            assert "GGML_CUDA_DISABLE_GRAPHS=1" in str(server["graphs_env"]), name
+            assert "per_layer_token_embd.weight=CPU" in str(server["override_tensor"]), name
+            assert "eval-005" in str(cell["note"]), f"{name}: the eval-005 caveat must be stated"
+
+        # The companion must not be readable as the product's RAG-off switch.
+        assert "degrading to no patterns" in str(off["note"])
+        assert "NOT a deliberate RAG_ENABLED=0 leg" in str(off["note"])
+
+        # The crash that keeps graph replay off, the reason the table is on the host, and what the
+        # number may not be read against must all be findable from the record itself.
+        assert "0xC0000005" in str(on["note"]) and "hipGraphLaunch" in str(on["note"])
+        assert "36.24 GB" in str(on["note"])
+        assert "not a clean control" in str(on["note"]).lower()
+        assert "different cell" in str(on["note"]).lower()
+
     def test_the_record_says_what_the_gate_is_and_what_the_30_is_for(self) -> None:
         """The 113 in full mode is the only gate; the 30 is a regression / pre-launch check.
 
