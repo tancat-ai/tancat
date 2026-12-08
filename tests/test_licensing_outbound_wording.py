@@ -347,8 +347,13 @@ def test_a_planted_signed_file_sentence_is_caught() -> None:
         target.write_text(original, encoding="utf-8")
 
 
-#: Providers that a buyer document must never name: the store is not chosen yet,
-#: and naming one promises a route that does not exist.
+#: Providers a buyer document must not name **in prose**. The rule was written when no
+#: store was chosen: naming one then promised a route that did not exist. A store is
+#: signed now (Creem, 2026-12-07, t-1623), so the payment link itself carries the
+#: provider's host - that is a URL the buyer clicks, not a claim about who else might
+#: run the shop. ``test_no_buyer_document_names_a_provider`` therefore reads the prose
+#: with URLs removed, and the one permitted store host is pinned by
+#: ``tests/test_landing_price.py::test_the_checkout_url_is_https_and_at_the_store``.
 PROVIDER_NAMES = ("lemon squeezy", "lemonsqueezy", "paddle", "polar", "creem", "fastspring", "gumroad", "stripe")
 
 
@@ -375,11 +380,17 @@ def _product_copy_strings() -> list[tuple[str, str]]:
 
 
 def test_no_buyer_document_names_a_provider() -> None:
-    """No store is signed, so no page may promise one - terms.html included."""
+    """No page may promise a store in prose - terms.html included.
+
+    t-1623: the store is signed, so the live checkout link is on the pricing page and
+    the home page config. URLs are removed before the scan: the buyer is being sent to
+    that host, not told that any other provider might run the shop. A provider named in
+    a sentence still fails, which is what this rule was always protecting.
+    """
     offenders: dict[str, list[str]] = {}
     for name, text in _buyer_documents():
-        low = text.lower()
-        found = [provider for provider in PROVIDER_NAMES if provider in low]
+        prose = re.sub(r"https?://\S+", "", text).lower()
+        found = [provider for provider in PROVIDER_NAMES if provider in prose]
         if found:
             offenders[name] = found
     assert offenders == {}, f"document(s) naming a provider that is not signed: {offenders}"

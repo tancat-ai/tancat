@@ -455,9 +455,9 @@ label,group,size,color
 ./landing/favicon.ico,Other,74,#AEB6BF
 ./landing/fonts.css,Other,28,#AEB6BF
 ./landing/fonts/OFL-1.1.md,Documentation,96,#F7DC6F
-./landing/index.html,Other,506,#AEB6BF
+./landing/index.html,Other,508,#AEB6BF
 ./landing/install.html,Other,198,#AEB6BF
-./landing/pricing.html,Other,154,#AEB6BF
+./landing/pricing.html,Other,158,#AEB6BF
 ./landing/privacy.html,Other,102,#AEB6BF
 ./landing/tailwind.css,Other,1,#AEB6BF
 ./landing/tancat-pro-install-and-licence.pdf,Other,636,#AEB6BF
@@ -1190,7 +1190,7 @@ label,group,size,color
 ./tests/test_landing_export_cap.py,Other,64,#AEB6BF
 ./tests/test_landing_no_placeholders.py,Other,66,#AEB6BF
 ./tests/test_landing_paid_confirmation.py,Other,57,#AEB6BF
-./tests/test_landing_price.py,Other,265,#AEB6BF
+./tests/test_landing_price.py,Other,317,#AEB6BF
 ./tests/test_landing_seller_identity.py,Other,99,#AEB6BF
 ./tests/test_learning_impact.py,Other,869,#AEB6BF
 ./tests/test_learning_metrics.py,Other,85,#AEB6BF
@@ -1205,7 +1205,7 @@ label,group,size,color
 ./tests/test_license.py,Other,161,#AEB6BF
 ./tests/test_licensing_cli.py,Other,272,#AEB6BF
 ./tests/test_licensing_docs.py,Other,92,#AEB6BF
-./tests/test_licensing_outbound_wording.py,Other,422,#AEB6BF
+./tests/test_licensing_outbound_wording.py,Other,433,#AEB6BF
 ./tests/test_llm_cache.py,Other,190,#AEB6BF
 ./tests/test_llm_client.py,Other,494,#AEB6BF
 ./tests/test_llm_errors.py,Other,26,#AEB6BF

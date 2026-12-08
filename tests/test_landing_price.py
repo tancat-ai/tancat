@@ -263,3 +263,55 @@ def test_the_order_pdf_price_matches_the_one_source() -> None:
     assert found[CURRENCY_SYMBOL] <= {PRICE_PER_DEPLOYMENT}, (
         f"the PDF states a price that is not the settled one: {sorted(found[CURRENCY_SYMBOL])}"
     )
+
+
+# --- the Buy button reaches the live store (t-1623) -------------------------
+
+#: The store's product id, as the owner set it up: TanCat Pro Deployment, 49900 cents USD,
+#: one-time, licence delivery on. The payment link is the product's shareable checkout.
+PRODUCT_ID = "prod_2JKKKU4U8kXS0cwTkVs06m"
+CHECKOUT_URL = f"https://www.creem.io/payment/{PRODUCT_ID}"
+
+
+def test_the_buy_button_points_at_the_live_checkout() -> None:
+    """The markup carries the URL, so the button is a plain link with JavaScript off."""
+    page = PRICING_PAGE.read_text(encoding="utf-8")
+    button = re.search(r"<a[^>]*id=\"buy-pro\"[^>]*>", page)
+    assert button is not None, "the pricing page has no Buy Pro button"
+    tag = button.group(0)
+    assert f'href="{CHECKOUT_URL}"' in tag, f"the button does not link to the live checkout: {tag[:200]}"
+    assert 'target="_blank"' in tag, "the checkout opens in the same tab, losing the page behind it"
+    assert "noopener" in tag, "the new tab keeps a live window handle on our page"
+    assert 'data-checkout-state="configured"' in tag, "the button still renders in its not-configured state"
+    assert 'href="#contact"' not in tag, "the button still points at the contact block"
+
+
+def test_the_page_config_holds_the_same_url() -> None:
+    """The script's override and the markup cannot disagree about where the money goes."""
+    page = PRICING_PAGE.read_text(encoding="utf-8")
+    value = re.search(r'checkoutUrl:\s*"([^"]*)"', page)
+    assert value is not None, "the pricing page has no checkoutUrl"
+    assert value.group(1) == CHECKOUT_URL, f"the config points somewhere else: {value.group(1)!r}"
+    assert not re.search(r'checkoutUrl:\s*""', page), "the config is still the empty placeholder"
+
+    home = INDEX.read_text(encoding="utf-8")
+    # The page carries the documentation example in an HTML comment and a JS comment,
+    # both above the live value, so strip comments before reading it.
+    without_html_comments = re.sub(r"<!--.*?-->", "", home, flags=re.DOTALL)
+    live_lines = [line for line in without_html_comments.splitlines() if not line.strip().startswith("//")]
+    home_value = re.search(r'checkoutUrl:\s*"([^"]*)"', "\n".join(live_lines))
+    assert home_value is not None, "the home page has no checkoutUrl"
+    assert home_value.group(1) == CHECKOUT_URL, "the home page config disagrees with the pricing page"
+
+
+def test_the_checkout_url_is_https_and_at_the_store() -> None:
+    """A payment link is https, on the merchant's host, and names a product id."""
+    page = PRICING_PAGE.read_text(encoding="utf-8")
+    match = re.search(r'checkoutUrl:\s*"([^"]*)"', page)
+    assert match is not None, "the pricing page has no checkoutUrl"
+    value = match.group(1)
+    assert value.startswith("https://"), f"the checkout URL is not HTTPS: {value!r}"
+    assert value.startswith("https://www.creem.io/"), f"the checkout URL is not on the store's host: {value!r}"
+    assert PRODUCT_ID in value, "the checkout URL does not name the live product"
+    assert "example.com" not in value, "the checkout URL is still the documentation example"
+    assert "test" not in value.lower(), "the checkout URL looks like a test-mode link"
