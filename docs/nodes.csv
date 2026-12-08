@@ -456,7 +456,7 @@ label,group,size,color
 ./fixtures/heldout_runs/2026-12-08-qwen4-moe-ragon/results.json,Other,1906,#AEB6BF
 ./fixtures/heldout_runs/2026-12-08-qwen4-moe-ragon/verification_strength.json,Other,519,#AEB6BF
 ./fixtures/heldout_runs/README.md,Documentation,119,#F7DC6F
-./fixtures/heldout_runs/RUNS.md,Documentation,55,#F7DC6F
+./fixtures/heldout_runs/RUNS.md,Documentation,58,#F7DC6F
 ./fixtures/parity/sidecars/test_t01_home_page_loads[chromium].evidence.json,Other,23,#AEB6BF
 ./fixtures/parity/sidecars/test_t02_navigate_to_cart[chromium].evidence.json,Other,28,#AEB6BF
 ./fixtures/report_golden/gantt_nan/test_nan.evidence.json,Other,1,#AEB6BF
