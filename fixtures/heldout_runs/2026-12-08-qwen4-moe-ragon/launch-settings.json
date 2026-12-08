@@ -6,7 +6,7 @@
   "model_file": "Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf (split: shard 2 of 2 auto-loaded)",
   "model_arch": "qwen4exp, 41 blocks, 256 experts / 8 active, 1 MTP (nextn) layer in blk.40",
   "build": "b13072-ad10e73c0",
-  "server": "llama.cpp ROCm/HIP (C:\\Users\\l_a_c\\llama.ccp config\\rocm)",
+  "server": "llama.cpp ROCm/HIP (~\\llama.ccp config\\rocm)",
   "ctx_size": 131072,
   "cache_type_k_v": "q8_0/q8_0",
   "flash_attn": "on",
