@@ -38,6 +38,8 @@ def _app_test() -> Generator[AppTest]:
         # client and call whatever LLM server the host has running.
         patch("src.llm_client.LLMClient", new=mock_llm_class),
         patch.object(Path, "exists", _fake_exists),
+        # t-1633: never probe this machine's loopback ports from a test.
+        patch("src.llm_discovery.first_run_suggestion", return_value=None),
     ):
         at = AppTest.from_file(APP_PATH)
         at.run(timeout=20)
