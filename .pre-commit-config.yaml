@@ -87,6 +87,17 @@ repos:
         pass_filenames: false
         files: ^(uv\.lock|pyproject\.toml|docs/licenses/DEPENDENCIES\.md|scripts/maintenance/licence_record\.py)$
 
+      - id: map-freshness
+        name: 3D Map Freshness (line counts)
+        description: >-
+          Blocks a commit when docs/nodes.csv records a line count that no
+          longer matches the tracked file. Fast check; does not regenerate.
+        entry: python scripts/maintenance/check_map_freshness.py
+        language: system
+        pass_filenames: false
+        always_run: true
+        verbose: true
+
       - id: secret-scan
         name: Secret Scan (block hardcoded API keys)
         description: >-
