@@ -457,12 +457,12 @@ label,group,size,color
 ./landing/fonts/OFL-1.1.md,Documentation,96,#F7DC6F
 ./landing/index.html,Other,508,#AEB6BF
 ./landing/install.html,Other,198,#AEB6BF
-./landing/pricing.html,Other,158,#AEB6BF
-./landing/privacy.html,Other,102,#AEB6BF
+./landing/pricing.html,Other,159,#AEB6BF
+./landing/privacy.html,Other,103,#AEB6BF
 ./landing/tailwind.css,Other,1,#AEB6BF
 ./landing/tancat-pro-install-and-licence.pdf,Other,636,#AEB6BF
 ./landing/terms.html,Other,120,#AEB6BF
-./landing/trust.html,Other,105,#AEB6BF
+./landing/trust.html,Other,114,#AEB6BF
 ./launch_cli.sh,Configuration,44,#BB8FCE
 ./launch_dev.sh,Configuration,85,#BB8FCE
 ./launch_ui.sh,Configuration,51,#BB8FCE
@@ -1207,7 +1207,7 @@ label,group,size,color
 ./tests/test_license.py,Other,161,#AEB6BF
 ./tests/test_licensing_cli.py,Other,272,#AEB6BF
 ./tests/test_licensing_docs.py,Other,92,#AEB6BF
-./tests/test_licensing_outbound_wording.py,Other,433,#AEB6BF
+./tests/test_licensing_outbound_wording.py,Other,508,#AEB6BF
 ./tests/test_llm_cache.py,Other,190,#AEB6BF
 ./tests/test_llm_client.py,Other,494,#AEB6BF
 ./tests/test_llm_errors.py,Other,26,#AEB6BF
@@ -1339,7 +1339,7 @@ label,group,size,color
 ./tests/test_t1239_outcomes.py,Other,605,#AEB6BF
 ./tests/test_t1251_dialog_vs_banner.py,Other,307,#AEB6BF
 ./tests/test_terminal_adapter_injection.py,Other,27,#AEB6BF
-./tests/test_terms_and_dpa.py,Other,328,#AEB6BF
+./tests/test_terms_and_dpa.py,Other,374,#AEB6BF
 ./tests/test_test_plan.py,Other,142,#AEB6BF
 ./tests/test_test_structure_assembler.py,Other,144,#AEB6BF
 ./tests/test_test_table.py,Other,588,#AEB6BF
