@@ -3670,7 +3670,7 @@
       "label": "./landing/index.html",
       "group": "Other",
       "type": "other",
-      "size": 506,
+      "size": 508,
       "color": "#AEB6BF"
     },
     {
@@ -3686,7 +3686,7 @@
       "label": "./landing/pricing.html",
       "group": "Other",
       "type": "other",
-      "size": 154,
+      "size": 158,
       "color": "#AEB6BF"
     },
     {
@@ -9566,7 +9566,7 @@
       "label": "./tests/test_landing_price.py",
       "group": "Other",
       "type": "test",
-      "size": 265,
+      "size": 317,
       "color": "#AEB6BF"
     },
     {
@@ -9686,7 +9686,7 @@
       "label": "./tests/test_licensing_outbound_wording.py",
       "group": "Other",
       "type": "test",
-      "size": 422,
+      "size": 433,
       "color": "#AEB6BF"
     },
     {
