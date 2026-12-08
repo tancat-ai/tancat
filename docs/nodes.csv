@@ -65,7 +65,7 @@ label,group,size,color
 ./docs/implementation/landing-build/tailwind.input.css,Other,3,#AEB6BF
 ./docs/implementation/pypi-first-release.md,Documentation,77,#F7DC6F
 ./docs/implementation/refactor_audit_2026-05-20.md,Documentation,132,#F7DC6F
-./docs/implementation/tancat-pro-install-and-licence.html,Other,105,#AEB6BF
+./docs/implementation/tancat-pro-install-and-licence.html,Other,107,#AEB6BF
 ./docs/launch/launch-checklist.html,Other,177,#AEB6BF
 ./docs/licenses/DEPENDENCIES.md,Documentation,428,#F7DC6F
 ./docs/licenses/DOCUMENT_READER_LICENSES.md,Documentation,133,#F7DC6F
@@ -456,11 +456,11 @@ label,group,size,color
 ./landing/fonts.css,Other,28,#AEB6BF
 ./landing/fonts/OFL-1.1.md,Documentation,96,#F7DC6F
 ./landing/index.html,Other,508,#AEB6BF
-./landing/install.html,Other,198,#AEB6BF
+./landing/install.html,Other,203,#AEB6BF
 ./landing/pricing.html,Other,159,#AEB6BF
 ./landing/privacy.html,Other,103,#AEB6BF
 ./landing/tailwind.css,Other,1,#AEB6BF
-./landing/tancat-pro-install-and-licence.pdf,Other,636,#AEB6BF
+./landing/tancat-pro-install-and-licence.pdf,Other,674,#AEB6BF
 ./landing/terms.html,Other,120,#AEB6BF
 ./landing/trust.html,Other,114,#AEB6BF
 ./launch_cli.sh,Configuration,44,#BB8FCE
