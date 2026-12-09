@@ -41,6 +41,12 @@ dependencies = [
     "pymilvus[milvus-lite]==3.0.0",
     "sentence-transformers==6.3.0",
     "milvus-lite==3.2.2",
+    # RAG vector store. milvus-lite brings faiss-cpu, and this floor is a Python 3.14
+    # wheel floor: 1.13.1 is the first faiss-cpu release with cp314 wheels. Without
+    # it a fresh install (empty uv cache, no compiler) resolves an older faiss and
+    # tries to build it, needing swig and MSVC, which is how t-1648 failed on a clean
+    # machine. Do not lower this without checking the cp314 wheels on PyPI (t-1651).
+    "faiss-cpu>=1.13.1",
     "langgraph>=1.2.9",
     # CPU-only torch. The container has no GPU and the embeddings
     # (sentence-transformers) run on the CPU, but the default Linux wheel drags

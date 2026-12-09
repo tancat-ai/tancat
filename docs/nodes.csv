@@ -67,7 +67,7 @@ label,group,size,color
 ./docs/implementation/refactor_audit_2026-05-20.md,Documentation,132,#F7DC6F
 ./docs/implementation/tancat-pro-install-and-licence.html,Other,130,#AEB6BF
 ./docs/launch/launch-checklist.html,Other,177,#AEB6BF
-./docs/licenses/DEPENDENCIES.md,Documentation,429,#F7DC6F
+./docs/licenses/DEPENDENCIES.md,Documentation,430,#F7DC6F
 ./docs/licenses/DOCUMENT_READER_LICENSES.md,Documentation,133,#F7DC6F
 ./docs/parity.md,Documentation,142,#F7DC6F
 ./docs/plans/AI-035_B036_P3_plan.md,Documentation,224,#F7DC6F
@@ -690,7 +690,7 @@ label,group,size,color
 ./notebook_upload.md,Documentation,13862,#F7DC6F
 ./notebooks/debug_pipeline.ipynb,Other,1333,#AEB6BF
 ./overrides/404.html,Other,21,#AEB6BF
-./pyproject.toml,Configuration,258,#BB8FCE
+./pyproject.toml,Configuration,264,#BB8FCE
 ./pytest.ini,Configuration,33,#BB8FCE
 ./scripts/MAINTENANCE.md,Documentation,87,#F7DC6F
 ./scripts/README.md,Documentation,362,#F7DC6F
@@ -1159,6 +1159,7 @@ label,group,size,color
 ./tests/test_d0132_help_truth.py,Other,163,#AEB6BF
 ./tests/test_dataset_page_schema.py,Other,188,#AEB6BF
 ./tests/test_dataset_page_targets.py,Other,303,#AEB6BF
+./tests/test_dependency_pins.py,Other,116,#AEB6BF
 ./tests/test_dialog_action_scoping.py,Other,210,#AEB6BF
 ./tests/test_director_persona_routing.py,Other,363,#AEB6BF
 ./tests/test_docker_compose_defaults.py,Other,65,#AEB6BF

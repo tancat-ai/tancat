@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.14"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy' and sys_platform == 'win32'",
@@ -18,7 +18,7 @@ resolution-markers = [
 
 [manifest]
 constraints = [{ name = "grpcio", specifier = "==1.83.0" }]
-overrides = [{ name = "opencv-python", marker = "python_version < '0'" }]
+overrides = [{ name = "opencv-python", marker = "python_full_version < '0'" }]
 
 [[package]]
 name = "altair"
@@ -3326,6 +3326,7 @@ source = { editable = "." }
 dependencies = [
     { name = "beautifulsoup4" },
     { name = "cryptography" },
+    { name = "faiss-cpu" },
     { name = "httpx" },
     { name = "langgraph" },
     { name = "milvus-lite" },
@@ -3378,6 +3379,7 @@ docs = [
 requires-dist = [
     { name = "beautifulsoup4", specifier = ">=4.14.3" },
     { name = "cryptography", specifier = ">=49.0.0" },
+    { name = "faiss-cpu", specifier = ">=1.13.1" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "langgraph", specifier = ">=1.2.9" },
     { name = "milvus-lite", specifier = "==3.2.2" },
