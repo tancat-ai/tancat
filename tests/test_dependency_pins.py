@@ -90,6 +90,13 @@ def test_rag_stays_a_product_dependency() -> None:
         )
 
 
+def test_milvus_lite_stays_at_the_tested_version() -> None:
+    """The store half of the keepalive fix; the bisect moved milvus-lite once, and this is
+    the version the three-site UAT ran on."""
+    requirement = _requirement("milvus-lite")
+    assert "==3.2.2" in requirement, f"milvus-lite moved off the tested version: {requirement!r}"
+
+
 def test_pymilvus_stays_at_the_keepalive_version() -> None:
     """3.0.2 stopped the client recovering from the gRPC ping throttle."""
     requirement = _requirement("pymilvus")
@@ -100,13 +107,28 @@ def test_pymilvus_stays_at_the_keepalive_version() -> None:
     assert "Too many pings" in text, "the note no longer names the symptom the pin fixes"
 
 
-def test_the_grpcio_constraint_keeps_its_reason() -> None:
-    """The constraint is repo-only and must be lifted before Python 3.15."""
+def test_grpcio_is_not_constrained_again() -> None:
+    """The bisect cleared grpcio; the fix is pymilvus 3.0.0, and that pin is what stays.
+
+    History, because this rule has now been inverted once. `grpcio==1.83.0` was pinned as
+    belt and braces after the RAG keepalive bisect (t-0685) - a pin its own note admitted
+    the bisect had cleared. t-1657 read the record back: the bisect blamed pymilvus
+    3.0.2's channel/reconnect lifecycle (3.0.2 = 2 failed operations, 3.0.0 = 0; the
+    three-site UAT: 6 failed vs 0), and grpcio was never the cause. t-1654's probe showed
+    nothing on either version because it tested the wrong suspect.
+
+    So a constraint on grpcio is a regression: it makes developers resolve a version buyers
+    never run, and it buys nothing. The pymilvus pin below is the actual fix and must stay.
+    """
     constraints = _pyproject()["tool"]["uv"].get("constraint-dependencies", [])
-    assert any(c.startswith("grpcio==") for c in constraints), "the grpcio constraint has gone"
+    assert not any(c.startswith("grpcio") for c in constraints), (
+        f"grpcio is constrained again ({constraints}); the keepalive fix is pymilvus==3.0.0, "
+        "and the bisect cleared grpcio (t-1657, t-1658)"
+    )
 
     text = PYPROJECT.read_text(encoding="utf-8")
-    assert "3.15" in text, "the note that this pin must be lifted for Python 3.15 has gone"
+    assert "bisect" in text.lower(), "the note that records the bisect has gone"
+    assert "CLEARED" in text or "cleared" in text, "the note no longer says grpcio was cleared"
 
 
 def test_the_pins_this_job_did_not_change_are_still_declared() -> None:

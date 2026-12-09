@@ -7,7 +7,7 @@ label,group,size,color
 ./.python-version,Configuration,1,#BB8FCE
 ./AGENTS.md,Documentation,376,#F7DC6F
 ./BACKLOG.md,Documentation,4714,#F7DC6F
-./CHANGELOG.md,Documentation,602,#F7DC6F
+./CHANGELOG.md,Documentation,605,#F7DC6F
 ./CONTEXT.md,Documentation,96,#F7DC6F
 ./CONTRIBUTING.md,Documentation,272,#F7DC6F
 ./Dockerfile,Configuration,112,#BB8FCE
@@ -690,7 +690,7 @@ label,group,size,color
 ./notebook_upload.md,Documentation,13862,#F7DC6F
 ./notebooks/debug_pipeline.ipynb,Other,1333,#AEB6BF
 ./overrides/404.html,Other,21,#AEB6BF
-./pyproject.toml,Configuration,264,#BB8FCE
+./pyproject.toml,Configuration,263,#BB8FCE
 ./pytest.ini,Configuration,33,#BB8FCE
 ./scripts/MAINTENANCE.md,Documentation,87,#F7DC6F
 ./scripts/README.md,Documentation,362,#F7DC6F
@@ -861,6 +861,7 @@ label,group,size,color
 ./scripts/mock_server.py,Other,241,#AEB6BF
 ./scripts/parity_check.py,Other,469,#AEB6BF
 ./scripts/rag_ingest.py,Other,411,#AEB6BF
+./scripts/rag_keepalive_probe.py,Other,194,#AEB6BF
 ./scripts/release_guards.py,Other,167,#AEB6BF
 ./scripts/reliability_test.py,Other,414,#AEB6BF
 ./scripts/rerun_mock_resolve_learn.py,Other,34,#AEB6BF
@@ -1162,7 +1163,7 @@ label,group,size,color
 ./tests/test_d0132_help_truth.py,Other,163,#AEB6BF
 ./tests/test_dataset_page_schema.py,Other,188,#AEB6BF
 ./tests/test_dataset_page_targets.py,Other,303,#AEB6BF
-./tests/test_dependency_pins.py,Other,116,#AEB6BF
+./tests/test_dependency_pins.py,Other,138,#AEB6BF
 ./tests/test_dialog_action_scoping.py,Other,210,#AEB6BF
 ./tests/test_director_persona_routing.py,Other,363,#AEB6BF
 ./tests/test_docker_compose_defaults.py,Other,65,#AEB6BF
@@ -1300,6 +1301,7 @@ label,group,size,color
 ./tests/test_rag_eval_site_hash.py,Other,68,#AEB6BF
 ./tests/test_rag_gate_consistency.py,Other,128,#AEB6BF
 ./tests/test_rag_ingest.py,Other,370,#AEB6BF
+./tests/test_rag_keepalive_probe.py,Other,56,#AEB6BF
 ./tests/test_rag_learn.py,Other,749,#AEB6BF
 ./tests/test_rag_retriever.py,Other,423,#AEB6BF
 ./tests/test_rag_store.py,Other,983,#AEB6BF
