@@ -78,50 +78,94 @@ if (-not $iscc) {
     exit 2
 }
 
-# Build from a fixed staging directory, not from wherever the repository happens to be
-# checked out: Inno Setup embeds a value derived from the source path, so the same commit in
-# two directories produced two different installers (t-1669: three checkouts, three hashes,
-# same size). Staging makes the compiled paths identical on every machine.
-$staging = Join-Path $env:TEMP 'tancat-installer-build'
-if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
-New-Item -ItemType Directory -Force -Path $staging | Out-Null
-Copy-Item -LiteralPath $script:IssPath -Destination $staging
-foreach ($payload in @('bootstrap.ps1', 'TanCat.cmd')) {
-    $from = Join-Path $script:InstallerDir $payload
-    if (-not (Test-Path -LiteralPath $from)) {
-        throw "The installer payload is missing: $from"
+# Build from a staging directory, not from wherever the repository happens to be checked
+# out: Inno Setup embeds a value derived from the source path, so the same commit in two
+# directories produced two different installers (t-1669: three checkouts, three hashes, same
+# size). The staging path is fixed in shape and unique per process, so two builds can run at
+# the same time without seeing each other (d-0214), and it is removed when the compile ends,
+# success or failure.
+$staging = Join-Path $env:TEMP ("tancat-installer-build-" + $PID)
+$script:StagingDir = $staging
+try {
+    if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path $staging | Out-Null
+    Copy-Item -LiteralPath $script:IssPath -Destination $staging
+    foreach ($payload in @('bootstrap.ps1', 'TanCat.cmd')) {
+        $from = Join-Path $script:InstallerDir $payload
+        if (-not (Test-Path -LiteralPath $from)) {
+            throw "The installer payload is missing: $from"
+        }
+        Copy-Item -LiteralPath $from -Destination $staging
     }
-    Copy-Item -LiteralPath $from -Destination $staging
-}
-# Normalise the timestamps too: Inno Setup embeds each source file's time, so two checkouts
-# made at different moments built different bytes even with identical content (t-1669).
-Get-ChildItem -LiteralPath $staging | ForEach-Object {
-    $_.LastWriteTimeUtc = [datetime]::new(2000, 1, 1, 0, 0, 0, [DateTimeKind]::Utc)
-}
-$stagedIss = Join-Path $staging (Split-Path -Leaf $script:IssPath)
+    # Normalise the timestamps too: Inno Setup embeds each source file's time, so two
+    # checkouts made at different moments built different bytes even with identical content.
+    Get-ChildItem -LiteralPath $staging | ForEach-Object {
+        $_.LastWriteTimeUtc = [datetime]::new(2000, 1, 1, 0, 0, 0, [DateTimeKind]::Utc)
+    }
+    $stagedIss = Join-Path $staging (Split-Path -Leaf $script:IssPath)
 
-Write-Host ''
-Write-Host "Building TanCat $Version"
-Write-Host "  Compiler: $($iscc.Path)  ($($iscc.Where))"
-Write-Host "  Staging:  $staging"
-& $iscc.Path "/DAppVersion=$Version" "/O$OutputDir" $stagedIss
-if ($LASTEXITCODE -ne 0) {
+    Write-Host ''
+    Write-Host "Building TanCat $Version"
+    Write-Host "  Compiler: $($iscc.Path)  ($($iscc.Where))"
+    Write-Host "  Staging:  $staging"
+    # Compile into this run's own output folder, then publish the finished file into
+    # $OutputDir. Two builds at once cannot both write one output path - Inno reports
+    # "The output file appears to be in use" - and since both produce identical bytes, the
+    # last copy wins and nothing is lost (d-0214).
+    $stagedOut = Join-Path $staging 'out'
+    New-Item -ItemType Directory -Force -Path $stagedOut | Out-Null
+    & $iscc.Path "/DAppVersion=$Version" "/O$stagedOut" $stagedIss
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host ''
+        Write-Host 'The installer did not build.' -ForegroundColor Red
+        Write-Host "  What failed: Inno Setup returned $LASTEXITCODE."
+        Write-Host '  Why: the compiler printed the reason above, usually a missing file next to tancat.iss.'
+        Write-Host '  Fix: read the last compiler message, correct it, and run this script again.'
+        exit 1
+    }
+
+    $builtSetup = Join-Path $stagedOut 'TanCat-Setup.exe'
+    if (-not (Test-Path -LiteralPath $builtSetup)) {
+        Write-Host "The compiler reported success but produced no setup program in $builtSetup" -ForegroundColor Red
+        exit 1
+    }
+
+    $hash = (Get-FileHash -LiteralPath $builtSetup -Algorithm SHA256).Hash
+    $bytes = (Get-Item -LiteralPath $builtSetup).Length
+    $setup = Join-Path $OutputDir 'TanCat-Setup.exe'
+    $published = $false
+    for ($attempt = 0; $attempt -lt 20; $attempt++) {
+        try {
+            Copy-Item -LiteralPath $builtSetup -Destination $setup -Force
+            $published = $true
+            break
+        } catch {
+            if ($attempt -eq 19) {
+                Write-Host "The setup program was built but could not be copied to $setup" -ForegroundColor Red
+                Write-Host "  What failed: $($_.Exception.Message)"
+                Write-Host '  Why: another process is holding the file, usually a second build in the same folder.'
+                Write-Host '  Fix: wait for it to finish, or pass -OutputDir with a folder of its own.'
+                exit 1
+            }
+            Start-Sleep -Milliseconds 250
+        }
+    }
+    if (-not $published) { exit 1 }
+}
+catch {
     Write-Host ''
     Write-Host 'The installer did not build.' -ForegroundColor Red
-    Write-Host "  What failed: Inno Setup returned $LASTEXITCODE."
-    Write-Host '  Why: the compiler printed the reason above, usually a missing file next to tancat.iss.'
-    Write-Host '  Fix: read the last compiler message, correct it, and run this script again.'
+    Write-Host "  What failed: staging the payloads failed: $($_.Exception.Message)"
+    Write-Host '  Why: the temporary folder could not be written, usually a locked file or a full disk.'
+    Write-Host '  Fix: close anything holding the file, then run this script again.'
     exit 1
 }
-
-$setup = Join-Path $OutputDir 'TanCat-Setup.exe'
-if (-not (Test-Path -LiteralPath $setup)) {
-    Write-Host "The compiler reported success but there is no $setup" -ForegroundColor Red
-    exit 1
+finally {
+    if (Test-Path -LiteralPath $staging) {
+        Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
+    }
 }
 
-$hash = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash
-$bytes = (Get-Item -LiteralPath $setup).Length
 $size = [math]::Round($bytes / 1MB, 1)
 
 # The hash is read from the built file and written beside it, so nothing downstream has to

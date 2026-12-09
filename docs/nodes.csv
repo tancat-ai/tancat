@@ -839,10 +839,10 @@ label,group,size,color
 ./scripts/extract_mock_elements.py,Other,112,#AEB6BF
 ./scripts/fake_llm.py,Other,338,#AEB6BF
 ./scripts/gate_full.py,Other,197,#AEB6BF
-./scripts/installer/README.md,Documentation,65,#F7DC6F
+./scripts/installer/README.md,Documentation,72,#F7DC6F
 ./scripts/installer/TanCat.cmd,Other,12,#AEB6BF
 ./scripts/installer/bootstrap.ps1,Other,429,#AEB6BF
-./scripts/installer/build.ps1,Other,151,#AEB6BF
+./scripts/installer/build.ps1,Other,195,#AEB6BF
 ./scripts/installer/tancat.iss,Other,239,#AEB6BF
 ./scripts/maintenance/check_landing_placeholders.py,Other,92,#AEB6BF
 ./scripts/maintenance/check_map_freshness.py,Other,139,#AEB6BF
@@ -1208,7 +1208,7 @@ label,group,size,color
 ./tests/test_heatmap_utils.py,Other,234,#AEB6BF
 ./tests/test_heldout_split.py,Other,791,#AEB6BF
 ./tests/test_ingestion_document_mode.py,Other,331,#AEB6BF
-./tests/test_installer_scripts.py,Other,181,#AEB6BF
+./tests/test_installer_scripts.py,Other,190,#AEB6BF
 ./tests/test_is_run_result.py,Other,32,#AEB6BF
 ./tests/test_journey_observed_trail.py,Other,446,#AEB6BF
 ./tests/test_journey_scraper.py,Other,687,#AEB6BF

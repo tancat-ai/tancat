@@ -31,6 +31,11 @@ Two things had to be pinned, and both were measured (t-1669):
 With both, two clean checkouts of the same commit build byte-identical installers. Re-prove it
 whenever the payloads or the build script change: build in two checkouts and compare the SHA-256.
 
+**Concurrent builds.** Each run stages into `%TEMP%\tancat-installer-build-<pid>`, compiles into
+that run's own output folder, then copies the finished file into `dist\` - so two builds at once
+both succeed and both produce the same bytes, and the staging folder is removed when the run ends,
+success or failure (d-0214).
+
 ## Where the artefact lives
 
 A **GitHub Release asset**, never the repository and never a pull-request attachment:
@@ -41,7 +46,9 @@ A **GitHub Release asset**, never the repository and never a pull-request attach
 | asset | `TanCat-Setup-<version>.exe` (for this build, `TanCat-Setup-0.1.2.exe`) |
 | download URL | `https://github.com/tancat-ai/tancat/releases/download/v<version>/TanCat-Setup-<version>.exe` |
 
-Publishing is the owner's step and needs his approval. Nothing in this repository uploads it.
+The `v0.1.2` release already exists (2026-11-29, with the wheel and the sdist), so the installer is
+**amended into it**, not a new release created for it. Publishing is the owner's step and needs his
+approval; nothing in this repository uploads anything.
 
 ## The hash on the page
 

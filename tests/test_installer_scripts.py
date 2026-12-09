@@ -140,6 +140,15 @@ def test_the_build_is_reproducible_in_content_and_time() -> None:
     assert "LastWriteTimeUtc" in text, "the build no longer normalises the payload timestamps"
 
 
+def test_concurrent_builds_cannot_share_a_staging_folder() -> None:
+    """d-0214: one fixed staging path made two builds collide, with a raw Windows error."""
+    text = _read(BUILD)
+    assert "tancat-installer-build-" in text, "the staging folder is not unique per process"
+    assert "finally" in text, "the staging folder is not cleaned up on every path"
+    readme = (INSTALLER / "README.md").read_text(encoding="utf-8")
+    assert "amended" in readme, "the README still says the installer creates the release"
+
+
 def test_the_install_page_never_carries_a_typed_hash() -> None:
     """t-1669: the hash is read from the built file, not typed. A stale one cannot be spotted."""
     for page in (INSTALL_PAGE, PDF_SOURCE):
