@@ -64,11 +64,20 @@
 
     <div class="mt-3 border border-slate-800 bg-cardbg rounded-2xl p-5">
       <div class="text-xs font-mono uppercase tracking-wider text-slate-400">Before you start</div>
-      <p class="text-slate-300 text-xs mt-2">Install two things yourself: <a class="text-amber-300 hover:underline" href="https://docs.astral.sh/uv/getting-started/installation/" rel="noopener noreferrer" target="_blank"><code class="text-amber-300 font-mono">uv</code></a>, the package manager, and <a class="text-amber-300 hover:underline" href="https://git-scm.com/downloads" rel="noopener noreferrer" target="_blank"><code class="text-amber-300 font-mono">git</code></a>. <code class="text-amber-300 font-mono">uv</code> fetches a Python 3.14 interpreter for you, so you do not install Python separately, and Chromium comes in step 3.</p>
+      <p class="text-slate-300 text-xs mt-2">Install <a class="text-amber-300 hover:underline" href="https://docs.astral.sh/uv/getting-started/installation/" rel="noopener noreferrer" target="_blank"><code class="text-amber-300 font-mono">uv</code></a>, the package manager. It fetches a Python 3.14 interpreter for you, so you do not install Python separately. <a class="text-amber-300 hover:underline" href="https://git-scm.com/downloads" rel="noopener noreferrer" target="_blank"><code class="text-amber-300 font-mono">git</code></a> is only needed for the clone path below.</p>
       <p class="text-slate-300 text-xs mt-2">You also need a model endpoint TanCat can reach: a local server such as llama.cpp, Ollama or LM Studio, or a cloud provider over an API. It has to be reachable before TanCat starts; <a class="text-amber-300 hover:underline" href="https://tancat.dev/docs/getting-started/configure-llm/">how to point TanCat at your model</a>.</p>
     </div>
 
-    <ol class="mt-6 space-y-3 text-xs text-slate-400">
+    <div class="mt-3 border border-emerald-500/30 bg-cardbg rounded-2xl p-5">
+      <div class="text-xs font-mono uppercase tracking-wider text-emerald-400">Fast path: install the tool</div>
+      <pre class="mt-3 bg-midnight border border-slate-800 rounded-lg p-3 font-mono text-xs text-emerald-300 overflow-x-auto"><code>uv tool install tancat
+tancat install-browser
+tancat ui</code></pre>
+      <p class="text-slate-300 text-xs mt-2"><code class="text-amber-300 font-mono">uv tool install</code> puts <code class="text-amber-300 font-mono">tancat</code> on your PATH. <code class="text-amber-300 font-mono">tancat install-browser</code> downloads the Chromium build the generated tests drive. <code class="text-amber-300 font-mono">tancat ui</code> serves the app at <code class="text-amber-300 font-mono">http://localhost:8501</code> (set <code class="text-amber-300 font-mono">AITEST_UI_PORT</code> for another port). Run plain <code class="text-amber-300 font-mono">tancat</code> for the CLI menu.</p>
+    </div>
+
+    <p class="text-slate-300 text-xs mt-6"><strong class="text-slate-200">Working on the code.</strong> Clone it and use the project environment instead.</p>
+    <ol class="mt-4 space-y-3 text-xs text-slate-400">
       <li>
         <p class="font-semibold text-slate-200">1. Get the code</p>
         <pre class="mt-2 bg-midnight border border-slate-800 rounded-lg p-3 font-mono text-xs text-emerald-300 overflow-x-auto"><code>git clone https://github.com/tancat-ai/tancat

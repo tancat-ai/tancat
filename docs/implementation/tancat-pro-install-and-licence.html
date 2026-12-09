@@ -37,7 +37,7 @@
 
 <h2>2. Before you start</h2>
 <ul>
-  <li><code>uv</code> (the package manager) and <code>git</code>: the two things you install yourself</li>
+  <li><code>uv</code> (the package manager); <code>git</code> only if you take the clone path</li>
   <li>Python 3.14+: <code>uv</code> fetches it for you, so you do not install it separately</li>
   <li>A model endpoint TanCat can reach: a local server such as llama.cpp, Ollama or LM Studio, or a cloud
     provider over an API. It has to be reachable before TanCat starts.</li>
@@ -45,28 +45,36 @@
 </ul>
 
 <h2>3. Install</h2>
-<pre># 1. get the code
-git clone https://github.com/tancat-ai/tancat
+<pre># 1. install the tool
+uv tool install tancat
+
+# 2. install the browser TanCat drives
+tancat install-browser
+
+# 3. start the CLI, or the UI
+tancat
+tancat ui</pre>
+<p><code>uv tool install</code> puts <code>tancat</code> on your PATH. <code>tancat install-browser</code>
+downloads the Chromium build that matches the installed Playwright version, so the generated tests can drive it.
+<code>tancat ui</code> serves the app at <code>http://localhost:8501</code> (set <code>AITEST_UI_PORT</code> for another port);
+plain <code>tancat</code> opens the interactive CLI.</p>
+<p><strong>Working on the code.</strong> Clone it and use the project environment instead:</p>
+<pre>git clone https://github.com/tancat-ai/tancat
 cd tancat
-
-# 2. install the dependencies
 uv sync
-
-# 3. install the browser TanCat drives
 uv run playwright install chromium
-
-# 4. start the CLI, or the UI
 uv run tancat
 uv run streamlit run streamlit_app.py</pre>
-<p><code>uv run</code> finds the project's own environment, so nothing needs activating. If you would rather activate it:
-<code>source .venv/bin/activate</code> on macOS and Linux, <code>.venv\Scripts\Activate.ps1</code> in Windows PowerShell, which can refuse the script with
+<p>On the clone path, <code>uv run</code> finds the project's own environment, so nothing needs activating.
+If you would rather activate it, <code>source .venv/bin/activate</code> on macOS and Linux,
+<code>.venv\Scripts\Activate.ps1</code> in Windows PowerShell, which can refuse the script with
 &ldquo;running scripts is disabled on this system&rdquo;: run
 <code>Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass</code> in that session, or use
 <code>uv run tancat</code> and skip activation. With it active, plain <code>tancat</code> works too.</p>
-<p>What each step prints when it worked: step 1 leaves a new <code>tancat</code> directory; step 2 prints
-<code>Resolved N packages</code>, then <code>Installed N packages</code> or <code>Checked N packages</code>, with no error lines;
-step 3 prints <code>Chromium ... downloaded to ...</code>, or nothing to do when the browser is already there;
-step 4 opens the CLI menu or the Streamlit page.</p>
+<p>What each tool-install step prints when it worked: step 1 installs <code>tancat</code> and its commands;
+step 2 prints <code>Chromium ... downloaded to ...</code>, or nothing to do when the browser is already there;
+step 3 opens the CLI menu or the Streamlit page. On the clone path, the same browser and start commands run
+through <code>uv run</code>.</p>
 
 <h2>4. Activate your licence key</h2>
 <p>Your licence is a <strong>key issued with your order</strong>. Enter it once on the machine that will run TanCat:

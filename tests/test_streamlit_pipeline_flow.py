@@ -31,8 +31,9 @@ def _app_test() -> Generator[AppTest]:
         return False
 
     with (
-        # Patch the SOURCE class. AppTest executes streamlit_app.py itself, and
-        # the script does ``from src.llm_client import LLMClient``, so patching
+        # Patch the SOURCE class. AppTest executes the root shim, which calls
+        # ``src.ui.streamlit_app.main()``; the app does
+        # ``from src.llm_client import LLMClient``, so patching
         # ``streamlit_app.LLMClient`` (a separate import of the file) never
         # reaches the executed script - the tests would then build a real
         # client and call whatever LLM server the host has running.

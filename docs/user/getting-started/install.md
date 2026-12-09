@@ -1,5 +1,5 @@
 ---
-description: Install TanCat - Python 3.14 or newer, uv sync, the Chromium browser, and Docker. Requirements and setup for the self-hosted test generator.
+description: Install TanCat - Python 3.14 or newer, uv tool install or uv sync, the Chromium browser, and Docker. Requirements and setup for the self-hosted test generator.
 ---
 
 # Install
@@ -14,7 +14,23 @@ description: Install TanCat - Python 3.14 or newer, uv sync, the Chromium browse
 | An LLM endpoint | llama.cpp, Ollama, LM Studio, or a cloud provider. See [Configure your LLM](configure-llm.md). |
 | Docker (optional) | Only if you want the container image. |
 
-## Install from source
+## Install the tool
+
+The short path for a manual tester:
+
+```bash
+uv tool install tancat
+tancat install-browser
+tancat ui
+```
+
+`uv tool install` puts `tancat` on your PATH. `tancat install-browser` downloads
+the Chromium build that matches the installed Playwright version.
+`tancat ui` serves the app at <http://localhost:8501>; set
+`AITEST_UI_PORT=8600` to use another port. Run `tancat` on its own for the
+interactive CLI menu.
+
+## Install from a clone (working on the code)
 
 ```bash
 git clone https://github.com/tancat-ai/tancat.git
@@ -25,7 +41,8 @@ uv run playwright install chromium
 
 `uv sync` creates `.venv/` and installs the pinned dependency set from
 `uv.lock`. `uv run playwright install chromium` downloads the browser build that
-matches the Playwright version in the lockfile.
+matches the Playwright version in the lockfile. Use this path when you are
+changing TanCat itself; the tool install above is enough to use it.
 
 !!! tip "No `pip`"
     Use `uv add <package>` and `uv sync`. TanCat does not support a bare
@@ -34,6 +51,14 @@ matches the Playwright version in the lockfile.
 ## Run it
 
 === "Streamlit UI"
+
+    From the tool install:
+
+    ```bash
+    tancat ui
+    ```
+
+    From a clone:
 
     ```bash
     bash launch_ui.sh

@@ -14,7 +14,7 @@ The system is designed as an **Intelligence Pipeline** that transforms unstructu
 
 | Module | Role |
 |--------|------|
-| `streamlit_app.py` | Primary entry point. Delegates rendering to `src/ui/` modules. |
+| `src/ui/streamlit_app.py` | Primary Streamlit app. The root `streamlit_app.py` is a thin shim so `streamlit run streamlit_app.py` still works. |
 | `src/ui_pipeline.py` | Pipeline orchestration for the Streamlit UI — bridges UI rendering with `TestOrchestrator`. |
 | `src/ui/shared.py` | Shared UI constants: `PIPELINE_KEYS` whitelist (session state keys the pipeline may safely overwrite). |
 | `src/ui/ui_requirements.py` | `RequirementsInput` — renders the requirements/user story input panel. |
@@ -702,7 +702,7 @@ graph TD
 | Generated test fails: `ERR_CONNECTION_REFUSED` | Target site unreachable (not a tool bug) | Runtime |
 | Journey count mismatch | `skeleton_parser.py` — LLM didn't generate enough functions | 2 |
 | Skeleton contains real CSS selectors | `skeleton_validator.py` — hallucination not caught | 2 |
-| Import error outside Streamlit context | Never import `streamlit_app.py` — triggers `st.set_page_config()` crash | Entry |
+| Import error outside Streamlit context | Never call the app's `main()` outside Streamlit — it triggers `st.set_page_config()` | Entry |
 | Journey discovery navigates to wrong page | `browser_utils.py` — `dismiss_consent_overlays()` clicks non-overlay buttons | 3 |
 | Consent banner dismissal breaks page navigation | `browser_utils.py` — structural container detection missed the overlay | 3 |
 | Icon-only buttons not matched | `accessibility_enricher.py` — a11y tree not captured or merged | 3 |

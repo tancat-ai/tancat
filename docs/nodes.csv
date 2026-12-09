@@ -3,18 +3,18 @@ label,group,size,color
 ./.clinerules,Configuration,23,#BB8FCE
 ./.dockerignore,Configuration,81,#BB8FCE
 ./.env.example,Configuration,126,#BB8FCE
-./.gitignore,Configuration,175,#BB8FCE
+./.gitignore,Configuration,178,#BB8FCE
 ./.python-version,Configuration,1,#BB8FCE
 ./AGENTS.md,Documentation,376,#F7DC6F
 ./BACKLOG.md,Documentation,4714,#F7DC6F
-./CHANGELOG.md,Documentation,597,#F7DC6F
+./CHANGELOG.md,Documentation,598,#F7DC6F
 ./CONTEXT.md,Documentation,96,#F7DC6F
 ./CONTRIBUTING.md,Documentation,272,#F7DC6F
 ./Dockerfile,Configuration,112,#BB8FCE
 ./Dockerfile.action,Other,110,#AEB6BF
 ./LICENSE,Configuration,108,#BB8FCE
 ./NOTICE,Other,26,#AEB6BF
-./README.md,Documentation,238,#F7DC6F
+./README.md,Documentation,247,#F7DC6F
 ./SECURITY.md,Documentation,116,#F7DC6F
 ./SHARED_TASK_NOTES.md,Documentation,39,#F7DC6F
 ./action.yml,Configuration,169,#BB8FCE
@@ -65,7 +65,7 @@ label,group,size,color
 ./docs/implementation/landing-build/tailwind.input.css,Other,3,#AEB6BF
 ./docs/implementation/pypi-first-release.md,Documentation,77,#F7DC6F
 ./docs/implementation/refactor_audit_2026-05-20.md,Documentation,132,#F7DC6F
-./docs/implementation/tancat-pro-install-and-licence.html,Other,107,#AEB6BF
+./docs/implementation/tancat-pro-install-and-licence.html,Other,115,#AEB6BF
 ./docs/launch/launch-checklist.html,Other,177,#AEB6BF
 ./docs/licenses/DEPENDENCIES.md,Documentation,429,#F7DC6F
 ./docs/licenses/DOCUMENT_READER_LICENSES.md,Documentation,133,#F7DC6F
@@ -251,7 +251,7 @@ label,group,size,color
 ./docs/user/assets/fonts.css,Other,32,#AEB6BF
 ./docs/user/getting-started/configure-llm.md,Documentation,139,#F7DC6F
 ./docs/user/getting-started/first-run.md,Documentation,125,#F7DC6F
-./docs/user/getting-started/install.md,Documentation,168,#F7DC6F
+./docs/user/getting-started/install.md,Documentation,193,#F7DC6F
 ./docs/user/getting-started/what-is-tancat.md,Documentation,68,#F7DC6F
 ./docs/user/guides/evidence.md,Documentation,115,#F7DC6F
 ./docs/user/guides/pipeline.md,Documentation,98,#F7DC6F
@@ -471,11 +471,11 @@ label,group,size,color
 ./landing/fonts.css,Other,28,#AEB6BF
 ./landing/fonts/OFL-1.1.md,Documentation,96,#F7DC6F
 ./landing/index.html,Other,508,#AEB6BF
-./landing/install.html,Other,203,#AEB6BF
+./landing/install.html,Other,212,#AEB6BF
 ./landing/pricing.html,Other,159,#AEB6BF
 ./landing/privacy.html,Other,103,#AEB6BF
 ./landing/tailwind.css,Other,1,#AEB6BF
-./landing/tancat-pro-install-and-licence.pdf,Other,674,#AEB6BF
+./landing/tancat-pro-install-and-licence.pdf,Other,676,#AEB6BF
 ./landing/terms.html,Other,121,#AEB6BF
 ./landing/trust.html,Other,114,#AEB6BF
 ./launch_cli.sh,Configuration,44,#BB8FCE
@@ -690,7 +690,7 @@ label,group,size,color
 ./notebook_upload.md,Documentation,13862,#F7DC6F
 ./notebooks/debug_pipeline.ipynb,Other,1333,#AEB6BF
 ./overrides/404.html,Other,21,#AEB6BF
-./pyproject.toml,Configuration,255,#BB8FCE
+./pyproject.toml,Configuration,258,#BB8FCE
 ./pytest.ini,Configuration,33,#BB8FCE
 ./scripts/MAINTENANCE.md,Documentation,87,#F7DC6F
 ./scripts/README.md,Documentation,362,#F7DC6F
@@ -906,7 +906,7 @@ label,group,size,color
 ./src/cli/evidence_generator.py,Other,538,#AEB6BF
 ./src/cli/headless.py,Other,577,#AEB6BF
 ./src/cli/input_parser.py,Other,586,#AEB6BF
-./src/cli/main.py,Other,1014,#AEB6BF
+./src/cli/main.py,Other,1071,#AEB6BF
 ./src/cli/menu_renderer.py,Other,967,#AEB6BF
 ./src/cli/pipeline_runner.py,Other,1500,#AEB6BF
 ./src/cli/report_generator.py,Other,450,#AEB6BF
@@ -1035,6 +1035,7 @@ label,group,size,color
 ./src/test_table.py,intelligence,582,#45B7D1
 ./src/ui/__init__.py,Other,1,#AEB6BF
 ./src/ui/shared.py,Other,81,#AEB6BF
+./src/ui/streamlit_app.py,Other,1106,#AEB6BF
 ./src/ui/ui_downloads.py,Other,51,#AEB6BF
 ./src/ui/ui_evidence.py,Other,747,#AEB6BF
 ./src/ui/ui_journey.py,Other,339,#AEB6BF
@@ -1056,7 +1057,7 @@ label,group,size,color
 ./src/version_check.py,Other,398,#AEB6BF
 ./src/version_info.py,Other,49,#AEB6BF
 ./src/vision_enricher.py,intelligence,307,#45B7D1
-./streamlit_app.py,interface,1080,#FF6B6B
+./streamlit_app.py,interface,12,#FF6B6B
 ./tests/__init__.py,Other,1,#AEB6BF
 ./tests/adversarial/__init__.py,Other,0,#AEB6BF
 ./tests/adversarial/test_overlay_and_error_pages.py,Other,146,#AEB6BF
@@ -1074,7 +1075,7 @@ label,group,size,color
 ./tests/resilience/test_persistence_resilience.py,Other,153,#AEB6BF
 ./tests/resilience/test_rag_store_lock.py,Other,190,#AEB6BF
 ./tests/resolver_test_helpers.py,Other,65,#AEB6BF
-./tests/streamlit_app_test_helpers.py,Other,145,#AEB6BF
+./tests/streamlit_app_test_helpers.py,Other,146,#AEB6BF
 ./tests/test_16b_phase2.py,Other,189,#AEB6BF
 ./tests/test_16b_phase3.py,Other,459,#AEB6BF
 ./tests/test_16b_phase4.py,Other,296,#AEB6BF
@@ -1141,6 +1142,7 @@ label,group,size,color
 ./tests/test_cli_spec_fixes.py,Other,136,#AEB6BF
 ./tests/test_cli_surface.py,Other,363,#AEB6BF
 ./tests/test_cli_test_orchestrator.py,Other,91,#AEB6BF
+./tests/test_cli_ui_commands.py,Other,92,#AEB6BF
 ./tests/test_code_normalizer.py,Other,189,#AEB6BF
 ./tests/test_code_postprocessor_llm_reasoning.py,Other,594,#AEB6BF
 ./tests/test_code_postprocessor_pom_export.py,Other,517,#AEB6BF
@@ -1250,6 +1252,7 @@ label,group,size,color
 ./tests/test_orchestrator_pom_injection.py,Other,143,#AEB6BF
 ./tests/test_orchestrator_pom_mode.py,Other,92,#AEB6BF
 ./tests/test_orchestrator_trail_plumbing.py,Other,205,#AEB6BF
+./tests/test_packaging_ui.py,Other,49,#AEB6BF
 ./tests/test_page_identity.py,Other,123,#AEB6BF
 ./tests/test_page_object_builder.py,Other,431,#AEB6BF
 ./tests/test_page_picker_scope.py,Other,395,#AEB6BF
@@ -1330,7 +1333,7 @@ label,group,size,color
 ./tests/test_storage.py,Other,290,#AEB6BF
 ./tests/test_streamlit_evidence_exports.py,Other,60,#AEB6BF
 ./tests/test_streamlit_layout.py,Other,187,#AEB6BF
-./tests/test_streamlit_pipeline_flow.py,Other,152,#AEB6BF
+./tests/test_streamlit_pipeline_flow.py,Other,153,#AEB6BF
 ./tests/test_streamlit_row_review.py,Other,104,#AEB6BF
 ./tests/test_streamlit_session_state.py,Other,72,#AEB6BF
 ./tests/test_streamlit_widgets.py,Other,329,#AEB6BF
