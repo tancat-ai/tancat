@@ -1,8 +1,15 @@
 """t-1654: measure the RAG client's keepalive behaviour on a given grpcio.
 
-The question this answers: `[tool.uv]` constrains grpcio==1.83.0 for a RAG keepalive fix
-("too many pings"), but the constraint is not in the wheel metadata, so a buyer resolves a
-newer grpcio. Do developers test a version buyers never run, and does it matter?
+What this is: an instrument that drives the RAG client under sustained traffic and reports
+both keepalive markers, for whichever grpcio the environment has.
+
+What it is not: the answer to the grpcio question. That was settled by the record, not by
+this probe (t-1657, t-1658): the bisect blamed pymilvus 3.0.2's channel/reconnect
+lifecycle, and cleared grpcio. A ten-minute run here showed nothing on 1.83.0 or 1.86.0
+because it tests one in-process store under steady load, not the multi-site, long-lived
+shape the symptom came from. Run it to watch a client's behaviour, or to compare two
+grpcio versions on the same machine; do not read a zero here as proof that a version is
+safe.
 
 What this does, with no model server and no browser:
 

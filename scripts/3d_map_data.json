@@ -5550,7 +5550,7 @@
       "label": "./pyproject.toml",
       "group": "Configuration",
       "type": "other",
-      "size": 271,
+      "size": 263,
       "color": "#BB8FCE"
     },
     {
@@ -6918,7 +6918,7 @@
       "label": "./scripts/rag_keepalive_probe.py",
       "group": "Other",
       "type": "src",
-      "size": 187,
+      "size": 194,
       "color": "#AEB6BF"
     },
     {
@@ -9326,7 +9326,7 @@
       "label": "./tests/test_dependency_pins.py",
       "group": "Other",
       "type": "test",
-      "size": 116,
+      "size": 138,
       "color": "#AEB6BF"
     },
     {
