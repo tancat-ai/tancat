@@ -1,0 +1,118 @@
+"""t-1648: the Windows installer's shape, held by tests.
+
+The installer is a buyer's first contact with the product, so the rules that matter are
+mechanical and belong in a test rather than in a review: no prompts, per-user install,
+the user PATH, an uninstall that asks before touching anything the buyer made, no
+traceback in the low-code path, and no claim that signing removes SmartScreen.
+
+These read the scripts as text. Nothing here runs PowerShell or Inno Setup, so the suite
+stays fast and works on any platform.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+INSTALLER = REPO_ROOT / "scripts" / "installer"
+BOOTSTRAP = INSTALLER / "bootstrap.ps1"
+INNO = INSTALLER / "tancat.iss"
+BUILD = INSTALLER / "build.ps1"
+LAUNCHER = INSTALLER / "TanCat.cmd"
+INSTALL_PAGE = REPO_ROOT / "landing" / "install.html"
+PDF_SOURCE = REPO_ROOT / "docs" / "implementation" / "tancat-pro-install-and-licence.html"
+
+
+def _read(path: Path) -> str:
+    assert path.is_file(), f"{path} is missing"
+    return path.read_text(encoding="utf-8")
+
+
+def test_the_three_scripts_and_the_launcher_exist() -> None:
+    for path in (BOOTSTRAP, INNO, BUILD, LAUNCHER):
+        assert path.is_file(), f"the installer is missing {path.name}"
+
+
+def test_the_bootstrap_never_prompts() -> None:
+    """A buyer double-clicks; anything that waits for typed input hangs a double-click."""
+    text = _read(BOOTSTRAP)
+    for prompt in ("Read-Host", "-Confirm", "PromptForChoice", "pause"):
+        assert prompt not in text, f"bootstrap.ps1 prompts with {prompt!r}"
+
+
+def test_the_bootstrap_uses_uv_as_the_engine() -> None:
+    """uv installs Python and the package; the installer must not bundle either."""
+    text = _read(BOOTSTRAP)
+    assert "https://astral.sh/uv/install.ps1" in text, "the official uv installer is not used"
+    assert "tool install" in text or "tool', 'install'" in text, "the bootstrap does not run uv tool install"
+    assert "tool upgrade" in text or "tool', 'upgrade'" in text, "the bootstrap has no upgrade path"
+    for bundled in ("pyinstaller", "nuitka", "python-3.14-embed"):
+        assert bundled not in text.lower(), f"the installer bundles an interpreter: {bundled}"
+
+
+def test_the_bootstrap_runs_the_commands_that_exist() -> None:
+    """install-browser and ui are real today; setup, start and doctor are not."""
+    text = _read(BOOTSTRAP)
+    assert "'install-browser'" in text
+    assert "'ui'" in text
+    # uv's own subcommands are fair game (tool uninstall is how a broken tool env is
+    # repaired). What must not appear is a tancat command that does not exist.
+    for invented in ("tancat setup", "tancat start", "tancat doctor", "tancat uninstall"):
+        assert invented not in text, f"the bootstrap calls a command that does not exist: {invented}"
+
+
+def test_failures_give_three_sentences_and_a_log() -> None:
+    """One sentence on what failed, one on why, one on the fix; details in a file."""
+    text = _read(BOOTSTRAP)
+    assert "function Stop-WithHelp" in text
+    for label in ("What failed:", "Why:", "Fix:", "The details are in:"):
+        assert label in text, f"the failure message has no {label!r}"
+    assert "TanCat\\logs" in text or "TanCat\\\\logs" in text, "failures are not logged under LOCALAPPDATA"
+
+
+def test_the_install_is_per_user_and_on_the_user_path() -> None:
+    text = _read(INNO)
+    assert "PrivilegesRequired=lowest" in text, "the installer asks for administrator rights"
+    assert "DefaultDirName={localappdata}" in text, "the install is not per user"
+    assert 'ValueName: "Path"' in text and "HKEY_CURRENT_USER" in text, "the user PATH is not set"
+    assert "{group}" in text, "there is no Start-menu shortcut"
+    assert "UninstallDisplayName" in text, "there is no Add/Remove Programs entry"
+
+
+def test_the_installer_stops_and_restarts_only_our_process() -> None:
+    text = _read(INNO)
+    assert "app.pid" in text, "the installer does not track the app's process"
+    assert "taskkill" in text
+    assert "/IM " not in text, "the installer kills by image name, which takes every python.exe with it"
+    assert "/PID " in text, "the installer does not kill by the process id bootstrap wrote"
+
+
+def test_the_uninstaller_asks_before_removing_the_licence() -> None:
+    text = _read(INNO)
+    assert "InitializeUninstall" in text
+    assert "MB_YESNO or MB_DEFBUTTON2" in text, "the uninstall agrees to delete unless the buyer opts out"
+    assert "NOT touched" in text, "the uninstall does not say the workspace is left alone"
+
+
+def test_the_build_reports_a_hash_and_refuses_without_inno() -> None:
+    text = _read(BUILD)
+    assert "Get-FileHash" in text and "SHA256" in text, "the build does not print a SHA-256"
+    assert "Inno Setup 6 is not installed" in text, "the build does not explain the missing compiler"
+    assert "exit 2" in text, "a missing compiler is not a clean, non-zero exit"
+
+
+def test_the_docs_give_the_download_the_hash_and_the_smartscreen_path() -> None:
+    for page in (INSTALL_PAGE, PDF_SOURCE):
+        text = _read(page)
+        assert "TanCat-Setup.exe" in text, f"{page.name} does not name the download"
+        assert "SHA-256" in text, f"{page.name} does not mention the hash"
+        assert "Run anyway" in text and "More info" in text, f"{page.name} does not give the SmartScreen path"
+        assert "bootstrap.ps1" in text, f"{page.name} does not give the command path"
+
+
+def test_the_docs_do_not_promise_that_signing_removes_the_warning() -> None:
+    for page in (INSTALL_PAGE, PDF_SOURCE):
+        text = _read(page).lower()
+        assert "does not remove that warning" in text
+        for wrong in ("signed, so windows will not warn", "no warning once signed"):
+            assert wrong not in text, f"{page.name} claims signing removes SmartScreen"
