@@ -65,7 +65,7 @@ label,group,size,color
 ./docs/implementation/landing-build/tailwind.input.css,Other,3,#AEB6BF
 ./docs/implementation/pypi-first-release.md,Documentation,77,#F7DC6F
 ./docs/implementation/refactor_audit_2026-05-20.md,Documentation,132,#F7DC6F
-./docs/implementation/tancat-pro-install-and-licence.html,Other,115,#AEB6BF
+./docs/implementation/tancat-pro-install-and-licence.html,Other,130,#AEB6BF
 ./docs/launch/launch-checklist.html,Other,177,#AEB6BF
 ./docs/licenses/DEPENDENCIES.md,Documentation,429,#F7DC6F
 ./docs/licenses/DOCUMENT_READER_LICENSES.md,Documentation,133,#F7DC6F
@@ -471,11 +471,11 @@ label,group,size,color
 ./landing/fonts.css,Other,28,#AEB6BF
 ./landing/fonts/OFL-1.1.md,Documentation,96,#F7DC6F
 ./landing/index.html,Other,508,#AEB6BF
-./landing/install.html,Other,212,#AEB6BF
+./landing/install.html,Other,222,#AEB6BF
 ./landing/pricing.html,Other,159,#AEB6BF
 ./landing/privacy.html,Other,103,#AEB6BF
 ./landing/tailwind.css,Other,1,#AEB6BF
-./landing/tancat-pro-install-and-licence.pdf,Other,676,#AEB6BF
+./landing/tancat-pro-install-and-licence.pdf,Other,751,#AEB6BF
 ./landing/terms.html,Other,121,#AEB6BF
 ./landing/trust.html,Other,114,#AEB6BF
 ./launch_cli.sh,Configuration,44,#BB8FCE
@@ -839,6 +839,10 @@ label,group,size,color
 ./scripts/extract_mock_elements.py,Other,112,#AEB6BF
 ./scripts/fake_llm.py,Other,338,#AEB6BF
 ./scripts/gate_full.py,Other,197,#AEB6BF
+./scripts/installer/TanCat.cmd,Other,12,#AEB6BF
+./scripts/installer/bootstrap.ps1,Other,429,#AEB6BF
+./scripts/installer/build.ps1,Other,105,#AEB6BF
+./scripts/installer/tancat.iss,Other,205,#AEB6BF
 ./scripts/maintenance/check_landing_placeholders.py,Other,92,#AEB6BF
 ./scripts/maintenance/check_map_freshness.py,Other,139,#AEB6BF
 ./scripts/maintenance/cli_e2e_validation.py,Other,199,#AEB6BF
@@ -1198,6 +1202,7 @@ label,group,size,color
 ./tests/test_heatmap_utils.py,Other,234,#AEB6BF
 ./tests/test_heldout_split.py,Other,791,#AEB6BF
 ./tests/test_ingestion_document_mode.py,Other,331,#AEB6BF
+./tests/test_installer_scripts.py,Other,118,#AEB6BF
 ./tests/test_is_run_result.py,Other,32,#AEB6BF
 ./tests/test_journey_observed_trail.py,Other,446,#AEB6BF
 ./tests/test_journey_scraper.py,Other,687,#AEB6BF
