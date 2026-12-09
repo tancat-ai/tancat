@@ -16,3 +16,10 @@ src/data/ocr/* -text
 # 60 - and the excerpt headers, and the citations into them, promise one line
 # per line. eol=lf pins the blob and the checkout to the same bytes.
 fixtures/heldout_runs/**/excerpts/* text eol=lf
+
+# Installer payloads ship inside TanCat-Setup.exe, so their bytes decide the installer's
+# hash. A CRLF checkout and an LF checkout of the same commit must produce the same
+# installer; without this they did not (2,104,011 vs 2,103,990 bytes, d-0212, t-1669).
+# eol=crlf because the payloads run on Windows.
+scripts/installer/*.ps1 text eol=crlf
+scripts/installer/*.cmd text eol=crlf

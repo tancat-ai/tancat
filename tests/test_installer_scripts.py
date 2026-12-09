@@ -11,6 +11,7 @@ stays fast and works on any platform.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -116,3 +117,74 @@ def test_the_docs_do_not_promise_that_signing_removes_the_warning() -> None:
         assert "does not remove that warning" in text
         for wrong in ("signed, so windows will not warn", "no warning once signed"):
             assert wrong not in text, f"{page.name} claims signing removes SmartScreen"
+
+
+def test_the_payloads_are_pinned_to_one_line_ending() -> None:
+    """d-0212: without the pin, a CRLF checkout and an LF checkout build different files."""
+    attributes = (REPO_ROOT / ".gitattributes").read_text(encoding="utf-8")
+    for pattern in ("scripts/installer/*.ps1", "scripts/installer/*.cmd"):
+        line = next((ln for ln in attributes.splitlines() if ln.startswith(pattern)), None)
+        assert line is not None, f"{pattern} is not pinned in .gitattributes"
+        assert "eol=crlf" in line, f"{pattern} is not pinned to CRLF: {line!r}"
+
+
+def test_the_build_is_reproducible_in_content_and_time() -> None:
+    """t-1669: line endings AND timestamps decide the installer's bytes.
+
+    The payload pin handles the first. The second is the compiler embedding each source
+    file's time, which made three checkouts of one commit build three installers; build.ps1
+    stages the payloads at a fixed path and normalises their timestamps.
+    """
+    text = _read(BUILD)
+    assert "staging" in text, "the build no longer stages the payloads at a fixed path"
+    assert "LastWriteTimeUtc" in text, "the build no longer normalises the payload timestamps"
+
+
+def test_concurrent_builds_cannot_share_a_staging_folder() -> None:
+    """d-0214: one fixed staging path made two builds collide, with a raw Windows error."""
+    text = _read(BUILD)
+    assert "tancat-installer-build-" in text, "the staging folder is not unique per process"
+    assert "finally" in text, "the staging folder is not cleaned up on every path"
+    readme = (INSTALLER / "README.md").read_text(encoding="utf-8")
+    assert "amended" in readme, "the README still says the installer creates the release"
+
+
+def test_the_install_page_never_carries_a_typed_hash() -> None:
+    """t-1669: the hash is read from the built file, not typed. A stale one cannot be spotted."""
+    for page in (INSTALL_PAGE, PDF_SOURCE):
+        text = _read(page)
+        assert not re.search(r"\b[0-9A-Fa-f]{64}\b", text), (
+            f"{page.name} carries a 64-character hash; it must come from build.ps1's output"
+        )
+
+
+def test_one_launch_path_only() -> None:
+    """d-0209: two starters raced over one uv tool install."""
+    text = _read(INNO)
+    assert "postinstall" in text, "the wizard's postinstall entry is gone"
+    assert "StartAppAfterInstall" not in text, "the second start path is back"
+
+
+def test_the_uninstall_names_the_whole_folder_and_defaults_to_keep() -> None:
+    """d-0210: it asked about 'the licence' and deleted settings, key and logs with it."""
+    text = _read(INNO)
+    assert "Delete that whole folder as well" in text
+    assert "settings" in text and "doctor log" in text, "the question does not say what is in the folder"
+    assert "MB_YESNO or MB_DEFBUTTON2" in text, "the default is no longer Keep"
+
+
+def test_the_uninstall_removes_the_path_entry_it_added() -> None:
+    """d-0211: the entry was added and never removed."""
+    text = _read(INNO)
+    assert "RemoveFromUserPath" in text, "there is no PATH cleanup"
+    assert "RegWriteExpandStringValue" in text, "the cleaned PATH is never written back"
+    assert "StripPathEntry" in text, "the cleanup does not remove exactly one segment"
+
+
+def test_the_artefact_has_a_home() -> None:
+    """t-1669: the installer needs a place to live that is not a gitignored folder."""
+    readme = INSTALLER / "README.md"
+    assert readme.is_file(), "scripts/installer/README.md is missing"
+    text = readme.read_text(encoding="utf-8")
+    assert "releases/download" in text, "the README does not give the download URL shape"
+    assert "TanCat-Setup-<version>.exe" in text, "the README does not name the asset"
