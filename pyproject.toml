@@ -24,8 +24,14 @@ dependencies = [
     "pyyaml>=6.0.0",
     "pytest-timeout>=2.4.0",
     "cryptography>=49.0.0",
-    # RAG: do not bump without reading the keepalive note by the grpcio
-    # constraint in [tool.uv]. 3.0.2 stopped the client recovering from the
+    # RAG: this pin is KNOWN GOOD, not current. 3.0.3 and 3.0.4 exist and nothing has
+    # been run against them. The bisect pinned 3.0.0 because 3.0.2's channel/reconnect
+    # rework broke the client's recovery from the server's ping throttle; the shape that
+    # would settle a bump is the multi-site UAT (scripts/uat.py --all-sites, the workload
+    # that produced the original symptom), not the ten-minute probe in
+    # scripts/rag_keepalive_probe.py. Read the rest of the keepalive note in [tool.uv]
+    # before moving it.
+    # 3.0.2 stopped the client recovering from the
     # gRPC ping throttle; 3.0.0 restores recovery, so the RPC FAILURES fall to
     # zero (three-site UAT: 6 failed operations before -> 0 after) while the
     # throttle itself is NOT gone - GOAWAYs actually rise (3 -> 4) and the
