@@ -40,7 +40,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol, TypeVar
 
-from src.rag_export import read_export, write_export
+from src.rag_export import ExportFormatError, read_export, write_export
 from src.rag_switches import (
     PART_DOC_CHUNKS,
     PART_GOLDEN,
@@ -84,6 +84,10 @@ _EXPORT_BATCH = 512
 #: Milvus query caps the returned rows; the same ceiling the other queries use.
 _QUERY_LIMIT = 100_000
 
+#: Rows per page when a store is read out. Small enough that a page is cheap, large
+#: enough that a 100,000-row store is 100 round trips, not 100,000.
+_DUMP_PAGE = 1_000
+
 
 def _is_transport_failure(exc: BaseException) -> bool:
     """True when *exc* is a broken connection, not a bad query or a real bug.
@@ -115,6 +119,52 @@ def _is_transport_failure(exc: BaseException) -> bool:
             return True
         current = current.__cause__ or current.__context__
     return False
+
+
+def _row_identity(metadata: dict[str, Any]) -> str:
+    """The identity a merge matches a row on, or "" when nothing identifies it.
+
+    A doc chunk carries a ``dedup_key``. A learned row does not - the store dedups
+    those on ``(action_type, description, site_hash)`` when it writes one - so the
+    same triple is used here. Anything else is keyless and is reported as such.
+    """
+    key = str(metadata.get("dedup_key") or "").strip()
+    if key:
+        return f"dedup:{key}"
+    entry_type = str(metadata.get("entry_type") or "").strip()
+    if entry_type in ("learned", "learned_negative"):
+        action = str(metadata.get("action_type") or "").strip()
+        description = str(metadata.get("description") or "").strip()
+        site = str(metadata.get("site_hash") or "").strip()
+        if action or description or site:
+            return f"learned:{entry_type}|{action}|{description}|{site}"
+    return ""
+
+
+class StoreNotEmptyError(RuntimeError):
+    """A ``load`` was aimed at a store that already holds rows (d-0215).
+
+    ``load`` restores into an EMPTY store. Inserting the same file twice used to
+    duplicate every row, because ``upsert`` is a plain insert - a second ``--load``
+    of three rows took the store to six. The refusal names the row count and the
+    two honest ways forward: a fresh store, or ``--merge``.
+    """
+
+
+@dataclass(frozen=True)
+class MergeReport:
+    """What a ``merge`` did: rows added, rows already present, rows left out.
+
+    ``without_key`` counts rows nothing identifies - they cannot be matched against
+    what the store holds, so a merge leaves them out rather than risk a duplicate.
+    """
+
+    added: int = 0
+    skipped: int = 0
+    without_key: int = 0
+
+    def to_dict(self) -> dict[str, int]:
+        return {"added": self.added, "skipped": self.skipped, "without_key": self.without_key}
 
 
 class EmbeddingMismatchError(RuntimeError):
@@ -373,10 +423,20 @@ class VectorStoreBackend(Protocol):
         ...
 
     def load(self, path: str | Path) -> int:
-        """Insert the rows of a :meth:`dump` file. Returns the number inserted.
+        """Insert the rows of a :meth:`dump` file into an EMPTY store.
 
-        Refuses a file written in another vector space (dimension or embedder) -
-        the same rule the store applies to its own embedder stamp.
+        Returns the number inserted. Refuses a file written in another vector space
+        (dimension or embedder) - the same rule the store applies to its own embedder
+        stamp - and refuses a store that already holds rows, because the insert
+        would duplicate them (d-0215).
+        """
+        ...
+
+    def merge(self, path: str | Path) -> MergeReport:
+        """Add only the rows of a :meth:`dump` file that the store does not hold.
+
+        Matched on ``dedup_key``, and on ``(action_type, description, site_hash)``
+        for learned rows. Returns the added, skipped and keyless counts.
         """
         ...
 
@@ -841,7 +901,83 @@ class MilvusLiteBackend:
             self._call("increment_learned_hit", lambda client: client.upsert(_COLLECTION_NAME, [data]))
         return new_hit
 
-    # -- export and restore (t-1666) -----------------------------------------
+    # -- export and restore (t-1666, d-0215, d-0216) -------------------------
+
+    def _paged_rows(self, output_fields: list[str], *, operation: str) -> list[dict[str, Any]]:
+        """Read every row, one page at a time, and refuse to stop early (d-0216).
+
+        A single ``query(limit=100_000)`` silently clipped a larger store and the
+        header then reported the clipped count, so a truncated dump looked complete.
+        Pages are read until one comes back short; if the store still answers full
+        pages at the ceiling, this raises rather than returning a partial answer - a
+        dump that cannot be complete must fail loudly.
+        """
+        rows: list[dict[str, Any]] = []
+        offset = 0
+        while True:
+
+            def _page(client: Any, start: int = offset) -> Any:
+                return client.query(
+                    _COLLECTION_NAME,
+                    filter="",
+                    output_fields=output_fields,
+                    limit=_DUMP_PAGE,
+                    offset=start,
+                )
+
+            page = self._call(operation, _page)
+            rows.extend(page)
+            if len(page) < _DUMP_PAGE:
+                return rows
+            offset += _DUMP_PAGE
+            if len(rows) >= _QUERY_LIMIT:
+                raise ExportFormatError(
+                    f"The RAG store holds more than {_QUERY_LIMIT} rows, which is more than this build can "
+                    f"read out in one pass. Nothing was written. Dump it in parts "
+                    "(`python scripts/rag_ingest.py --prune-learned` first, or start a fresh store)."
+                )
+
+    def _read_export(self, path: str | Path) -> list[dict[str, Any]]:
+        """Read an export file and check it belongs to this store's vector space."""
+        header, rows = read_export(path)
+        if header.dimension != self._dimension:
+            raise EmbeddingMismatchError(
+                f"The export {path} carries {header.dimension}-dimension vectors, but this store uses "
+                f"{self._dimension}. Load it into a store built with the same embedder "
+                "(`python scripts/rag_ingest.py --reindex` rebuilds this one)."
+            )
+        if header.embedder and self._embedder_identity and header.embedder != self._embedder_identity:
+            raise EmbeddingMismatchError(
+                f"The export {path} was written with embedder '{header.embedder}', but this store uses "
+                f"'{self._embedder_identity}'. Refusing to mix two vector spaces; rebuild with "
+                "`python scripts/rag_ingest.py --reindex` or load into a matching store."
+            )
+        return rows
+
+    def _insert_export_rows(self, rows: list[dict[str, Any]]) -> int:
+        """Insert exported rows in batches through the normal upsert path."""
+        inserted = 0
+        for start in range(0, len(rows), _EXPORT_BATCH):
+            batch = rows[start : start + _EXPORT_BATCH]
+            inserted += self.upsert(
+                [
+                    KnowledgeEntry(
+                        vector=[float(value) for value in row["vector"]],
+                        text=str(row.get("text", "")),
+                        metadata=dict(row.get("metadata") or {}),
+                    )
+                    for row in batch
+                ]
+            )
+        return inserted
+
+    def _existing_identities(self) -> set[str]:
+        """Every identity this store already holds, in the merge's own spelling."""
+        rows = self._paged_rows(
+            ["dedup_key", "entry_type", "action_type", "description", "site_hash"],
+            operation="merge",
+        )
+        return {identity for row in rows if (identity := _row_identity(row))}
 
     def dump(self, path: str | Path) -> int:
         """Write every row, with its vector and metadata, to a versioned file.
@@ -853,16 +989,19 @@ class MilvusLiteBackend:
 
         Returns:
             The number of rows written (the header records the same count).
+
+        Raises:
+            ExportFormatError: the store holds more rows than one pass can read, or
+                fewer rows came back than the store says it holds. A truncated dump
+                is never written: it would look complete.
         """
-        rows = self._call(
-            "dump",
-            lambda client: client.query(
-                _COLLECTION_NAME,
-                filter="",
-                output_fields=["*"],
-                limit=_QUERY_LIMIT,
-            ),
-        )
+        expected = self.count()
+        rows = self._paged_rows(["*"], operation="dump")
+        if len(rows) < expected:
+            raise ExportFormatError(
+                f"Read {len(rows)} of the {expected} row(s) the store holds - the dump would have been "
+                f"incomplete, so nothing was written. Nothing on disk was changed; try again."
+            )
         payload: list[dict[str, Any]] = []
         for row in rows:
             vector = row.get("vector")
@@ -893,35 +1032,60 @@ class MilvusLiteBackend:
 
         Returns:
             The number of rows inserted.
-        """
-        header, rows = read_export(path)
-        if header.dimension != self._dimension:
-            raise EmbeddingMismatchError(
-                f"The export {path} carries {header.dimension}-dimension vectors, but this store uses "
-                f"{self._dimension}. Load it into a store built with the same embedder "
-                "(`python scripts/rag_ingest.py --reindex` rebuilds this one)."
-            )
-        if header.embedder and self._embedder_identity and header.embedder != self._embedder_identity:
-            raise EmbeddingMismatchError(
-                f"The export {path} was written with embedder '{header.embedder}', but this store uses "
-                f"'{self._embedder_identity}'. Refusing to mix two vector spaces; rebuild with "
-                "`python scripts/rag_ingest.py --reindex` or load into a matching store."
-            )
 
-        inserted = 0
-        for start in range(0, len(rows), _EXPORT_BATCH):
-            batch = rows[start : start + _EXPORT_BATCH]
-            inserted += self.upsert(
-                [
-                    KnowledgeEntry(
-                        vector=[float(value) for value in row["vector"]],
-                        text=str(row.get("text", "")),
-                        metadata=dict(row.get("metadata") or {}),
-                    )
-                    for row in batch
-                ]
+        Raises:
+            StoreNotEmptyError: the store already holds rows. ``upsert`` is a plain
+                insert, so a second load used to duplicate every row (d-0215); the
+                refusal names the count and points at ``merge`` or a fresh store.
+        """
+        current = self.count()
+        if current:
+            raise StoreNotEmptyError(
+                f"The RAG store at {self._db_path} already holds {current} row(s), and a load inserts every "
+                "row again - loading twice would duplicate the store. Load into an empty store, or use "
+                "`python scripts/rag_ingest.py --merge PATH` to add only the rows that are missing."
             )
-        return inserted
+        return self._insert_export_rows(self._read_export(path))
+
+    def merge(self, path: str | Path) -> MergeReport:
+        """Add the rows of a :meth:`dump` file that this store does not already hold.
+
+        The identity of a row, in order of preference:
+
+        1. its ``dedup_key`` (doc chunks carry one);
+        2. for a learned or learned-negative row, ``(entry_type, action_type,
+           description, site_hash)`` - the same key the store already dedups on when
+           it writes one;
+        3. nothing. Such a row cannot be proven missing, so it is **left out** and
+           counted as ``without_key``: a merge never duplicates anything, and the
+           count says what was left so a load into an empty store can restore it.
+
+        A row already present is skipped, and a duplicate *within the file* is
+        skipped too - the first copy wins. Nothing is deleted, and the store's own
+        dedup and write-lock behaviour is untouched.
+
+        Returns:
+            A :class:`MergeReport` with the added, skipped and keyless counts.
+        """
+        rows = self._read_export(path)
+        existing = self._existing_identities()
+        to_write: list[dict[str, Any]] = []
+        added = 0
+        skipped = 0
+        without_key = 0
+        for row in rows:
+            identity = _row_identity(row.get("metadata") or {})
+            if not identity:
+                without_key += 1
+                continue
+            if identity in existing:
+                skipped += 1
+                continue
+            existing.add(identity)
+            added += 1
+            to_write.append(row)
+        self._insert_export_rows(to_write)
+        return MergeReport(added=added, skipped=skipped, without_key=without_key)
 
     def clear(self) -> None:
         """Delete all entries (for testing / rebuild).

@@ -11,11 +11,18 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from src.rag_export import EXPORT_FORMAT, EXPORT_VERSION, ExportFormatError, read_export
-from src.rag_store import EmbeddingMismatchError, KnowledgeEntry, MilvusLiteBackend
+from src.rag_export import EXPORT_FORMAT, EXPORT_VERSION, ExportFormatError, read_export, write_export
+from src.rag_store import (
+    EmbeddingMismatchError,
+    KnowledgeEntry,
+    MergeReport,
+    MilvusLiteBackend,
+    StoreNotEmptyError,
+)
 
 #: Four basis vectors, so "nearest neighbour" is unambiguous.
 _VECTORS = {
@@ -189,3 +196,184 @@ def test_a_version_this_build_cannot_read_is_refused(tmp_path: Path) -> None:
     with pytest.raises(ExportFormatError) as excinfo:
         read_export(future)
     assert "99" in str(excinfo.value)
+
+
+# ---------------------------------------------------------------------------
+# d-0215: a load restores an EMPTY store; a merge adds only what is missing
+# ---------------------------------------------------------------------------
+
+
+def test_a_load_into_a_store_that_already_holds_rows_is_refused(tmp_path: Path) -> None:
+    """The old behaviour took 3 rows to 6 on a second load. Now it refuses."""
+    source = _store(tmp_path, "source")
+    source.upsert(_entries())
+    export = tmp_path / "store.ndjson"
+    source.dump(export)
+
+    occupied = _store(tmp_path, "occupied")
+    occupied.upsert([_entries()[0]])
+
+    with pytest.raises(StoreNotEmptyError) as excinfo:
+        occupied.load(export)
+
+    message = str(excinfo.value)
+    assert "already holds 1 row" in message
+    assert "--merge" in message
+    assert "empty store" in message
+    assert occupied.count() == 1
+
+
+def test_a_merge_skips_what_the_store_holds_and_adds_what_it_lacks(tmp_path: Path) -> None:
+    source = _store(tmp_path, "source")
+    source.upsert(_entries())
+    export = tmp_path / "store.ndjson"
+    source.dump(export)
+
+    # The target already holds row 2 (its doc key) and a learned row with row 1's
+    # identity - the same triple the store dedups learned patterns on.
+    target = _store(tmp_path, "target")
+    target.upsert(
+        [
+            _entries()[2],
+            KnowledgeEntry(
+                vector=_VECTORS["postcode"],
+                text="FILL postcode (already here)",
+                metadata={
+                    "entry_type": "learned",
+                    "action_type": "FILL",
+                    "description": "postcode",
+                    "selector": "#somewhere-else",
+                    "site_hash": "site-a",
+                    "hit_count": 9,
+                },
+            ),
+        ]
+    )
+
+    report = target.merge(export)
+
+    assert report.added == 1, "only the learned-negative row was missing"
+    assert report.skipped == 2
+    assert report.without_key == 0
+    assert target.count() == 3
+    assert target.find_negative("FILL", "address line 1", "site-a") is not None
+    # The learned row already here was left exactly as it was (hit_count 9).
+    kept = target.find_learned("FILL", "postcode", "site-a")
+    assert kept is not None and kept["hit_count"] == 9
+
+    # A second merge adds nothing: no duplicates, ever.
+    again = target.merge(export)
+    assert again.added == 0
+    assert again.skipped == 3
+    assert target.count() == 3
+
+
+def test_a_merge_leaves_out_a_row_nothing_identifies_and_counts_it(tmp_path: Path) -> None:
+    keyless = KnowledgeEntry(vector=_VECTORS["scheme"], text="Golden", metadata={"entry_type": "golden"})
+    source = _store(tmp_path, "source")
+    source.upsert([keyless])
+    export = tmp_path / "store.ndjson"
+    source.dump(export)
+
+    target = _store(tmp_path, "target")
+    report = target.merge(export)
+
+    assert report == MergeReport(added=0, skipped=0, without_key=1)
+    assert target.count() == 0, "a row that cannot be matched is not duplicated in silence"
+
+    # A load into the empty store restores it, which is what the count points at.
+    assert target.load(export) == 1
+    assert target.count() == 1
+
+
+# ---------------------------------------------------------------------------
+# d-0216: a dump is complete, or it fails loudly
+# ---------------------------------------------------------------------------
+
+
+class _PagedClient:
+    """A stub store that answers with pages, so the paging can be seen."""
+
+    def __init__(self, total: int, *, rows_per_page: int | None = None, ignore_offset: bool = False) -> None:
+        self.total = total
+        self.rows_per_page = rows_per_page
+        self.ignore_offset = ignore_offset
+        self.offsets: list[int] = []
+        self.rows = [
+            {"id": index, "text": f"row {index}", "vector": [1.0, 0.0, 0.0, 0.0], "dedup_key": f"k{index}"}
+            for index in range(total)
+        ]
+
+    def has_collection(self, name: str) -> bool:
+        return True
+
+    def get_collection_stats(self, name: str) -> dict[str, int]:
+        return {"row_count": self.total}
+
+    def query(self, name: str, *, filter: str, output_fields: Any, limit: int, offset: int = 0) -> list[Any]:
+        self.offsets.append(offset)
+        start = 0 if self.ignore_offset else offset
+        size = min(limit, self.rows_per_page) if self.rows_per_page else limit
+        return self.rows[start : start + size]
+
+    def close(self) -> None:
+        pass
+
+
+def _stubbed_backend(tmp_path: Path, client: Any, monkeypatch: pytest.MonkeyPatch) -> MilvusLiteBackend:
+    backend = MilvusLiteBackend(str(tmp_path / "stub.db"), dimension=4, embedder_identity="model-a@4")
+    backend._client = client
+    monkeypatch.setattr(MilvusLiteBackend, "_new_client", lambda self: client)
+    return backend
+
+
+def test_a_dump_larger_than_one_page_is_complete(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    client = _PagedClient(total=2_500)
+    backend = _stubbed_backend(tmp_path, client, monkeypatch)
+    export = tmp_path / "big.ndjson"
+
+    written = backend.dump(export)
+
+    assert written == 2_500
+    header, rows = read_export(export)
+    assert header.count == 2_500
+    assert len(rows) == 2_500
+    assert client.offsets == [0, 1_000, 2_000], "read in pages until one came back short"
+
+
+def test_a_dump_fails_loudly_when_the_store_returns_fewer_rows_than_it_holds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = _PagedClient(total=2_500, rows_per_page=700)
+    backend = _stubbed_backend(tmp_path, client, monkeypatch)
+    export = tmp_path / "short.ndjson"
+
+    with pytest.raises(ExportFormatError) as excinfo:
+        backend.dump(export)
+
+    assert "incomplete" in str(excinfo.value)
+    assert not export.exists(), "a dump that cannot be complete writes nothing"
+
+
+def test_a_page_that_ignores_the_offset_raises_rather_than_looping(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = _PagedClient(total=200_000, ignore_offset=True)
+    backend = _stubbed_backend(tmp_path, client, monkeypatch)
+
+    with pytest.raises(ExportFormatError) as excinfo:
+        backend.dump(tmp_path / "looping.ndjson")
+
+    assert "more than" in str(excinfo.value)
+    assert not (tmp_path / "looping.ndjson").exists()
+
+
+def test_an_interrupted_dump_leaves_no_target_and_no_part_file(tmp_path: Path) -> None:
+    target = tmp_path / "store.ndjson"
+    unserialisable = {"text": "fine", "vector": [1.0, 0.0, 0.0, 0.0], "metadata": {"bad": {1, 2}}}
+
+    with pytest.raises(TypeError):
+        write_export(target, [unserialisable], dimension=4)
+
+    assert not target.exists()
+    assert not (tmp_path / "store.ndjson.part").exists()

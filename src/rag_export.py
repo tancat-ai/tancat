@@ -92,7 +92,8 @@ def write_export(
     """Write *rows* as one NDJSON dump. Returns the number of rows written.
 
     The file is written under a temporary name and moved into place, so an
-    interrupted dump never leaves a half file that looks complete.
+    interrupted dump never leaves a half file that looks complete. If the write
+    fails, the temporary file is removed too.
     """
     target = Path(path)
     flat = list(rows)
@@ -104,11 +105,20 @@ def write_export(
     )
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.with_name(target.name + ".part")
-    with temporary.open("w", encoding="utf-8", newline="\n") as handle:
-        handle.write(json.dumps(header.to_dict(), ensure_ascii=False) + "\n")
-        for row in flat:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
-    os.replace(temporary, target)
+    try:
+        with temporary.open("w", encoding="utf-8", newline="\n") as handle:
+            handle.write(json.dumps(header.to_dict(), ensure_ascii=False) + "\n")
+            for row in flat:
+                handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+        os.replace(temporary, target)
+    except BaseException:
+        # An interrupted dump leaves neither a target nor a .part behind: a stray
+        # half file next to a real store is exactly what looks complete and is not.
+        try:
+            temporary.unlink()
+        except OSError:
+            pass
+        raise
     return len(flat)
 
 

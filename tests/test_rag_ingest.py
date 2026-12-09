@@ -410,3 +410,41 @@ class TestExportFlags:
         result = main(["--dump", str(tmp_path / "a.ndjson"), "--load", str(tmp_path / "b.ndjson")])
 
         assert result == {"dumped": 4, "loaded": 4}
+
+    def test_merge_flag_reports_added_skipped_and_left_out(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """d-0215: a merge adds only what is missing, and says what it left out."""
+        from scripts import rag_ingest
+        from src.rag_store import MergeReport
+
+        backend = MagicMock()
+        backend.merge.return_value = MergeReport(added=2, skipped=3, without_key=1)
+        monkeypatch.setattr(rag_ingest, "_export_backend", lambda: backend)
+
+        source = tmp_path / "store.ndjson"
+        result = main(["--merge", str(source)])
+
+        assert result["merged"] == {"added": 2, "skipped": 3, "without_key": 1}
+        out = capsys.readouterr().out
+        assert "2 added" in out
+        assert "3 skipped (already present)" in out
+        assert "1 left out (no key" in out
+        backend.merge.assert_called_once_with(str(source))
+
+    def test_a_load_into_a_non_empty_store_prints_one_line_and_no_traceback(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        from scripts import rag_ingest
+        from src.rag_store import StoreNotEmptyError
+
+        backend = MagicMock()
+        backend.load.side_effect = StoreNotEmptyError("The store already holds 3 row(s) - use --merge.")
+        monkeypatch.setattr(rag_ingest, "_export_backend", lambda: backend)
+
+        result = main(["--load", str(tmp_path / "store.ndjson")])
+
+        assert result == {"error": "The store already holds 3 row(s) - use --merge."}
+        err = capsys.readouterr().err
+        assert err.startswith("ERROR: ")
+        assert "Traceback" not in err
