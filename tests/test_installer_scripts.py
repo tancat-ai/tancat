@@ -128,6 +128,18 @@ def test_the_payloads_are_pinned_to_one_line_ending() -> None:
         assert "eol=crlf" in line, f"{pattern} is not pinned to CRLF: {line!r}"
 
 
+def test_the_build_is_reproducible_in_content_and_time() -> None:
+    """t-1669: line endings AND timestamps decide the installer's bytes.
+
+    The payload pin handles the first. The second is the compiler embedding each source
+    file's time, which made three checkouts of one commit build three installers; build.ps1
+    stages the payloads at a fixed path and normalises their timestamps.
+    """
+    text = _read(BUILD)
+    assert "staging" in text, "the build no longer stages the payloads at a fixed path"
+    assert "LastWriteTimeUtc" in text, "the build no longer normalises the payload timestamps"
+
+
 def test_the_install_page_never_carries_a_typed_hash() -> None:
     """t-1669: the hash is read from the built file, not typed. A stale one cannot be spotted."""
     for page in (INSTALL_PAGE, PDF_SOURCE):

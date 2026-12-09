@@ -78,10 +78,33 @@ if (-not $iscc) {
     exit 2
 }
 
+# Build from a fixed staging directory, not from wherever the repository happens to be
+# checked out: Inno Setup embeds a value derived from the source path, so the same commit in
+# two directories produced two different installers (t-1669: three checkouts, three hashes,
+# same size). Staging makes the compiled paths identical on every machine.
+$staging = Join-Path $env:TEMP 'tancat-installer-build'
+if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
+New-Item -ItemType Directory -Force -Path $staging | Out-Null
+Copy-Item -LiteralPath $script:IssPath -Destination $staging
+foreach ($payload in @('bootstrap.ps1', 'TanCat.cmd')) {
+    $from = Join-Path $script:InstallerDir $payload
+    if (-not (Test-Path -LiteralPath $from)) {
+        throw "The installer payload is missing: $from"
+    }
+    Copy-Item -LiteralPath $from -Destination $staging
+}
+# Normalise the timestamps too: Inno Setup embeds each source file's time, so two checkouts
+# made at different moments built different bytes even with identical content (t-1669).
+Get-ChildItem -LiteralPath $staging | ForEach-Object {
+    $_.LastWriteTimeUtc = [datetime]::new(2000, 1, 1, 0, 0, 0, [DateTimeKind]::Utc)
+}
+$stagedIss = Join-Path $staging (Split-Path -Leaf $script:IssPath)
+
 Write-Host ''
 Write-Host "Building TanCat $Version"
 Write-Host "  Compiler: $($iscc.Path)  ($($iscc.Where))"
-& $iscc.Path "/DAppVersion=$Version" "/O$OutputDir" $script:IssPath
+Write-Host "  Staging:  $staging"
+& $iscc.Path "/DAppVersion=$Version" "/O$OutputDir" $stagedIss
 if ($LASTEXITCODE -ne 0) {
     Write-Host ''
     Write-Host 'The installer did not build.' -ForegroundColor Red

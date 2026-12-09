@@ -18,10 +18,18 @@ then PATH - and prints which one it used. It writes `dist\TanCat-Setup.exe` and
 
 ## Deterministic bytes
 
-The payloads (`bootstrap.ps1`, `TanCat.cmd`) are pinned to CRLF in `.gitattributes`, so the same
-commit produces the same installer on any checkout. Before that pin, a CRLF checkout built
-2,104,011 bytes and an LF checkout 2,103,990 (d-0212). If you change the payloads, rebuild twice
-from two clean checkouts of the same commit and confirm the hashes match before publishing.
+Two things had to be pinned, and both were measured (t-1669):
+
+1. **Line endings.** The payloads (`bootstrap.ps1`, `TanCat.cmd`) are pinned to CRLF in
+   `.gitattributes`. Before that, a CRLF checkout built 2,104,011 bytes and an LF checkout
+   2,103,990 (d-0212).
+2. **Timestamps.** `build.ps1` copies the payloads and the `.iss` into a fixed staging directory
+   and sets their timestamps to a constant, because Inno Setup embeds each source file's time.
+   Without it, three checkouts of one commit built three different installers, each stable within
+   its own directory.
+
+With both, two clean checkouts of the same commit build byte-identical installers. Re-prove it
+whenever the payloads or the build script change: build in two checkouts and compare the SHA-256.
 
 ## Where the artefact lives
 

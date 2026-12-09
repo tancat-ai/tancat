@@ -6742,7 +6742,7 @@
       "label": "./scripts/installer/README.md",
       "group": "Documentation",
       "type": "doc",
-      "size": 57,
+      "size": 65,
       "color": "#F7DC6F"
     },
     {
@@ -6766,7 +6766,7 @@
       "label": "./scripts/installer/build.ps1",
       "group": "Other",
       "type": "other",
-      "size": 128,
+      "size": 151,
       "color": "#AEB6BF"
     },
     {
@@ -9694,7 +9694,7 @@
       "label": "./tests/test_installer_scripts.py",
       "group": "Other",
       "type": "test",
-      "size": 169,
+      "size": 181,
       "color": "#AEB6BF"
     },
     {
