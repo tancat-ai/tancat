@@ -368,3 +368,45 @@ class TestMain:
         assert isinstance(result, dict)
         assert "golden" in result
         assert "docs" in result
+
+
+class TestExportFlags:
+    """t-1666: --dump and --load are the way a user's learned patterns move."""
+
+    def test_dump_flag_writes_the_store(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+        from scripts import rag_ingest
+
+        backend = MagicMock()
+        backend.dump.return_value = 12
+        monkeypatch.setattr(rag_ingest, "_export_backend", lambda: backend)
+
+        target = tmp_path / "store.ndjson"
+        result = main(["--dump", str(target)])
+
+        assert result["dumped"] == 12
+        backend.dump.assert_called_once_with(str(target))
+
+    def test_load_flag_restores_the_store(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+        from scripts import rag_ingest
+
+        backend = MagicMock()
+        backend.load.return_value = 12
+        monkeypatch.setattr(rag_ingest, "_export_backend", lambda: backend)
+
+        source = tmp_path / "store.ndjson"
+        result = main(["--load", str(source)])
+
+        assert result["loaded"] == 12
+        backend.load.assert_called_once_with(str(source))
+
+    def test_dump_and_load_together(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+        from scripts import rag_ingest
+
+        backend = MagicMock()
+        backend.dump.return_value = 4
+        backend.load.return_value = 4
+        monkeypatch.setattr(rag_ingest, "_export_backend", lambda: backend)
+
+        result = main(["--dump", str(tmp_path / "a.ndjson"), "--load", str(tmp_path / "b.ndjson")])
+
+        assert result == {"dumped": 4, "loaded": 4}

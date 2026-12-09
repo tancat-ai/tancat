@@ -35,9 +35,12 @@ from __future__ import annotations
 import json
 import logging
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from pathlib import Path
+from typing import Any, Protocol, TypeVar
 
+from src.rag_export import read_export, write_export
 from src.rag_switches import (
     PART_DOC_CHUNKS,
     PART_GOLDEN,
@@ -48,6 +51,70 @@ from src.rag_switches import (
 )
 
 logger = logging.getLogger(__name__)
+
+#: The value an operation returns, so the retry wrapper keeps its type.
+_Result = TypeVar("_Result")
+
+#: Words a dead gRPC channel uses, and a data error never does. A failure that
+#: matches one of these is worth one client rebuild; anything else is a real
+#: error and must reach the caller unchanged.
+_TRANSPORT_HINTS: tuple[str, ...] = (
+    "too many pings",
+    "too_many_pings",
+    "goaway",
+    "unavailable",
+    "socket closed",
+    "connection reset",
+    "connection refused",
+    "connection closed",
+    "failed to connect",
+    "server closed",
+    "channel closed",
+    "deadline exceeded",
+    "eof occurred",
+    "broken pipe",
+    "stream removed",
+    "stream terminated",
+    "rpc error",
+)
+
+#: Rows read or written per call - keeps a large dump off one statement.
+_EXPORT_BATCH = 512
+
+#: Milvus query caps the returned rows; the same ceiling the other queries use.
+_QUERY_LIMIT = 100_000
+
+
+def _is_transport_failure(exc: BaseException) -> bool:
+    """True when *exc* is a broken connection, not a bad query or a real bug.
+
+    A throttled or closed gRPC channel surfaces as ``MilvusException`` or a
+    ``grpc`` error whose text names the transport (``Too many pings``, a GOAWAY, an
+    unavailable service). Rebuilding the client fixes exactly that class and nothing
+    else: a filter Milvus rejected, a schema mismatch or our own
+    :class:`EmbeddingMismatchError` is re-raised untouched, because a rebuild would
+    only hide it.
+
+    The ``__cause__`` / ``__context__`` chain is walked, because pymilvus wraps the
+    gRPC error in its own exception.
+    """
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, EmbeddingMismatchError):
+            return False
+        module = type(current).__module__ or ""
+        if module.startswith("grpc"):
+            return True
+        name = type(current).__name__
+        if name in ("MilvusUnavailableException", "MilvusConnectionError"):
+            return True
+        text = str(current).lower()
+        if any(hint in text for hint in _TRANSPORT_HINTS):
+            return True
+        current = current.__cause__ or current.__context__
+    return False
 
 
 class EmbeddingMismatchError(RuntimeError):
@@ -296,6 +363,23 @@ class VectorStoreBackend(Protocol):
         """
         ...
 
+    def dump(self, path: str | Path) -> int:
+        """Write every row - vector and metadata - to a versioned file (t-1666).
+
+        Returns the number of rows written. The format is ``tancat-rag-export``
+        NDJSON; :func:`src.rag_export.read_export` reads it. Learned rows carry
+        facts that exist nowhere else on disk, so this is the only way they move.
+        """
+        ...
+
+    def load(self, path: str | Path) -> int:
+        """Insert the rows of a :meth:`dump` file. Returns the number inserted.
+
+        Refuses a file written in another vector space (dimension or embedder) -
+        the same rule the store applies to its own embedder stamp.
+        """
+        ...
+
     def find_learned(
         self,
         action_type: str,
@@ -458,49 +542,106 @@ class MilvusLiteBackend:
     @property
     def _c(self) -> Any:
         if self._client is None:
-            from pymilvus import DataType, MilvusClient
-
-            client = MilvusClient(self._db_path)
-
-            # Create collection if it doesn't exist
-            if not client.has_collection(_COLLECTION_NAME):
-                schema = client.create_schema(
-                    auto_id=True,
-                    enable_dynamic_field=True,
-                )
-                schema.add_field("id", DataType.INT64, is_primary=True)
-                schema.add_field(
-                    "vector",
-                    DataType.FLOAT_VECTOR,
-                    dim=self._dimension,
-                )
-                client.create_collection(
-                    _COLLECTION_NAME,
-                    schema=schema,
-                )
-
-                # Create index for search
-                index_params = client.prepare_index_params()
-                index_params.add_index(
-                    field_name="vector",
-                    index_type="IVF_FLAT",
-                    metric_type="COSINE",
-                    params={"nlist": 128},
-                )
-                client.create_index(
-                    _COLLECTION_NAME,
-                    index_params,
-                )
-                # Embedder stamp: recorded at creation so a later model change
-                # is detected instead of silently corrupting retrieval.
-                self._write_stamp(self._embedder_identity)
-            else:
-                # Existing store: verify the embedder stamp before any use.
-                self._verify_stamp(self._embedder_identity)
-
-            client.load_collection(_COLLECTION_NAME)
-            self._client = client
+            self._client = self._new_client()
         return self._client
+
+    def _new_client(self) -> Any:
+        """Open the Milvus client, creating and verifying the collection.
+
+        Split out of ``_c`` so the health wrapper can build a *fresh* client after
+        a transport failure (and so a test can hand it a stub).
+        """
+        from pymilvus import DataType, MilvusClient
+
+        client = MilvusClient(self._db_path)
+
+        # Create collection if it doesn't exist
+        if not client.has_collection(_COLLECTION_NAME):
+            schema = client.create_schema(
+                auto_id=True,
+                enable_dynamic_field=True,
+            )
+            schema.add_field("id", DataType.INT64, is_primary=True)
+            schema.add_field(
+                "vector",
+                DataType.FLOAT_VECTOR,
+                dim=self._dimension,
+            )
+            client.create_collection(
+                _COLLECTION_NAME,
+                schema=schema,
+            )
+
+            # Create index for search
+            index_params = client.prepare_index_params()
+            index_params.add_index(
+                field_name="vector",
+                index_type="IVF_FLAT",
+                metric_type="COSINE",
+                params={"nlist": 128},
+            )
+            client.create_index(
+                _COLLECTION_NAME,
+                index_params,
+            )
+            # Embedder stamp: recorded at creation so a later model change
+            # is detected instead of silently corrupting retrieval.
+            self._write_stamp(self._embedder_identity)
+        else:
+            # Existing store: verify the embedder stamp before any use.
+            self._verify_stamp(self._embedder_identity)
+
+        client.load_collection(_COLLECTION_NAME)
+        return client
+
+    # -- health and one rebuild (t-1666) -------------------------------------
+
+    def _probe(self, client: Any) -> None:
+        """One cheap call through the channel: it raises when the channel is dead.
+
+        ``has_collection`` is a metadata round trip (about half a millisecond
+        against the embedded store) and it uses the SAME gRPC channel as the
+        query, so a throttled or closed channel fails here instead of surfacing
+        as an empty search.
+        """
+        client.has_collection(_COLLECTION_NAME)
+
+    def _close(self) -> None:
+        """Close and forget the client. A close that raises still forgets it."""
+        client, self._client = self._client, None
+        if client is None:
+            return
+        try:
+            client.close()
+        except Exception:  # noqa: BLE001 - the channel is already broken; we only want it gone
+            logger.debug("RAG store: closing the failed Milvus client raised; ignoring", exc_info=True)
+
+    def _rebuild(self, operation: str, exc: BaseException) -> None:
+        """Drop the dead client and say so in one line, then let the caller retry."""
+        reason = " ".join(str(exc).split())[:200] or type(exc).__name__
+        logger.warning(
+            "RAG store: the Milvus connection failed during %s (%s) - rebuilt the client once and retrying.",
+            operation,
+            reason,
+        )
+        self._close()
+
+    def _call(self, operation: str, action: Callable[[Any], _Result]) -> _Result:
+        """Run one operation against a usable client, rebuilding once on a dead channel.
+
+        Before use, the client is probed. A transport-level failure closes the
+        client, logs one line and runs *action* once more on a fresh client. If the
+        retry fails too, the error propagates: the caller degrades exactly as it did
+        before this, and nothing is hidden. A non-transport error is never retried.
+        """
+        try:
+            self._probe(self._c)
+            return action(self._c)
+        except Exception as exc:  # noqa: BLE001 - sorted into transport vs real below
+            if not _is_transport_failure(exc):
+                raise
+            self._rebuild(operation, exc)
+            return action(self._c)
 
     # -- operations ----------------------------------------------------------
 
@@ -524,22 +665,25 @@ class MilvusLiteBackend:
             for e in entries
         ]
         with store_lock(self._db_path):
-            result = self._c.insert(_COLLECTION_NAME, data)
+            result = self._call("upsert", lambda client: client.insert(_COLLECTION_NAME, data))
             # Note: explicit flush() is omitted — it triggers a known
             # milvus-lite race condition on Windows (manifest.json.tmp
             # already exists).  Search triggers auto-flush.
-            return result["insert_count"]
+            return int(result["insert_count"])
 
     def search(self, query_vector: list[float], k: int) -> list[SearchHit]:
         """Search for the k nearest neighbours."""
-        results = self._c.search(
-            _COLLECTION_NAME,
-            [query_vector],
-            limit=k,
-            # ``site_hash`` must be returned for the site-scoping gates
-            # (B-047 residual): golden/learned patterns read it at scoring
-            # time — without it every pattern looks site-agnostic.
-            output_fields=["text", "action_type", "selector", "entry_type", "page", "site_hash"],
+        results = self._call(
+            "search",
+            lambda client: client.search(
+                _COLLECTION_NAME,
+                [query_vector],
+                limit=k,
+                # ``site_hash`` must be returned for the site-scoping gates
+                # (B-047 residual): golden/learned patterns read it at scoring
+                # time — without it every pattern looks site-agnostic.
+                output_fields=["text", "action_type", "selector", "entry_type", "page", "site_hash"],
+            ),
         )
         if not results or not results[0]:
             return []
@@ -553,8 +697,8 @@ class MilvusLiteBackend:
 
     def count(self) -> int:
         """Total number of entries in the collection."""
-        stats = self._c.get_collection_stats(_COLLECTION_NAME)
-        return stats["row_count"]
+        stats = self._call("count", lambda client: client.get_collection_stats(_COLLECTION_NAME))
+        return int(stats["row_count"])
 
     def counts_by_type(self) -> dict[str, int]:
         """Count stored entries grouped by ``entry_type`` metadata.
@@ -565,11 +709,14 @@ class MilvusLiteBackend:
         """
         from collections import Counter
 
-        rows = self._c.query(
-            _COLLECTION_NAME,
-            filter="",
-            output_fields=["entry_type"],
-            limit=100_000,
+        rows = self._call(
+            "counts_by_type",
+            lambda client: client.query(
+                _COLLECTION_NAME,
+                filter="",
+                output_fields=["entry_type"],
+                limit=_QUERY_LIMIT,
+            ),
         )
         counter: Counter[str] = Counter(str(row.get("entry_type", "unknown")) for row in rows)
         return dict(counter)
@@ -583,11 +730,14 @@ class MilvusLiteBackend:
         their content inserts a fresh keyed row (cleaned up by --reindex or
         --prune-dupes).
         """
-        rows = self._c.query(
-            _COLLECTION_NAME,
-            filter=f"entry_type == '{entry_type}'",
-            output_fields=["dedup_key"],
-            limit=100_000,
+        rows = self._call(
+            "query_dedup_keys",
+            lambda client: client.query(
+                _COLLECTION_NAME,
+                filter=f"entry_type == '{entry_type}'",
+                output_fields=["dedup_key"],
+                limit=_QUERY_LIMIT,
+            ),
         )
         return [str(row["dedup_key"]) for row in rows if row.get("dedup_key")]
 
@@ -597,11 +747,14 @@ class MilvusLiteBackend:
         Keeps the bundled golden pack and doc chunks intact so a re-seed
         never duplicates them. Returns the number of entries removed.
         """
-        rows = self._c.query(
-            _COLLECTION_NAME,
-            filter="",
-            output_fields=["id", "entry_type"],
-            limit=100_000,
+        rows = self._call(
+            "delete_learned",
+            lambda client: client.query(
+                _COLLECTION_NAME,
+                filter="",
+                output_fields=["id", "entry_type"],
+                limit=_QUERY_LIMIT,
+            ),
         )
         ids = [row["id"] for row in rows if str(row.get("entry_type", "")) not in ("golden", "doc")]
         if not ids:
@@ -609,7 +762,7 @@ class MilvusLiteBackend:
         from src.rag_store_lock import store_lock
 
         with store_lock(self._db_path):
-            result = self._c.delete(_COLLECTION_NAME, ids=ids)
+            result = self._call("delete_learned", lambda client: client.delete(_COLLECTION_NAME, ids=ids))
         if isinstance(result, dict):
             return int(result.get("delete_count", len(ids)))
         # Backward-compat: older Milvus returns the deleted primary keys.
@@ -627,16 +780,19 @@ class MilvusLiteBackend:
         Milvus-lite 2026-08-03). Returns the full row so the caller can
         upsert it back with an incremented ``hit_count``.
         """
-        rows = self._c.query(
-            _COLLECTION_NAME,
-            filter=(
-                "entry_type == 'learned' "
-                f"and action_type == '{action_type}' "
-                f"and description == '{description}' "
-                f"and site_hash == '{site_hash}'"
+        rows = self._call(
+            "find_learned",
+            lambda client: client.query(
+                _COLLECTION_NAME,
+                filter=(
+                    "entry_type == 'learned' "
+                    f"and action_type == '{action_type}' "
+                    f"and description == '{description}' "
+                    f"and site_hash == '{site_hash}'"
+                ),
+                output_fields=["*"],
+                limit=1,
             ),
-            output_fields=["*"],
-            limit=1,
         )
         return rows[0] if rows else None
 
@@ -652,16 +808,19 @@ class MilvusLiteBackend:
         'learned_negative'``. Returns the full row so the caller can upsert
         it back with an incremented ``hit_count`` / fresh ``last_seen``.
         """
-        rows = self._c.query(
-            _COLLECTION_NAME,
-            filter=(
-                "entry_type == 'learned_negative' "
-                f"and action_type == '{action_type}' "
-                f"and description == '{description}' "
-                f"and site_hash == '{site_hash}'"
+        rows = self._call(
+            "find_negative",
+            lambda client: client.query(
+                _COLLECTION_NAME,
+                filter=(
+                    "entry_type == 'learned_negative' "
+                    f"and action_type == '{action_type}' "
+                    f"and description == '{description}' "
+                    f"and site_hash == '{site_hash}'"
+                ),
+                output_fields=["*"],
+                limit=1,
             ),
-            output_fields=["*"],
-            limit=1,
         )
         return rows[0] if rows else None
 
@@ -679,8 +838,90 @@ class MilvusLiteBackend:
         from src.rag_store_lock import store_lock
 
         with store_lock(self._db_path):
-            self._c.upsert(_COLLECTION_NAME, [data])
+            self._call("increment_learned_hit", lambda client: client.upsert(_COLLECTION_NAME, [data]))
         return new_hit
+
+    # -- export and restore (t-1666) -----------------------------------------
+
+    def dump(self, path: str | Path) -> int:
+        """Write every row, with its vector and metadata, to a versioned file.
+
+        Learned rows carry ``hit_count``, ``site_hash`` and a dedup key that exists
+        nowhere else, so this file is the only way they move between machines or
+        survive a rebuilt store. The bundled pack and the doc chunks can be
+        re-seeded; these cannot.
+
+        Returns:
+            The number of rows written (the header records the same count).
+        """
+        rows = self._call(
+            "dump",
+            lambda client: client.query(
+                _COLLECTION_NAME,
+                filter="",
+                output_fields=["*"],
+                limit=_QUERY_LIMIT,
+            ),
+        )
+        payload: list[dict[str, Any]] = []
+        for row in rows:
+            vector = row.get("vector")
+            if not isinstance(vector, list) or not vector:
+                # A row without its vector cannot be restored, and a silently
+                # dropped learned pattern is the exact failure this prevents.
+                logger.warning("RAG store: skipped one row with no vector while dumping (%s)", row.get("id"))
+                continue
+            payload.append(
+                {
+                    "text": str(row.get("text", "")),
+                    # ``id`` is auto-assigned, so it is not carried: the restored
+                    # store gives each row its own, exactly as an insert would.
+                    "vector": [float(value) for value in vector],
+                    "metadata": {str(key): value for key, value in row.items() if key not in ("id", "vector", "text")},
+                }
+            )
+        return write_export(path, payload, dimension=self._dimension, embedder=self._embedder_identity)
+
+    def load(self, path: str | Path) -> int:
+        """Insert the rows of a :meth:`dump` file into this store.
+
+        The file's dimension and embedder are checked against this store before a
+        single row is written: restoring a 384-dimension export into another model's
+        space would produce plausible-looking nonsense, which is the one failure the
+        embedder stamp exists to prevent. Vectors travel with the rows, so no model
+        is loaded and nothing is re-embedded.
+
+        Returns:
+            The number of rows inserted.
+        """
+        header, rows = read_export(path)
+        if header.dimension != self._dimension:
+            raise EmbeddingMismatchError(
+                f"The export {path} carries {header.dimension}-dimension vectors, but this store uses "
+                f"{self._dimension}. Load it into a store built with the same embedder "
+                "(`python scripts/rag_ingest.py --reindex` rebuilds this one)."
+            )
+        if header.embedder and self._embedder_identity and header.embedder != self._embedder_identity:
+            raise EmbeddingMismatchError(
+                f"The export {path} was written with embedder '{header.embedder}', but this store uses "
+                f"'{self._embedder_identity}'. Refusing to mix two vector spaces; rebuild with "
+                "`python scripts/rag_ingest.py --reindex` or load into a matching store."
+            )
+
+        inserted = 0
+        for start in range(0, len(rows), _EXPORT_BATCH):
+            batch = rows[start : start + _EXPORT_BATCH]
+            inserted += self.upsert(
+                [
+                    KnowledgeEntry(
+                        vector=[float(value) for value in row["vector"]],
+                        text=str(row.get("text", "")),
+                        metadata=dict(row.get("metadata") or {}),
+                    )
+                    for row in batch
+                ]
+            )
+        return inserted
 
     def clear(self) -> None:
         """Delete all entries (for testing / rebuild).
@@ -693,9 +934,7 @@ class MilvusLiteBackend:
         embedder-stamp sidecar is removed too so a rebuilt store never
         inherits a stale stamp.
         """
-        if self._client is not None:
-            self._client.close()
-            self._client = None
+        self._close()
         import os
         import shutil
 

@@ -7,7 +7,7 @@ label,group,size,color
 ./.python-version,Configuration,1,#BB8FCE
 ./AGENTS.md,Documentation,376,#F7DC6F
 ./BACKLOG.md,Documentation,4714,#F7DC6F
-./CHANGELOG.md,Documentation,605,#F7DC6F
+./CHANGELOG.md,Documentation,607,#F7DC6F
 ./CONTEXT.md,Documentation,96,#F7DC6F
 ./CONTRIBUTING.md,Documentation,272,#F7DC6F
 ./Dockerfile,Configuration,112,#BB8FCE
@@ -860,7 +860,7 @@ label,group,size,color
 ./scripts/map_3d/viewer.html,Other,93,#AEB6BF
 ./scripts/mock_server.py,Other,241,#AEB6BF
 ./scripts/parity_check.py,Other,469,#AEB6BF
-./scripts/rag_ingest.py,Other,411,#AEB6BF
+./scripts/rag_ingest.py,Other,444,#AEB6BF
 ./scripts/rag_keepalive_probe.py,Other,194,#AEB6BF
 ./scripts/release_guards.py,Other,167,#AEB6BF
 ./scripts/reliability_test.py,Other,414,#AEB6BF
@@ -1005,10 +1005,11 @@ label,group,size,color
 ./src/prompt_utils.py,intelligence,267,#45B7D1
 ./src/provider_config.py,utility,179,#98D8C8
 ./src/pytest_output_parser.py,utility,354,#98D8C8
-./src/rag_bundled.py,intelligence,671,#45B7D1
+./src/rag_bundled.py,intelligence,681,#45B7D1
+./src/rag_export.py,Other,195,#AEB6BF
 ./src/rag_learn.py,intelligence,770,#45B7D1
 ./src/rag_retriever.py,intelligence,234,#45B7D1
-./src/rag_store.py,intelligence,996,#45B7D1
+./src/rag_store.py,intelligence,1235,#45B7D1
 ./src/rag_store_lock.py,Other,256,#AEB6BF
 ./src/rag_switches.py,Other,147,#AEB6BF
 ./src/report_builder.py,output,243,#DDA0DD
@@ -1296,11 +1297,13 @@ label,group,size,color
 ./tests/test_pytest_output_parser.py,Other,512,#AEB6BF
 ./tests/test_quoted_assertions.py,Other,316,#AEB6BF
 ./tests/test_rag_bundled.py,Other,421,#AEB6BF
+./tests/test_rag_client_health.py,Other,233,#AEB6BF
 ./tests/test_rag_corpus_pii.py,Other,179,#AEB6BF
 ./tests/test_rag_eval_isolation.py,Other,115,#AEB6BF
 ./tests/test_rag_eval_site_hash.py,Other,68,#AEB6BF
+./tests/test_rag_export_roundtrip.py,Other,191,#AEB6BF
 ./tests/test_rag_gate_consistency.py,Other,128,#AEB6BF
-./tests/test_rag_ingest.py,Other,370,#AEB6BF
+./tests/test_rag_ingest.py,Other,412,#AEB6BF
 ./tests/test_rag_keepalive_probe.py,Other,56,#AEB6BF
 ./tests/test_rag_learn.py,Other,749,#AEB6BF
 ./tests/test_rag_retriever.py,Other,423,#AEB6BF
