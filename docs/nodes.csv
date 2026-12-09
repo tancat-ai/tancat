@@ -3,7 +3,7 @@ label,group,size,color
 ./.clinerules,Configuration,23,#BB8FCE
 ./.dockerignore,Configuration,81,#BB8FCE
 ./.env.example,Configuration,126,#BB8FCE
-./.gitignore,Configuration,175,#BB8FCE
+./.gitignore,Configuration,178,#BB8FCE
 ./.python-version,Configuration,1,#BB8FCE
 ./AGENTS.md,Documentation,376,#F7DC6F
 ./BACKLOG.md,Documentation,4714,#F7DC6F
@@ -690,7 +690,7 @@ label,group,size,color
 ./notebook_upload.md,Documentation,13862,#F7DC6F
 ./notebooks/debug_pipeline.ipynb,Other,1333,#AEB6BF
 ./overrides/404.html,Other,21,#AEB6BF
-./pyproject.toml,Configuration,255,#BB8FCE
+./pyproject.toml,Configuration,258,#BB8FCE
 ./pytest.ini,Configuration,33,#BB8FCE
 ./scripts/MAINTENANCE.md,Documentation,87,#F7DC6F
 ./scripts/README.md,Documentation,362,#F7DC6F
@@ -1057,6 +1057,7 @@ label,group,size,color
 ./src/version_check.py,Other,398,#AEB6BF
 ./src/version_info.py,Other,49,#AEB6BF
 ./src/vision_enricher.py,intelligence,307,#45B7D1
+./streamlit_app.py,interface,12,#FF6B6B
 ./tests/__init__.py,Other,1,#AEB6BF
 ./tests/adversarial/__init__.py,Other,0,#AEB6BF
 ./tests/adversarial/test_overlay_and_error_pages.py,Other,146,#AEB6BF
@@ -1141,6 +1142,7 @@ label,group,size,color
 ./tests/test_cli_spec_fixes.py,Other,136,#AEB6BF
 ./tests/test_cli_surface.py,Other,363,#AEB6BF
 ./tests/test_cli_test_orchestrator.py,Other,91,#AEB6BF
+./tests/test_cli_ui_commands.py,Other,92,#AEB6BF
 ./tests/test_code_normalizer.py,Other,189,#AEB6BF
 ./tests/test_code_postprocessor_llm_reasoning.py,Other,594,#AEB6BF
 ./tests/test_code_postprocessor_pom_export.py,Other,517,#AEB6BF
@@ -1250,6 +1252,7 @@ label,group,size,color
 ./tests/test_orchestrator_pom_injection.py,Other,143,#AEB6BF
 ./tests/test_orchestrator_pom_mode.py,Other,92,#AEB6BF
 ./tests/test_orchestrator_trail_plumbing.py,Other,205,#AEB6BF
+./tests/test_packaging_ui.py,Other,49,#AEB6BF
 ./tests/test_page_identity.py,Other,123,#AEB6BF
 ./tests/test_page_object_builder.py,Other,431,#AEB6BF
 ./tests/test_page_picker_scope.py,Other,395,#AEB6BF

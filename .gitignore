@@ -173,3 +173,6 @@ site/
 
 # Wrangler deploy cache (t-1505: a live test left services/licence-relay/.wrangler/)
 services/licence-relay/.wrangler/
+
+# The Streamlit logo ships inside the package.
+!src/ui/assets/*.png

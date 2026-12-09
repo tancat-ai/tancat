@@ -116,6 +116,9 @@ dev = [
 ]
 [tool.hatch.build.targets.wheel]
 packages = ["src", "cli"]
+# The Streamlit logo lives under the package. Declare it as an artifact so a
+# build cannot omit it just because the global *.png ignore rule matches it.
+artifacts = ["src/ui/assets/logo.png"]
 
 # The sdist must hold the product, not the machine that built it (j-0313). Without
 # this, hatchling packed scratch/ (2.5 GB), generated_tests/ and exported_tests/
