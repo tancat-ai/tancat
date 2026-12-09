@@ -496,6 +496,20 @@ async def run_site_uat(
             (output_dir / "conftest.py").write_text(CONFTEST_TEMPLATE, encoding="utf-8")
             (output_dir / f"test_{site_id}.py").write_text(final_code, encoding="utf-8")
 
+            # t-1663: the reuse report reads verification_strength.json, and the UAT
+            # package did not write it, so a UAT run could never show a reuse. The file is
+            # written here with the pipeline writer's own builder - one format, not a second.
+            if pipeline_result:
+                from src.pipeline_writer import PipelineArtifactWriter
+
+                (output_dir / "verification_strength.json").write_text(
+                    json.dumps(
+                        PipelineArtifactWriter._build_verification_strength_dict(pipeline_result),
+                        indent=2,
+                    ),
+                    encoding="utf-8",
+                )
+
             # Write POM pages/ directory so tests can import from pages.*
             if pom_mode and pipeline_result and pipeline_result.generated_page_objects:
                 pages_dir = output_dir / "pages"

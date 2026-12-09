@@ -24,13 +24,24 @@ dependencies = [
     "pyyaml>=6.0.0",
     "pytest-timeout>=2.4.0",
     "cryptography>=49.0.0",
-    # RAG: this pin is KNOWN GOOD, not current. 3.0.3 and 3.0.4 exist and nothing has
-    # been run against them. The bisect pinned 3.0.0 because 3.0.2's channel/reconnect
+    # RAG: this pin is KNOWN GOOD, not current. 3.0.3 and 3.0.4 exist; 3.0.4 was
+    # measured on 2026-12-09 (below) and is not good enough, and 3.0.3 is untested.
+    # The bisect pinned 3.0.0 because 3.0.2's channel/reconnect
     # rework broke the client's recovery from the server's ping throttle; the shape that
     # would settle a bump is the multi-site UAT (scripts/uat.py --all-sites, the workload
     # that produced the original symptom), not the ten-minute probe in
     # scripts/rag_keepalive_probe.py. Read the rest of the keepalive note in [tool.uv]
     # before moving it.
+    #
+    # MEASURED 2026-12-09 (t-1662), the recorded three-site workload
+    # (scripts/uat.py --all-sites --run, Qwen3.8-27B on the ROCm build), failed
+    # operations by pymilvus version: 3.0.0 = 0 (4 GOAWAYs), 3.0.2 = 6 (3), 3.0.4 = 2 (3).
+    # On 3.0.4 the failure took RAG out on tancat.dev: ensure_bundled_seeded ->
+    # "Bundled RAG auto-seed failed - continuing without RAG bonus", rag_contribution
+    # None for that site. So 3.0.4 is not good enough either, and this pin stays.
+    # FOR A FUTURE BUMP: pymilvus 3.0.4 imports dns at import time
+    # (pymilvus/client/global_topology.py), so it also needs dnspython in the project
+    # dependencies; the run above needed dnspython==2.9.2 to start at all.
     # 3.0.2 stopped the client recovering from the
     # gRPC ping throttle; 3.0.0 restores recovery, so the RPC FAILURES fall to
     # zero (three-site UAT: 6 failed operations before -> 0 after) while the
