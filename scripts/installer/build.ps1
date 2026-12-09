@@ -34,15 +34,22 @@ $script:RepoRoot = Split-Path -Parent (Split-Path -Parent $script:InstallerDir)
 $script:IssPath = Join-Path $script:InstallerDir 'tancat.iss'
 
 function Find-Iscc {
-    $command = Get-Command iscc -ErrorAction SilentlyContinue
-    if ($command) { return $command.Source }
+    <# Returns @{ Path; Where } so the output says which install was used.
+
+       Order matters: the per-user install is where Inno Setup puts itself when it is
+       installed without administrator rights, and it is not on PATH - so it is checked
+       first, then the machine-wide locations, then PATH. #>
     foreach ($candidate in @(
-            (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'),
-            (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe'),
-            (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe')
+            @{ Path = (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe'); Where = 'per-user install' },
+            @{ Path = (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'); Where = 'Program Files (x86)' },
+            @{ Path = (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe'); Where = 'Program Files' }
         )) {
-        if ($candidate -and (Test-Path -LiteralPath $candidate)) { return $candidate }
+        if ($candidate.Path -and (Test-Path -LiteralPath $candidate.Path)) {
+            return [pscustomobject]@{ Path = $candidate.Path; Where = $candidate.Where }
+        }
     }
+    $command = Get-Command iscc -ErrorAction SilentlyContinue
+    if ($command) { return [pscustomobject]@{ Path = $command.Source; Where = 'PATH' } }
     return $null
 }
 
@@ -72,8 +79,9 @@ if (-not $iscc) {
 }
 
 Write-Host ''
-Write-Host "Building TanCat $Version with $iscc"
-& $iscc "/DAppVersion=$Version" "/O$OutputDir" $script:IssPath
+Write-Host "Building TanCat $Version"
+Write-Host "  Compiler: $($iscc.Path)  ($($iscc.Where))"
+& $iscc.Path "/DAppVersion=$Version" "/O$OutputDir" $script:IssPath
 if ($LASTEXITCODE -ne 0) {
     Write-Host ''
     Write-Host 'The installer did not build.' -ForegroundColor Red

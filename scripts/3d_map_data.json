@@ -550,7 +550,7 @@
       "label": "./docs/implementation/tancat-pro-install-and-licence.html",
       "group": "Other",
       "type": "other",
-      "size": 130,
+      "size": 131,
       "color": "#AEB6BF"
     },
     {
@@ -3798,7 +3798,7 @@
       "label": "./landing/install.html",
       "group": "Other",
       "type": "other",
-      "size": 222,
+      "size": 223,
       "color": "#AEB6BF"
     },
     {
@@ -3830,7 +3830,7 @@
       "label": "./landing/tancat-pro-install-and-licence.pdf",
       "group": "Other",
       "type": "other",
-      "size": 751,
+      "size": 737,
       "color": "#AEB6BF"
     },
     {
@@ -6758,7 +6758,7 @@
       "label": "./scripts/installer/build.ps1",
       "group": "Other",
       "type": "other",
-      "size": 105,
+      "size": 113,
       "color": "#AEB6BF"
     },
     {
