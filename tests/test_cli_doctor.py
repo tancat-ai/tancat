@@ -139,12 +139,15 @@ def test_model_endpoint_says_so_when_the_configured_provider_is_not_local() -> N
     assert result.fix == "tancat check-llm"
 
 
-def test_licence_absent_fails_and_names_the_activation_command() -> None:
+def test_free_install_passes_and_names_the_tier_and_the_activation_command() -> None:
+    """No key is the free tier, not a fault: most installs start here."""
     state = LicenceState(source="none", tier="free", window_end=None, path=None)
     result = doctor.check_licence(state, build=date(2026, 11, 13))
-    assert result.ok is False
-    assert "No licence is in force" in result.detail
-    assert result.fix == "tancat licence activate <KEY>"
+    assert result.ok is True
+    assert "free tier" in result.detail
+    assert "Free Community" in result.detail
+    assert "tancat licence activate <KEY>" in result.detail
+    assert result.fix == ""
 
 
 def test_licence_file_that_cannot_be_used_names_the_file(tmp_path: Path) -> None:
@@ -160,6 +163,7 @@ def test_licence_file_that_cannot_be_used_names_the_file(tmp_path: Path) -> None
     assert result.ok is False
     assert str(path) in result.detail
     assert "released on another machine" in result.detail
+    assert result.detail.count(str(path)) == 1
     assert result.fix == "tancat licence activate <KEY>"
 
 
@@ -170,6 +174,46 @@ def test_licence_inside_its_window_reports_the_window_end() -> None:
     assert "00000-...-00000" in result.detail
     assert state.window_end is not None
     assert state.window_end.isoformat() in result.detail
+
+
+def test_a_key_the_store_no_longer_calls_active_fails_with_the_activation_command() -> None:
+    state = _activated("2026-06-01")
+    licence = state.activation
+    assert licence is not None
+    disabled = LicenceState(
+        source="activated",
+        tier=licence.tier,
+        window_end=state.window_end,
+        activation=Activation(
+            key=licence.key,
+            instance_id=licence.instance_id,
+            instance_name=licence.instance_name,
+            status="disabled",
+            created_at=licence.created_at,
+        ),
+        path=state.path,
+    )
+    result = doctor.check_licence(disabled, build=date(2026, 11, 13))
+    assert result.ok is False
+    assert "disabled" in result.detail
+    assert result.fix == "tancat licence activate <KEY>"
+
+
+def test_a_key_copied_from_another_machine_fails_with_its_own_sentence(tmp_path: Path) -> None:
+    path = tmp_path / "licence.json"
+    state = LicenceState(
+        source="none",
+        tier="free",
+        window_end=None,
+        problem="this key is activated on another machine",
+        path=path,
+    )
+    result = doctor.check_licence(state, build=date(2026, 11, 13))
+    assert result.ok is False
+    assert str(path) in result.detail
+    assert "activated on another machine" in result.detail
+    assert "free tier" not in result.detail
+    assert result.fix == "tancat licence activate <KEY>"
 
 
 def test_licence_past_its_window_fails_and_names_the_renewal() -> None:
@@ -348,6 +392,70 @@ def test_doctor_json_exits_zero_when_every_check_passes(
 
     assert cli_main.main(["doctor", "--json"]) == 0
     assert all(item["ok"] for item in json.loads(capsys.readouterr().out))
+
+
+def test_a_free_install_makes_doctor_exit_zero(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The installer's success gate must not fail a healthy, unactivated machine."""
+    real = doctor.run_checks
+    deps = _all_good(tmp_path)
+    deps["licence_state"] = lambda: LicenceState(source="none", tier="free", window_end=None, path=None)
+    monkeypatch.setattr(doctor, "run_checks", lambda: real(**deps))  # type: ignore[arg-type]
+
+    assert cli_main.main(["doctor"]) == 0
+    out = capsys.readouterr().out
+    assert "free tier" in out
+    assert "FAIL" not in out
+    assert "Nothing to do" in out
+
+
+def test_a_free_install_is_ok_in_json_with_the_tier_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    real = doctor.run_checks
+    deps = _all_good(tmp_path)
+    deps["licence_state"] = lambda: LicenceState(source="none", tier="free", window_end=None, path=None)
+    monkeypatch.setattr(doctor, "run_checks", lambda: real(**deps))  # type: ignore[arg-type]
+
+    assert cli_main.main(["doctor", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    licence = next(item for item in payload if item["check"] == "licence")
+    assert licence["ok"] is True
+    assert "free tier" in licence["detail"]
+    assert licence["fix"] == ""
+
+
+def test_a_broken_licence_makes_doctor_exit_one_with_the_fix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    real = doctor.run_checks
+    deps = _all_good(tmp_path)
+    deps["licence_state"] = lambda: LicenceState(
+        source="none",
+        tier="free",
+        window_end=None,
+        problem="this key is activated on another machine",
+        path=tmp_path / "licence.json",
+    )
+    monkeypatch.setattr(doctor, "run_checks", lambda: real(**deps))  # type: ignore[arg-type]
+
+    assert cli_main.main(["doctor"]) == 1
+    out = capsys.readouterr().out
+    assert "FAIL  licence" in out
+    assert "activated on another machine" in out
+    assert "tancat licence activate <KEY>" in out
+
+
+def test_a_paid_healthy_licence_makes_doctor_exit_zero(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    real = doctor.run_checks
+    deps = _all_good(tmp_path)  # its licence_state is an activated, in-window key
+    monkeypatch.setattr(doctor, "run_checks", lambda: real(**deps))  # type: ignore[arg-type]
+
+    assert cli_main.main(["doctor"]) == 0
+    assert "is active; updates run to" in capsys.readouterr().out
 
 
 def test_doctor_help_lists_its_usage(capsys: pytest.CaptureFixture[str]) -> None:

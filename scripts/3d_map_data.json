@@ -7454,7 +7454,7 @@
       "label": "./src/doctor.py",
       "group": "Other",
       "type": "src",
-      "size": 580,
+      "size": 611,
       "color": "#AEB6BF"
     },
     {
@@ -9054,7 +9054,7 @@
       "label": "./tests/test_cli_doctor.py",
       "group": "Other",
       "type": "test",
-      "size": 371,
+      "size": 479,
       "color": "#AEB6BF"
     },
     {

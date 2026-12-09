@@ -13,7 +13,9 @@ The seven checks, one line each:
 - ``browser`` - the Chromium build Playwright drives (reported, never downloaded);
 - ``model`` - the local model endpoint, through :mod:`src.llm_discovery` rather than a
   second probe of the same three ports;
-- ``licence`` - the key in force and the end of its update window;
+- ``licence`` - the key in force and the end of its update window; running on the free
+  tier is a legitimate state and passes, because the exit code means "something is
+  broken", not "this machine has not bought anything";
 - ``workspace`` - the folder the generated tests and evidence are written to;
 - ``ui-port`` - free, already TanCat, or taken by something else.
 
@@ -30,7 +32,8 @@ Two rules shape the code:
 The doctor never downloads anything and never activates anything. It reports, and it
 names the command that fixes what it found. ``--json`` prints the same checks as
 ``[{check, ok, detail, fix}, ...]`` for the installer and CI, and the exit code is 0
-when every check passes and 1 when any fails.
+when every check passes and 1 when any fails. A machine with no licence is not a
+failure: that is the free tier, and most installs start there.
 """
 
 from __future__ import annotations
@@ -197,23 +200,51 @@ def check_model(suggestion: Suggestion | None, provider: str = "") -> CheckResul
 
 
 def check_licence(state: LicenceState, build: date = RELEASE_DATE) -> CheckResult:
-    """The licence in force and the end of its update window."""
+    """The licence in force and the end of its update window.
+
+    Four states, and only one of them is a pass without a paid key:
+
+    - **no licence at all** - the free tier. OK, with the tier named and the command
+      to activate a key if the tester has one. This is where most installs start, so
+      calling it a failure would make the exit code mean "nobody bought anything"
+      instead of "something is broken";
+    - **a licence file that cannot be used here** - present but unreadable, or written
+      by a version this build does not understand. FAIL;
+    - **a key the store no longer calls active** (released, disabled, expired, or
+      activated elsewhere and copied here) - FAIL, because reactivating asks the
+      store again;
+    - **a key whose update window closed before this build** - FAIL, with the renewal.
+    """
     licence = state.activation
     if state.source == "none":
-        if state.path is not None:
+        if state.path is None:
             return CheckResult(
                 "licence",
-                False,
-                f"The licence file at {state.path} could not be used: {state.problem or 'unreadable'}.",
-                "tancat licence activate <KEY>",
+                True,
+                "TanCat is running on the free tier (Free Community), with no licence key; "
+                "run 'tancat licence activate <KEY>' if you have one.",
             )
+        problem = state.problem.strip().rstrip(".") or "the file could not be read"
+        # The loader's sentence usually names the path already; prefix it only when
+        # it does not, so the line never reads the same path twice.
+        where = "" if str(state.path) in problem else f" at {state.path}"
         return CheckResult(
             "licence",
             False,
-            "No licence is in force on this machine: TanCat runs as Free Community.",
+            f"TanCat cannot use the licence{where}: {problem}.",
             "tancat licence activate <KEY>",
         )
     masked = licence.masked_key if licence is not None else "(unknown key)"
+    status = (licence.status if licence is not None else "").strip().lower()
+    # The same rule :mod:`src.licensing.license` applies: only "active" passes, so a
+    # word this build has never seen cannot read as permission.
+    if status and status != "active":
+        return CheckResult(
+            "licence",
+            False,
+            f"Licence {masked} is recorded as '{status}' on this machine, so it is not active here.",
+            "tancat licence activate <KEY>",
+        )
     if not state.allows_build(build):
         window = state.window_end.isoformat() if state.window_end else "an unknown date"
         return CheckResult(
