@@ -81,9 +81,9 @@ through <code>uv run</code>.</p>
 <code>%LOCALAPPDATA%\Programs\TanCat</code>, adds a Start-menu shortcut and an entry in Add or Remove
 Programs, then does the same four steps: uv, TanCat, the Chromium browser and the app. Nothing is
 asked of you and nothing is sent anywhere.</p>
-<p><strong>This build.</strong> Version 0.1.2, built 9 December 2026: <code>TanCat-Setup.exe</code>, 2 MB, SHA-256 <code>354BD5022FE414754B110AF2204CECC5BA633764B4F5DC38AB0BAC9F2BAA7D26</code>. If your download does not match that, do not run it: write to hello@tancat.dev.</p>
-<p><strong>Check the download.</strong> The SHA-256 is printed beside the download. Compare it with
-<code>Get-FileHash .\TanCat-Setup.exe -Algorithm SHA256</code>.</p>
+<p><strong>This build.</strong> Version 0.1.2, built 9 December 2026: <code>TanCat-Setup.exe</code>, about 2 MB. Its SHA-256 is printed beside the download and belongs to that exact file; if yours does not match, do not run it: write to hello@tancat.dev.</p>
+<p><strong>Check the download.</strong> The SHA-256 is printed beside the download. Compare it with:</p>
+<pre>Get-FileHash .\TanCat-Setup.exe -Algorithm SHA256</pre>
 <p><strong>Windows will warn you the first time.</strong> It says &ldquo;Windows protected your PC&rdquo;
 because the file is new; choose <strong>More info</strong>, then <strong>Run anyway</strong>. A code-signing
 certificate does not remove that warning: reputation does, and reputation is built from clean downloads.</p>

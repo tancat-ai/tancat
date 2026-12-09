@@ -98,16 +98,31 @@ if (-not (Test-Path -LiteralPath $setup)) {
 }
 
 $hash = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash
-$size = [math]::Round((Get-Item -LiteralPath $setup).Length / 1MB, 1)
+$bytes = (Get-Item -LiteralPath $setup).Length
+$size = [math]::Round($bytes / 1MB, 1)
+
+# The hash is read from the built file and written beside it, so nothing downstream has to
+# retype it: the release step uploads this file and pastes this value, and the page carries
+# whatever the release step publishes (t-1669). The payloads are pinned to CRLF in
+# .gitattributes, so the same commit builds the same bytes on any checkout.
+$hashFile = Join-Path $OutputDir 'TanCat-Setup.sha256'
+Set-Content -LiteralPath $hashFile -Value "$hash  TanCat-Setup.exe" -Encoding ASCII
 
 Write-Host ''
 Write-Host 'Installer built.'
 Write-Host "  Path:    $setup"
-Write-Host "  Size:    $size MB"
+Write-Host "  Bytes:   $bytes ($size MB)"
 Write-Host "  Version: $Version"
 Write-Host "  SHA-256: $hash"
+Write-Host "  Hash file: $hashFile"
 Write-Host ''
-Write-Host 'Publish the SHA-256 beside the download. Nothing here is code-signed: an EV'
-Write-Host 'certificate does not skip SmartScreen, so the download page carries the hash and'
-Write-Host 'the "More info, then Run anyway" path until reputation exists.'
+Write-Host "Release asset name: TanCat-Setup-$Version.exe"
+Write-Host "Release download URL: https://github.com/tancat-ai/tancat/releases/download/v$Version/TanCat-Setup-$Version.exe"
+Write-Host 'Attach the file to that release; do not commit it (dist/ is gitignored). Then paste'
+Write-Host 'the SHA-256 above beside the download and on the install page - take it from this'
+Write-Host 'output or from the .sha256 file, never from memory.'
+Write-Host ''
+Write-Host 'Nothing here is code-signed: an EV certificate does not skip SmartScreen, so the'
+Write-Host 'download page carries the hash and the "More info, then Run anyway" path until'
+Write-Host 'reputation exists.'
 exit 0
