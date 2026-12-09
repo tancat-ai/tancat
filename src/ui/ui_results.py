@@ -50,6 +50,12 @@ class ResultsPanel:
                 for unresolved_ph in unresolved:
                     st.code(unresolved_ph, language="python")
 
+            # t-1656: one field answering several criteria is stated, not decided.
+            reuses = st.session_state.get("pipeline_selector_reuses", [])
+            if reuses:
+                for reuse_line in reuses:
+                    st.info(reuse_line)
+
     @staticmethod
     def render_run_section() -> None:
         """Render the 'Run Generated Tests' buttons."""

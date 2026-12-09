@@ -20,7 +20,12 @@ from src.credential_redaction import (
     redact_value,
 )
 from src.evidence_image import encode_evidence_image
-from src.evidence_loader import load_verification_strength, match_verification_to_test
+from src.evidence_loader import (
+    load_selector_reuses,
+    load_verification_strength,
+    match_verification_to_test,
+    reuses_for_test,
+)
 from src.evidence_serializer import EvidenceSerializer
 from src.failure_reporter import FailureReporter
 from src.hover_click_utils import try_hover_and_click
@@ -353,10 +358,15 @@ class EvidenceTracker:
         # pipeline wrote it beside the tests; a package without it (older run)
         # yields an empty dict, never an error.
         self.verification: dict[str, Any] = {}
+        # t-1656: the same emit-time file carries the selectors that answered more
+        # than one criterion. Only the entries that touch THIS test are stamped, and
+        # an older package simply carries none - never an error.
+        self.selector_reuses: list[dict[str, Any]] = []
         if package_root is not None:
             verdict = match_verification_to_test(load_verification_strength(package_root), self.test_name)
             if verdict is not None:
                 self.verification = verdict
+            self.selector_reuses = reuses_for_test(load_selector_reuses(package_root), self.test_name)
 
         # Load run history immediately so we can increment during steps if needed
         self.run_history = self._load_previous_history()
@@ -1165,6 +1175,7 @@ class EvidenceTracker:
                 page_expectations=self.page_expectations,
                 duration_s=time.time() - self.start_time,
                 verification=self.verification,
+                selector_reuses=self.selector_reuses,
                 journey=self.journey_record(),
             )
             self.sidecar_path.write_text(json_content, encoding="utf-8")

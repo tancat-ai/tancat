@@ -25,6 +25,7 @@ class EvidenceSerializer:
         page_expectations: list[dict[str, Any]] | None = None,
         duration_s: float = 0.0,
         verification: dict[str, Any] | None = None,
+        selector_reuses: list[dict[str, Any]] | None = None,
         journey: dict[str, Any] | None = None,
     ) -> str:
         """Return JSON payload for an evidence sidecar.
@@ -33,6 +34,10 @@ class EvidenceSerializer:
         (``verified_by_element`` / ``verified_by_page_arrival`` / ``unverified``
         plus a reason), written under ``test.verification``. Empty when the
         test package carried no ``verification_strength.json``.
+
+        t-1656: ``selector_reuses`` are the fields this plan bound to more than one
+        criterion, written under ``test.selector_reuses`` with the sentence the
+        report quotes. Empty for a plan with no reuse and for an older package.
         """
         return json.dumps(
             {
@@ -44,6 +49,7 @@ class EvidenceSerializer:
                     "status": status,
                     "duration_s": round(duration_s, 3),
                     "verification": verification or {},
+                    "selector_reuses": selector_reuses or [],
                 },
                 "page": {"url": page_url},
                 "run_history": run_history,
