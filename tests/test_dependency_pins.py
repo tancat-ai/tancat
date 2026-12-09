@@ -90,6 +90,22 @@ def test_rag_stays_a_product_dependency() -> None:
         )
 
 
+def test_the_pymilvus_pin_says_it_is_known_good_not_current() -> None:
+    """A bump must meet the note, not delete it.
+
+    3.0.3 and 3.0.4 exist. Nobody has run them. The pin means "the last version we know
+    works", and a future reader must not mistake it for "the best version" - so the note
+    beside it has to keep naming the untested releases and the shape that would settle it.
+    """
+    text = PYPROJECT.read_text(encoding="utf-8")
+    assert "KNOWN GOOD, not current" in text, "the pin no longer says what it means"
+    for untested in ("3.0.3", "3.0.4"):
+        assert untested in text, f"the note no longer names {untested} as untested"
+    assert "scripts/uat.py --all-sites" in text, (
+        "the note no longer says which run would settle a bump; the ten-minute probe is not it"
+    )
+
+
 def test_milvus_lite_stays_at_the_tested_version() -> None:
     """The store half of the keepalive fix; the bisect moved milvus-lite once, and this is
     the version the three-site UAT ran on."""

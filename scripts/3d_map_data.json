@@ -5550,7 +5550,7 @@
       "label": "./pyproject.toml",
       "group": "Configuration",
       "type": "other",
-      "size": 263,
+      "size": 269,
       "color": "#BB8FCE"
     },
     {
@@ -9326,7 +9326,7 @@
       "label": "./tests/test_dependency_pins.py",
       "group": "Other",
       "type": "test",
-      "size": 138,
+      "size": 154,
       "color": "#AEB6BF"
     },
     {
