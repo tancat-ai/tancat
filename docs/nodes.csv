@@ -861,6 +861,7 @@ label,group,size,color
 ./scripts/mock_server.py,Other,241,#AEB6BF
 ./scripts/parity_check.py,Other,469,#AEB6BF
 ./scripts/rag_ingest.py,Other,411,#AEB6BF
+./scripts/rag_keepalive_probe.py,Other,187,#AEB6BF
 ./scripts/release_guards.py,Other,167,#AEB6BF
 ./scripts/reliability_test.py,Other,414,#AEB6BF
 ./scripts/rerun_mock_resolve_learn.py,Other,34,#AEB6BF
@@ -1299,6 +1300,7 @@ label,group,size,color
 ./tests/test_rag_eval_site_hash.py,Other,68,#AEB6BF
 ./tests/test_rag_gate_consistency.py,Other,128,#AEB6BF
 ./tests/test_rag_ingest.py,Other,370,#AEB6BF
+./tests/test_rag_keepalive_probe.py,Other,56,#AEB6BF
 ./tests/test_rag_learn.py,Other,749,#AEB6BF
 ./tests/test_rag_retriever.py,Other,423,#AEB6BF
 ./tests/test_rag_store.py,Other,983,#AEB6BF
