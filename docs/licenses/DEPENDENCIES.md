@@ -248,7 +248,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | fsspec | 2026.7.0 | BSD-3-Clause | https://github.com/fsspec/filesystem_spec |
 | ghp-import | 2.1.0 | Apache Software License | https://github.com/c-w/ghp-import |
 | greenlet | 3.5.4 | MIT AND PSF-2.0 | https://greenlet.readthedocs.io |
-| grpcio | 1.83.0 | Apache-2.0 | https://grpc.io |
+| grpcio | 1.86.0 | Apache-2.0 | https://grpc.io |
 | h11 | 0.16.0 | MIT; MIT License | https://github.com/python-hyper/h11 |
 | hf-xet | 1.5.2 | Apache-2.0 | https://github.com/huggingface/xet-core |
 | httpcore | 1.0.9 | BSD-3-Clause | https://www.encode.io/httpcore/ |
