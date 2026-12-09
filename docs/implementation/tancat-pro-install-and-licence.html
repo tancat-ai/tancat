@@ -76,6 +76,21 @@ step 2 prints <code>Chromium ... downloaded to ...</code>, or nothing to do when
 step 3 opens the CLI menu or the Streamlit page. On the clone path, the same browser and start commands run
 through <code>uv run</code>.</p>
 
+<h2>3a. Windows: the setup program</h2>
+<p>Download <strong>TanCat-Setup.exe</strong> and run it. It installs for your user only, under
+<code>%LOCALAPPDATA%\Programs\TanCat</code>, adds a Start-menu shortcut and an entry in Add or Remove
+Programs, then does the same four steps: uv, TanCat, the Chromium browser and the app. Nothing is
+asked of you and nothing is sent anywhere.</p>
+<p><strong>Check the download.</strong> The SHA-256 is printed beside the download. Compare it with
+<code>Get-FileHash .\TanCat-Setup.exe -Algorithm SHA256</code>.</p>
+<p><strong>Windows will warn you the first time.</strong> It says &ldquo;Windows protected your PC&rdquo;
+because the file is new; choose <strong>More info</strong>, then <strong>Run anyway</strong>. A code-signing
+certificate does not remove that warning: reputation does, and reputation is built from clean downloads.</p>
+<p>By command, the same thing:</p>
+<pre>powershell -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\TanCat\bootstrap.ps1"</pre>
+<p>It is safe to run again: a second run updates nothing that is current and says so. Generated tests,
+evidence and the licence are never touched by an install, an upgrade or an uninstall.</p>
+
 <h2>4. Activate your licence key</h2>
 <p>Your licence is a <strong>key issued with your order</strong>. Enter it once on the machine that will run TanCat:
 it is activated against your purchase, and it is stored on the machine you install it on and read from there from then on.</p>
