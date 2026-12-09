@@ -7,7 +7,7 @@ label,group,size,color
 ./.python-version,Configuration,1,#BB8FCE
 ./AGENTS.md,Documentation,376,#F7DC6F
 ./BACKLOG.md,Documentation,4714,#F7DC6F
-./CHANGELOG.md,Documentation,598,#F7DC6F
+./CHANGELOG.md,Documentation,601,#F7DC6F
 ./CONTEXT.md,Documentation,96,#F7DC6F
 ./CONTRIBUTING.md,Documentation,272,#F7DC6F
 ./Dockerfile,Configuration,112,#BB8FCE
@@ -906,7 +906,7 @@ label,group,size,color
 ./src/cli/evidence_generator.py,Other,538,#AEB6BF
 ./src/cli/headless.py,Other,577,#AEB6BF
 ./src/cli/input_parser.py,Other,586,#AEB6BF
-./src/cli/main.py,Other,1071,#AEB6BF
+./src/cli/main.py,Other,1117,#AEB6BF
 ./src/cli/menu_renderer.py,Other,967,#AEB6BF
 ./src/cli/pipeline_runner.py,Other,1500,#AEB6BF
 ./src/cli/report_generator.py,Other,450,#AEB6BF
@@ -928,6 +928,7 @@ label,group,size,color
 ./src/data/ocr/README.md,Documentation,42,#F7DC6F
 ./src/data/ocr/ch_ppocr_mobile_v2.0_cls_mobile.pth,Other,3955,#AEB6BF
 ./src/data/ocr/manifest.json,Other,37,#AEB6BF
+./src/doctor.py,Other,580,#AEB6BF
 ./src/element_enricher.py,intelligence,337,#45B7D1
 ./src/element_matcher.py,refinement,1768,#FFEAA7
 ./src/evidence_export.py,output,461,#DDA0DD
@@ -1127,6 +1128,7 @@ label,group,size,color
 ./tests/test_ci_slash_commands.py,Other,123,#AEB6BF
 ./tests/test_cli_colour.py,Other,117,#AEB6BF
 ./tests/test_cli_configure_llm.py,Other,46,#AEB6BF
+./tests/test_cli_doctor.py,Other,371,#AEB6BF
 ./tests/test_cli_e2e.py,Other,110,#AEB6BF
 ./tests/test_cli_input_parser.py,Other,156,#AEB6BF
 ./tests/test_cli_journey_builder_fix.py,Other,75,#AEB6BF

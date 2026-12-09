@@ -1468,6 +1468,12 @@ source,target,type
 ./src/cli/test_case_orchestrator.py,./src/test_generator.py,import
 ./src/cli/test_case_orchestrator.py,./src/user_story_parser.py,import
 ./src/cli/testing_terminal.py,./src/cli/terminal_adapter.py,import
+./src/doctor.py,./src/cli/session.py,import
+./src/doctor.py,./src/licensing/entitlement.py,import
+./src/doctor.py,./src/licensing/window.py,import
+./src/doctor.py,./src/llm_discovery.py,import
+./src/doctor.py,./src/secure_config.py,import
+./src/doctor.py,./src/storage.py,import
 ./src/element_matcher.py,./src/content_scoping.py,import
 ./src/element_matcher.py,./src/intent_matcher.py,import
 ./src/element_matcher.py,./src/link_scoping.py,import
@@ -1975,6 +1981,10 @@ source,target,type
 ./tests/test_ci_parity_artifacts.py,./src/report_formats.py,import
 ./tests/test_ci_report.py,./action/report.py,import
 ./tests/test_ci_slash_commands.py,./scripts/ci_slash_commands.py,import
+./tests/test_cli_doctor.py,./src/licensing/activation.py,import
+./tests/test_cli_doctor.py,./src/licensing/entitlement.py,import
+./tests/test_cli_doctor.py,./src/licensing/window.py,import
+./tests/test_cli_doctor.py,./src/llm_discovery.py,import
 ./tests/test_cli_e2e.py,./src/cli/main.py,import
 ./tests/test_cli_input_parser.py,./src/cli/input_parser.py,import
 ./tests/test_cli_journey_builder_fix.py,./src/cli/testing_terminal.py,import
