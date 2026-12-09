@@ -57,15 +57,24 @@ Executable pytest file (sync format, ready to run)
 
 ### Install & Run
 
+The short path:
+
 ```bash
-# 1. Install dependencies
+uv tool install tancat
+tancat install-browser
+tancat ui
+# → http://localhost:8501
+```
+
+`tancat install-browser` downloads the Chromium build the generated tests drive.
+Run plain `tancat` for the interactive CLI menu. Set `AITEST_UI_PORT` to use a
+port other than 8501.
+
+### Work on the code
+
+```bash
 uv sync
-playwright install chromium
-
-# 2. Configure (optional — prompts at runtime)
-cp .env.example .env
-
-# 3. Launch the UI
+uv run playwright install chromium
 bash launch_ui.sh
 # → http://localhost:8501
 ```

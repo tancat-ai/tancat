@@ -15,9 +15,9 @@
 - **Never use:** `pip install` — pip is not on PATH in this project
 
 ### UI Framework: Streamlit
-- **Use:** `streamlit_app.py` as primary entry point
+- **Use:** `src/ui/streamlit_app.py` as the packaged app; the root `streamlit_app.py` is a thin shim
 - **Don't use:** Flask/Django/React — too much overhead
-- **Entry:** `bash launch_ui.sh`
+- **Entry:** `tancat ui` from an installed tool, or `bash launch_ui.sh` from a clone
 
 ### CLI Entry Point
 - **Use:** `tancat` (the console script from `uv sync`), or `python -m cli.main`
@@ -28,7 +28,7 @@
 
 ### Testable Helpers Location: `src/` modules
 - **Use:** `src/<module>.py` for testable functions
-- **Don't use:** `streamlit_app.py` for testable logic — importing it outside
+- **Don't use:** `src/ui/streamlit_app.py` for testable logic — calling `main()` outside
   Streamlit context triggers `st.set_page_config()` crash
 
 ### LLM Parsing: Smart Hybrid

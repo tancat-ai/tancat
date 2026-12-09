@@ -19,6 +19,7 @@ import asyncio
 import io
 import os
 import platform
+import subprocess
 import sys
 from pathlib import Path
 
@@ -642,6 +643,8 @@ Usage:
   tancat                     Start the interactive session (the default).
   tancat run [options]       Generate tests headlessly (CI/script friendly).
   tancat check-llm [options] Probe the configured LLM endpoint.
+  tancat ui [--port N]       Start the Streamlit UI (default port 8501, or AITEST_UI_PORT).
+  tancat install-browser     Install the Chromium browser the generated tests drive.
   tancat licence activate K  Activate your licence key on this machine (once).
   tancat licence status      Show the licence and its update window.
   tancat licence release     Release this machine from the key.
@@ -666,7 +669,7 @@ Evidence search and export (AI-028):
   python -m cli.evidence_cli detail 3
   python -m cli.evidence_cli export --format csv -o evidence.csv
 
-For the Streamlit UI: bash launch_ui.sh
+For the Streamlit UI: tancat ui   (the source-checkout launcher is bash launch_ui.sh)
 Docs: https://github.com/tancat-ai/tancat (README.md, docs/ci.md)
 """
 
@@ -743,10 +746,60 @@ def build_parser() -> argparse.ArgumentParser:
         description="TanCat - generate Playwright pytest tests from a user story with your own LLM.",
         epilog="With no command, starts the interactive session. See 'tancat --help'.",
     )
-    subparsers = parser.add_subparsers(dest="command", metavar="{run,check-llm}")
+    subparsers = parser.add_subparsers(dest="command", metavar="{run,check-llm,ui,install-browser}")
     add_run_parser(subparsers)
     add_check_llm_parser(subparsers)
+    ui = subparsers.add_parser("ui", help="Start the Streamlit UI")
+    ui.add_argument("--port", type=int, default=None, help="Port to serve on (default 8501, or AITEST_UI_PORT)")
+    subparsers.add_parser("install-browser", help="Install the Chromium browser for generated tests")
     return parser
+
+
+def _ui_command(parsed: argparse.Namespace) -> int:
+    """Start the Streamlit app that lives in the installed package."""
+    default_port = 8501
+    raw_port = os.environ.get("AITEST_UI_PORT", "").strip()
+    try:
+        port = parsed.port if parsed.port is not None else int(raw_port or default_port)
+    except ValueError:
+        print(f"ERROR: AITEST_UI_PORT is not a number: {raw_port!r}", file=sys.stderr)
+        return 2
+    app = Path(__file__).resolve().parents[1] / "ui" / "streamlit_app.py"
+    if not app.exists():
+        print(f"ERROR: the Streamlit app is missing from the install: {app}", file=sys.stderr)
+        return 1
+    print(f"Starting the TanCat UI on http://localhost:{port}")
+    print("Open that address when Streamlit is ready; press Ctrl+C to stop.")
+    command = [
+        sys.executable,
+        "-m",
+        "streamlit",
+        "run",
+        str(app),
+        "--server.port",
+        str(port),
+        "--server.headless",
+        "true",
+        "--browser.gatherUsageStats",
+        "false",
+    ]
+    try:
+        return subprocess.call(command)
+    except OSError as exc:
+        print(f"ERROR: could not start Streamlit: {exc}", file=sys.stderr)
+        return 1
+
+
+def _install_browser_command() -> int:
+    """Install the Chromium build Playwright uses for generated tests."""
+    print("Installing the Chromium browser that generated tests drive.")
+    print("This downloads the build for the installed Playwright version; it does not change your project.")
+    command = [sys.executable, "-m", "playwright", "install", "chromium"]
+    try:
+        return subprocess.call(command)
+    except OSError as exc:
+        print(f"ERROR: could not run the Playwright installer: {exc}", file=sys.stderr)
+        return 1
 
 
 def _run_interactive() -> int:
@@ -1007,6 +1060,10 @@ def main(argv: list[str] | None = None) -> int:
         return run_headless(parsed)
     if parsed.command == "check-llm":
         return check_llm_main(parsed)
+    if parsed.command == "ui":
+        return _ui_command(parsed)
+    if parsed.command == "install-browser":
+        return _install_browser_command()
     return _run_interactive()
 
 

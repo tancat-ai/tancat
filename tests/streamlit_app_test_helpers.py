@@ -4,7 +4,7 @@ The sidebar is assembled from three places:
 
 - ``src/ui/ui_sidebar.py`` - provider, POM toggle, settings, licence & usage
 - ``src/ui/ui_saved_packages.py`` - saved-package loader
-- the top of ``streamlit_app.py`` - base URL, model, "Check My LLM", Pages To Scrape
+- the top of ``src/ui/streamlit_app.py`` - base URL, model, "Check My LLM", Pages To Scrape
 
 The helpers pin the *exact* set of widgets the first render produces, so a
 restored or newly added widget fails the layout tests instead of hiding behind
@@ -112,8 +112,9 @@ def build_sidebar_app(models: list[str] | None = None) -> AppTest:
         return False
 
     with (
-        # Patch the SOURCE class. AppTest executes streamlit_app.py itself, and
-        # the script does ``from src.llm_client import LLMClient``, so patching
+        # Patch the SOURCE class. AppTest executes the root shim, which calls
+        # ``src.ui.streamlit_app.main()``; the app does
+        # ``from src.llm_client import LLMClient``, so patching
         # ``streamlit_app.LLMClient`` (a separate import of the file) never
         # reaches the executed script - the sidebar would then hit whatever
         # LLM server the host has running and change the rendered widget set.

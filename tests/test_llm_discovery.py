@@ -161,7 +161,7 @@ def test_both_front_ends_use_this_module() -> None:
     from pathlib import Path
 
     root = Path(__file__).resolve().parent.parent
-    sidebar = (root / "streamlit_app.py").read_text(encoding="utf-8")
+    sidebar = (root / "src" / "ui" / "streamlit_app.py").read_text(encoding="utf-8")
     cli = (root / "src" / "cli" / "main.py").read_text(encoding="utf-8")
 
     for source, name in ((sidebar, "the Streamlit sidebar"), (cli, "the CLI")):
