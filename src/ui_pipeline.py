@@ -15,6 +15,7 @@ from src.pipeline_run_service import PipelineRunService
 from src.pipeline_writer import PipelineArtifactWriter
 from src.provider_config import get_provider_defaults
 from src.pytest_output_parser import RunResult
+from src.selector_reuse import report_lines
 from src.spec_analyzer import SpecAnalyzer, TestCondition
 from src.test_generator import TestGenerator
 from src.test_plan import TestPlan, build_story_ref
@@ -313,6 +314,11 @@ async def run_pipeline(
     session.set("pipeline_urls", last_result.pages_to_scrape if last_result else target_urls)
     session.set("pipeline_scraped_pages", last_result.scraped_pages if last_result else {})
     session.set("pipeline_unresolved", last_result.unresolved_placeholders if last_result else [])
+    # t-1656: reported, never corrected - the same lines the CLI and the artifacts carry.
+    session.set(
+        "pipeline_selector_reuses",
+        report_lines(last_result.selector_reuses) if last_result else [],
+    )
     session.set("pipeline_criteria", conditions_text)
 
     # Clear previous run results

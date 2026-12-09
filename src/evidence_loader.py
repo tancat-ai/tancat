@@ -247,6 +247,53 @@ def match_verification_to_test(
     return None
 
 
+def load_selector_reuses(package_dir: str | Path) -> list[dict[str, Any]]:
+    """Load the emit-time selector reuses (t-1656), written beside the tests.
+
+    They live in ``verification_strength.json`` next to the B-100 verdicts, because
+    that is the file the evidence tracker already reads at run time. A missing or
+    malformed file returns ``[]`` - an older package simply has nothing to report.
+
+    Args:
+        package_dir: Test package directory (holding the generated ``test_*.py``
+            and ``verification_strength.json``).
+
+    Returns:
+        The reuse entries as written, each with ``selector``, ``count``,
+        ``criteria``, ``tests``, ``line`` and ``advice``.
+    """
+    path = Path(package_dir) / "verification_strength.json"
+    if not path.is_file():
+        logger.debug("No verification_strength.json at %s", path)
+        return []
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError) as exc:
+        logger.warning("Failed to load %s: %s", path.name, exc)
+        return []
+    reuses = payload.get("selector_reuses", []) if isinstance(payload, dict) else []
+    if not isinstance(reuses, list):
+        return []
+    return [item for item in reuses if isinstance(item, dict) and item.get("selector")]
+
+
+def reuses_for_test(reuses: list[dict[str, Any]], test_name: str) -> list[dict[str, Any]]:
+    """Return the reuses that touch *test_name*, tolerating pytest's ``[chromium]``.
+
+    A reuse may span several tests. Stamping all of them into every sidecar would
+    put another test's report in this one's evidence file, so only the entries whose
+    recorded tests include this test are kept. An entry with no recorded test is
+    kept too: the reuse is real even when the owner could not be named.
+    """
+    base_name = test_name.split("[", 1)[0]
+    kept: list[dict[str, Any]] = []
+    for reuse in reuses:
+        owners = reuse.get("tests") or []
+        if not owners or base_name in owners:
+            kept.append(reuse)
+    return kept
+
+
 def get_verification(evidence: dict[str, Any]) -> dict[str, Any]:
     """Return the B-100 verification verdict from an evidence payload.
 

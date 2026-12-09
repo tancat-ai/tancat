@@ -59,6 +59,7 @@ from src.role_mapper import (
 )
 from src.scraper import PageScraper
 from src.section_scoper import scope_elements
+from src.selector_reuse import SelectorReuse, find_selector_reuses
 from src.semantic_candidate_ranker import (
     DEFAULT_RESOLUTION_TIMEOUT,
     AsyncGeneratorLike,
@@ -274,6 +275,9 @@ class PlaceholderOrchestrator:
         self._test_resolution_counts: list[TestResolutionCounts] = []
         # B-100: per-test verification strength for the most recent run.
         self._test_verification_verdicts: list[TestVerificationVerdict] = []
+        # t-1656: selectors that ended up answering more than one criterion. A
+        # report only - it never changes a resolution, a skip or the outcome.
+        self._selector_reuses: list[SelectorReuse] = []
 
     def _provided_urls(self) -> list[str]:
         """Return the URLs the human gave us - the story's own target URLs.
@@ -296,6 +300,11 @@ class PlaceholderOrchestrator:
     def test_verification_verdicts(self) -> list[TestVerificationVerdict]:
         """Return what each generated test provably checked (B-100)."""
         return list(self._test_verification_verdicts)
+
+    @property
+    def selector_reuses(self) -> list[SelectorReuse]:
+        """Return the selectors that answered more than one criterion (t-1656)."""
+        return list(self._selector_reuses)
 
     @property
     def pom_mode(self) -> bool:
@@ -652,6 +661,7 @@ class PlaceholderOrchestrator:
         # leave the PREVIOUS run's counts on the instance.
         self._test_resolution_counts = []
         self._test_verification_verdicts = []
+        self._selector_reuses = []
         duplicate_selectors = self._get_duplicate_selectors(scraped_data)
         lines = skeleton_code.splitlines()
         line_resolutions: dict[int, list[tuple[str, str, str, str, str, str | None, str | None]]] = {}
@@ -1575,6 +1585,13 @@ class PlaceholderOrchestrator:
                         unresolved_occurrences.setdefault(owner, set()).add((line_number, token))
         self._test_resolution_counts = build_test_resolution_counts(journeys, unresolved_occurrences)
         counts_by_test = {counts.test_name: counts for counts in self._test_resolution_counts}
+        # t-1656: one field answering several criteria is reported, never corrected.
+        # Read from the same final resolutions the counts and verdicts read, after
+        # every pass has run, so nothing here can change what was emitted.
+        self._selector_reuses = find_selector_reuses(
+            line_resolutions,
+            lambda line_number: self._find_journey_for_line(line_number, journeys),
+        )
         # B-100: classify what each test proved from the same resolution facts --
         # the page each ASSERT resolved against and whether the emitted check is
         # an element check or a page arrival. Carried into the evidence bundle.

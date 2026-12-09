@@ -34,6 +34,8 @@ class Session:
     pipeline_manifest_path: str = ""
     pipeline_error: str = ""
     pipeline_unresolved: list[str] = field(default_factory=list)
+    # t-1656: one field answering several criteria, in the words a tester reads.
+    pipeline_selector_reuses: list[str] = field(default_factory=list)
     pipeline_scraped_pages: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     pipeline_urls: list[str] = field(default_factory=list)
     pipeline_criteria: str = ""

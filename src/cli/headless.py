@@ -438,6 +438,8 @@ def run(args: argparse.Namespace) -> int:
     manifest_path = session.get("pipeline_manifest_path", "") or ""
     code = session.get("pipeline_results", "") or ""
     unresolved = list(session.get("pipeline_unresolved", []) or [])
+    # t-1656: one field bound to several criteria, in the words a tester reads.
+    reuse_lines = list(session.get("pipeline_selector_reuses", []) or [])
     conditions = session.get("pipeline_conditions", []) or []
 
     if not saved_path:
@@ -461,6 +463,8 @@ def run(args: argparse.Namespace) -> int:
         "test_count": _count_test_functions(code),
         "conditions": len(conditions),
         "unresolved": len(unresolved),
+        # t-1656: reported, never corrected - the plan is the human's to change.
+        "selector_reuses": reuse_lines,
         "skipped_lines": _count_skips(code),
         "ignores": ignore_spec.count,
         "pom_mode": args.pom,
@@ -482,6 +486,8 @@ def run(args: argparse.Namespace) -> int:
         print(f"✅ Generated {result['test_count']} tests ({result['conditions']} conditions) in {duration_s}s")
         print(f"   package: {result['package']}")
         print(f"   unresolved placeholders: {result['unresolved']} ({result['skipped_lines']} skip lines)")
+        for reuse_line in reuse_lines:
+            print(f"   ! {reuse_line}")
         print(
             f"   ignores loaded: {result['ignores']}  ·  mode: {result['mode']}  ·  provider: {provider}/{model_name}"
         )

@@ -572,6 +572,7 @@ async def run_pipeline(session: Any) -> None:
     session.pipeline_urls = ui_session.get("pipeline_urls") or []
     session.pipeline_scraped_pages = ui_session.get("pipeline_scraped_pages") or {}
     session.pipeline_unresolved = ui_session.get("pipeline_unresolved") or []
+    session.pipeline_selector_reuses = ui_session.get("pipeline_selector_reuses") or []
     session.pipeline_criteria = ui_session.get("pipeline_criteria") or criteria
     session.pipeline_saved_path = ui_session.get("pipeline_saved_path") or ""
     session.pipeline_manifest_path = ui_session.get("pipeline_manifest_path") or ""
@@ -593,6 +594,11 @@ async def run_pipeline(session: Any) -> None:
         print(yellow(f"  ⚠ {len(session.pipeline_unresolved)} unresolved placeholder(s) — converted to skips."))
     else:
         print(green("  ✓ All placeholders resolved."))
+
+    # t-1656: a field bound to several criteria is reported here, beside the
+    # resolution counts. It changes nothing - the tester decides what it means.
+    for line in session.pipeline_selector_reuses:
+        print(yellow(f"  ⚠ {line}"))
 
     # Surface scraper warnings and errors
     scraper_warnings = ui_session.get("pipeline_scraper_warnings") or []
@@ -1155,7 +1161,12 @@ def show_skeleton(session: Any) -> None:
 
 
 def show_scrape_summary(session: Any) -> None:
-    """Display summary of scraped URLs and their elements."""
+    """Display summary of scraped URLs and their elements.
+
+    t-1656: the reused fields are a property of the scrape (six address fields, one
+    plan meaning) so they are reported here too, in the same words as the run
+    summary and the artifacts.
+    """
     print_header("Scrape Summary")
     if session.pipeline_urls:
         for url in session.pipeline_urls:
@@ -1163,6 +1174,12 @@ def show_scrape_summary(session: Any) -> None:
             print(f"  - {url} ({elem_count} elements)")
     else:
         print("  No URLs were scraped.")
+
+    reuses = list(getattr(session, "pipeline_selector_reuses", []) or [])
+    if reuses:
+        print()
+        for line in reuses:
+            print(yellow(f"  {line}"))
 
 
 # ── AI-026: view failure diagnostics for loaded packages ───────────────────

@@ -1587,6 +1587,7 @@ source,target,type
 ./src/orchestrator.py,./src/rag_store.py,import
 ./src/orchestrator.py,./src/rag_switches.py,import
 ./src/orchestrator.py,./src/scraper.py,import
+./src/orchestrator.py,./src/selector_reuse.py,import
 ./src/orchestrator.py,./src/semantic_candidate_ranker.py,import
 ./src/orchestrator.py,./src/skeleton_parser.py,import
 ./src/orchestrator.py,./src/skeleton_validator.py,import
@@ -1634,6 +1635,7 @@ source,target,type
 ./src/placeholder_orchestrator.py,./src/role_mapper.py,import
 ./src/placeholder_orchestrator.py,./src/scraper.py,import
 ./src/placeholder_orchestrator.py,./src/section_scoper.py,import
+./src/placeholder_orchestrator.py,./src/selector_reuse.py,import
 ./src/placeholder_orchestrator.py,./src/semantic_candidate_ranker.py,import
 ./src/placeholder_orchestrator.py,./src/skeleton_parser.py,import
 ./src/placeholder_orchestrator.py,./src/skip_manager.py,import
@@ -1804,6 +1806,7 @@ source,target,type
 ./src/ui_pipeline.py,./src/pipeline_writer.py,import
 ./src/ui_pipeline.py,./src/provider_config.py,import
 ./src/ui_pipeline.py,./src/pytest_output_parser.py,import
+./src/ui_pipeline.py,./src/selector_reuse.py,import
 ./src/ui_pipeline.py,./src/spec_analyzer.py,import
 ./src/ui_pipeline.py,./src/test_generator.py,import
 ./src/ui_pipeline.py,./src/test_plan.py,import
@@ -2309,6 +2312,16 @@ source,target,type
 ./tests/test_scraper_ssrf.py,./src/scraper.py,import
 ./tests/test_section_scoper.py,./src/section_scoper.py,import
 ./tests/test_secure_config.py,./src/secure_config.py,import
+./tests/test_selector_reuse_report.py,./src/cli/session.py,import
+./tests/test_selector_reuse_report.py,./src/evidence_loader.py,import
+./tests/test_selector_reuse_report.py,./src/evidence_serializer.py,import
+./tests/test_selector_reuse_report.py,./src/evidence_tracker.py,import
+./tests/test_selector_reuse_report.py,./src/orchestrator.py,import
+./tests/test_selector_reuse_report.py,./src/pipeline_models.py,import
+./tests/test_selector_reuse_report.py,./src/pipeline_writer.py,import
+./tests/test_selector_reuse_report.py,./src/placeholder_orchestrator.py,import
+./tests/test_selector_reuse_report.py,./src/selector_reuse.py,import
+./tests/test_selector_reuse_report.py,./src/ui/shared.py,import
 ./tests/test_self_healing.py,./src/failure_classifier.py,import
 ./tests/test_self_healing.py,./src/pytest_output_parser.py,import
 ./tests/test_self_healing.py,./src/rag_learn.py,import

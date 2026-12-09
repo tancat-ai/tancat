@@ -41,6 +41,7 @@ from src.prompt_utils import (
     prepare_conditions_for_generation,
 )
 from src.scraper import PageScraper, scrape_with_enrichment
+from src.selector_reuse import SelectorReuse
 from src.semantic_candidate_ranker import DEFAULT_RESOLUTION_TIMEOUT, SemanticCandidateRanker
 from src.skeleton_parser import SkeletonParser
 from src.skeleton_validator import SkeletonValidator
@@ -75,6 +76,9 @@ class PipelineRunResult:
     # by page arrival" / "unverified (+ reason)" -- decided at emit time and
     # carried into the evidence bundle instead of left for a reader to guess.
     test_verification_verdicts: list[TestVerificationVerdict] = field(default_factory=list)
+    # t-1656: one field bound to several criteria is REPORTED, never corrected -
+    # the emitted code, the skips and the outcome are identical with or without it.
+    selector_reuses: list[SelectorReuse] = field(default_factory=list)
     pages_visited: list[str] = field(default_factory=list)
     observed_trails: dict[str, ObservedTrail] = field(default_factory=dict)
     pom_mode: bool = False
@@ -686,6 +690,7 @@ class TestOrchestrator:
             unresolved_placeholders=unresolved,
             test_resolution_counts=self._placeholder_orchestrator.test_resolution_counts,
             test_verification_verdicts=self._placeholder_orchestrator.test_verification_verdicts,
+            selector_reuses=self._placeholder_orchestrator.selector_reuses,
             pages_visited=pages_visited,
             observed_trails=observed_trails,
             pom_mode=self._pom_mode,

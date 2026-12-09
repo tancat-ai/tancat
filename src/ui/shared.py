@@ -18,6 +18,7 @@ PIPELINE_KEYS: set[str] = {
     "pipeline_manifest_path",
     "pipeline_error",
     "pipeline_unresolved",
+    "pipeline_selector_reuses",
     "pipeline_scraped_pages",
     "pipeline_urls",
     "pipeline_criteria",

@@ -281,6 +281,9 @@ Base URL:  {base_url or "Not specified"}
             # B-097: per-test resolved/unresolved counts, so a test that was
             # skipped as a whole still reports the steps that did resolve.
             "test_resolution_counts": [counts.to_dict() for counts in run_result.test_resolution_counts],
+            # t-1656: the selectors that ended up answering more than one criterion,
+            # beside the per-test counts, with the sentence a report can quote.
+            "selector_reuses": [reuse.to_dict() for reuse in run_result.selector_reuses],
             # B-100: what each test provably checked, decided at emit time.
             "test_verification_verdicts": [verdict.to_dict() for verdict in run_result.test_verification_verdicts],
         }
@@ -299,6 +302,9 @@ Base URL:  {base_url or "Not specified"}
             # B-097: a test skipped as a whole still resolves most of its steps;
             # carry the resolved/unresolved split beside the test list.
             "test_resolution_counts": [counts.to_dict() for counts in run_result.test_resolution_counts],
+            # t-1656: reuse is a property of the plan, so the summary carries it
+            # beside the same counts, in the words the tester reads.
+            "selector_reuses": [reuse.to_dict() for reuse in run_result.selector_reuses],
             # B-100: a passing test must name what it checked, and an unverified
             # criterion must name its reason -- never silence.
             "test_verification_verdicts": [verdict.to_dict() for verdict in run_result.test_verification_verdicts],
@@ -317,4 +323,7 @@ Base URL:  {base_url or "Not specified"}
         return {
             "generated_at": datetime.now().isoformat(),
             "verdicts": [verdict.to_dict() for verdict in run_result.test_verification_verdicts],
+            # t-1656: written beside the verdicts so the evidence sidecar, which
+            # reads this file at run time, can carry the reuse to the report.
+            "selector_reuses": [reuse.to_dict() for reuse in run_result.selector_reuses],
         }
