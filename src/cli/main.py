@@ -645,6 +645,7 @@ Usage:
   tancat check-llm [options] Probe the configured LLM endpoint.
   tancat ui [--port N]       Start the Streamlit UI (default port 8501, or AITEST_UI_PORT).
   tancat install-browser     Install the Chromium browser the generated tests drive.
+  tancat doctor              Check this machine, one line per check; --json for the installer.
   tancat licence activate K  Activate your licence key on this machine (once).
   tancat licence status      Show the licence and its update window.
   tancat licence release     Release this machine from the key.
@@ -833,6 +834,22 @@ again only when you install a new version.
 """
 
 
+_DOCTOR_HELP = """TanCat doctor - check this machine and say what to fix.
+
+Usage:
+  tancat doctor            Check this machine, one line per check.
+  tancat doctor --json     The same checks as JSON, for the installer and CI.
+  tancat doctor --help     Show this message.
+
+The checks: uv, the Python running TanCat, the Chromium browser, the model
+endpoint, the licence and its update window, the workspace folder, and the UI
+port. Each line says OK or FAIL, what it means, and - on a failure - the exact
+command that fixes it.
+
+Exit code 0 when every check passes, 1 when any fails.
+"""
+
+
 def _print_free_usage() -> None:
     """Show the free-tier count in ``licence status`` before the cap bites."""
     from src.usage_meter import UsageMeter, free_tier_limit_line, free_tier_line
@@ -917,6 +934,33 @@ def _licence_command(argv: list[str]) -> int:
 
     print("Usage: tancat licence [activate <KEY> | status | release]", file=sys.stderr)
     return 2
+
+
+def _doctor_command(argv: list[str]) -> int:
+    """``tancat doctor [--json]`` - check this machine and say what to fix.
+
+    Deliberately handled before the startup licence backstop: the one moment a
+    tester needs a diagnosis is when the product will not start, so a refusal here
+    would hide the answer. The checks themselves never download, activate or call
+    out, so this is safe to run at any time and twice in a row.
+    """
+    from src import doctor
+
+    if any(arg in ("--help", "-h") for arg in argv):
+        print(_DOCTOR_HELP)
+        return 0
+    unknown = [arg for arg in argv if arg != "--json"]
+    if unknown:
+        print(f"ERROR: unknown option for 'tancat doctor': {unknown[0]}", file=sys.stderr)
+        print("Usage: tancat doctor [--json]", file=sys.stderr)
+        return 2
+
+    results = doctor.run_checks()
+    if "--json" in argv:
+        print(doctor.results_as_json(results))
+    else:
+        print(doctor.render(results, log_path=doctor.default_log_path()))
+    return 0 if all(result.ok for result in results) else 1
 
 
 def _startup_backstop() -> int | None:
@@ -1022,6 +1066,8 @@ def main(argv: list[str] | None = None) -> int:
         return _config_command(args[1:])
     if args and args[0] == "update":
         return _update_command(args[1:])
+    if args and args[0] == "doctor":
+        return _doctor_command(args[1:])
 
     backstop = _startup_backstop()
     if backstop is not None:
