@@ -1225,7 +1225,7 @@ label,group,size,color
 ./tests/test_licence_elections.py,Other,210,#AEB6BF
 ./tests/test_licence_enforcement.py,Other,113,#AEB6BF
 ./tests/test_licence_key_activation.py,Other,546,#AEB6BF
-./tests/test_licence_record.py,Other,102,#AEB6BF
+./tests/test_licence_record.py,Other,106,#AEB6BF
 ./tests/test_licence_relay_contract.py,Other,564,#AEB6BF
 ./tests/test_licence_secrets.py,Other,103,#AEB6BF
 ./tests/test_licence_window_tier.py,Other,209,#AEB6BF
