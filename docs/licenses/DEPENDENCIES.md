@@ -45,7 +45,7 @@ Every package declared in `pyproject.toml`, with the licence it resolved to.
 | Package | Version | Licence | Flag |
 |---|---|---|---|
 | playwright | 1.65.3 | Apache-2.0 |  |
-| pytest-playwright | 0.10.0 | Apache Software License |  |
+| pytest-playwright | 0.10.0 | Apache License |  |
 | python-dotenv | 1.2.4 | BSD-3-Clause |  |
 | streamlit | 1.68.0 | Apache-2.0 |  |
 | httpx | 0.29.0 | BSD-3-Clause |  |
@@ -53,12 +53,13 @@ Every package declared in `pyproject.toml`, with the licence it resolved to.
 | plotly | 7.2.0 | MIT |  |
 | pandas | 3.1.2 | BSD-3-Clause |  |
 | pillow | 13.0.0 | MIT-CMU | Note |
-| pyyaml | 6.0.4 | MIT License |  |
-| pytest-timeout | 2.4.0 | DFSG approved; MIT License |  |
+| pyyaml | 6.0.4 | MIT; MIT License |  |
+| pytest-timeout | 2.4.0 | DFSG approved; MIT; MIT License |  |
 | cryptography | 51.0.0 | Apache-2.0 OR BSD-3-Clause |  |
 | pymilvus | 3.0.0 | Apache Software License |  |
 | sentence-transformers | 6.3.0 | Apache-2.0 |  |
-| milvus-lite | 3.2.2 | Apache Software License |  |
+| milvus-lite | 3.2.2 | Apache Software License; Apache-2.0 |  |
+| faiss-cpu | 1.14.3 | MIT |  |
 | langgraph | 1.2.25 | MIT |  |
 | torch | 2.15.0+cpu | Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND ISC AND MIT AND Zlib |  |
 
@@ -74,7 +75,7 @@ Every package declared in `pyproject.toml`, with the licence it resolved to.
 | Package | Version | Licence | Flag |
 |---|---|---|---|
 | rapidocr | 3.10.0 | Apache-2.0 |  |
-| opencv-python-headless | 5.1.0.95 | Apache Software License |  |
+| opencv-python-headless | 5.1.0.95 | Apache 2.0; Apache Software License |  |
 
 ### Docs group (`[dependency-groups].docs`)
 
@@ -94,9 +95,9 @@ Every package declared in `pyproject.toml`, with the licence it resolved to.
 | pre-commit | 4.7.0 | MIT |  |
 | pandas-stubs | 3.1.2.261202 | BSD-3-Clause |  |
 | types-PyYAML | 6.0.12.20261122 | Apache-2.0 |  |
-| jupyter | 1.1.1 | BSD License |  |
+| jupyter | 1.1.1 | BSD; BSD License |  |
 | ipykernel | 7.4.0 | BSD-3-Clause |  |
-| nest-asyncio | 1.6.0 | BSD License |  |
+| nest-asyncio | 1.6.0 | BSD; BSD License |  |
 | pytest-asyncio | 1.5.0 | Apache-2.0 |  |
 | coverage | 7.18.0 | Apache-2.0 |  |
 
@@ -205,7 +206,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 
 | Package | Version | Licence | URL |
 |---|---|---|---|
-| altair | 6.2.2 | BSD License | https://github.com/vega/altair |
+| altair | 6.2.2 | BSD License; Copyright (c) 2015-2025, Vega-Altair Developers | https://github.com/vega/altair |
 | annotated-doc | 0.0.5 | MIT | https://github.com/fastapi/annotated-doc |
 | annotated-types | 0.8.0 | MIT | https://github.com/annotated-types/annotated-types |
 | anyio | 4.14.2 | MIT | https://anyio.readthedocs.io/en/stable/versionhistory.html |
@@ -217,12 +218,12 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | asttokens | 3.0.2 | Apache 2.0 | https://github.com/gristlabs/asttokens |
 | async-lru | 2.3.0 | MIT License | https://github.com/aio-libs/async-lru |
 | attrs | 26.1.0 | MIT | https://www.attrs.org/en/stable/changelog.html |
-| babel | 2.18.0 | BSD License | https://babel.pocoo.org/ |
+| babel | 2.18.0 | BSD License; BSD-3-Clause | https://babel.pocoo.org/ |
 | backrefs | 8.0 | MIT | https://github.com/facelessuser/backrefs |
 | beautifulsoup4 | 4.15.0 | MIT License | https://www.crummy.com/software/BeautifulSoup/bs4/ |
 | bleach | 6.4.0 | Apache Software License | https://github.com/mozilla/bleach |
 | cachetools | 7.1.6 | MIT | https://github.com/tkem/cachetools/ |
-| certifi | 2026.10.18 | Mozilla Public License 2.0 (MPL 2.0) | https://github.com/certifi/python-certifi |
+| certifi | 2026.10.18 | MPL-2.0; Mozilla Public License 2.0 (MPL 2.0) | https://github.com/certifi/python-certifi |
 | cffi | 2.1.0 | MIT-0 | https://cffi.readthedocs.io/en/latest/whatsnew.html |
 | cffi | 2.1.1 | MIT-0 | https://cffi.readthedocs.io/en/latest/whatsnew.html |
 | cfgv | 3.5.0 | MIT | https://github.com/asottile/cfgv |
@@ -230,67 +231,67 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | click | 8.4.2 | BSD-3-Clause | https://github.com/pallets/click/ |
 | colorama | 0.4.6 | BSD License | https://github.com/tartley/colorama |
 | colorlog | 6.12.0 | MIT License | https://github.com/borntyping/python-colorlog |
-| comm | 0.2.3 | BSD License | https://github.com/ipython/comm |
+| comm | 0.2.3 | BSD 3-Clause License | https://github.com/ipython/comm |
 | coverage | 7.18.0 | Apache-2.0 | https://github.com/coveragepy/coveragepy |
 | cryptography | 51.0.0 | Apache-2.0 OR BSD-3-Clause | https://github.com/pyca/cryptography |
-| debugpy | 1.8.21 | MIT License | https://aka.ms/debugpy |
+| debugpy | 1.8.21 | MIT; MIT License | https://aka.ms/debugpy |
 | decorator | 5.3.1 | BSD-2-Clause | UNKNOWN |
-| defusedxml | 0.7.1 | Python Software Foundation License | https://github.com/tiran/defusedxml |
-| distlib | 0.4.3 | Python Software Foundation License | https://github.com/pypa/distlib |
-| distro | 1.9.0 | Apache Software License | https://github.com/python-distro/distro |
+| defusedxml | 0.7.1 | PSFL; Python Software Foundation License | https://github.com/tiran/defusedxml |
+| distlib | 0.4.3 | PSF-2.0; Python Software Foundation License | https://github.com/pypa/distlib |
+| distro | 1.9.0 | Apache License, Version 2.0; Apache Software License | https://github.com/python-distro/distro |
 | execnet | 2.1.2 | MIT | https://execnet.readthedocs.io/en/latest/ |
-| executing | 2.2.1 | MIT License | https://github.com/alexmojaki/executing |
+| executing | 2.2.1 | MIT; MIT License | https://github.com/alexmojaki/executing |
 | faiss-cpu | 1.14.3 | MIT | https://github.com/facebookresearch/faiss |
-| fastjsonschema | 2.22.1 | BSD License | https://github.com/horejsek/python-fastjsonschema |
-| filelock | 4.3.0 | MIT | https://github.com/tox-dev/py-filelock |
-| fqdn | 1.5.1 | Mozilla Public License 2.0 (MPL 2.0) | https://github.com/ypcrts/fqdn |
+| fastjsonschema | 2.22.1 | BSD License; BSD-3-Clause | https://github.com/horejsek/python-fastjsonschema |
+| filelock | 4.3.0 | MIT | https://github.com/tox-dev/filelock |
+| fqdn | 1.5.1 | MPL 2.0; Mozilla Public License 2.0 (MPL 2.0) | https://github.com/ypcrts/fqdn |
 | fsspec | 2026.7.0 | BSD-3-Clause | https://github.com/fsspec/filesystem_spec |
 | ghp-import | 2.1.0 | Apache Software License | https://github.com/c-w/ghp-import |
 | greenlet | 3.5.4 | MIT AND PSF-2.0 | https://greenlet.readthedocs.io |
 | grpcio | 1.83.0 | Apache-2.0 | https://grpc.io |
-| h11 | 0.16.0 | MIT License | https://github.com/python-hyper/h11 |
+| h11 | 0.16.0 | MIT; MIT License | https://github.com/python-hyper/h11 |
 | hf-xet | 1.5.2 | Apache-2.0 | https://github.com/huggingface/xet-core |
 | httpcore | 1.0.9 | BSD-3-Clause | https://www.encode.io/httpcore/ |
 | httpx | 0.29.0 | BSD-3-Clause | https://github.com/encode/httpx |
-| huggingface-hub | 1.25.1 | Apache Software License | https://github.com/huggingface/huggingface_hub |
+| huggingface-hub | 1.25.1 | Apache Software License; Apache-2.0 | https://github.com/huggingface/huggingface_hub |
 | identify | 2.6.19 | MIT | https://github.com/pre-commit/identify |
 | idna | 3.18 | BSD-3-Clause | https://github.com/kjd/idna |
 | iniconfig | 2.3.0 | MIT | https://github.com/pytest-dev/iniconfig |
 | ipykernel | 7.4.0 | BSD-3-Clause | https://ipython.org |
 | ipython | 9.15.0 | BSD-3-Clause | https://ipython.org |
 | ipython-pygments-lexers | 1.1.1 | BSD License | https://github.com/ipython/ipython-pygments-lexers |
-| ipywidgets | 8.1.8 | BSD License | http://jupyter.org |
+| ipywidgets | 8.1.8 | BSD 3-Clause License; BSD License | http://jupyter.org |
 | isoduration | 20.11.0 | ISC License (ISCL) | https://github.com/bolsote/isoduration |
 | itsdangerous | 2.2.0 | BSD License | https://github.com/pallets/itsdangerous/ |
-| jedi | 0.20.0 | MIT License | https://github.com/davidhalter/jedi |
+| jedi | 0.20.0 | MIT; MIT License | https://github.com/davidhalter/jedi |
 | jinja2 | 3.1.6 | BSD License | https://github.com/pallets/jinja/ |
 | joblib | 1.5.3 | BSD-3-Clause | https://joblib.readthedocs.io |
-| json5 | 0.15.0 | Apache Software License | https://github.com/dpranke/pyjson5 |
-| jsonpatch | 1.33 | BSD License | https://github.com/stefankoegl/python-json-patch |
-| jsonpointer | 3.1.1 | BSD License | https://github.com/stefankoegl/python-json-pointer |
+| json5 | 0.15.0 | Apache Software License; Files: Everything except for the benchmarks/*.json files. | https://github.com/dpranke/pyjson5 |
+| jsonpatch | 1.33 | BSD License; Modified BSD License | https://github.com/stefankoegl/python-json-patch |
+| jsonpointer | 3.1.1 | BSD License; Modified BSD License | https://github.com/stefankoegl/python-json-pointer |
 | jsonschema | 4.26.0 | MIT | https://github.com/python-jsonschema/jsonschema |
 | jsonschema-specifications | 2025.9.1 | MIT | https://github.com/python-jsonschema/jsonschema-specifications |
-| jupyter | 1.1.1 | BSD License | https://jupyter.org |
+| jupyter | 1.1.1 | BSD; BSD License | https://jupyter.org |
 | jupyter-builder | 1.1.1 | BSD-3-Clause AND MIT AND ISC | https://jupyter.org |
-| jupyter-client | 8.9.1 | BSD License | https://jupyter.org |
-| jupyter-console | 6.6.3 | BSD License | https://jupyter.org |
+| jupyter-client | 8.9.1 | BSD 3-Clause License | https://jupyter.org |
+| jupyter-console | 6.6.3 | BSD 3-Clause License | https://jupyter.org |
 | jupyter-core | 5.9.1 | BSD-3-Clause | https://jupyter.org |
-| jupyter-events | 0.12.1 | BSD License | http://jupyter.org |
-| jupyter-lsp | 2.3.1 | BSD License | https://jupyterlab-lsp.readthedocs.io/ |
-| jupyter-server | 2.20.0 | BSD License | https://jupyter-server.readthedocs.io |
-| jupyter-server-terminals | 0.5.4 | BSD License | https://jupyter.org |
-| jupyterlab | 4.6.4 | BSD License | https://jupyter.org |
-| jupyterlab-pygments | 0.3.0 | BSD License | https://github.com/jupyterlab/jupyterlab_pygments |
-| jupyterlab-server | 2.28.0 | BSD License | https://jupyterlab-server.readthedocs.io |
-| jupyterlab-widgets | 3.0.16 | BSD License | https://github.com/jupyter-widgets/ipywidgets |
-| langchain-core | 1.5.2 | MIT License | https://docs.langchain.com/ |
-| langchain-protocol | 0.0.18 | MIT License | https://github.com/langchain-ai/agent-protocol/tree/main/streaming |
+| jupyter-events | 0.12.1 | BSD 3-Clause License | http://jupyter.org |
+| jupyter-lsp | 2.3.1 | BSD License; BSD-3-Clause | https://jupyterlab-lsp.readthedocs.io/ |
+| jupyter-server | 2.20.0 | BSD 3-Clause License | https://jupyter-server.readthedocs.io |
+| jupyter-server-terminals | 0.5.4 | BSD 3-Clause License | https://jupyter.org |
+| jupyterlab | 4.6.4 | BSD License; Copyright (c) 2015-2026 Project Jupyter Contributors | https://jupyter.org |
+| jupyterlab-pygments | 0.3.0 | BSD License; Copyright (c) 2015 Project Jupyter Contributors | https://github.com/jupyterlab/jupyterlab_pygments |
+| jupyterlab-server | 2.28.0 | BSD License; Copyright (c) 2015-2017, Project Jupyter Contributors | https://jupyterlab-server.readthedocs.io |
+| jupyterlab-widgets | 3.0.16 | BSD License; Copyright (c) 2015 Project Jupyter Contributors | https://github.com/jupyter-widgets/ipywidgets |
+| langchain-core | 1.5.2 | MIT; MIT License | https://docs.langchain.com/ |
+| langchain-protocol | 0.0.18 | MIT; MIT License | https://github.com/langchain-ai/agent-protocol/tree/main/streaming |
 | langgraph | 1.2.25 | MIT | https://docs.langchain.com/oss/python/langgraph/overview |
 | langgraph-checkpoint | 4.3.2 | MIT | https://github.com/langchain-ai/langgraph/tree/main/libs/checkpoint |
 | langgraph-prebuilt | 1.1.3 | MIT | https://github.com/langchain-ai/langgraph/tree/main/libs/prebuilt |
 | langgraph-sdk | 0.4.6 | MIT | https://github.com/langchain-ai/langgraph/tree/main/libs/sdk-py |
 | langsmith | 0.10.12 | MIT | https://smith.langchain.com/ |
-| lark | 1.3.1 | MIT License | https://github.com/lark-parser/lark |
+| lark | 1.3.1 | MIT; MIT License | https://github.com/lark-parser/lark |
 | librt | 0.16.0 | MIT | https://github.com/mypyc/librt |
 | markdown | 3.11 | BSD-3-Clause | https://Python-Markdown.github.io/ |
 | markdown-it-py | 4.2.0 | MIT License | https://github.com/executablebooks/markdown-it-py |
@@ -298,36 +299,36 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | matplotlib-inline | 0.2.2 | BSD-3-Clause | https://github.com/ipython/matplotlib-inline |
 | mdurl | 0.1.2 | MIT License | https://github.com/executablebooks/mdurl |
 | mergedeep | 1.3.4 | MIT License | https://github.com/clarketm/mergedeep |
-| milvus-lite | 3.2.2 | Apache Software License | https://github.com/milvus-io/milvus-lite |
-| mistune | 3.3.4 | BSD License | https://github.com/lepture/mistune |
+| milvus-lite | 3.2.2 | Apache Software License; Apache-2.0 | https://github.com/milvus-io/milvus-lite |
+| mistune | 3.3.4 | BSD License; BSD-3-Clause | https://github.com/lepture/mistune |
 | mkdocs | 1.6.1 | BSD-2-Clause | https://github.com/mkdocs/mkdocs |
 | mkdocs-get-deps | 0.2.2 | MIT | https://github.com/mkdocs/get-deps |
 | mkdocs-material | 9.8.2 | MIT | https://github.com/squidfunk/mkdocs-material |
 | mkdocs-material-extensions | 1.3.1 | MIT | https://github.com/facelessuser/mkdocs-material-extensions |
-| mpmath | 1.3.0 | BSD License | http://mpmath.org/ |
+| mpmath | 1.3.0 | BSD; BSD License | http://mpmath.org/ |
 | mypy | 2.4.1 | MIT | https://www.mypy-lang.org/ |
 | mypy-extensions | 1.1.0 | MIT | https://github.com/python/mypy_extensions |
 | narwhals | 2.24.0 | MIT | https://github.com/narwhals-dev/narwhals |
-| nbclient | 0.11.0 | BSD License | https://jupyter.org |
-| nbconvert | 7.17.2 | BSD License | https://jupyter.org |
-| nbformat | 5.10.4 | BSD License | https://jupyter.org |
-| nest-asyncio | 1.6.0 | BSD License | https://github.com/erdewit/nest_asyncio |
-| nest-asyncio2 | 1.7.2 | BSD License | https://github.com/Chaoses-Ib/nest-asyncio2 |
+| nbclient | 0.11.0 | BSD 3-Clause License | https://jupyter.org |
+| nbconvert | 7.17.2 | BSD 3-Clause License | https://jupyter.org |
+| nbformat | 5.10.4 | BSD 3-Clause License | https://jupyter.org |
+| nest-asyncio | 1.6.0 | BSD; BSD License | https://github.com/erdewit/nest_asyncio |
+| nest-asyncio2 | 1.7.2 | BSD; BSD License | https://github.com/Chaoses-Ib/nest-asyncio2 |
 | networkx | 3.6.1 | BSD-3-Clause | https://networkx.org/ |
-| nodeenv | 1.10.0 | BSD License | https://github.com/ekalinin/nodeenv |
-| notebook | 7.6.3 | BSD License | https://github.com/jupyter/notebook |
-| notebook-shim | 0.2.4 | BSD License | UNKNOWN |
+| nodeenv | 1.10.0 | BSD; BSD License | https://github.com/ekalinin/nodeenv |
+| notebook | 7.6.3 | BSD 3-Clause License | https://github.com/jupyter/notebook |
+| notebook-shim | 0.2.4 | BSD 3-Clause License | UNKNOWN |
 | numpy | 2.5.3 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | https://numpy.org |
 | omegaconf | 2.4.0 | BSD License | https://github.com/hydra-ecosystem/omegaconf |
-| opencv-python-headless | 5.1.0.95 | Apache Software License | https://github.com/opencv/opencv-python |
+| opencv-python-headless | 5.1.0.95 | Apache 2.0; Apache Software License | https://github.com/opencv/opencv-python |
 | orjson | 3.11.9 | MPL-2.0 AND (Apache-2.0 OR MIT) | https://github.com/ijl/orjson |
 | ormsgpack | 1.12.2 | Apache-2.0 OR MIT | https://github.com/ormsgpack/ormsgpack |
 | packaging | 26.3 | Apache-2.0 OR BSD-2-Clause | https://github.com/pypa/packaging |
-| paginate | 0.5.7 | MIT License | https://github.com/Signum/paginate |
+| paginate | 0.5.7 | MIT; MIT License | https://github.com/Signum/paginate |
 | pandas | 3.1.2 | BSD-3-Clause | https://pandas.pydata.org |
 | pandas-stubs | 3.1.2.261202 | BSD-3-Clause | https://pandas.pydata.org |
-| pandocfilters | 1.5.1 | BSD License | http://github.com/jgm/pandocfilters |
-| parso | 0.8.7 | MIT License | https://github.com/davidhalter/parso |
+| pandocfilters | 1.5.1 | BSD License; BSD-3-Clause | http://github.com/jgm/pandocfilters |
+| parso | 0.8.7 | MIT; MIT License | https://github.com/davidhalter/parso |
 | pathspec | 1.1.1 | Mozilla Public License 2.0 (MPL 2.0) | https://python-path-specification.readthedocs.io/en/latest/index.html |
 | pdfminer-six | 20260107 | MIT | https://github.com/pdfminer/pdfminer.six |
 | pdfplumber | 0.11.11 | MIT License | https://github.com/jsvine/pdfplumber |
@@ -336,16 +337,16 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | platformdirs | 4.11.0 | MIT | https://github.com/tox-dev/platformdirs |
 | playwright | 1.65.3 | Apache-2.0 | https://github.com/Microsoft/playwright-python |
 | plotly | 7.2.0 | MIT | https://plotly.com/python/ |
-| pluggy | 1.6.0 | MIT License | UNKNOWN |
+| pluggy | 1.6.0 | MIT; MIT License | UNKNOWN |
 | pre-commit | 4.7.0 | MIT | https://github.com/pre-commit/pre-commit |
 | prometheus-client | 0.26.0 | Apache-2.0 AND BSD-2-Clause | https://github.com/prometheus/client_python |
 | prompt-toolkit | 3.0.53 | BSD License | https://github.com/prompt-toolkit/python-prompt-toolkit |
 | protobuf | 7.35.1 | 3-Clause BSD License | https://developers.google.com/protocol-buffers/ |
 | psutil | 7.2.2 | BSD-3-Clause | https://github.com/giampaolo/psutil |
 | ptyprocess | 0.7.0 | ISC License (ISCL) | https://github.com/pexpect/ptyprocess |
-| pure-eval | 0.2.3 | MIT License | http://github.com/alexmojaki/pure_eval |
+| pure-eval | 0.2.3 | MIT; MIT License | http://github.com/alexmojaki/pure_eval |
 | pyarrow | 24.0.0 | Apache-2.0 | https://arrow.apache.org/ |
-| pyclipper | 1.4.0 | MIT License | https://github.com/fonttools/pyclipper |
+| pyclipper | 1.4.0 | MIT; MIT License | https://github.com/fonttools/pyclipper |
 | pycparser | 3.0 | BSD-3-Clause | https://github.com/eliben/pycparser |
 | pydantic | 2.13.5 | MIT | https://github.com/pydantic/pydantic |
 | pydantic-core | 2.46.5 | MIT | https://github.com/pydantic |
@@ -357,56 +358,56 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | pytest | 9.2.0 | MIT | https://docs.pytest.org/en/latest/ |
 | pytest-asyncio | 1.5.0 | Apache-2.0 | https://github.com/pytest-dev/pytest-asyncio |
 | pytest-cov | 7.1.0 | MIT | https://pytest-cov.readthedocs.io/en/latest/changelog.html |
-| pytest-playwright | 0.10.0 | Apache Software License | https://github.com/microsoft/playwright-pytest |
-| pytest-timeout | 2.4.0 | DFSG approved; MIT License | https://github.com/pytest-dev/pytest-timeout |
+| pytest-playwright | 0.10.0 | Apache License | https://github.com/microsoft/playwright-pytest |
+| pytest-timeout | 2.4.0 | DFSG approved; MIT; MIT License | https://github.com/pytest-dev/pytest-timeout |
 | pytest-xdist | 3.8.0 | MIT | https://github.com/pytest-dev/pytest-xdist |
-| python-dateutil | 2.9.0.post0 | Apache Software License; BSD License | https://github.com/dateutil/dateutil |
-| python-discovery | 1.6.4 | MIT License | https://github.com/tox-dev/python-discovery |
+| python-dateutil | 2.9.0.post0 | Apache Software License; BSD License; Dual License | https://github.com/dateutil/dateutil |
+| python-discovery | 1.6.4 | MIT License; Permission is hereby granted, free of charge, to any person obtaining a | https://github.com/tox-dev/python-discovery |
 | python-dotenv | 1.2.4 | BSD-3-Clause | https://github.com/theskumar/python-dotenv |
 | python-json-logger | 4.1.0 | BSD-2-Clause | https://nhairs.github.io/python-json-logger |
 | python-multipart | 0.0.32 | Apache-2.0 | https://github.com/Kludex/python-multipart |
-| python-slugify | 8.0.4 | MIT License | https://github.com/un33k/python-slugify |
+| python-slugify | 8.0.4 | MIT; MIT License | https://github.com/un33k/python-slugify |
 | pywinpty | 3.0.5 | MIT License | https://github.com/andfoy/pywinpty |
-| pyyaml | 6.0.4 | MIT License | https://pyyaml.org/ |
+| pyyaml | 6.0.4 | MIT; MIT License | https://pyyaml.org/ |
 | pyyaml-env-tag | 1.1 | MIT | https://github.com/waylan/pyyaml-env-tag |
-| pyzmq | 27.1.0 | BSD License | https://pyzmq.readthedocs.org |
+| pyzmq | 27.1.0 | BSD 3-Clause License | https://pyzmq.readthedocs.org |
 | rapidocr | 3.10.0 | Apache-2.0 | https://github.com/RapidAI/RapidOCR/releases |
 | referencing | 0.37.0 | MIT | https://github.com/python-jsonschema/referencing |
 | regex | 2026.7.19 | Apache-2.0 AND CNRI-Python | https://github.com/mrabarnett/mrab-regex |
-| requests | 2.34.2 | Apache Software License | https://github.com/psf/requests |
-| requests-toolbelt | 1.0.0 | Apache Software License | https://toolbelt.readthedocs.io/ |
-| rfc3339-validator | 0.1.4 | MIT License | https://github.com/naimetti/rfc3339-validator |
-| rfc3986-validator | 0.1.1 | MIT License | https://github.com/naimetti/rfc3986-validator |
+| requests | 2.34.2 | Apache Software License; Apache-2.0 | https://github.com/psf/requests |
+| requests-toolbelt | 1.0.0 | Apache 2.0; Apache Software License | https://toolbelt.readthedocs.io/ |
+| rfc3339-validator | 0.1.4 | MIT License; MIT license | https://github.com/naimetti/rfc3339-validator |
+| rfc3986-validator | 0.1.1 | MIT License; MIT license | https://github.com/naimetti/rfc3986-validator |
 | rfc3987-syntax | 1.1.0 | MIT | https://github.com/willynilly/rfc3987-syntax |
-| rich | 15.0.0 | MIT License | https://github.com/Textualize/rich |
+| rich | 15.0.0 | MIT; MIT License | https://github.com/Textualize/rich |
 | rpds-py | 2026.6.3 | MIT | https://github.com/crate-py/rpds |
 | ruff | 0.17.6 | MIT | https://docs.astral.sh/ruff |
 | safetensors | 0.8.0 | Apache Software License | https://github.com/huggingface/safetensors |
 | scikit-learn | 1.9.0 | BSD-3-Clause | https://scikit-learn.org |
-| scipy | 1.18.0 | BSD License | https://scipy.org/ |
+| scipy | 1.18.0 | BSD License; Copyright (c) 2001-2002 Enthought, Inc. 2003, SciPy Developers. | https://scipy.org/ |
 | send2trash | 2.1.0 | BSD-3-Clause | https://github.com/arsenetar/send2trash |
 | sentence-transformers | 6.3.0 | Apache-2.0 | https://www.SBERT.net |
 | setuptools | 84.2.1 | MIT | https://github.com/pypa/setuptools |
-| shapely | 2.1.2 | BSD License | https://github.com/shapely/shapely |
-| shellingham | 1.5.4 | ISC License (ISCL) | https://github.com/sarugaku/shellingham |
-| six | 1.17.0 | MIT License | https://github.com/benjaminp/six |
-| sniffio | 1.3.1 | Apache Software License; MIT License | https://github.com/python-trio/sniffio |
+| shapely | 2.1.2 | BSD 3-Clause; BSD License | https://github.com/shapely/shapely |
+| shellingham | 1.5.4 | ISC License; ISC License (ISCL) | https://github.com/sarugaku/shellingham |
+| six | 1.17.0 | MIT; MIT License | https://github.com/benjaminp/six |
+| sniffio | 1.3.1 | Apache Software License; MIT License; MIT OR Apache-2.0 | https://github.com/python-trio/sniffio |
 | soupsieve | 4.0 | MIT | https://github.com/facelessuser/soupsieve |
-| stack-data | 0.6.3 | MIT License | http://github.com/alexmojaki/stack_data |
+| stack-data | 0.6.3 | MIT; MIT License | http://github.com/alexmojaki/stack_data |
 | starlette | 1.3.1 | BSD-3-Clause | https://github.com/Kludex/starlette |
 | streamlit | 1.68.0 | Apache-2.0 | https://streamlit.io |
-| sympy | 1.14.0 | BSD License | https://sympy.org |
-| tenacity | 9.1.4 | Apache Software License | https://github.com/jd/tenacity |
-| terminado | 0.18.1 | BSD License | https://github.com/jupyter/terminado |
+| sympy | 1.14.0 | BSD; BSD License | https://sympy.org |
+| tenacity | 9.1.4 | Apache 2.0; Apache Software License | https://github.com/jd/tenacity |
+| terminado | 0.18.1 | BSD 2-Clause License | https://github.com/jupyter/terminado |
 | text-unidecode | 1.3 | Artistic License; GNU General Public License (GPL); GNU General Public License v2 or later (GPLv2+) | https://github.com/kmike/text-unidecode/ |
-| threadpoolctl | 3.6.0 | BSD License | https://github.com/joblib/threadpoolctl |
+| threadpoolctl | 3.6.0 | BSD License; BSD-3-Clause | https://github.com/joblib/threadpoolctl |
 | tinycss2 | 1.5.1 | BSD License | https://www.courtbouillon.org/tinycss2 |
 | tokenizers | 0.23.2 | Apache Software License | https://github.com/huggingface/tokenizers |
 | torch | 2.15.0 | Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND ISC AND MIT AND Zlib | https://pytorch.org |
 | torch | 2.15.0+cpu | Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND ISC AND MIT AND Zlib | https://pytorch.org |
-| tornado | 6.6.1 | Apache Software License | http://www.tornadoweb.org/ |
+| tornado | 6.6.1 | Apache Software License; Apache-2.0 | http://www.tornadoweb.org/ |
 | tqdm | 4.70.0 | MPL-2.0 AND MIT | https://tqdm.github.io |
-| traitlets | 5.15.1 | BSD License | https://github.com/ipython/traitlets |
+| traitlets | 5.15.1 | BSD 3-Clause License | https://github.com/ipython/traitlets |
 | transformers | 5.17.0 | Apache 2.0 License | https://github.com/huggingface/transformers |
 | typer | 0.27.2 | MIT | https://github.com/fastapi/typer |
 | types-pyyaml | 6.0.12.20261122 | Apache-2.0 | https://github.com/python/typeshed |
@@ -418,12 +419,12 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | uuid-utils | 0.17.0 | BSD-3-Clause | https://github.com/aminalaee/uuid-utils |
 | uvicorn | 0.52.0 | BSD-3-Clause | https://uvicorn.dev/ |
 | virtualenv | 21.14.13 | MIT | https://github.com/pypa/virtualenv |
-| watchdog | 6.0.0 | Apache Software License | https://github.com/gorakhargosh/watchdog |
+| watchdog | 6.0.0 | Apache Software License; Apache-2.0 | https://github.com/gorakhargosh/watchdog |
 | wcwidth | 0.8.2 | MIT License | https://github.com/jquast/wcwidth |
-| webcolors | 25.10.0 | BSD License | https://webcolors.readthedocs.io |
-| webencodings | 0.5.1 | BSD License | https://github.com/SimonSapin/python-webencodings |
-| websocket-client | 1.9.0 | Apache Software License | https://github.com/websocket-client/websocket-client.git |
-| websockets | 15.0.1 | BSD License | https://github.com/python-websockets/websockets |
-| widgetsnbextension | 4.0.15 | BSD License | http://jupyter.org |
+| webcolors | 25.10.0 | BSD License; BSD-3-Clause | https://webcolors.readthedocs.io |
+| webencodings | 0.5.1 | BSD; BSD License | https://github.com/SimonSapin/python-webencodings |
+| websocket-client | 1.9.0 | Apache Software License; Apache-2.0 | https://github.com/websocket-client/websocket-client.git |
+| websockets | 15.0.1 | BSD License; BSD-3-Clause | https://github.com/python-websockets/websockets |
+| widgetsnbextension | 4.0.15 | BSD 3-Clause License; BSD License | http://jupyter.org |
 | xxhash | 3.8.1 | BSD-2-Clause | https://github.com/ifduyue/python-xxhash |
 | zstandard | 0.25.0 | BSD-3-Clause | https://github.com/indygreg/python-zstandard |

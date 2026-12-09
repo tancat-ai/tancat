@@ -78,7 +78,11 @@ def test_missing_package_is_detected() -> None:
     """A lock package absent from the appendix fails the guard."""
     guard = _load_guard()
     text = _record_text()
-    stale = text.replace("| altair | 6.2.2 | BSD License | https://github.com/vega/altair |\n", "", 1)
+    # The row is read from the record rather than hardcoded: altair's licence cell carries
+    # a copyright suffix that pip-licenses changes between runs (t-1651).
+    rows = [line for line in text.splitlines() if line.startswith("| altair |")]
+    assert rows, "the record has no altair row"
+    stale = text.replace(rows[0] + "\n", "", 1)
     assert stale != text
 
     problems = guard.check(stale)

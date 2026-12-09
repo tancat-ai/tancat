@@ -1,0 +1,116 @@
+"""t-1651: the dependency pins that a fresh install depends on.
+
+A clean machine has no uv cache, so every dependency must arrive as a wheel. The one
+that did not was faiss-cpu (RAG's vector index, via milvus-lite): the t-1648 installer
+proof watched uv build 1.12.0 from source, which needs swig and MSVC, and fail. The
+first faiss-cpu release with cp314 wheels is 1.13.1, so this repository now declares a
+floor and these tests hold it.
+
+They also protect the two pins that are deliberate and easy to "tidy": pymilvus 3.0.0
+(the gRPC keepalive regression, measured in three-site UAT) and milvus-lite (RAG is a
+product feature; it is not optional). No network, no install: these read the manifests.
+"""
+
+from __future__ import annotations
+
+import tomllib
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+PYPROJECT = REPO_ROOT / "pyproject.toml"
+LOCK = REPO_ROOT / "uv.lock"
+
+#: The first faiss-cpu release with cp314 wheels. Below this a fresh install builds faiss
+#: from source (verified on PyPI, 2026-12-09).
+FAISS_WHEEL_FLOOR = (1, 13, 1)
+
+
+def _pyproject() -> dict:
+    return tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
+
+
+def _lock() -> dict:
+    return tomllib.loads(LOCK.read_text(encoding="utf-8"))
+
+
+def _requirement(name: str) -> str:
+    for requirement in _pyproject()["project"]["dependencies"]:
+        if requirement.split(">")[0].split("=")[0].split("[")[0].strip() == name:
+            return requirement
+    raise AssertionError(f"{name} is not a declared dependency")
+
+
+def _locked_version(name: str) -> str:
+    for package in _lock()["package"]:
+        if package.get("name") == name:
+            return str(package.get("version", ""))
+    raise AssertionError(f"{name} is not in uv.lock")
+
+
+def _version_tuple(text: str) -> tuple[int, ...]:
+    parts: list[int] = []
+    for chunk in text.split("."):
+        digits = "".join(c for c in chunk if c.isdigit())
+        if digits == "":
+            break
+        parts.append(int(digits))
+    return tuple(parts)
+
+
+def test_faiss_cpu_has_a_floor_that_ships_cp314_wheels() -> None:
+    """The blocker of t-1648: below 1.13.1 a fresh install tries to compile faiss."""
+    requirement = _requirement("faiss-cpu")
+    assert ">=" in requirement, f"faiss-cpu has no lower bound: {requirement!r}"
+
+    floor = requirement.split(">=", 1)[1].split(",")[0].strip()
+    assert _version_tuple(floor) >= FAISS_WHEEL_FLOOR, (
+        f"faiss-cpu floor {floor} is below {'.'.join(map(str, FAISS_WHEEL_FLOOR))}, where the "
+        "cp314 wheels start: a machine with no uv cache would build it from source"
+    )
+
+
+def test_the_lock_resolves_faiss_cpu_to_a_wheel_version() -> None:
+    """The clone path (`uv sync`) must not build faiss either."""
+    locked = _version_tuple(_locked_version("faiss-cpu"))
+    assert locked >= FAISS_WHEEL_FLOOR, f"uv.lock pins faiss-cpu {'.'.join(map(str, locked))}, which has no cp314 wheel"
+
+
+def test_rag_stays_a_product_dependency() -> None:
+    """RAG is a feature, not an option: milvus-lite and pymilvus are project deps."""
+    dependencies = " ".join(_pyproject()["project"]["dependencies"])
+    assert "milvus-lite" in dependencies, "milvus-lite left the project dependencies"
+    assert "pymilvus" in dependencies, "pymilvus left the project dependencies"
+
+    optional = _pyproject()["project"].get("optional-dependencies", {})
+    for extra, requirements in optional.items():
+        joined = " ".join(requirements)
+        assert "milvus-lite" not in joined and "pymilvus" not in joined, (
+            f"RAG moved into the optional extra {extra!r}; it is used in several places and must "
+            "stay installed by default"
+        )
+
+
+def test_pymilvus_stays_at_the_keepalive_version() -> None:
+    """3.0.2 stopped the client recovering from the gRPC ping throttle."""
+    requirement = _requirement("pymilvus")
+    assert "==3.0.0" in requirement, f"pymilvus is no longer pinned to 3.0.0: {requirement!r}"
+
+    text = PYPROJECT.read_text(encoding="utf-8")
+    assert "keepalive" in text.lower(), "the keepalive note that explains the pin has gone"
+    assert "Too many pings" in text, "the note no longer names the symptom the pin fixes"
+
+
+def test_the_grpcio_constraint_keeps_its_reason() -> None:
+    """The constraint is repo-only and must be lifted before Python 3.15."""
+    constraints = _pyproject()["tool"]["uv"].get("constraint-dependencies", [])
+    assert any(c.startswith("grpcio==") for c in constraints), "the grpcio constraint has gone"
+
+    text = PYPROJECT.read_text(encoding="utf-8")
+    assert "3.15" in text, "the note that this pin must be lifted for Python 3.15 has gone"
+
+
+def test_the_pins_this_job_did_not_change_are_still_declared() -> None:
+    """Spot check: the audit covered these, and none of them silently disappeared."""
+    for name in ("streamlit", "plotly", "pandas", "sentence-transformers", "milvus-lite"):
+        requirement = _requirement(name)
+        assert "==" in requirement, f"{name} lost its exact pin during the audit: {requirement!r}"
