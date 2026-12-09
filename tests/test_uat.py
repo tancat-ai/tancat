@@ -168,3 +168,18 @@ def test_count_rag_symptoms_ignores_an_unrelated_grpc_failure() -> None:
 
 def test_count_rag_symptoms_is_zero_on_a_clean_run() -> None:
     assert _load_uat_module().count_rag_symptoms("OVERALL: 37 passed, 2 failed\n") == (0, 0)
+
+
+def test_the_uat_package_writes_the_verification_strength_file() -> None:
+    """t-1663: without it, a UAT run can never show a selector reuse.
+
+    The reuse report reads ``verification_strength.json`` from the package it runs. The UAT
+    writer produced conftest.py, the test file, pages/ and the --save JSON, and not this
+    file - so the report had no input and no run could exercise it. The write uses the
+    pipeline writer's own builder, so there is one format rather than a second one.
+    """
+    source = UAT_MODULE_PATH.read_text(encoding="utf-8")
+    assert "verification_strength.json" in source, "the UAT package no longer writes verification_strength.json"
+    assert "PipelineArtifactWriter._build_verification_strength_dict" in source, (
+        "the UAT writes its own shape instead of the pipeline writer's"
+    )

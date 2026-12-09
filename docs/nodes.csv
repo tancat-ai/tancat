@@ -690,7 +690,7 @@ label,group,size,color
 ./notebook_upload.md,Documentation,13862,#F7DC6F
 ./notebooks/debug_pipeline.ipynb,Other,1333,#AEB6BF
 ./overrides/404.html,Other,21,#AEB6BF
-./pyproject.toml,Configuration,269,#BB8FCE
+./pyproject.toml,Configuration,280,#BB8FCE
 ./pytest.ini,Configuration,33,#BB8FCE
 ./scripts/MAINTENANCE.md,Documentation,87,#F7DC6F
 ./scripts/README.md,Documentation,362,#F7DC6F
@@ -873,7 +873,7 @@ label,group,size,color
 ./scripts/smoke.py,Other,344,#AEB6BF
 ./scripts/synthesize_stories.py,Other,786,#AEB6BF
 ./scripts/train_27b_qlora.py,Other,100,#AEB6BF
-./scripts/uat.py,Other,912,#AEB6BF
+./scripts/uat.py,Other,926,#AEB6BF
 ./scripts/uat/uat_automationexercise.py,Other,415,#AEB6BF
 ./scripts/uat/uat_test_table.py,Other,147,#AEB6BF
 ./scripts/validate_report_artifacts.py,Other,157,#AEB6BF
@@ -1377,7 +1377,7 @@ label,group,size,color
 ./tests/test_test_structure_assembler.py,Other,144,#AEB6BF
 ./tests/test_test_table.py,Other,588,#AEB6BF
 ./tests/test_tier_retirement.py,Other,117,#AEB6BF
-./tests/test_uat.py,Other,170,#AEB6BF
+./tests/test_uat.py,Other,185,#AEB6BF
 ./tests/test_uat_rag_recording.py,Other,63,#AEB6BF
 ./tests/test_uat_script.py,Other,58,#AEB6BF
 ./tests/test_ui_pipeline_scrape_feedback.py,Other,71,#AEB6BF

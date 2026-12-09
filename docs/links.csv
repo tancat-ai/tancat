@@ -1322,6 +1322,7 @@ source,target,type
 ./scripts/synthesize_stories.py,./src/test_generator.py,import
 ./scripts/uat.py,./src/llm_client.py,import
 ./scripts/uat.py,./src/orchestrator.py,import
+./scripts/uat.py,./src/pipeline_writer.py,import
 ./scripts/uat.py,./src/storage.py,import
 ./scripts/uat.py,./src/test_generator.py,import
 ./scripts/uat/uat_automationexercise.py,./src/llm_client.py,import
