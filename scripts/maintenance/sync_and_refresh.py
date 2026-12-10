@@ -7,6 +7,10 @@ One command for the three steps people skip before pushing:
 2. regenerate the 3D map with scripts/map_3d/generate_3d_map.py;
 3. stage the three map outputs if they changed.
 
+The generator also rewrites ``scripts/3d_map_sizes.json`` - the line counts the
+viewer draws node size from. It is gitignored and deliberately not staged: numbers
+in the committed map are what made every merge conflict (d-0234).
+
 It refuses on a detached HEAD and on a dirty tree, aborts a conflicted merge
 and names the files (the branch owner resolves them by hand), and never commits
 anything itself. Running it twice is safe: the second run says there is nothing

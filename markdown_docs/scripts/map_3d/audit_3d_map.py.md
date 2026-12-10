@@ -35,6 +35,10 @@ dataset is broken.
 
 - Pure CSV audit — no browser, no graph library; the 3D map stays
   auditable in CI.
+- Dead nodes print **how many links still point at them, and of what type**
+  instead of a line count (d-0234). The recorded count described a file that no
+  longer exists; the link count says whether the stale entry needs fixing or can
+  be dropped.
 - The map data (`docs/nodes.csv`, `docs/links.csv`,
   `scripts/3d_map_data.json`) is committed, so the audit can run on a clean
   checkout.

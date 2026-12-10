@@ -46,10 +46,15 @@ Every project file discovered by directory scan (git-tracked, filtered for
 artifacts: `.xml`, `.lock`, logs, mock HTML).
 
 ### Output writers
-- nodes: label, clean label, layer group, path
+- nodes: label, layer group, colour - **no line count** (d-0234, owner
+  2026-12-10). Every stored count changed on every edit, so the committed map
+  conflicted on every merge that touched a branch.
 - links: source → target with `link_type` (`import` | `proximity` |
   `references`)
-- `3d_map_data.json`: `{nodes, links}` for Cosmograph
+- `3d_map_data.json`: `{nodes, links}` for Cosmograph, same rule - no `size`
+- `scripts/3d_map_sizes.json`: the line counts, **gitignored**, rebuilt on every
+  run and fetched by `viewer.html` so node size is drawn from the local tree.
+  A fresh clone has no sidecar: the viewer draws uniform nodes and says so.
 
 ## Design Notes
 
