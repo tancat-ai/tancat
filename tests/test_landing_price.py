@@ -315,3 +315,35 @@ def test_the_checkout_url_is_https_and_at_the_store() -> None:
     assert PRODUCT_ID in value, "the checkout URL does not name the live product"
     assert "example.com" not in value, "the checkout URL is still the documentation example"
     assert "test" not in value.lower(), "the checkout URL looks like a test-mode link"
+
+
+# ---------------------------------------------------------------------------
+# q-0399: the launch checklist states the same price, and names the right store
+# ---------------------------------------------------------------------------
+
+LAUNCH_CHECKLIST = REPO_ROOT / "docs" / "launch" / "launch-checklist.html"
+
+
+def test_the_launch_checklist_price_is_the_pricing_constant() -> None:
+    """Derived from the one source, not typed into the checklist (q-0399).
+
+    Every figure below is built from ``src/licensing/pricing.py``, so a price change
+    fails this test instead of leaving the launch artefact quoting an old number.
+    """
+    text = LAUNCH_CHECKLIST.read_text(encoding="utf-8")
+
+    assert f"USD {PRICE_PER_DEPLOYMENT:.2f}" in text, "the one-off price in the checklist"
+    assert str(PRICE_PER_DEPLOYMENT * 100) in text, "the same price in the store's cents"
+    assert f"${RENEWAL_PER_YEAR} a year" in text, "the optional renewal"
+    assert CURRENCY_SYMBOL in text
+    assert "£" not in text
+
+
+def test_the_launch_checklist_names_the_merchant_of_record() -> None:
+    """The store is Creem; the artefact must not name a store that is gone."""
+    text = LAUNCH_CHECKLIST.read_text(encoding="utf-8")
+    lowered = text.lower()
+
+    assert "creem" in lowered
+    assert "lemon squeezy" not in lowered and "lemonsqueezy" not in lowered
+    assert "not approved" not in lowered, "the store was approved on 2026-12-03 (t-1614)"

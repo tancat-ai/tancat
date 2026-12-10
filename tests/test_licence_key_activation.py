@@ -319,6 +319,41 @@ def test_a_failed_activation_never_removes_a_working_licence(monkeypatch: pytest
 
 
 # ---------------------------------------------------------------------------
+# d-0206: a damaged file gets the plain line, not a Python codec message
+# ---------------------------------------------------------------------------
+
+
+def test_a_licence_file_that_is_not_valid_text_reads_as_a_plain_refusal(cache: Path) -> None:
+    """Invalid bytes used to escape as "utf-8 codec can't decode byte ..."."""
+    cache.write_bytes(b"\xff\xfe\x00\x81 not utf-8 \xc3")
+
+    activation, path, problem = keys.load(cache)
+
+    assert activation is None
+    assert path == cache
+    assert "not valid text" in problem
+    assert "Delete it and activate the key again" in problem
+    assert "codec" not in problem.lower()
+    assert "utf-8" not in problem.lower()
+    assert "UnicodeDecodeError" not in problem
+
+
+def test_a_licence_file_that_is_not_valid_text_shows_in_licence_status(
+    cache: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The sentence a buyer reads from `tancat licence status`, not a traceback."""
+    cache.write_bytes(b"\x80\x81\x82")
+    monkeypatch.setenv(keys.CACHE_ENV, str(cache))
+
+    state = entitlement.resolve()
+
+    assert state.source == "none"
+    assert state.path == cache
+    assert "not valid text" in state.problem
+    assert "codec" not in state.problem.lower()
+
+
+# ---------------------------------------------------------------------------
 # t-1505: a 200 answer is not a pass. Only "active" opens the update gate.
 # ---------------------------------------------------------------------------
 
