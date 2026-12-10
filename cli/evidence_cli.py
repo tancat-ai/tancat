@@ -113,14 +113,18 @@ def _print_search_table(
 # ---------------------------------------------------------------------------
 
 
-def _cmd_search(args: argparse.Namespace) -> None:
-    """Search evidence sidecars and print results as a table."""
+def _cmd_search(args: argparse.Namespace) -> int:
+    """Search evidence sidecars and print results as a table.
+
+    An empty result is a successful query, not a refusal (0). ``--rerun`` returns
+    what pytest returned, so a CI step sees a failed rerun (d-0217).
+    """
     index = _build_index()
     results = index.search(**_filter_kwargs(args))
 
     if not results:
         print("No evidence matches your search.")
-        return
+        return 0
 
     _print_search_table(results, verbose=args.verbose)
     print(f"\n{len(results)} result(s).")
@@ -129,7 +133,8 @@ def _cmd_search(args: argparse.Namespace) -> None:
     _save_last_results(results)
 
     if args.rerun:
-        _rerun_tests(results)
+        return _rerun_tests(results)
+    return 0
 
 
 def _save_last_results(results: list) -> None:
@@ -161,12 +166,16 @@ def _load_last_results() -> list[dict]:
         return []
 
 
-def _rerun_tests(results: list) -> None:
-    """Rerun pytest on the test packages that produced the search results."""
+def _rerun_tests(results: list) -> int:
+    """Rerun pytest on the test packages that produced the search results.
+
+    Returns pytest's own status, so a failing rerun is visible to a script; 1 when
+    pytest cannot start at all (d-0217).
+    """
     packages = sorted({r.test_package for r in results if r.test_package})
     if not packages:
         print("No test packages to rerun.")
-        return
+        return 0
 
     from src.storage import get_storage
 
@@ -179,11 +188,15 @@ def _rerun_tests(results: list) -> None:
 
     if not test_files:
         print(f"No test files found in packages: {', '.join(packages)}")
-        return
+        return 0
 
     print(f"\nRerunning {len(test_files)} test file(s) from {len(packages)} package(s)...")
     cmd = [sys.executable, "-m", "pytest", *test_files, "-v", "--tb=short"]
-    subprocess.run(cmd)
+    try:
+        return subprocess.run(cmd).returncode
+    except OSError as exc:
+        print(f"ERROR: could not run pytest: {exc}", file=sys.stderr)
+        return 1
 
 
 # ---------------------------------------------------------------------------
@@ -191,25 +204,30 @@ def _rerun_tests(results: list) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _cmd_detail(args: argparse.Namespace) -> None:
-    """Show detailed evidence for a result from the last search."""
+def _cmd_detail(args: argparse.Namespace) -> int:
+    """Show detailed evidence for a result from the last search.
+
+    There is nothing to show when no search has run, the result number is out of
+    range, or its sidecar cannot be read - each is a refusal (1), not a quiet
+    success (d-0217).
+    """
     last = _load_last_results()
     if not last:
-        print("No previous search results. Run 'search' first.")
-        return
+        print("No previous search results. Run 'search' first.", file=sys.stderr)
+        return 1
 
     idx = args.number - 1
     if idx < 0 or idx >= len(last):
-        print(f"Result #{args.number} not found. Last search had {len(last)} results.")
-        return
+        print(f"Result #{args.number} not found. Last search had {len(last)} results.", file=sys.stderr)
+        return 1
 
     entry = last[idx]
     index = _build_index()
     sidecar = index.get_sidecar_detail(entry["sidecar_path"])
 
     if sidecar is None:
-        print(f"Could not load sidecar: {entry['sidecar_path']}")
-        return
+        print(f"Could not load sidecar: {entry['sidecar_path']}", file=sys.stderr)
+        return 1
 
     test = sidecar.get("test", {})
     page = sidecar.get("page", {})
@@ -250,6 +268,7 @@ def _cmd_detail(args: argparse.Namespace) -> None:
         if locator:
             print(f"\n  Locator used: {locator}")
             break
+    return 0
 
 
 # ---------------------------------------------------------------------------
@@ -257,8 +276,13 @@ def _cmd_detail(args: argparse.Namespace) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _cmd_export(args: argparse.Namespace) -> None:
-    """Export evidence to CSV, NDJSON, or JUnit XML."""
+def _cmd_export(args: argparse.Namespace) -> int:
+    """Export evidence to CSV, NDJSON, or JUnit XML.
+
+    Returns 0 on a write. The two refusals (an unknown format, the free-tier cap)
+    keep raising ``SystemExit(1)`` - they already stopped the process with a
+    non-zero status, and a test pins that (d-0217).
+    """
     fmt = args.format
     output = Path(args.output).resolve()
     index = _build_index()
@@ -270,7 +294,7 @@ def _cmd_export(args: argparse.Namespace) -> None:
 
     if result_count == 0:
         print("No evidence matches your filters. Nothing exported.")
-        return
+        return 0
 
     if fmt not in ("csv", "ndjson", "junit"):
         print(f"Unknown format: {fmt}", file=sys.stderr)
@@ -301,6 +325,7 @@ def _cmd_export(args: argparse.Namespace) -> None:
     filter_str = ", ".join(filters) if filters else "all evidence"
 
     print(f"Exported {result_count} sidecar(s) [{filter_str}] to {output} ({size_kb:.1f} KB)")
+    return 0
 
 
 # ---------------------------------------------------------------------------
@@ -308,7 +333,7 @@ def _cmd_export(args: argparse.Namespace) -> None:
 # ---------------------------------------------------------------------------
 
 
-def main(argv: list[str] | None = None) -> None:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Search, inspect, rerun, and export Playwright test evidence.",
         prog="evidence-cli",
@@ -372,8 +397,8 @@ def main(argv: list[str] | None = None) -> None:
     p_export.set_defaults(func=_cmd_export)
 
     args = parser.parse_args(argv)
-    args.func(args)
+    return int(args.func(args))
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

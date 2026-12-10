@@ -318,8 +318,9 @@ def _run(argv: list[str] | None = None) -> dict[str, object]:
         "--merge",
         metavar="PATH",
         help="Add the rows a --dump file has that this store does not, matched on dedup_key "
-        "and, for learned patterns, on action, description and site. Rows with no key at all "
-        "are left out and counted - a --load into an empty store restores those",
+        "and, for learned patterns, on action, description and site. Never updates a row the "
+        "store already has - a newer hit_count in the file is dropped, not written. Rows with "
+        "no key at all are left out and counted - a --load into an empty store restores those",
     )
     parser.add_argument(
         "--prune-dupes",
@@ -464,5 +465,17 @@ def _run(argv: list[str] | None = None) -> dict[str, object]:
     return result
 
 
+def exit_code(result: dict[str, object]) -> int:
+    """Turn ``main()``'s answer into a process status (d-0217).
+
+    ``main()`` returns the answer rather than an exit status, because the tests read
+    it. A refusal is the dict carrying ``"error"`` - a refused ``--load``, an
+    ``EmbeddingMismatchError``, or a ``--dump`` that refused to write an incomplete
+    file - so it maps to 1. Before this, ``__main__`` threw that away and a script or
+    a CI step was told a refused command had worked.
+    """
+    return 1 if result.get("error") else 0
+
+
 if __name__ == "__main__":
-    main()
+    sys.exit(exit_code(main()))
