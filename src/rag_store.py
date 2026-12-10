@@ -35,9 +35,12 @@ from __future__ import annotations
 import json
 import logging
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from pathlib import Path
+from typing import Any, Protocol, TypeVar
 
+from src.rag_export import ExportFormatError, read_export, write_export
 from src.rag_switches import (
     PART_DOC_CHUNKS,
     PART_GOLDEN,
@@ -48,6 +51,120 @@ from src.rag_switches import (
 )
 
 logger = logging.getLogger(__name__)
+
+#: The value an operation returns, so the retry wrapper keeps its type.
+_Result = TypeVar("_Result")
+
+#: Words a dead gRPC channel uses, and a data error never does. A failure that
+#: matches one of these is worth one client rebuild; anything else is a real
+#: error and must reach the caller unchanged.
+_TRANSPORT_HINTS: tuple[str, ...] = (
+    "too many pings",
+    "too_many_pings",
+    "goaway",
+    "unavailable",
+    "socket closed",
+    "connection reset",
+    "connection refused",
+    "connection closed",
+    "failed to connect",
+    "server closed",
+    "channel closed",
+    "deadline exceeded",
+    "eof occurred",
+    "broken pipe",
+    "stream removed",
+    "stream terminated",
+    "rpc error",
+)
+
+#: Rows read or written per call - keeps a large dump off one statement.
+_EXPORT_BATCH = 512
+
+#: Milvus query caps the returned rows; the same ceiling the other queries use.
+_QUERY_LIMIT = 100_000
+
+#: Rows per page when a store is read out. Small enough that a page is cheap, large
+#: enough that a 100,000-row store is 100 round trips, not 100,000.
+_DUMP_PAGE = 1_000
+
+
+def _is_transport_failure(exc: BaseException) -> bool:
+    """True when *exc* is a broken connection, not a bad query or a real bug.
+
+    A throttled or closed gRPC channel surfaces as ``MilvusException`` or a
+    ``grpc`` error whose text names the transport (``Too many pings``, a GOAWAY, an
+    unavailable service). Rebuilding the client fixes exactly that class and nothing
+    else: a filter Milvus rejected, a schema mismatch or our own
+    :class:`EmbeddingMismatchError` is re-raised untouched, because a rebuild would
+    only hide it.
+
+    The ``__cause__`` / ``__context__`` chain is walked, because pymilvus wraps the
+    gRPC error in its own exception.
+    """
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, EmbeddingMismatchError):
+            return False
+        module = type(current).__module__ or ""
+        if module.startswith("grpc"):
+            return True
+        name = type(current).__name__
+        if name in ("MilvusUnavailableException", "MilvusConnectionError"):
+            return True
+        text = str(current).lower()
+        if any(hint in text for hint in _TRANSPORT_HINTS):
+            return True
+        current = current.__cause__ or current.__context__
+    return False
+
+
+def _row_identity(metadata: dict[str, Any]) -> str:
+    """The identity a merge matches a row on, or "" when nothing identifies it.
+
+    A doc chunk carries a ``dedup_key``. A learned row does not - the store dedups
+    those on ``(action_type, description, site_hash)`` when it writes one - so the
+    same triple is used here. Anything else is keyless and is reported as such.
+    """
+    key = str(metadata.get("dedup_key") or "").strip()
+    if key:
+        return f"dedup:{key}"
+    entry_type = str(metadata.get("entry_type") or "").strip()
+    if entry_type in ("learned", "learned_negative"):
+        action = str(metadata.get("action_type") or "").strip()
+        description = str(metadata.get("description") or "").strip()
+        site = str(metadata.get("site_hash") or "").strip()
+        if action or description or site:
+            return f"learned:{entry_type}|{action}|{description}|{site}"
+    return ""
+
+
+class StoreNotEmptyError(RuntimeError):
+    """A ``load`` was aimed at a store that already holds rows (d-0215).
+
+    ``load`` restores into an EMPTY store. Inserting the same file twice used to
+    duplicate every row, because ``upsert`` is a plain insert - a second ``--load``
+    of three rows took the store to six. The refusal names the row count and the
+    two honest ways forward: a fresh store, or ``--merge``.
+    """
+
+
+@dataclass(frozen=True)
+class MergeReport:
+    """What a ``merge`` did: rows added, rows already present, rows left out.
+
+    ``without_key`` counts rows nothing identifies - they cannot be matched against
+    what the store holds, so a merge leaves them out rather than risk a duplicate.
+    """
+
+    added: int = 0
+    skipped: int = 0
+    without_key: int = 0
+
+    def to_dict(self) -> dict[str, int]:
+        return {"added": self.added, "skipped": self.skipped, "without_key": self.without_key}
 
 
 class EmbeddingMismatchError(RuntimeError):
@@ -296,6 +413,33 @@ class VectorStoreBackend(Protocol):
         """
         ...
 
+    def dump(self, path: str | Path) -> int:
+        """Write every row - vector and metadata - to a versioned file (t-1666).
+
+        Returns the number of rows written. The format is ``tancat-rag-export``
+        NDJSON; :func:`src.rag_export.read_export` reads it. Learned rows carry
+        facts that exist nowhere else on disk, so this is the only way they move.
+        """
+        ...
+
+    def load(self, path: str | Path) -> int:
+        """Insert the rows of a :meth:`dump` file into an EMPTY store.
+
+        Returns the number inserted. Refuses a file written in another vector space
+        (dimension or embedder) - the same rule the store applies to its own embedder
+        stamp - and refuses a store that already holds rows, because the insert
+        would duplicate them (d-0215).
+        """
+        ...
+
+    def merge(self, path: str | Path) -> MergeReport:
+        """Add only the rows of a :meth:`dump` file that the store does not hold.
+
+        Matched on ``dedup_key``, and on ``(action_type, description, site_hash)``
+        for learned rows. Returns the added, skipped and keyless counts.
+        """
+        ...
+
     def find_learned(
         self,
         action_type: str,
@@ -458,49 +602,106 @@ class MilvusLiteBackend:
     @property
     def _c(self) -> Any:
         if self._client is None:
-            from pymilvus import DataType, MilvusClient
-
-            client = MilvusClient(self._db_path)
-
-            # Create collection if it doesn't exist
-            if not client.has_collection(_COLLECTION_NAME):
-                schema = client.create_schema(
-                    auto_id=True,
-                    enable_dynamic_field=True,
-                )
-                schema.add_field("id", DataType.INT64, is_primary=True)
-                schema.add_field(
-                    "vector",
-                    DataType.FLOAT_VECTOR,
-                    dim=self._dimension,
-                )
-                client.create_collection(
-                    _COLLECTION_NAME,
-                    schema=schema,
-                )
-
-                # Create index for search
-                index_params = client.prepare_index_params()
-                index_params.add_index(
-                    field_name="vector",
-                    index_type="IVF_FLAT",
-                    metric_type="COSINE",
-                    params={"nlist": 128},
-                )
-                client.create_index(
-                    _COLLECTION_NAME,
-                    index_params,
-                )
-                # Embedder stamp: recorded at creation so a later model change
-                # is detected instead of silently corrupting retrieval.
-                self._write_stamp(self._embedder_identity)
-            else:
-                # Existing store: verify the embedder stamp before any use.
-                self._verify_stamp(self._embedder_identity)
-
-            client.load_collection(_COLLECTION_NAME)
-            self._client = client
+            self._client = self._new_client()
         return self._client
+
+    def _new_client(self) -> Any:
+        """Open the Milvus client, creating and verifying the collection.
+
+        Split out of ``_c`` so the health wrapper can build a *fresh* client after
+        a transport failure (and so a test can hand it a stub).
+        """
+        from pymilvus import DataType, MilvusClient
+
+        client = MilvusClient(self._db_path)
+
+        # Create collection if it doesn't exist
+        if not client.has_collection(_COLLECTION_NAME):
+            schema = client.create_schema(
+                auto_id=True,
+                enable_dynamic_field=True,
+            )
+            schema.add_field("id", DataType.INT64, is_primary=True)
+            schema.add_field(
+                "vector",
+                DataType.FLOAT_VECTOR,
+                dim=self._dimension,
+            )
+            client.create_collection(
+                _COLLECTION_NAME,
+                schema=schema,
+            )
+
+            # Create index for search
+            index_params = client.prepare_index_params()
+            index_params.add_index(
+                field_name="vector",
+                index_type="IVF_FLAT",
+                metric_type="COSINE",
+                params={"nlist": 128},
+            )
+            client.create_index(
+                _COLLECTION_NAME,
+                index_params,
+            )
+            # Embedder stamp: recorded at creation so a later model change
+            # is detected instead of silently corrupting retrieval.
+            self._write_stamp(self._embedder_identity)
+        else:
+            # Existing store: verify the embedder stamp before any use.
+            self._verify_stamp(self._embedder_identity)
+
+        client.load_collection(_COLLECTION_NAME)
+        return client
+
+    # -- health and one rebuild (t-1666) -------------------------------------
+
+    def _probe(self, client: Any) -> None:
+        """One cheap call through the channel: it raises when the channel is dead.
+
+        ``has_collection`` is a metadata round trip (about half a millisecond
+        against the embedded store) and it uses the SAME gRPC channel as the
+        query, so a throttled or closed channel fails here instead of surfacing
+        as an empty search.
+        """
+        client.has_collection(_COLLECTION_NAME)
+
+    def _close(self) -> None:
+        """Close and forget the client. A close that raises still forgets it."""
+        client, self._client = self._client, None
+        if client is None:
+            return
+        try:
+            client.close()
+        except Exception:  # noqa: BLE001 - the channel is already broken; we only want it gone
+            logger.debug("RAG store: closing the failed Milvus client raised; ignoring", exc_info=True)
+
+    def _rebuild(self, operation: str, exc: BaseException) -> None:
+        """Drop the dead client and say so in one line, then let the caller retry."""
+        reason = " ".join(str(exc).split())[:200] or type(exc).__name__
+        logger.warning(
+            "RAG store: the Milvus connection failed during %s (%s) - rebuilt the client once and retrying.",
+            operation,
+            reason,
+        )
+        self._close()
+
+    def _call(self, operation: str, action: Callable[[Any], _Result]) -> _Result:
+        """Run one operation against a usable client, rebuilding once on a dead channel.
+
+        Before use, the client is probed. A transport-level failure closes the
+        client, logs one line and runs *action* once more on a fresh client. If the
+        retry fails too, the error propagates: the caller degrades exactly as it did
+        before this, and nothing is hidden. A non-transport error is never retried.
+        """
+        try:
+            self._probe(self._c)
+            return action(self._c)
+        except Exception as exc:  # noqa: BLE001 - sorted into transport vs real below
+            if not _is_transport_failure(exc):
+                raise
+            self._rebuild(operation, exc)
+            return action(self._c)
 
     # -- operations ----------------------------------------------------------
 
@@ -524,22 +725,25 @@ class MilvusLiteBackend:
             for e in entries
         ]
         with store_lock(self._db_path):
-            result = self._c.insert(_COLLECTION_NAME, data)
+            result = self._call("upsert", lambda client: client.insert(_COLLECTION_NAME, data))
             # Note: explicit flush() is omitted — it triggers a known
             # milvus-lite race condition on Windows (manifest.json.tmp
             # already exists).  Search triggers auto-flush.
-            return result["insert_count"]
+            return int(result["insert_count"])
 
     def search(self, query_vector: list[float], k: int) -> list[SearchHit]:
         """Search for the k nearest neighbours."""
-        results = self._c.search(
-            _COLLECTION_NAME,
-            [query_vector],
-            limit=k,
-            # ``site_hash`` must be returned for the site-scoping gates
-            # (B-047 residual): golden/learned patterns read it at scoring
-            # time — without it every pattern looks site-agnostic.
-            output_fields=["text", "action_type", "selector", "entry_type", "page", "site_hash"],
+        results = self._call(
+            "search",
+            lambda client: client.search(
+                _COLLECTION_NAME,
+                [query_vector],
+                limit=k,
+                # ``site_hash`` must be returned for the site-scoping gates
+                # (B-047 residual): golden/learned patterns read it at scoring
+                # time — without it every pattern looks site-agnostic.
+                output_fields=["text", "action_type", "selector", "entry_type", "page", "site_hash"],
+            ),
         )
         if not results or not results[0]:
             return []
@@ -553,8 +757,8 @@ class MilvusLiteBackend:
 
     def count(self) -> int:
         """Total number of entries in the collection."""
-        stats = self._c.get_collection_stats(_COLLECTION_NAME)
-        return stats["row_count"]
+        stats = self._call("count", lambda client: client.get_collection_stats(_COLLECTION_NAME))
+        return int(stats["row_count"])
 
     def counts_by_type(self) -> dict[str, int]:
         """Count stored entries grouped by ``entry_type`` metadata.
@@ -565,11 +769,14 @@ class MilvusLiteBackend:
         """
         from collections import Counter
 
-        rows = self._c.query(
-            _COLLECTION_NAME,
-            filter="",
-            output_fields=["entry_type"],
-            limit=100_000,
+        rows = self._call(
+            "counts_by_type",
+            lambda client: client.query(
+                _COLLECTION_NAME,
+                filter="",
+                output_fields=["entry_type"],
+                limit=_QUERY_LIMIT,
+            ),
         )
         counter: Counter[str] = Counter(str(row.get("entry_type", "unknown")) for row in rows)
         return dict(counter)
@@ -583,11 +790,14 @@ class MilvusLiteBackend:
         their content inserts a fresh keyed row (cleaned up by --reindex or
         --prune-dupes).
         """
-        rows = self._c.query(
-            _COLLECTION_NAME,
-            filter=f"entry_type == '{entry_type}'",
-            output_fields=["dedup_key"],
-            limit=100_000,
+        rows = self._call(
+            "query_dedup_keys",
+            lambda client: client.query(
+                _COLLECTION_NAME,
+                filter=f"entry_type == '{entry_type}'",
+                output_fields=["dedup_key"],
+                limit=_QUERY_LIMIT,
+            ),
         )
         return [str(row["dedup_key"]) for row in rows if row.get("dedup_key")]
 
@@ -597,11 +807,14 @@ class MilvusLiteBackend:
         Keeps the bundled golden pack and doc chunks intact so a re-seed
         never duplicates them. Returns the number of entries removed.
         """
-        rows = self._c.query(
-            _COLLECTION_NAME,
-            filter="",
-            output_fields=["id", "entry_type"],
-            limit=100_000,
+        rows = self._call(
+            "delete_learned",
+            lambda client: client.query(
+                _COLLECTION_NAME,
+                filter="",
+                output_fields=["id", "entry_type"],
+                limit=_QUERY_LIMIT,
+            ),
         )
         ids = [row["id"] for row in rows if str(row.get("entry_type", "")) not in ("golden", "doc")]
         if not ids:
@@ -609,7 +822,7 @@ class MilvusLiteBackend:
         from src.rag_store_lock import store_lock
 
         with store_lock(self._db_path):
-            result = self._c.delete(_COLLECTION_NAME, ids=ids)
+            result = self._call("delete_learned", lambda client: client.delete(_COLLECTION_NAME, ids=ids))
         if isinstance(result, dict):
             return int(result.get("delete_count", len(ids)))
         # Backward-compat: older Milvus returns the deleted primary keys.
@@ -627,16 +840,19 @@ class MilvusLiteBackend:
         Milvus-lite 2026-08-03). Returns the full row so the caller can
         upsert it back with an incremented ``hit_count``.
         """
-        rows = self._c.query(
-            _COLLECTION_NAME,
-            filter=(
-                "entry_type == 'learned' "
-                f"and action_type == '{action_type}' "
-                f"and description == '{description}' "
-                f"and site_hash == '{site_hash}'"
+        rows = self._call(
+            "find_learned",
+            lambda client: client.query(
+                _COLLECTION_NAME,
+                filter=(
+                    "entry_type == 'learned' "
+                    f"and action_type == '{action_type}' "
+                    f"and description == '{description}' "
+                    f"and site_hash == '{site_hash}'"
+                ),
+                output_fields=["*"],
+                limit=1,
             ),
-            output_fields=["*"],
-            limit=1,
         )
         return rows[0] if rows else None
 
@@ -652,16 +868,19 @@ class MilvusLiteBackend:
         'learned_negative'``. Returns the full row so the caller can upsert
         it back with an incremented ``hit_count`` / fresh ``last_seen``.
         """
-        rows = self._c.query(
-            _COLLECTION_NAME,
-            filter=(
-                "entry_type == 'learned_negative' "
-                f"and action_type == '{action_type}' "
-                f"and description == '{description}' "
-                f"and site_hash == '{site_hash}'"
+        rows = self._call(
+            "find_negative",
+            lambda client: client.query(
+                _COLLECTION_NAME,
+                filter=(
+                    "entry_type == 'learned_negative' "
+                    f"and action_type == '{action_type}' "
+                    f"and description == '{description}' "
+                    f"and site_hash == '{site_hash}'"
+                ),
+                output_fields=["*"],
+                limit=1,
             ),
-            output_fields=["*"],
-            limit=1,
         )
         return rows[0] if rows else None
 
@@ -679,8 +898,194 @@ class MilvusLiteBackend:
         from src.rag_store_lock import store_lock
 
         with store_lock(self._db_path):
-            self._c.upsert(_COLLECTION_NAME, [data])
+            self._call("increment_learned_hit", lambda client: client.upsert(_COLLECTION_NAME, [data]))
         return new_hit
+
+    # -- export and restore (t-1666, d-0215, d-0216) -------------------------
+
+    def _paged_rows(self, output_fields: list[str], *, operation: str) -> list[dict[str, Any]]:
+        """Read every row, one page at a time, and refuse to stop early (d-0216).
+
+        A single ``query(limit=100_000)`` silently clipped a larger store and the
+        header then reported the clipped count, so a truncated dump looked complete.
+        Pages are read until one comes back short; if the store still answers full
+        pages at the ceiling, this raises rather than returning a partial answer - a
+        dump that cannot be complete must fail loudly.
+        """
+        rows: list[dict[str, Any]] = []
+        offset = 0
+        while True:
+
+            def _page(client: Any, start: int = offset) -> Any:
+                return client.query(
+                    _COLLECTION_NAME,
+                    filter="",
+                    output_fields=output_fields,
+                    limit=_DUMP_PAGE,
+                    offset=start,
+                )
+
+            page = self._call(operation, _page)
+            rows.extend(page)
+            if len(page) < _DUMP_PAGE:
+                return rows
+            offset += _DUMP_PAGE
+            if len(rows) >= _QUERY_LIMIT:
+                raise ExportFormatError(
+                    f"The RAG store holds more than {_QUERY_LIMIT} rows, which is more than this build can "
+                    f"read out in one pass. Nothing was written. Dump it in parts "
+                    "(`python scripts/rag_ingest.py --prune-learned` first, or start a fresh store)."
+                )
+
+    def _read_export(self, path: str | Path) -> list[dict[str, Any]]:
+        """Read an export file and check it belongs to this store's vector space."""
+        header, rows = read_export(path)
+        if header.dimension != self._dimension:
+            raise EmbeddingMismatchError(
+                f"The export {path} carries {header.dimension}-dimension vectors, but this store uses "
+                f"{self._dimension}. Load it into a store built with the same embedder "
+                "(`python scripts/rag_ingest.py --reindex` rebuilds this one)."
+            )
+        if header.embedder and self._embedder_identity and header.embedder != self._embedder_identity:
+            raise EmbeddingMismatchError(
+                f"The export {path} was written with embedder '{header.embedder}', but this store uses "
+                f"'{self._embedder_identity}'. Refusing to mix two vector spaces; rebuild with "
+                "`python scripts/rag_ingest.py --reindex` or load into a matching store."
+            )
+        return rows
+
+    def _insert_export_rows(self, rows: list[dict[str, Any]]) -> int:
+        """Insert exported rows in batches through the normal upsert path."""
+        inserted = 0
+        for start in range(0, len(rows), _EXPORT_BATCH):
+            batch = rows[start : start + _EXPORT_BATCH]
+            inserted += self.upsert(
+                [
+                    KnowledgeEntry(
+                        vector=[float(value) for value in row["vector"]],
+                        text=str(row.get("text", "")),
+                        metadata=dict(row.get("metadata") or {}),
+                    )
+                    for row in batch
+                ]
+            )
+        return inserted
+
+    def _existing_identities(self) -> set[str]:
+        """Every identity this store already holds, in the merge's own spelling."""
+        rows = self._paged_rows(
+            ["dedup_key", "entry_type", "action_type", "description", "site_hash"],
+            operation="merge",
+        )
+        return {identity for row in rows if (identity := _row_identity(row))}
+
+    def dump(self, path: str | Path) -> int:
+        """Write every row, with its vector and metadata, to a versioned file.
+
+        Learned rows carry ``hit_count``, ``site_hash`` and a dedup key that exists
+        nowhere else, so this file is the only way they move between machines or
+        survive a rebuilt store. The bundled pack and the doc chunks can be
+        re-seeded; these cannot.
+
+        Returns:
+            The number of rows written (the header records the same count).
+
+        Raises:
+            ExportFormatError: the store holds more rows than one pass can read, or
+                fewer rows came back than the store says it holds. A truncated dump
+                is never written: it would look complete.
+        """
+        expected = self.count()
+        rows = self._paged_rows(["*"], operation="dump")
+        if len(rows) < expected:
+            raise ExportFormatError(
+                f"Read {len(rows)} of the {expected} row(s) the store holds - the dump would have been "
+                f"incomplete, so nothing was written. Nothing on disk was changed; try again."
+            )
+        payload: list[dict[str, Any]] = []
+        for row in rows:
+            vector = row.get("vector")
+            if not isinstance(vector, list) or not vector:
+                # A row without its vector cannot be restored, and a silently
+                # dropped learned pattern is the exact failure this prevents.
+                logger.warning("RAG store: skipped one row with no vector while dumping (%s)", row.get("id"))
+                continue
+            payload.append(
+                {
+                    "text": str(row.get("text", "")),
+                    # ``id`` is auto-assigned, so it is not carried: the restored
+                    # store gives each row its own, exactly as an insert would.
+                    "vector": [float(value) for value in vector],
+                    "metadata": {str(key): value for key, value in row.items() if key not in ("id", "vector", "text")},
+                }
+            )
+        return write_export(path, payload, dimension=self._dimension, embedder=self._embedder_identity)
+
+    def load(self, path: str | Path) -> int:
+        """Insert the rows of a :meth:`dump` file into this store.
+
+        The file's dimension and embedder are checked against this store before a
+        single row is written: restoring a 384-dimension export into another model's
+        space would produce plausible-looking nonsense, which is the one failure the
+        embedder stamp exists to prevent. Vectors travel with the rows, so no model
+        is loaded and nothing is re-embedded.
+
+        Returns:
+            The number of rows inserted.
+
+        Raises:
+            StoreNotEmptyError: the store already holds rows. ``upsert`` is a plain
+                insert, so a second load used to duplicate every row (d-0215); the
+                refusal names the count and points at ``merge`` or a fresh store.
+        """
+        current = self.count()
+        if current:
+            raise StoreNotEmptyError(
+                f"The RAG store at {self._db_path} already holds {current} row(s), and a load inserts every "
+                "row again - loading twice would duplicate the store. Load into an empty store, or use "
+                "`python scripts/rag_ingest.py --merge PATH` to add only the rows that are missing."
+            )
+        return self._insert_export_rows(self._read_export(path))
+
+    def merge(self, path: str | Path) -> MergeReport:
+        """Add the rows of a :meth:`dump` file that this store does not already hold.
+
+        The identity of a row, in order of preference:
+
+        1. its ``dedup_key`` (doc chunks carry one);
+        2. for a learned or learned-negative row, ``(entry_type, action_type,
+           description, site_hash)`` - the same key the store already dedups on when
+           it writes one;
+        3. nothing. Such a row cannot be proven missing, so it is **left out** and
+           counted as ``without_key``: a merge never duplicates anything, and the
+           count says what was left so a load into an empty store can restore it.
+
+        A row already present is skipped, and a duplicate *within the file* is
+        skipped too - the first copy wins. Nothing is deleted, and the store's own
+        dedup and write-lock behaviour is untouched.
+
+        Returns:
+            A :class:`MergeReport` with the added, skipped and keyless counts.
+        """
+        rows = self._read_export(path)
+        existing = self._existing_identities()
+        to_write: list[dict[str, Any]] = []
+        added = 0
+        skipped = 0
+        without_key = 0
+        for row in rows:
+            identity = _row_identity(row.get("metadata") or {})
+            if not identity:
+                without_key += 1
+                continue
+            if identity in existing:
+                skipped += 1
+                continue
+            existing.add(identity)
+            added += 1
+            to_write.append(row)
+        self._insert_export_rows(to_write)
+        return MergeReport(added=added, skipped=skipped, without_key=without_key)
 
     def clear(self) -> None:
         """Delete all entries (for testing / rebuild).
@@ -693,9 +1098,7 @@ class MilvusLiteBackend:
         embedder-stamp sidecar is removed too so a rebuilt store never
         inherits a stale stamp.
         """
-        if self._client is not None:
-            self._client.close()
-            self._client = None
+        self._close()
         import os
         import shutil
 

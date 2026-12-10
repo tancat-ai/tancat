@@ -9,6 +9,9 @@ Usage::
     python scripts/rag_ingest.py --bundled --force      # re-seed even if already seeded
     python scripts/rag_ingest.py --stats                # per-type store counts
     python scripts/rag_ingest.py --prune-learned        # remove learned patterns, keep golden/docs
+    python scripts/rag_ingest.py --dump store.ndjson    # write every row (vectors + metadata)
+    python scripts/rag_ingest.py --load store.ndjson    # restore a dump into an EMPTY store
+    python scripts/rag_ingest.py --merge store.ndjson   # add only the rows this store lacks
 
 Ingests knowledge sources into the RAG vector store:
 
@@ -52,6 +55,7 @@ from src.rag_bundled import (
     prune_learned,
     store_stats,
 )
+from src.rag_export import ExportFormatError
 from src.rag_store import (
     DocChunk,
     EmbeddingMismatchError,
@@ -59,6 +63,7 @@ from src.rag_store import (
     MilvusLiteBackend,
     RAGStore,
     SentenceTransformerEmbedder,
+    StoreNotEmptyError,
     embedder_stamp_path,
 )
 from src.storage import get_storage
@@ -220,6 +225,13 @@ def prune_doc_duplicates() -> int:
 # ---------------------------------------------------------------------------
 
 
+def _export_backend() -> MilvusLiteBackend:
+    """The production backend, built only when --dump or --load asks for it."""
+    from src.rag_bundled import build_default_backend
+
+    return build_default_backend()
+
+
 def main(argv: list[str] | None = None) -> dict[str, object]:
     """Run the ingestion CLI.
 
@@ -233,6 +245,9 @@ def main(argv: list[str] | None = None) -> dict[str, object]:
         print(f"ERROR: {exc}", file=sys.stderr)
         return {"error": str(exc)}
     except OcrBackendUnavailableError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return {"error": str(exc)}
+    except (ExportFormatError, StoreNotEmptyError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return {"error": str(exc)}
 
@@ -286,6 +301,27 @@ def _run(argv: list[str] | None = None) -> dict[str, object]:
         "the embedding model (Phase 6 6b)",
     )
     parser.add_argument(
+        "--dump",
+        metavar="PATH",
+        help="Write every store row - vector and metadata - to a versioned NDJSON file. "
+        "This is the only way learned patterns (hit_count, site_hash) move between machines. "
+        "Reads in pages; refuses rather than writing a truncated dump",
+    )
+    parser.add_argument(
+        "--load",
+        metavar="PATH",
+        help="Restore a --dump file into an EMPTY store. Refuses a store that already holds "
+        "rows (that would duplicate them - use --merge) and a file from another embedding "
+        "model or dimension",
+    )
+    parser.add_argument(
+        "--merge",
+        metavar="PATH",
+        help="Add the rows a --dump file has that this store does not, matched on dedup_key "
+        "and, for learned patterns, on action, description and site. Rows with no key at all "
+        "are left out and counted - a --load into an empty store restores those",
+    )
+    parser.add_argument(
         "--prune-dupes",
         action="store_true",
         help="Remove duplicate doc chunks (same dedup key) from the live store, "
@@ -306,6 +342,9 @@ def _run(argv: list[str] | None = None) -> dict[str, object]:
             args.prune_learned,
             args.reindex,
             args.prune_dupes,
+            args.dump,
+            args.load,
+            args.merge,
         )
     ):
         parser.print_help()
@@ -391,6 +430,24 @@ def _run(argv: list[str] | None = None) -> dict[str, object]:
         print(
             f"Re-indexed RAG store: golden={reindexed.get('golden', 0)} "
             f"docs={reindexed.get('docs', 0)} pdfs={reindexed.get('pdfs', 0)}"
+        )
+
+    if args.dump:
+        written = _export_backend().dump(args.dump)
+        result["dumped"] = written
+        print(f"Dumped {written} row(s) to {args.dump}")
+
+    if args.load:
+        loaded = _export_backend().load(args.load)
+        result["loaded"] = loaded
+        print(f"Loaded {loaded} row(s) from {args.load}")
+
+    if args.merge:
+        report = _export_backend().merge(args.merge)
+        result["merged"] = report.to_dict()
+        print(
+            f"Merged {args.merge}: {report.added} added, {report.skipped} skipped (already present), "
+            f"{report.without_key} left out (no key - use --load into an empty store for those)"
         )
 
     if args.stats:

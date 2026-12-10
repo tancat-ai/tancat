@@ -69,6 +69,21 @@ def bundled_marker_path(storage: StorageBackend | None = None) -> Path:
     return (storage or get_storage()).evidence_dir() / _MARKER_FILENAME
 
 
+def build_default_backend() -> MilvusLiteBackend:
+    """Build the production vector-store backend (lazy Milvus client, no model).
+
+    t-1666: ``rag_ingest --dump/--load`` and the store itself both need the
+    backend without wrapping it in a :class:`RAGStore`; constructing it stays
+    free, because the embedder is only read for its dimension and identity.
+    """
+    embedder = SentenceTransformerEmbedder()
+    return MilvusLiteBackend(
+        str(get_storage().rag_path()),
+        embedder.dimension,
+        embedder_identity=embedder.identity,
+    )
+
+
 def build_default_store() -> RAGStore:
     """Build the production RAGStore (lazy embedder + lazy Milvus client).
 
@@ -76,12 +91,7 @@ def build_default_store() -> RAGStore:
     first ``embed()`` against a non-empty store.
     """
     embedder = SentenceTransformerEmbedder()
-    backend = MilvusLiteBackend(
-        str(get_storage().rag_path()),
-        embedder.dimension,
-        embedder_identity=embedder.identity,
-    )
-    return RAGStore(backend, embedder)
+    return RAGStore(build_default_backend(), embedder)
 
 
 # ---------------------------------------------------------------------------

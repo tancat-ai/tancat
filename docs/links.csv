@@ -1296,6 +1296,7 @@ source,target,type
 ./scripts/rag_ingest.py,./src/ocr_backends.py,import
 ./scripts/rag_ingest.py,./src/pdf_ingest.py,import
 ./scripts/rag_ingest.py,./src/rag_bundled.py,import
+./scripts/rag_ingest.py,./src/rag_export.py,import
 ./scripts/rag_ingest.py,./src/rag_store.py,import
 ./scripts/rag_ingest.py,./src/storage.py,import
 ./scripts/reliability_test.py,./src/llm_client.py,import
@@ -1671,6 +1672,7 @@ source,target,type
 ./src/rag_retriever.py,./src/placeholder_scorers.py,import
 ./src/rag_retriever.py,./src/rag_store.py,import
 ./src/rag_retriever.py,./src/rag_switches.py,import
+./src/rag_store.py,./src/rag_export.py,import
 ./src/rag_store.py,./src/rag_store_lock.py,import
 ./src/rag_store.py,./src/rag_switches.py,import
 ./src/report_builder.py,./src/coverage_utils.py,import
@@ -2257,11 +2259,14 @@ source,target,type
 ./tests/test_quoted_assertions.py,./src/prompt_builder.py,import
 ./tests/test_rag_bundled.py,./src/rag_bundled.py,import
 ./tests/test_rag_bundled.py,./src/rag_learn.py,import
+./tests/test_rag_client_health.py,./src/rag_store.py,import
 ./tests/test_rag_eval_isolation.py,./src/rag_bundled.py,import
 ./tests/test_rag_eval_isolation.py,./src/rag_learn.py,import
 ./tests/test_rag_eval_isolation.py,./src/storage.py,import
 ./tests/test_rag_eval_site_hash.py,./src/placeholder_scorers.py,import
 ./tests/test_rag_eval_site_hash.py,./src/rag_bundled.py,import
+./tests/test_rag_export_roundtrip.py,./src/rag_export.py,import
+./tests/test_rag_export_roundtrip.py,./src/rag_store.py,import
 ./tests/test_rag_gate_consistency.py,./src/orchestrator.py,import
 ./tests/test_rag_gate_consistency.py,./src/rag_switches.py,import
 ./tests/test_rag_ingest.py,./scripts/rag_ingest.py,import
