@@ -1,0 +1,124 @@
+"""t-1712: the fingerprint follows the file a buyer gets.
+
+The page's number must belong to the file the download address serves, not to a build that stayed
+on a laptop. These tests drive the writer against a local fixture standing in for the release
+file, so nothing here touches the network.
+
+They load ``scripts/installer/write_fingerprint.py`` as a module and point its two paths (the
+record and the pages) at a temporary directory, then exercise the three cases the brief names:
+the writer writes the fixture's hash, ``--check`` fails when the page disagrees, and a page that
+links the real address but prints a different file's hash fails.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+WRITER = REPO_ROOT / "scripts" / "installer" / "write_fingerprint.py"
+LATEST_RELEASE_URL = "https://github.com/tancat-ai/tancat/releases/latest/download/TanCat-Setup.exe"
+
+
+def _load_writer() -> Any:
+    spec = importlib.util.spec_from_file_location("write_fingerprint_under_test", WRITER)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # dataclasses looks the module up by name
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture()
+def sandbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Any, Path, Path, Path]:
+    """A page with a marked block, a record path, and a fixture standing in for the asset."""
+    page = tmp_path / "install.html"
+    page.write_text("<!-- fingerprint:start -->\n<p>old</p>\n<!-- fingerprint:end -->\n", encoding="utf-8")
+    record = tmp_path / "artifact.json"
+    fixture = tmp_path / "TanCat-Setup.exe"
+    fixture.write_bytes(b"fixture standing in for the release file")
+
+    module = _load_writer()
+    monkeypatch.setattr(module, "ARTIFACT", record)
+    monkeypatch.setattr(module, "PAGES", (module.Page(page, "text-slate-400 text-xs mt-2", "font-mono"),))
+    monkeypatch.setattr(module, "project_version", lambda: "9.9.9")
+    return module, page, record, fixture
+
+
+def _digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_the_writer_records_the_hash_of_the_file_it_is_given(sandbox: tuple[Any, Path, Path, Path]) -> None:
+    module, page, record, fixture = sandbox
+
+    assert module.main(["--setup", str(fixture)]) == 0
+
+    record_data = json.loads(record.read_text(encoding="utf-8"))
+    assert record_data["build"]["sha256"] == _digest(fixture)
+    assert record_data["build"]["version"] == "9.9.9"
+    assert _digest(fixture) in page.read_text(encoding="utf-8")
+
+
+def test_check_passes_when_the_page_matches_and_fails_when_it_does_not(sandbox: tuple[Any, Path, Path, Path]) -> None:
+    module, page, _record, fixture = sandbox
+    module.main(["--setup", str(fixture)])
+
+    assert module.check() == []
+
+    page.write_text(page.read_text(encoding="utf-8").replace(_digest(fixture), "0" * 64), encoding="utf-8")
+    problems = module.check()
+    assert problems, "a page with the wrong hash passed"
+
+
+def test_a_page_that_links_the_address_but_prints_another_files_hash_fails(
+    sandbox: tuple[Any, Path, Path, Path],
+) -> None:
+    """The brief's case: right address, wrong number."""
+    module, page, record, fixture = sandbox
+    module.main(["--setup", str(fixture)])
+    record_data = json.loads(record.read_text(encoding="utf-8"))
+    record_data["release"] = {
+        "state": "uploaded",
+        "tag": "v9.9.9",
+        "asset": "TanCat-Setup.exe",
+        "url": LATEST_RELEASE_URL,
+        "uploaded_at": "2026-12-10T00:00:00Z",
+        "bytes": fixture.stat().st_size,
+        "sha256": "1" * 64,
+        "version": "9.9.9",
+    }
+    record.write_text(json.dumps(record_data), encoding="utf-8")
+    page.write_text(
+        "<!-- fingerprint:start -->\n"
+        f'<p><a href="{LATEST_RELEASE_URL}">TanCat-Setup.exe</a> - version 9.9.9, SHA-256 '
+        f"<code>{_digest(fixture)}</code></p>\n"
+        "<!-- fingerprint:end -->\n",
+        encoding="utf-8",
+    )
+
+    problems = module.check()
+
+    assert any("served file's SHA-256" in problem for problem in problems), problems
+
+
+def test_a_link_to_any_other_address_is_a_failure(sandbox: tuple[Any, Path, Path, Path]) -> None:
+    module, page, _record, fixture = sandbox
+    module.main(["--setup", str(fixture)])
+    page.write_text(
+        page.read_text(encoding="utf-8").replace(
+            "<!-- fingerprint:end -->",
+            '<p><a href="https://example.com/TanCat-Setup.exe">TanCat-Setup.exe</a></p><!-- fingerprint:end -->',
+        ),
+        encoding="utf-8",
+    )
+
+    problems = module.check()
+
+    assert any("only permitted download address" in problem for problem in problems), problems

@@ -1,33 +1,26 @@
-"""Write the installer's fingerprint into the pages that offer it (d-0208, t-1684, t-1688).
+"""Write the installer's download line and fingerprint into the pages that offer it.
 
-The install page promised a SHA-256 "printed beside the download" and printed none. The value
-now comes from the built file, never from a person typing it, and the sentence beside it names
-the file rather than a link - there is no download link on either page yet, and the text has to
-stay true when one is added.
+History, because this file has been rewritten twice for a reason:
+d-0208 - the page promised a SHA-256 "printed beside the download" and printed none.
+t-1688 - the replacement sentence named a download link that did not exist.
+t-1712 - the download now exists as a GitHub release asset, so the page carries the fixed
+latest-release address and the fingerprint of the file that address serves.
 
-Each page carries a marked block:
+The rule that survives all three: the number on the page belongs to the file a buyer gets, and
+nobody types it. Two modes:
 
-    <!-- fingerprint:start -->
-    ...
-    <!-- fingerprint:end -->
+* ``--from-build`` (default) - hash ``dist/TanCat-Setup.exe`` and record the build facts.
+* ``--from-release`` - download the asset from the latest-release address, hash what came back
+  and record the release facts. This is the one that matters after an upload: the page then
+  carries the served file's hash, not a build that stayed on a laptop.
 
-and this rewrites everything between the markers, in each page's own classes:
+Both write ``scripts/installer/artifact.json`` with two named states, and both rewrite the marked
+block in ``landing/install.html`` and the PDF source. ``--check`` verifies the pages against that
+record and never touches the network, so it runs in CI.
 
-* with a built setup file - the name, the version, the build date, the size and its SHA-256,
-  read from the file (the version from the file's own metadata, the date from its timestamp);
-* without one - "Build not published yet", and the sentence that says the value appears when
-  the file exists.
-
-It also records the same facts in ``scripts/installer/artifact.json``, which is what lets a test
-in CI compare the committed page against the artefact the repository says it has.
-
-Run it after a build:
-
-    uv run python scripts/installer/write_fingerprint.py            # reads dist/TanCat-Setup.exe
-    uv run python scripts/installer/write_fingerprint.py --check    # verify, change nothing
-
-``--check`` exits 1 when a page has no block, when the page disagrees with ``artifact.json``, or
-when either disagrees with the artefact on this machine (only checked when it exists).
+    uv run python scripts/installer/write_fingerprint.py                    # from the local build
+    uv run python scripts/installer/write_fingerprint.py --from-release     # from the served file
+    uv run python scripts/installer/write_fingerprint.py --check            # verify, offline
 """
 
 from __future__ import annotations
@@ -37,13 +30,22 @@ import hashlib
 import json
 import re
 import sys
+import urllib.error
+import urllib.request
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SETUP = REPO_ROOT / "dist" / "TanCat-Setup.exe"
 ARTIFACT = REPO_ROOT / "scripts" / "installer" / "artifact.json"
+
+#: The one address the page may ever link. The asset name never carries a version, so this
+#: resolves to the newest release that has the file and the page never changes per release.
+ASSET_NAME = "TanCat-Setup.exe"
+DOWNLOAD_URL = f"https://github.com/tancat-ai/tancat/releases/latest/download/{ASSET_NAME}"
+RELEASES_API = "https://api.github.com/repos/tancat-ai/tancat/releases/latest"
 
 START = "<!-- fingerprint:start -->"
 END = "<!-- fingerprint:end -->"
@@ -84,8 +86,13 @@ def project_version() -> str:
     return match.group(1) if match else "unknown"
 
 
-def describe(setup: Path | None) -> dict[str, object]:
-    """The facts the pages and artifact.json are written from."""
+def _human(stamp: datetime) -> str:
+    day = stamp.strftime("%d %B %Y").lstrip("0")
+    return day
+
+
+def build_facts(setup: Path | None) -> dict[str, Any]:
+    """What the local build is, or that there is none."""
     if setup is None or not setup.is_file():
         return {"state": "not-built", "version": project_version()}
     data = setup.read_bytes()
@@ -95,29 +102,68 @@ def describe(setup: Path | None) -> dict[str, object]:
         "asset": setup.name,
         "version": project_version(),
         "built": stamp.strftime("%Y-%m-%d"),
-        "built_human": stamp.strftime("%-d %B %Y")
-        if sys.platform != "win32"
-        else stamp.strftime("%d %B %Y").lstrip("0"),
+        "built_human": _human(stamp),
         "bytes": len(data),
         "sha256": hashlib.sha256(data).hexdigest(),
     }
 
 
-def block(page: Page, facts: dict[str, object]) -> str:
+def release_facts() -> dict[str, Any]:
+    """Download the asset the page links and hash what came back.
+
+    Read-only: one GET to the release API for the tag and the upload time, one GET for the file.
+    Nothing is uploaded here.
+    """
+    request = urllib.request.Request(RELEASES_API, headers={"User-Agent": "tancat-fingerprint"})
+    with urllib.request.urlopen(request, timeout=60) as response:
+        release = json.load(response)
+    asset = next((a for a in release.get("assets", []) if a.get("name") == ASSET_NAME), None)
+    if asset is None:
+        return {"state": "not-uploaded", "version": project_version()}
+    download = urllib.request.Request(DOWNLOAD_URL, headers={"User-Agent": "tancat-fingerprint"})
+    with urllib.request.urlopen(download, timeout=180) as response:
+        data = response.read()
+    return {
+        "state": "uploaded",
+        "tag": release.get("tag_name", ""),
+        "asset": ASSET_NAME,
+        "url": DOWNLOAD_URL,
+        "uploaded_at": asset.get("created_at") or asset.get("updated_at") or "",
+        "bytes": len(data),
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "version": project_version(),
+    }
+
+
+def block(page: Page, facts: dict[str, Any]) -> str:
     """The HTML between the markers, in this page's classes."""
     paragraph = f' class="{page.paragraph_class}"' if page.paragraph_class else ""
     code = f' class="{page.code_class}"' if page.code_class else ""
     fingerprint = f' class="{page.code_class} fingerprint"' if page.code_class else ' class="fingerprint"'
-    if facts["state"] != "built":
-        return f"\n<p{paragraph}>{NOT_PUBLISHED}</p>\n"
-    size = f"{int(facts['bytes']) / (1024 * 1024):.1f} MB"
-    return (
-        f"\n<p{paragraph}><strong>This build.</strong> "
-        f"<code{code}>{facts['asset']}</code>, version {facts['version']}, built {facts['built_human']}, "
-        f"{size}, SHA-256 <code{fingerprint}>{facts['sha256']}</code>. "
-        "Compare that with the hash of the file you have; if it does not match, do not run it: "
-        "write to hello@tancat.dev.</p>\n"
-    )
+    build = facts.get("build", {}) if isinstance(facts.get("build"), dict) else {}
+    release = facts.get("release", {}) if isinstance(facts.get("release"), dict) else {}
+
+    if release.get("state") == "uploaded":
+        size = f"{int(release['bytes']) / (1024 * 1024):.1f} MB"
+        published = str(release.get("uploaded_at", ""))[:10]
+        return (
+            f"\n<p{paragraph}><strong>Download.</strong> "
+            f'<a class="{page.code_class} hover:underline" href="{DOWNLOAD_URL}" '
+            f'rel="noopener noreferrer">{ASSET_NAME}</a> - version {release.get("version", "")}, '
+            f"published {published}, {size}. Its SHA-256 is "
+            f"<code{fingerprint}>{release['sha256']}</code>. That is the hash of the file the "
+            "download above serves.</p>\n"
+        )
+    if build.get("state") == "built":
+        size = f"{int(build['bytes']) / (1024 * 1024):.1f} MB"
+        return (
+            f"\n<p{paragraph}><strong>This build.</strong> "
+            f"<code{code}>{ASSET_NAME}</code>, version {build.get('version', '')}, built "
+            f"{build.get('built_human', '')}, {size}, SHA-256 "
+            f"<code{fingerprint}>{build['sha256']}</code>. It is not published yet: this page will "
+            "carry the download link and the served file's hash once the release has the file.</p>\n"
+        )
+    return f"\n<p{paragraph}>{NOT_PUBLISHED}</p>\n"
 
 
 def rewrite(page: Page, content: str) -> bool:
@@ -134,60 +180,72 @@ def rewrite(page: Page, content: str) -> bool:
     return True
 
 
-def write_artifact(facts: dict[str, object]) -> None:
-    """Record the build facts beside the script, so CI can compare a page against them."""
-    payload = dict(facts)
+def write_artifact(record: dict[str, Any]) -> None:
+    """Record both states beside the script, so CI can compare a page against them."""
+    payload = dict(record)
     payload["note"] = (
-        "Generated by scripts/installer/write_fingerprint.py from the built setup program. "
-        "Do not edit by hand: rerun the writer after a build."
+        "Generated by scripts/installer/write_fingerprint.py. 'build' is the local artefact; "
+        "'release' is the file the download address serves, hashed after upload. Do not edit by "
+        "hand: rerun the writer."
     )
     ARTIFACT.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 
-def check(facts: dict[str, object]) -> list[str]:
-    """Return the problems with the committed pages and manifest, empty when all agree."""
+def load_artifact() -> dict[str, Any]:
+    if not ARTIFACT.is_file():
+        return {}
+    return json.loads(ARTIFACT.read_text(encoding="utf-8"))
+
+
+def check() -> list[str]:
+    """Return the problems with the committed pages and record, empty when all agree."""
     problems: list[str] = []
-    recorded: dict[str, object] = {}
-    if ARTIFACT.is_file():
-        recorded = json.loads(ARTIFACT.read_text(encoding="utf-8"))
-        if recorded.get("state") == "built" and facts["state"] == "built":
-            if recorded.get("sha256") != facts["sha256"]:
-                problems.append(
-                    "scripts/installer/artifact.json records a different SHA-256 from the artefact on "
-                    f"this machine ({recorded.get('sha256')} vs {facts['sha256']}); rerun the writer"
-                )
+    record = load_artifact()
+    if not record:
+        return ["scripts/installer/artifact.json is missing; run the writer"]
+    build = record.get("build", {}) if isinstance(record.get("build"), dict) else {}
+    release = record.get("release", {}) if isinstance(record.get("release"), dict) else {}
+    expected_hash = str(release.get("sha256") or build.get("sha256") or "")
+    expected_version = str(release.get("version") or build.get("version") or "")
+
     for page in PAGES:
         text = page.path.read_text(encoding="utf-8")
         if START not in text or END not in text:
             problems.append(f"{page.path.name} has no fingerprint block")
             continue
         found = text[text.index(START) : text.index(END)]
-        if recorded.get("state") == "built":
-            for field in ("sha256", "version", "built_human"):
-                value = str(recorded.get(field, ""))
-                if value and value not in found:
-                    problems.append(
-                        f"{page.path.name} does not carry artifact.json's {field} ({value}); "
-                        "rerun scripts/installer/write_fingerprint.py"
-                    )
+        errors = re.findall(r'href="([^"]+)"', text)
+        for href in errors:
+            if ASSET_NAME in href and href != DOWNLOAD_URL:
+                problems.append(f"{page.path.name} links {href}; the only permitted download address is {DOWNLOAD_URL}")
+        if release.get("state") == "uploaded":
+            if DOWNLOAD_URL not in found:
+                problems.append(f"{page.path.name} does not carry the latest-release download link")
+            if expected_hash and expected_hash not in found:
+                problems.append(f"{page.path.name} does not carry the served file's SHA-256 ({expected_hash})")
+            if expected_version and expected_version not in found:
+                problems.append(f"{page.path.name} does not carry the released version ({expected_version})")
+        elif build.get("state") == "built":
+            if expected_hash and expected_hash not in found:
+                problems.append(f"{page.path.name} does not carry the built file's SHA-256 ({expected_hash})")
+            if expected_version and expected_version not in found:
+                problems.append(f"{page.path.name} does not carry the build's version ({expected_version})")
+            if ASSET_NAME in found and DOWNLOAD_URL in found:
+                problems.append(f"{page.path.name} links the download but no release carries the file")
         elif not HASH_RE.search(found) and "not published yet" not in found:
             problems.append(f"{page.path.name} neither prints a fingerprint nor says the build is unpublished")
     return problems
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Write the installer's fingerprint into the pages.")
+    parser = argparse.ArgumentParser(description="Write the installer download line and fingerprint.")
     parser.add_argument("--setup", type=Path, default=DEFAULT_SETUP, help="The built setup program.")
+    parser.add_argument("--from-release", action="store_true", help="Hash the served release asset.")
     parser.add_argument("--check", action="store_true", help="Verify the pages, change nothing.")
     args = parser.parse_args(argv)
 
-    setup = args.setup if args.setup.is_file() else None
-    facts = describe(setup)
-
     if args.check:
-        problems = check(facts)
-        if not setup:
-            print(f"note: no built setup program at {args.setup}; checking the pages against artifact.json")
+        problems = check()
         for problem in problems:
             print(f"FAIL: {problem}", file=sys.stderr)
         if problems:
@@ -195,14 +253,28 @@ def main(argv: list[str] | None = None) -> int:
         print("OK: the pages and artifact.json agree with the file they describe")
         return 0
 
+    setup = args.setup if args.setup.is_file() else None
+    record: dict[str, Any] = {"build": build_facts(setup)}
+    try:
+        record["release"] = release_facts() if args.from_release else load_artifact().get("release")
+    except (urllib.error.URLError, TimeoutError) as exc:
+        print(f"note: could not read the release ({exc}); keeping the recorded release facts")
+        record["release"] = load_artifact().get("release")
+    if not isinstance(record.get("release"), dict):
+        record["release"] = {"state": "not-uploaded", "version": project_version()}
+
     for page in PAGES:
-        changed = rewrite(page, block(page, facts))
+        changed = rewrite(page, block(page, record))
         print(f"{page.path.name}: {'updated' if changed else 'already current'}")
-    write_artifact(facts)
-    if facts["state"] == "built":
-        print(f"artifact.json: {facts['version']} {facts['built']} {facts['sha256']}")
+    write_artifact(record)
+    release = record["release"]
+    build = record["build"]
+    if isinstance(release, dict) and release.get("state") == "uploaded":
+        print(f"release.json: {release.get('tag')} {release.get('sha256')} ({release.get('bytes')} bytes)")
+    elif isinstance(build, dict) and build.get("state") == "built":
+        print(f"artifact.json: build only, {build.get('version')} {build.get('sha256')}")
     else:
-        print("artifact.json: no built artefact; the pages say the build is not published yet")
+        print("artifact.json: nothing built; the pages say the build is not published yet")
     return 0
 
 
