@@ -195,12 +195,23 @@ def test_no_buyer_facing_surface_carries_the_old_identity() -> None:
 
 
 def test_the_docs_site_names_the_company_too() -> None:
-    """mkdocs renders its own footer, so the config must carry the owner."""
+    """mkdocs renders its own footer; the line is derived, so check the derived line.
+
+    d-0169: the footer used to be a typed ``copyright:`` line in mkdocs.yml, and it
+    went stale when the licence changed. The hook now builds it from LICENSE on every
+    build, so the guard moves with the mechanism: the config may not type a line, and
+    the hook must produce one that names the company and its number.
+    """
+    import mkdocs_licence_copyright
+
     config = DOCS_SITE_CONFIG.read_text(encoding="utf-8")
     match = re.search(r"^copyright:\s*(?P<line>.+)$", config, re.MULTILINE)
-    assert match is not None, "mkdocs.yml has no copyright line - the docs footer would be bare"
-    assert COMPANY in match.group("line"), f"mkdocs copyright names no owner: {match.group('line')!r}"
-    assert COMPANY_NUMBER in match.group("line"), "mkdocs copyright must carry the company number"
+    assert match is None, "the footer's copyright is derived, not typed (d-0169)"
+
+    line = str(mkdocs_licence_copyright.on_config({"site_author": ""}).get("copyright") or "")
+    assert line, "the docs footer would be bare - the hook produced no copyright line"
+    assert COMPANY in line, f"the derived docs copyright names no owner: {line!r}"
+    assert COMPANY_NUMBER in line, f"the derived docs copyright carries no company number: {line!r}"
     author = re.search(r"^site_author:\s*(?P<line>.+)$", config, re.MULTILINE)
     assert author is not None and COMPANY in author.group("line"), "mkdocs.yml site_author must name the company"
 

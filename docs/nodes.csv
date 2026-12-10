@@ -7,7 +7,7 @@ label,group,size,color
 ./.python-version,Configuration,1,#BB8FCE
 ./AGENTS.md,Documentation,376,#F7DC6F
 ./BACKLOG.md,Documentation,4714,#F7DC6F
-./CHANGELOG.md,Documentation,610,#F7DC6F
+./CHANGELOG.md,Documentation,611,#F7DC6F
 ./CONTEXT.md,Documentation,96,#F7DC6F
 ./CONTRIBUTING.md,Documentation,272,#F7DC6F
 ./Dockerfile,Configuration,112,#BB8FCE
@@ -661,7 +661,8 @@ label,group,size,color
 ./markdown_docs/src/verification_strength.py.md,Documentation,35,#F7DC6F
 ./markdown_docs/src/verify_baseline.py.md,Documentation,121,#F7DC6F
 ./markdown_docs/src/vision_enricher.py.md,Documentation,49,#F7DC6F
-./mkdocs.yml,Configuration,87,#BB8FCE
+./mkdocs.yml,Configuration,92,#BB8FCE
+./mkdocs_licence_copyright.py,Other,175,#AEB6BF
 ./mock_sites/README.md,Documentation,99,#F7DC6F
 ./mock_sites/ambiguous/index.html,Other,61,#AEB6BF
 ./mock_sites/ambiguous/style.css,Other,56,#AEB6BF
@@ -965,7 +966,7 @@ label,group,size,color
 ./src/learning_impact.py,Other,581,#AEB6BF
 ./src/learning_metrics.py,Other,396,#AEB6BF
 ./src/licensing/__init__.py,Other,58,#AEB6BF
-./src/licensing/activation.py,Other,540,#AEB6BF
+./src/licensing/activation.py,Other,552,#AEB6BF
 ./src/licensing/entitlement.py,Other,203,#AEB6BF
 ./src/licensing/license.py,Other,183,#AEB6BF
 ./src/licensing/merchant.py,Other,27,#AEB6BF
@@ -1159,7 +1160,7 @@ label,group,size,color
 ./tests/test_code_postprocessor_pom_export.py,Other,517,#AEB6BF
 ./tests/test_code_validator.py,Other,443,#AEB6BF
 ./tests/test_compare_model_baselines.py,Other,232,#AEB6BF
-./tests/test_copyright_identity.py,Other,216,#AEB6BF
+./tests/test_copyright_identity.py,Other,227,#AEB6BF
 ./tests/test_coverage_utils.py,Other,332,#AEB6BF
 ./tests/test_credential_redaction.py,Other,340,#AEB6BF
 ./tests/test_d0050_tests_count_source.py,Other,92,#AEB6BF
@@ -1171,6 +1172,7 @@ label,group,size,color
 ./tests/test_director_persona_routing.py,Other,363,#AEB6BF
 ./tests/test_docker_compose_defaults.py,Other,65,#AEB6BF
 ./tests/test_docker_playwright_deps.py,Other,65,#AEB6BF
+./tests/test_docs_copyright_licence.py,Other,135,#AEB6BF
 ./tests/test_document_eval_validation.py,Other,268,#AEB6BF
 ./tests/test_e2e_placeholder_quoting.py,Other,128,#AEB6BF
 ./tests/test_e2e_placeholder_resolution_valid_python.py,Other,173,#AEB6BF
@@ -1224,14 +1226,14 @@ label,group,size,color
 ./tests/test_landing_export_cap.py,Other,67,#AEB6BF
 ./tests/test_landing_no_placeholders.py,Other,66,#AEB6BF
 ./tests/test_landing_paid_confirmation.py,Other,57,#AEB6BF
-./tests/test_landing_price.py,Other,317,#AEB6BF
+./tests/test_landing_price.py,Other,361,#AEB6BF
 ./tests/test_landing_seller_identity.py,Other,99,#AEB6BF
 ./tests/test_learning_impact.py,Other,869,#AEB6BF
 ./tests/test_learning_metrics.py,Other,85,#AEB6BF
 ./tests/test_licence_bsl.py,Other,589,#AEB6BF
 ./tests/test_licence_elections.py,Other,210,#AEB6BF
 ./tests/test_licence_enforcement.py,Other,113,#AEB6BF
-./tests/test_licence_key_activation.py,Other,546,#AEB6BF
+./tests/test_licence_key_activation.py,Other,581,#AEB6BF
 ./tests/test_licence_record.py,Other,106,#AEB6BF
 ./tests/test_licence_relay_contract.py,Other,564,#AEB6BF
 ./tests/test_licence_secrets.py,Other,103,#AEB6BF
