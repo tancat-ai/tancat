@@ -841,6 +841,7 @@ label,group,size,color
 ./scripts/gate_full.py,Other,197,#AEB6BF
 ./scripts/installer/README.md,Documentation,80,#F7DC6F
 ./scripts/installer/TanCat.cmd,Other,12,#AEB6BF
+./scripts/installer/artifact.json,Other,10,#AEB6BF
 ./scripts/installer/bootstrap.ps1,Other,429,#AEB6BF
 ./scripts/installer/build.ps1,Other,213,#AEB6BF
 ./scripts/installer/tancat.iss,Other,239,#AEB6BF
