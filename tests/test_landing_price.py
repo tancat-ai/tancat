@@ -359,3 +359,41 @@ def test_the_launch_checklist_names_the_relay_key_not_a_line_number() -> None:
     assert "API_BASE" in text
     # The key the checklist names is really in the file it names.
     assert any(line.startswith("API_BASE") for line in config.splitlines())
+
+
+# ---------------------------------------------------------------------------
+# t-1736: one licence is one machine, and every surface says so
+# ---------------------------------------------------------------------------
+
+ORDER_PDF_SOURCE = REPO_ROOT / "docs" / "implementation" / "tancat-pro-install-and-licence.html"
+
+
+def _visible(path: Path) -> str:
+    """The page's text with tags removed, so a phrase split by markup still matches."""
+    return " ".join(re.sub(r"<[^>]+>", " ", html.unescape(path.read_text(encoding="utf-8"))).split())
+
+
+def test_every_surface_states_the_unit_as_one_machine() -> None:
+    """Owner, 2026-12-10: "per machine... per seat isn't feasible".
+
+    Each surface keeps its own phrase; this pins that all of them name the same unit
+    and none of them slips back to a per-deployment or per-seat reading. The order
+    PDF is checked at its source, which is what the binary is rendered from.
+    """
+    site = _visible(INDEX)
+    card = _visible(PRICING_PAGE)
+    terms = _visible(TERMS)
+    order = _visible(ORDER_PDF_SOURCE)
+
+    assert MACHINE_DEFINITION in site, "the site's pricing section lost the machine rule"
+    assert f"{CURRENCY} {PRICE_PER_DEPLOYMENT:.2f} per machine" in site, "the site's price line lost the unit"
+    assert MACHINE_DEFINITION in card, "the pricing card lost the machine rule"
+    assert f"{CURRENCY_SYMBOL}{PRICE_PER_DEPLOYMENT} per machine" in terms, "the terms lost the unit"
+    assert "Unlimited runs for one machine" in terms
+    assert "Install and licence, for one machine" in order, "the order PDF's source lost the unit"
+    assert "one licence covers one machine" in order
+
+    for name, text in (("site", site), ("pricing", card), ("terms", terms), ("order PDF source", order)):
+        lowered = text.lower()
+        assert "per seat" not in lowered and "per-seat" not in lowered, f"{name} says per seat"
+        assert "per deployment" not in lowered and "per-deployment" not in lowered, f"{name} says per deployment"
