@@ -84,4 +84,9 @@ nav:
 extra:
   generator: false
 
-copyright: Cat Tan Operations Ltd, company number 17576111 - Business Source License 1.1
+# The footer's copyright line is read from LICENSE on every build (d-0169). It used
+# to be typed here, and it went stale when the product's licence changed - a typed
+# name cannot be kept true, so the hook owns the line.
+# See mkdocs_licence_copyright.py for where each part comes from.
+hooks:
+  - mkdocs_licence_copyright.py

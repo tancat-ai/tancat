@@ -301,6 +301,18 @@ def load(path: Path | None = None) -> tuple[Activation | None, Path | None, str]
                 "permission for it. Delete it and activate the key again."
             ),
         )
+    except UnicodeDecodeError:
+        # d-0206: a damaged file is not valid UTF-8, and the codec error used to reach
+        # the buyer as "utf-8 codec can't decode byte ...". Same plain line as the
+        # other unreadable cases: what happened, and the one action that fixes it.
+        return (
+            None,
+            target,
+            (
+                f"The licence file at {target} could not be read - it is not valid text, so it may be "
+                "damaged. Delete it and activate the key again."
+            ),
+        )
     except OSError as exc:
         return None, target, f"The licence file at {target} could not be read: {exc}"
 
