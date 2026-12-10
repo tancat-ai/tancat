@@ -561,8 +561,14 @@ jobs:
     needs: [lint, type-check]
 
     steps:
+      # t-1721: full depth and tags, because `tests/test_release_date_record.py`
+      # compares the recorded release date with the tag for the installed version.
+      # Without the tag that guard can only skip, which is the failure mode it exists
+      # to prevent.
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Set up Python 3.14
         uses: actions/setup-python@v7

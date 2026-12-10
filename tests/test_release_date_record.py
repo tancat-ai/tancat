@@ -73,14 +73,21 @@ def test_the_script_finds_a_recorded_date_or_none() -> None:
     assert tool.recorded_date("no constant here\n") is None
 
 
-def test_check_mode_accepts_a_matching_file(tmp_path: Path) -> None:
+def _stub_tag_date(monkeypatch: pytest.MonkeyPatch, when: date = date(2026, 11, 29)) -> None:
+    """Answer for any tag without needing git, so the script's own paths are tested."""
+    monkeypatch.setattr(tool, "tag_date", lambda tag, cwd=None: when)
+
+
+def test_check_mode_accepts_a_matching_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _stub_tag_date(monkeypatch)
     target = tmp_path / "window.py"
-    target.write_text(tool.with_release_date(WINDOW_TEXT, tool.tag_date("v0.1.2") or date(2026, 11, 29)))
+    target.write_text(tool.with_release_date(WINDOW_TEXT, date(2026, 11, 29)))
 
     assert tool.main(["--tag", "v0.1.2", "--path", str(target), "--check"]) == 0
 
 
-def test_check_mode_refuses_a_stale_file(tmp_path: Path) -> None:
+def test_check_mode_refuses_a_stale_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _stub_tag_date(monkeypatch)
     target = tmp_path / "window.py"
     target.write_text(WINDOW_TEXT)  # 2026-11-13, not the tag's date
 
@@ -88,15 +95,17 @@ def test_check_mode_refuses_a_stale_file(tmp_path: Path) -> None:
     assert "RELEASE_DATE" in target.read_text(encoding="utf-8")
 
 
-def test_write_mode_sets_the_date(tmp_path: Path) -> None:
+def test_write_mode_sets_the_date(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _stub_tag_date(monkeypatch)
     target = tmp_path / "window.py"
     target.write_text(WINDOW_TEXT)
 
     assert tool.main(["--tag", "v0.1.2", "--path", str(target)]) == 0
-    assert tool.recorded_date(target.read_text(encoding="utf-8")) == tool.tag_date("v0.1.2")
+    assert tool.recorded_date(target.read_text(encoding="utf-8")) == date(2026, 11, 29)
 
 
-def test_a_missing_tag_is_refused_not_guessed(tmp_path: Path) -> None:
+def test_a_missing_tag_is_refused_not_guessed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(tool, "tag_date", lambda tag, cwd=None: None)
     target = tmp_path / "window.py"
     target.write_text(WINDOW_TEXT)
 

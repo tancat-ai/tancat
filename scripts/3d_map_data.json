@@ -10574,7 +10574,7 @@
       "label": "./tests/test_release_date_record.py",
       "group": "Other",
       "type": "test",
-      "size": 124,
+      "size": 133,
       "color": "#AEB6BF"
     },
     {
@@ -11214,7 +11214,7 @@
       "label": "./tests/test_ui_sidebar.py",
       "group": "Other",
       "type": "test",
-      "size": 699,
+      "size": 707,
       "color": "#AEB6BF"
     },
     {
