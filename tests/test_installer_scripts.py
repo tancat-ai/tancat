@@ -25,6 +25,10 @@ INSTALL_PAGE = REPO_ROOT / "landing" / "install.html"
 PDF_SOURCE = REPO_ROOT / "docs" / "implementation" / "tancat-pro-install-and-licence.html"
 
 
+#: The one address the page may link: it resolves to the newest release that carries the asset.
+LATEST_RELEASE_URL = "https://github.com/tancat-ai/tancat/releases/latest/download/TanCat-Setup.exe"
+
+
 def _read(path: Path) -> str:
     assert path.is_file(), f"{path} is missing"
     return path.read_text(encoding="utf-8")
@@ -180,9 +184,13 @@ def test_the_sentence_beside_the_block_names_no_link() -> None:
         text = _read(page)
         assert "download link" not in text, f"{page.name} still names a download link"
         assert "Check the file." in text, f"{page.name} does not carry the file-check heading"
-        assert re.search(r'href="[^"]*(TanCat-Setup|releases/download)', text) is None, (
-            f"{page.name} links to the artefact or a release; no such link exists yet"
-        )
+        # t-1695: the link exists now, and the rule is that it can only be the one address that
+        # always resolves to the asset: the latest release's copy of TanCat-Setup.exe.
+        for href in re.findall(r'href="([^"]+)"', text):
+            if "TanCat-Setup" in href:
+                assert href == LATEST_RELEASE_URL, (
+                    f"{page.name} links {href}; the only permitted download address is {LATEST_RELEASE_URL}"
+                )
 
 
 def test_the_block_carries_the_version_and_the_build_date() -> None:
@@ -191,29 +199,37 @@ def test_the_block_carries_the_version_and_the_build_date() -> None:
         text = _read(page)
         block = text[text.index("<!-- fingerprint:start -->") : text.index("<!-- fingerprint:end -->")]
         assert re.search(r"version \d+\.\d+\.\d+", block), f"{page.name}: no version in the block"
-        assert re.search(r"built \d{1,2} [A-Z][a-z]+ \d{4}", block), f"{page.name}: no build date in the block"
+        # t-1712: once the asset is on a release the block dates the upload; before that, the build.
+        dated = re.search(r"(built \d{1,2} [A-Z][a-z]+ \d{4}|published \d{4}-\d{2}-\d{2})", block)
+        assert dated, f"{page.name}: no build or upload date in the block"
 
 
 def test_the_pages_agree_with_the_artifact_record() -> None:
     """The CI shape: no artefact is built there, so the committed page is checked against the record.
 
-    What it catches: a page edited by hand, or a block regenerated from a different build than the
-    one artifact.json names. What it does not: a published file replaced without rerunning the
-    writer - that needs the artefact, and CI has none.
+    t-1712: the record now has two named states. When ``release`` is uploaded the page must carry
+    the *served* file's hash; otherwise it carries the build's, or says nothing is published.
     """
     record = INSTALLER / "artifact.json"
     assert record.is_file(), "scripts/installer/artifact.json is missing"
     data = json.loads(record.read_text(encoding="utf-8"))
     assert data.get("note"), "artifact.json does not say it is generated"
-    if data.get("state") != "built":
+    build = data.get("build") or {}
+    release = data.get("release") or {}
+
+    if release.get("state") == "uploaded":
+        expected = (release["sha256"], release["version"])
+    elif build.get("state") == "built":
+        expected = (build["sha256"], build["version"])
+    else:
         for page in (INSTALL_PAGE, PDF_SOURCE):
             assert "not published yet" in _read(page), f"{page.name} claims a build that does not exist"
         return
+
     for page in (INSTALL_PAGE, PDF_SOURCE):
         text = _read(page)
-        assert data["sha256"] in text, f"{page.name} does not carry artifact.json's SHA-256"
-        assert data["version"] in text, f"{page.name} does not carry artifact.json's version"
-        assert data["built_human"] in text, f"{page.name} does not carry artifact.json's build date"
+        assert expected[0] in text, f"{page.name} does not carry the recorded SHA-256"
+        assert expected[1] in text, f"{page.name} does not carry the recorded version"
 
 
 def test_the_build_calls_the_writer_and_claims_nothing_manual() -> None:
@@ -270,9 +286,22 @@ def test_the_uninstall_removes_the_path_entry_it_added() -> None:
 
 
 def test_the_artefact_has_a_home() -> None:
-    """t-1669: the installer needs a place to live that is not a gitignored folder."""
+    """t-1669, t-1714: the instructions must name the address the page actually links.
+
+    The first version accepted a versioned asset and a versioned address; the page links the fixed
+    name on the latest release, so following the old text would have produced a 404 that --check
+    could not see.
+    """
     readme = INSTALLER / "README.md"
     assert readme.is_file(), "scripts/installer/README.md is missing"
     text = readme.read_text(encoding="utf-8")
-    assert "releases/download" in text, "the README does not give the download URL shape"
-    assert "TanCat-Setup-<version>.exe" in text, "the README does not name the asset"
+    assert LATEST_RELEASE_URL in text, "the README does not give the address the page links"
+    assert "TanCat-Setup-<version>.exe" not in text, "the README still names a versioned asset"
+    assert "--from-release" in text, "the README does not name the step that follows an upload"
+
+    build = _read(BUILD)
+    assert "releases/latest/download/TanCat-Setup.exe" in build, (
+        "the build output does not name the address the page links"
+    )
+    assert "--from-release" in build, "the build output does not name the step that follows an upload"
+    assert "TanCat-Setup-$Version.exe" not in build, "the build output still names a versioned asset"
