@@ -921,14 +921,21 @@ def _licence_command(argv: list[str]) -> int:
         print(f"Licence key:  {activation.masked_key}")
         print(f"Instance:     {activation.instance_name} ({activation.instance_id})")
         print(f"Activated:    {activation.activated_on.isoformat() if activation.activated_on else '(unknown)'}")
-        print(f"Tier:         {state.tier}")
+        # t-1708: the tier is what this version may do. A closed window does not
+        # touch it; a build newer than the window is refused below instead.
+        print(f"Tier:         {entitlement.decide(state=state).tier}")
         print(f"Updates to:   {state.window_end.isoformat() if state.window_end else '(unknown)'}")
         print(f"Last checked: {activation.last_checked or '(never since activation)'}")
-        build = entitlement.RELEASE_DATE
-        print(f"This build:   {build.isoformat()} - {'inside' if state.allows_build(build) else 'AFTER'} the window")
-        if not state.allows_build(build):
+        decision = entitlement.decide(state=state)
+        build = decision.release_date
+        inside = state.window_end is None or (build is not None and build <= state.window_end)
+        print(
+            f"This build:   {build.isoformat() if build else '(unknown)'} - "
+            f"{'inside' if inside else 'AFTER'} the window"
+        )
+        if not inside:
             print()
-            print(entitlement.startup_check().message)
+            print(decision.message)
         _print_free_usage()
         return 0
 

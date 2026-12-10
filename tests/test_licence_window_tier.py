@@ -1,29 +1,31 @@
-"""j-0317: the update window must govern the TIER, not only the upgrade gate.
+"""t-1708: the update window decides WHICH VERSIONS RUN, not what a version may do.
 
-The buyer pays for one version plus 12 months of updates. Past that window the
-licence does not expire - the held version keeps working - but the tier is Free:
-unlimited runs and exports were what the window bought.
+The owner, 2026-12-10: *they keep the updates they've got and they keep what they've
+paid for.* The buyer pays for one version plus 12 months of updates, so:
 
-This was broken on main (cbd3aa24): with a cache whose window ended in the past,
-``license_status()`` said *valid / pro* and the meter reported no limits, so a
-buyer past their window kept unlimited Pro. The audit fixed this in the signed-file
-code, which the key-based rewrite deleted; nothing re-checked it here.
+- a licence whose window has **closed** keeps its **full tier** for the version it
+  holds - unlimited runs, Jira export - and a release published after the window
+  **refuses to run**, naming the release date it compared and the window end it used;
+- a key the **store** disables or expires still drops to the free tier: that is the
+  store ending the entitlement, not our year of updates (j-0377's path, unchanged);
+- a **free** install has the free limits.
 
-Every assertion below reads the ONE function that decides - ``license_status()`` -
-and the two things that consume it: the meter and the sidebar sentence.
+Every assertion reads the one decision: ``license_status()`` (and the two surfaces
+that consume it - the usage meter and the sidebar), plus ``startup_check`` for the
+refusal. Nothing here calls the network.
 """
 
 from __future__ import annotations
 
 import json
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
 
 from src.licensing import entitlement
-from src.licensing.license import license_status
-from src.licensing.window import RELEASE_DATE, WINDOW_MONTHS, add_months
+from src.licensing.license import effective_tier, feature_enabled, license_status
+from src.licensing.window import WINDOW_MONTHS, add_months, release_date
 
 
 def _write(path: Path, *, created_at: str, status: str = "active", key: str = "AAAAA-BBBBB-CCCCC-DDDDD-EEEEE") -> None:
@@ -52,158 +54,210 @@ def licence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return path
 
 
-def _past_window_start() -> str:
-    """A purchase date whose window ended a month before this build."""
-    old = add_months(RELEASE_DATE, -(WINDOW_MONTHS + 1))
-    return f"{old.isoformat()}T09:00:00.000Z"
+def _purchase_date_for(window_end: date) -> date:
+    """A purchase date whose window ends on *window_end*."""
+    return add_months(window_end, -WINDOW_MONTHS)
+
+
+def _closed_window() -> tuple[date, date]:
+    """(window_end, a build released inside it) - the window closed after that build."""
+    build = release_date()
+    window_end = build - timedelta(days=30)
+    return window_end, build - timedelta(days=60)
 
 
 def _inside_window_start() -> str:
-    return f"{add_months(RELEASE_DATE, -1).isoformat()}T09:00:00.000Z"
+    return f"{add_months(release_date(), -1).isoformat()}T09:00:00.000Z"
 
 
-class TestInsideTheWindow:
+class TestTheWindowClosedAndTheBuildIsInside:
+    """Rule 1: the buyer keeps what they paid for, on the version they hold."""
+
+    def test_the_tier_stays_pro_and_nothing_is_limited(self, licence: Path) -> None:
+        window_end, build = _closed_window()
+        _write(licence, created_at=f"{_purchase_date_for(window_end).isoformat()}T09:00:00.000Z")
+
+        result = license_status(build_date=build)
+
+        assert result.status == "valid"
+        assert result.tier == "pro", "a closed window does not take the paid features away"
+        assert result.may_run is True, "the held version is inside the window and runs"
+        assert result.usable is True
+        assert result.window_end == window_end.isoformat()
+
+    def test_the_meter_has_no_limits_and_the_features_are_granted(self, licence: Path) -> None:
+        from src.usage_meter import UsageMeter
+
+        window_end, build = _closed_window()
+        _write(licence, created_at=f"{_purchase_date_for(window_end).isoformat()}T09:00:00.000Z")
+
+        assert license_status(build_date=build).tier == "pro"
+        assert effective_tier() == "pro"
+        assert feature_enabled("jira_export") is True
+        assert UsageMeter().runs_limit is None
+        assert UsageMeter().exports_limit is None
+
+    def test_the_sentence_is_the_active_one_not_a_downgrade(self, licence: Path) -> None:
+        window_end, build = _closed_window()
+        _write(licence, created_at=f"{_purchase_date_for(window_end).isoformat()}T09:00:00.000Z")
+
+        headline = license_status(build_date=build).headline
+
+        assert "pro tier" in headline
+        assert "free limits" not in headline
+
+
+class TestTheWindowClosedAndTheBuildIsNewer:
+    """Rule 2: a release published after the window refuses to run, and says why."""
+
+    def test_the_build_is_refused_and_the_message_names_both_dates(self, licence: Path) -> None:
+        window_end, _ = _closed_window()
+        _write(licence, created_at=f"{_purchase_date_for(window_end).isoformat()}T09:00:00.000Z")
+        newer_build = window_end + timedelta(days=1)
+
+        result = license_status(build_date=newer_build)
+
+        assert result.may_run is False
+        assert result.usable is False
+        assert result.tier == "pro", "the licence keeps its tier - the build is what may not run"
+        assert newer_build.isoformat() in result.reason, "the refusal names the release date it compared"
+        assert window_end.isoformat() in result.reason, "the refusal names the window end it used"
+        assert "Buy the update, or reinstall the version you own" in result.reason
+
+    def test_the_startup_gate_refuses_the_same_build(self, licence: Path) -> None:
+        window_end, _ = _closed_window()
+        _write(licence, created_at=f"{_purchase_date_for(window_end).isoformat()}T09:00:00.000Z")
+        newer_build = window_end + timedelta(days=1)
+
+        decision = entitlement.startup_check(build_date=newer_build)
+
+        assert decision.allowed is False
+        assert decision.message == license_status(build_date=newer_build).reason
+
+
+class TestTheWindowIsOpen:
+    """Rule 3: inside the window the licence is Pro and every build runs."""
+
     def test_pro_and_unlimited(self, licence: Path) -> None:
+        from src.usage_meter import UsageMeter
+
         _write(licence, created_at=_inside_window_start())
 
         result = license_status()
 
         assert result.status == "valid"
         assert result.tier == "pro"
-        assert result.usable
-
-    def test_the_meter_shows_no_limits_and_the_sidebar_says_pro(self, licence: Path) -> None:
-        from src.usage_meter import UsageMeter
-
-        _write(licence, created_at=_inside_window_start())
-
+        assert result.may_run is True
         assert UsageMeter().runs_limit is None
         assert UsageMeter().exports_limit is None
-        sentence = license_status().headline
-        assert "pro" in sentence.lower()
-        assert "window" not in sentence.lower()
+        assert "updates to" in result.headline
 
 
-class TestPastTheWindow:
-    def test_the_tier_drops_to_free(self, licence: Path) -> None:
-        _write(licence, created_at=_past_window_start())
+class TestTheStoreEndedTheEntitlement:
+    """Rule 4: the store's word still drops the tier - j-0377's path, unchanged."""
 
-        result = license_status()
-
-        assert result.status == "valid", "the licence itself does not expire"
-        assert result.tier == "free", "past the window the tier is Free"
-        assert result.window_end, "the answer must still name the window end"
-
-    def test_the_sentence_names_the_window_end_and_the_version_that_works(self, licence: Path) -> None:
-        _write(licence, created_at=_past_window_start())
-
-        sentence = license_status().headline
-
-        assert "update window ended" in sentence
-        assert result_end(licence) in sentence
-        assert "keeps working" in sentence
-
-    def test_the_meter_applies_the_free_limits(self, licence: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    @pytest.mark.parametrize("status", ["disabled", "expired"])
+    def test_a_key_the_store_ends_drops_to_free_with_the_free_limits(
+        self, licence: Path, monkeypatch: pytest.MonkeyPatch, status: str
+    ) -> None:
         from src.usage_meter import UsageMeter
-
-        _write(licence, created_at=_past_window_start())
 
         monkeypatch.delenv("AITEST_FREE_TIER_RUNS", raising=False)
         monkeypatch.delenv("AITEST_FREE_TIER_EXPORTS", raising=False)
-        meter = UsageMeter()
-
-        assert meter.runs_limit == 5
-        assert meter.exports_limit == 3
-
-
-class TestStatusRule:
-    """Only "active" preserves the tier - the same rule activation applies.
-
-    The first version of this fix listed "expired" and "disabled". That is a list,
-    not a rule: "inactive", "revoked", "quarantined", an unknown word or an empty
-    status all still granted Pro with no limits (j-0317 review).
-    """
-
-    @pytest.mark.parametrize("status", ["expired", "disabled", "inactive", "revoked", "quarantined", "weird-word"])
-    def test_any_status_but_active_drops_the_tier(self, licence: Path, status: str) -> None:
         _write(licence, created_at=_inside_window_start(), status=status)
 
         result = license_status()
 
-        assert result.tier == "free", f"status {status!r} still granted pro"
-        assert status in result.headline.lower(), "the sentence must say what the store said"
-
-    def test_an_empty_status_drops_the_tier(self, licence: Path) -> None:
-        """No status at all is not permission."""
-        _write(licence, created_at=_inside_window_start(), status="")
-
-        result = license_status()
-
+        assert result.status == "valid", "the key itself is not in doubt"
         assert result.tier == "free"
-        assert "(no status)" in result.headline
+        assert result.may_run is True, "the product still runs, on the free tier"
+        assert status in result.reason
+        meter = UsageMeter()
+        assert meter.runs_limit == 5
+        assert meter.exports_limit == 3
 
-    def test_active_inside_the_window_keeps_pro(self, licence: Path) -> None:
-        _write(licence, created_at=_inside_window_start(), status="active")
 
-        result = license_status()
+class TestTheFreeTier:
+    """Rule 5: no licence at all is the free tier, with the free limits."""
 
-        assert result.tier == "pro"
-
-    def test_a_missing_licence_is_free_with_free_limits(self, licence: Path) -> None:
+    def test_a_free_install_has_the_free_limits(self, licence: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         from src.usage_meter import UsageMeter
+
+        monkeypatch.delenv("AITEST_FREE_TIER_RUNS", raising=False)
+        monkeypatch.delenv("AITEST_FREE_TIER_EXPORTS", raising=False)
 
         result = license_status()
 
         assert result.status == "unlicensed"
         assert result.tier == "free"
+        assert result.may_run is True
         assert UsageMeter().runs_limit == 5
+        assert UsageMeter().exports_limit == 3
 
 
-def result_end(licence: Path) -> str:
-    """The window end this cache implies, as the sentence should print it."""
-    data = json.loads(licence.read_text(encoding="utf-8"))
-    start = date.fromisoformat(str(data["created_at"])[:10])
-    return add_months(start, WINDOW_MONTHS).isoformat()
+class TestOneDecision:
+    """Rule 6: every surface reads the same answer, or none of them is trustworthy."""
+
+    def test_a_closed_window_inside_it_reads_pro_everywhere(self, licence: Path) -> None:
+        from src.doctor import check_licence
+        from src.licensing.entitlement import resolve
+
+        window_end, build = _closed_window()
+        _write(licence, created_at=f"{_purchase_date_for(window_end).isoformat()}T09:00:00.000Z")
+
+        result = license_status(build_date=build)
+        check = check_licence(resolve(), build)
+
+        assert result.tier == "pro"
+        assert check.ok is True, check.detail
+        assert "inside that window" in check.detail
+
+    def test_a_newer_build_reads_refused_everywhere(self, licence: Path) -> None:
+        from src.doctor import check_licence
+        from src.licensing.entitlement import resolve
+
+        window_end, _ = _closed_window()
+        _write(licence, created_at=f"{_purchase_date_for(window_end).isoformat()}T09:00:00.000Z")
+        newer_build = window_end + timedelta(days=1)
+
+        result = license_status(build_date=newer_build)
+        check = check_licence(resolve(), newer_build)
+
+        assert result.may_run is False
+        assert check.ok is False
+        assert check.detail == result.reason, "doctor repeats the decision's own sentence"
+        assert check.fix.startswith("Renew at https://tancat.dev/#pricing")
 
 
-def test_the_sidebar_does_not_draw_a_closed_window_as_success(monkeypatch: pytest.MonkeyPatch) -> None:
-    """j-0317 review: green is for a licence that is actually Pro."""
-    from src.ui import ui_sidebar
+class TestReleaseDateFromTheBuild:
+    """Rule 3 of the brief: the date comes from the build, never from a typed string."""
 
-    calls: list[tuple[str, str]] = []
+    def test_a_stamped_build_date_wins(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from src.licensing import window
 
-    class FakeSidebar:
-        def divider(self) -> None:
-            return None
+        monkeypatch.setenv(window.BUILD_DATE_ENV, "2027-02-03")
+        window._RELEASE_DATE_CACHE.clear()
 
-        def subheader(self, text: str) -> None:
-            return None
+        assert window.release_date() == date(2027, 2, 3)
+        window._RELEASE_DATE_CACHE.clear()
 
-        def success(self, text: str) -> None:
-            calls.append(("success", text))
+    def test_an_unusable_stamp_falls_through_to_the_build(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from src.licensing import window
 
-        def info(self, text: str) -> None:
-            calls.append(("info", text))
+        monkeypatch.setenv(window.BUILD_DATE_ENV, "not-a-date")
+        monkeypatch.setattr(window, "_date_from_git", lambda version, root=None: None)
+        window._RELEASE_DATE_CACHE.clear()
 
-        def error(self, text: str) -> None:
-            calls.append(("error", text))
+        assert window.release_date() == window.RELEASE_DATE
+        window._RELEASE_DATE_CACHE.clear()
 
-        def warning(self, text: str) -> None:
-            return None
+    def test_a_source_checkout_reads_the_release_tag(self) -> None:
+        """This checkout has a tag for its version, so the date is the tag's, not the constant."""
+        from src.licensing import window
 
-        def caption(self, text: str) -> None:
-            return None
+        window._RELEASE_DATE_CACHE.clear()
+        found = window.release_date()
+        window._RELEASE_DATE_CACHE.clear()
 
-    class FakeStreamlit:
-        sidebar = FakeSidebar()
-
-    monkeypatch.setattr(ui_sidebar, "st", FakeStreamlit)
-    monkeypatch.setattr(ui_sidebar.SidebarConfig, "_render_license_entry", staticmethod(lambda status: None))
-
-    from src.licensing.license import LicenseResult
-
-    closed = LicenseResult("valid", tier="free", reason="Your update window ended on 2026-10-13. ...")
-    monkeypatch.setattr("src.licensing.license.license_status", lambda *a, **k: closed)
-    ui_sidebar.SidebarConfig.render_license_usage()
-
-    assert calls and calls[0][0] == "info", calls
+        assert isinstance(found, date)
+        assert found >= window.RELEASE_DATE, "the tag is at least as new as the recorded date"

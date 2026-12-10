@@ -433,10 +433,15 @@ class SidebarConfig:
         elif level == "invalid":
             # A cache that cannot be read is a fault the buyer can fix.
             st.sidebar.error(headline)
-        elif level in ("inactive", "window_closed"):
-            # Not a fault: the product runs on the free tier with a reason, and the
-            # meter below shows the free limits. Informational, not red (PR 205).
+        elif level == "inactive":
+            # Not a fault: the store ended the entitlement, the product runs on the
+            # free tier with a reason, and the meter shows the free limits (PR 205).
             st.sidebar.info(headline)
+        elif level == "window_closed":
+            # t-1708: this build is newer than the licence's year of updates. The
+            # licence is fine; the build may not run, so this is the one red state
+            # that stops the app rather than informing it.
+            st.sidebar.error(headline)
         else:
             st.sidebar.info(status.headline)
 
@@ -482,16 +487,16 @@ class SidebarConfig:
         """
         verdict = str(getattr(status, "status", "unlicensed")) or "unlicensed"
         tier = str(getattr(status, "tier", "free") or "free")
+        if getattr(status, "may_run", True) is False:
+            # t-1708: this build is newer than the licence's window. The licence
+            # keeps its tier; the build is what may not run.
+            return "window_closed"
         if verdict == "unlicensed":
             return "none"
         if verdict == "invalid":
             return "invalid"
         if tier != "free":
             return "pro"
-        # Valid, but on the free tier: the reason says which of the two it is.
-        reason = str(getattr(status, "reason", "") or "").lower()
-        if "update window ended" in reason:
-            return "window_closed"
         return "inactive"
 
     @staticmethod

@@ -7,7 +7,7 @@ label,group,size,color
 ./.python-version,Configuration,1,#BB8FCE
 ./AGENTS.md,Documentation,376,#F7DC6F
 ./BACKLOG.md,Documentation,4714,#F7DC6F
-./CHANGELOG.md,Documentation,611,#F7DC6F
+./CHANGELOG.md,Documentation,612,#F7DC6F
 ./CONTEXT.md,Documentation,96,#F7DC6F
 ./CONTRIBUTING.md,Documentation,272,#F7DC6F
 ./Dockerfile,Configuration,112,#BB8FCE
@@ -257,7 +257,7 @@ label,group,size,color
 ./docs/user/guides/pipeline.md,Documentation,98,#F7DC6F
 ./docs/user/guides/skips.md,Documentation,90,#F7DC6F
 ./docs/user/index.md,Documentation,34,#F7DC6F
-./docs/user/reference/licensing.md,Documentation,140,#F7DC6F
+./docs/user/reference/licensing.md,Documentation,147,#F7DC6F
 ./docs/walkthrough.md,Documentation,2040,#F7DC6F
 ./fix.sh,Configuration,13,#BB8FCE
 ./fixtures/golden_package/package_manifest.json,Other,10,#AEB6BF
@@ -915,7 +915,7 @@ label,group,size,color
 ./src/cli/evidence_generator.py,Other,538,#AEB6BF
 ./src/cli/headless.py,Other,583,#AEB6BF
 ./src/cli/input_parser.py,Other,586,#AEB6BF
-./src/cli/main.py,Other,1117,#AEB6BF
+./src/cli/main.py,Other,1124,#AEB6BF
 ./src/cli/menu_renderer.py,Other,967,#AEB6BF
 ./src/cli/pipeline_runner.py,Other,1517,#AEB6BF
 ./src/cli/report_generator.py,Other,450,#AEB6BF
@@ -937,7 +937,7 @@ label,group,size,color
 ./src/data/ocr/README.md,Documentation,42,#F7DC6F
 ./src/data/ocr/ch_ppocr_mobile_v2.0_cls_mobile.pth,Other,3955,#AEB6BF
 ./src/data/ocr/manifest.json,Other,37,#AEB6BF
-./src/doctor.py,Other,611,#AEB6BF
+./src/doctor.py,Other,620,#AEB6BF
 ./src/element_enricher.py,intelligence,337,#45B7D1
 ./src/element_matcher.py,refinement,1768,#FFEAA7
 ./src/evidence_export.py,output,461,#DDA0DD
@@ -969,12 +969,12 @@ label,group,size,color
 ./src/learning_metrics.py,Other,396,#AEB6BF
 ./src/licensing/__init__.py,Other,58,#AEB6BF
 ./src/licensing/activation.py,Other,552,#AEB6BF
-./src/licensing/entitlement.py,Other,203,#AEB6BF
-./src/licensing/license.py,Other,183,#AEB6BF
+./src/licensing/entitlement.py,Other,329,#AEB6BF
+./src/licensing/license.py,Other,163,#AEB6BF
 ./src/licensing/merchant.py,Other,27,#AEB6BF
 ./src/licensing/pricing.py,Other,48,#AEB6BF
 ./src/licensing/tiers.py,Other,191,#AEB6BF
-./src/licensing/window.py,Other,63,#AEB6BF
+./src/licensing/window.py,Other,170,#AEB6BF
 ./src/link_scoping.py,Other,221,#AEB6BF
 ./src/llm_cache.py,Other,265,#AEB6BF
 ./src/llm_client.py,intelligence,574,#45B7D1
@@ -1047,7 +1047,7 @@ label,group,size,color
 ./src/test_table.py,intelligence,582,#45B7D1
 ./src/ui/__init__.py,Other,1,#AEB6BF
 ./src/ui/shared.py,Other,82,#AEB6BF
-./src/ui/streamlit_app.py,Other,1108,#AEB6BF
+./src/ui/streamlit_app.py,Other,1118,#AEB6BF
 ./src/ui/ui_downloads.py,Other,51,#AEB6BF
 ./src/ui/ui_evidence.py,Other,747,#AEB6BF
 ./src/ui/ui_journey.py,Other,339,#AEB6BF
@@ -1056,7 +1056,7 @@ label,group,size,color
 ./src/ui/ui_run_comparison.py,Other,117,#AEB6BF
 ./src/ui/ui_run_results.py,Other,1375,#AEB6BF
 ./src/ui/ui_saved_packages.py,Other,411,#AEB6BF
-./src/ui/ui_sidebar.py,Other,568,#AEB6BF
+./src/ui/ui_sidebar.py,Other,573,#AEB6BF
 ./src/ui_pipeline.py,interface,526,#FF6B6B
 ./src/url_guard.py,Other,350,#AEB6BF
 ./src/url_inference.py,refinement,49,#FFEAA7
@@ -1139,7 +1139,7 @@ label,group,size,color
 ./tests/test_ci_slash_commands.py,Other,123,#AEB6BF
 ./tests/test_cli_colour.py,Other,117,#AEB6BF
 ./tests/test_cli_configure_llm.py,Other,46,#AEB6BF
-./tests/test_cli_doctor.py,Other,479,#AEB6BF
+./tests/test_cli_doctor.py,Other,489,#AEB6BF
 ./tests/test_cli_e2e.py,Other,110,#AEB6BF
 ./tests/test_cli_exit_codes.py,Other,258,#AEB6BF
 ./tests/test_cli_input_parser.py,Other,156,#AEB6BF
@@ -1239,9 +1239,9 @@ label,group,size,color
 ./tests/test_licence_record.py,Other,106,#AEB6BF
 ./tests/test_licence_relay_contract.py,Other,564,#AEB6BF
 ./tests/test_licence_secrets.py,Other,103,#AEB6BF
-./tests/test_licence_window_tier.py,Other,209,#AEB6BF
+./tests/test_licence_window_tier.py,Other,263,#AEB6BF
 ./tests/test_license.py,Other,161,#AEB6BF
-./tests/test_licensing_cli.py,Other,319,#AEB6BF
+./tests/test_licensing_cli.py,Other,317,#AEB6BF
 ./tests/test_licensing_docs.py,Other,92,#AEB6BF
 ./tests/test_licensing_outbound_wording.py,Other,508,#AEB6BF
 ./tests/test_llm_cache.py,Other,190,#AEB6BF
@@ -1394,7 +1394,7 @@ label,group,size,color
 ./tests/test_ui_provider_config.py,Other,27,#AEB6BF
 ./tests/test_ui_run_comparison.py,Other,83,#AEB6BF
 ./tests/test_ui_saved_packages.py,Other,58,#AEB6BF
-./tests/test_ui_sidebar.py,Other,693,#AEB6BF
+./tests/test_ui_sidebar.py,Other,699,#AEB6BF
 ./tests/test_update_check.py,Other,490,#AEB6BF
 ./tests/test_url_guard.py,Other,287,#AEB6BF
 ./tests/test_url_inference.py,Other,139,#AEB6BF

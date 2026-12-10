@@ -140,6 +140,16 @@ def main() -> None:
     )
     _init_session_state()
 
+    # t-1708: the update window decides which versions may run. A build released
+    # after the licence's year of updates ends stops here, with the sentence that
+    # names both dates - the same decision `tancat` refuses on at startup.
+    from src.licensing.license import license_status
+
+    _licence = license_status()
+    if not _licence.may_run:
+        st.error(_licence.reason)
+        st.stop()
+
     # ---------------------------------------------------------------------------
     # Shared sidebar (renders before pages so every page sees the same config)
     # ---------------------------------------------------------------------------

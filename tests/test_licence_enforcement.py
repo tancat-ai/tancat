@@ -74,7 +74,7 @@ def test_a_build_past_the_window_refuses_and_names_the_version_that_works(
     entitlement.record_running_version("1.4.2")
 
     refusal = headless._licence_refusal()
-    assert "update window ended on 2026-01-01" in refusal
+    assert "your year of updates ended on 2026-01-01" in refusal
     assert "Version 1.4.2 keeps working" in refusal
 
 
@@ -109,5 +109,5 @@ def test_a_past_window_still_checks_out_with_the_recorded_version(licence: Path)
     """No record on the machine: the message keeps its generic wording."""
     _write_licence(licence, created_at="2025-01-01T00:00:00+00:00")
     refusal = headless._licence_refusal()
-    assert "after your update window ended" in refusal
+    assert "after your year of updates ended" in refusal
     assert "keeps working" in refusal

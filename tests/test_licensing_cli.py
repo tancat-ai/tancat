@@ -8,7 +8,6 @@ is where activation happens for a headless install, so its words matter.
 from __future__ import annotations
 
 import json
-from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +15,6 @@ import pytest
 
 from src.cli import main as cli_main
 from src.licensing import activation as keys
-from src.licensing import entitlement
 
 
 def _write_licence(path: Path, *, created_at: str = "2026-11-26T00:04:47.460Z") -> None:
@@ -139,7 +137,9 @@ def test_status_says_when_the_build_is_past_the_window(
     assert cli_main.main(["licence", "status"]) == 0
     out = capsys.readouterr().out
     assert "AFTER the window" in out
-    assert "update window ended" in out
+    # t-1708: the refusal names the release date it compared and the window end.
+    assert "your year of updates ended on 2021-01-01" in out
+    assert "Buy the update, or reinstall the version you own" in out
 
 
 def test_activate_prints_what_was_stored(
@@ -298,13 +298,12 @@ def test_the_startup_backstop_refuses_a_build_after_the_window(
     home: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _write_licence(home, created_at="2020-01-01T00:00:00+00:00")
-    monkeypatch.setattr(entitlement, "RELEASE_DATE", date(2026, 11, 26))
 
     code = cli_main._startup_backstop()
 
     assert code == 3
     err = capsys.readouterr().err
-    assert "update window ended" in err
+    assert "your year of updates ended on 2021-01-01" in err
 
 
 def test_the_startup_backstop_makes_no_network_call(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -314,6 +313,5 @@ def test_the_startup_backstop_makes_no_network_call(home: Path, monkeypatch: pyt
         raise AssertionError("startup must not call the relay")
 
     monkeypatch.setattr(keys.urllib.request, "urlopen", _explode)
-    monkeypatch.setattr(entitlement, "RELEASE_DATE", date(2026, 12, 1))
 
     assert cli_main._startup_backstop() is None
