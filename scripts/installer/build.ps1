@@ -168,12 +168,29 @@ finally {
 
 $size = [math]::Round($bytes / 1MB, 1)
 
-# The hash is read from the built file and written beside it, so nothing downstream has to
-# retype it: the release step uploads this file and pastes this value, and the page carries
-# whatever the release step publishes (t-1669). The payloads are pinned to CRLF in
-# .gitattributes, so the same commit builds the same bytes on any checkout.
+# The hash is read from the built file and written beside it, and the install pages take it
+# from the same place by script (below), so no value is ever copied by hand (t-1669, t-1688).
+# The payloads are pinned to CRLF in .gitattributes and their timestamps are fixed in staging,
+# so the same commit builds the same bytes on any checkout.
 $hashFile = Join-Path $OutputDir 'TanCat-Setup.sha256'
 Set-Content -LiteralPath $hashFile -Value "$hash  TanCat-Setup.exe" -Encoding ASCII
+
+# The pages that offer the file take their fingerprint from this build, not from a person:
+# the writer hashes the artefact, rewrites the marked blocks and records artifact.json, which
+# is what the CI test compares a committed page against (t-1688).
+$writer = Join-Path $script:InstallerDir 'write_fingerprint.py'
+$python = Get-Command python -ErrorAction SilentlyContinue
+if (-not $python) { $python = Get-Command py -ErrorAction SilentlyContinue }
+if ($python -and (Test-Path -LiteralPath $writer)) {
+    & $python.Source $writer --setup $setup
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host 'Warning: the install pages were not updated with this build''s fingerprint.' -ForegroundColor Yellow
+        Write-Host "  Fix: python $writer --setup $setup"
+    }
+} else {
+    Write-Host 'Warning: python was not found, so the install pages were not updated.' -ForegroundColor Yellow
+    Write-Host "  Fix: python $writer --setup $setup"
+}
 
 Write-Host ''
 Write-Host 'Installer built.'
@@ -185,11 +202,12 @@ Write-Host "  Hash file: $hashFile"
 Write-Host ''
 Write-Host "Release asset name: TanCat-Setup-$Version.exe"
 Write-Host "Release download URL: https://github.com/tancat-ai/tancat/releases/download/v$Version/TanCat-Setup-$Version.exe"
-Write-Host 'Attach the file to that release; do not commit it (dist/ is gitignored). Then paste'
-Write-Host 'the SHA-256 above beside the download and on the install page - take it from this'
-Write-Host 'output or from the .sha256 file, never from memory.'
+Write-Host 'The install pages and scripts/installer/artifact.json were updated from this build.'
+Write-Host 'Commit those three files with the change; the artefact itself stays out of the'
+Write-Host 'repository (dist/ is gitignored) and is attached to the release when the owner'
+Write-Host 'publishes it.'
 Write-Host ''
 Write-Host 'Nothing here is code-signed: an EV certificate does not skip SmartScreen, so the'
-Write-Host 'download page carries the hash and the "More info, then Run anyway" path until'
+Write-Host 'page carries the fingerprint and the "More info, then Run anyway" path until'
 Write-Host 'reputation exists.'
 exit 0

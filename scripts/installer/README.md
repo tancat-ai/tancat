@@ -52,9 +52,17 @@ approval; nothing in this repository uploads anything.
 
 ## The hash on the page
 
-The page does not carry a typed hash. `build.ps1` prints the SHA-256 and writes it to
-`dist\TanCat-Setup.sha256`; the release step copies that value beside the download and into
-`landing/install.html` and its PDF source. A hash for a file nobody can download yet is not
+**The fingerprint is written from the built file, never typed.** After a build, run:
+
+```powershell
+uv run python scripts\installer\write_fingerprint.py           # writes the value into both pages
+uv run python scripts\installer\write_fingerprint.py --check   # verifies, changes nothing
+```
+
+It rewrites the marked block in `landing/install.html` and the PDF source from the SHA-256 of
+`dist\TanCat-Setup.exe`. With no built file the block says the build is not published yet, so a page
+that offers a download never promises a number it does not print. Regenerate the PDF after it
+(`python scripts/maintenance/make_landing_assets.py`). A hash for a file nobody can download yet is not
 checkable, and a typed one goes stale silently, so the page says the hash is published beside the
 download until the release exists.
 
