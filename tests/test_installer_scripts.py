@@ -286,9 +286,22 @@ def test_the_uninstall_removes_the_path_entry_it_added() -> None:
 
 
 def test_the_artefact_has_a_home() -> None:
-    """t-1669: the installer needs a place to live that is not a gitignored folder."""
+    """t-1669, t-1714: the instructions must name the address the page actually links.
+
+    The first version accepted a versioned asset and a versioned address; the page links the fixed
+    name on the latest release, so following the old text would have produced a 404 that --check
+    could not see.
+    """
     readme = INSTALLER / "README.md"
     assert readme.is_file(), "scripts/installer/README.md is missing"
     text = readme.read_text(encoding="utf-8")
-    assert "releases/download" in text, "the README does not give the download URL shape"
-    assert "TanCat-Setup-<version>.exe" in text, "the README does not name the asset"
+    assert LATEST_RELEASE_URL in text, "the README does not give the address the page links"
+    assert "TanCat-Setup-<version>.exe" not in text, "the README still names a versioned asset"
+    assert "--from-release" in text, "the README does not name the step that follows an upload"
+
+    build = _read(BUILD)
+    assert "releases/latest/download/TanCat-Setup.exe" in build, (
+        "the build output does not name the address the page links"
+    )
+    assert "--from-release" in build, "the build output does not name the step that follows an upload"
+    assert "TanCat-Setup-$Version.exe" not in build, "the build output still names a versioned asset"

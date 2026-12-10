@@ -197,14 +197,34 @@ def load_artifact() -> dict[str, Any]:
     return json.loads(ARTIFACT.read_text(encoding="utf-8"))
 
 
-def check() -> list[str]:
-    """Return the problems with the committed pages and record, empty when all agree."""
+def check(setup: Path | None = None) -> list[str]:
+    """Return the problems with the committed pages and record, empty when all agree.
+
+    Offline. When an artefact exists it also catches the silent stale (t-1714): a build made after
+    the recorded upload, with different bytes, while the pages still show the upload. Both would
+    agree with each other and the bad fingerprint would ship. A rebuild of the same bytes is not
+    an error - it is the same file - so the bytes are compared, not just the times.
+    """
     problems: list[str] = []
     record = load_artifact()
     if not record:
         return ["scripts/installer/artifact.json is missing; run the writer"]
     build = record.get("build", {}) if isinstance(record.get("build"), dict) else {}
     release = record.get("release", {}) if isinstance(record.get("release"), dict) else {}
+    if setup is not None and setup.is_file() and release.get("state") == "uploaded":
+        uploaded_raw = str(release.get("uploaded_at") or "")
+        try:
+            uploaded = datetime.fromisoformat(uploaded_raw.replace("Z", "+00:00"))
+        except ValueError:
+            uploaded = None
+        if uploaded is not None:
+            built_at = datetime.fromtimestamp(setup.stat().st_mtime, tz=UTC)
+            built_hash = hashlib.sha256(setup.read_bytes()).hexdigest()
+            if built_at > uploaded and built_hash != str(release.get("sha256", "")):
+                problems.append(
+                    "this build is newer than the recorded upload - run --from-release "
+                    f"(build {built_hash[:12]}..., served {str(release.get('sha256', ''))[:12]}...)"
+                )
     expected_hash = str(release.get("sha256") or build.get("sha256") or "")
     expected_version = str(release.get("version") or build.get("version") or "")
 
@@ -245,7 +265,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.check:
-        problems = check()
+        problems = check(args.setup if args.setup.is_file() else None)
         for problem in problems:
             print(f"FAIL: {problem}", file=sys.stderr)
         if problems:

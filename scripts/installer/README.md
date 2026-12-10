@@ -43,27 +43,39 @@ A **GitHub Release asset**, never the repository and never a pull-request attach
 | | |
 |---|---|
 | release | the version's tag, `v<version>` (for this build, `v0.1.2`) |
-| asset | `TanCat-Setup-<version>.exe` (for this build, `TanCat-Setup-0.1.2.exe`) |
-| download URL | `https://github.com/tancat-ai/tancat/releases/download/v<version>/TanCat-Setup-<version>.exe` |
+| asset | **`TanCat-Setup.exe`** - no version in the name, and that is load-bearing |
+| download URL | **`https://github.com/tancat-ai/tancat/releases/latest/download/TanCat-Setup.exe`** |
 
 The `v0.1.2` release already exists (2026-11-29, with the wheel and the sdist), so the installer is
 **amended into it**, not a new release created for it. Publishing is the owner's step and needs his
 approval; nothing in this repository uploads anything.
+
+**The asset name must stay `TanCat-Setup.exe`.** The page links the `latest` release, not a versioned
+address, so the name is what makes that link keep resolving across releases. The version belongs in
+`artifact.json` and on the page, not in the file name.
+
+**After an upload, rerun the writer with `--from-release`** (see below): it hashes the file the
+download address serves, so the page's number belongs to the file a buyer gets.
 
 ## The hash on the page
 
 **The fingerprint is written from the built file, never typed.** After a build, run:
 
 ```powershell
-uv run python scripts\installer\write_fingerprint.py           # writes the value into both pages
-uv run python scripts\installer\write_fingerprint.py --check   # verifies, changes nothing
+uv run python scripts\installer\write_fingerprint.py --from-release   # after an upload: hash the served file
+uv run python scripts\installer\write_fingerprint.py                  # local only: hash dist\TanCat-Setup.exe
+uv run python scripts\installer\write_fingerprint.py --check          # offline verification, changes nothing
 ```
 
-It rewrites the marked block in `landing/install.html` and the PDF source from the SHA-256 of
-`dist\TanCat-Setup.exe`. With no built file the block says the build is not published yet, so a page
-that offers a download never promises a number it does not print. Regenerate the PDF after it
-(`python scripts/maintenance/make_landing_assets.py`). A hash for a file nobody can download yet is not
-checkable, and a typed one goes stale silently, so the page says the hash is published beside the
+`--from-release` is the one that must follow an upload: it downloads `TanCat-Setup.exe` from the
+download address the page links, hashes **that** file, and writes the block plus the `release` record.
+The plain mode hashes the local build and writes the `build` record; with no built file the block says
+the build is not published yet, so a page that offers a download never promises a number it does not
+print. Regenerate the PDF after it (`python scripts/maintenance/make_landing_assets.py`). `--check`
+fails when the build on the machine is newer than the recorded upload - the case where a rebuild
+changed the artefact and nobody reran `--from-release` - and it compares the pages against
+`artifact.json`. A hash for a file nobody can download yet is not checkable, and a typed one goes stale
+silently, so the page says the hash is published beside the
 download until the release exists.
 
 ## What an uninstall does

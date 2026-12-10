@@ -6750,7 +6750,7 @@
       "label": "./scripts/installer/README.md",
       "group": "Documentation",
       "type": "doc",
-      "size": 80,
+      "size": 92,
       "color": "#F7DC6F"
     },
     {
@@ -6782,7 +6782,7 @@
       "label": "./scripts/installer/build.ps1",
       "group": "Other",
       "type": "other",
-      "size": 213,
+      "size": 222,
       "color": "#AEB6BF"
     },
     {
@@ -6798,7 +6798,7 @@
       "label": "./scripts/installer/write_fingerprint.py",
       "group": "Other",
       "type": "src",
-      "size": 282,
+      "size": 302,
       "color": "#AEB6BF"
     },
     {
@@ -9742,7 +9742,7 @@
       "label": "./tests/test_installer_fingerprint.py",
       "group": "Other",
       "type": "test",
-      "size": 124,
+      "size": 183,
       "color": "#AEB6BF"
     },
     {
@@ -9750,7 +9750,7 @@
       "label": "./tests/test_installer_scripts.py",
       "group": "Other",
       "type": "test",
-      "size": 294,
+      "size": 307,
       "color": "#AEB6BF"
     },
     {

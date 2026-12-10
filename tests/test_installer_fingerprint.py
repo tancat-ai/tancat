@@ -122,3 +122,62 @@ def test_a_link_to_any_other_address_is_a_failure(sandbox: tuple[Any, Path, Path
     problems = module.check()
 
     assert any("only permitted download address" in problem for problem in problems), problems
+
+
+def test_a_newer_build_with_different_bytes_fails_the_check(sandbox: tuple[Any, Path, Path, Path]) -> None:
+    """t-1714: the silent stale - a rebuild nobody published, while the page shows the upload.
+
+    The page and the record would otherwise agree with each other and the wrong fingerprint would
+    ship. A rebuild of the *same* bytes is not an error (it is the same file), so the bytes are
+    compared as well as the times.
+    """
+    module, page, record, fixture = sandbox
+    module.main(["--setup", str(fixture)])
+    data = json.loads(record.read_text(encoding="utf-8"))
+    data["release"] = {
+        "state": "uploaded",
+        "tag": "v9.9.9",
+        "asset": "TanCat-Setup.exe",
+        "url": LATEST_RELEASE_URL,
+        "uploaded_at": "2020-01-01T00:00:00Z",
+        "bytes": fixture.stat().st_size,
+        "sha256": _digest(fixture),
+        "version": "9.9.9",
+    }
+    record.write_text(json.dumps(data), encoding="utf-8")
+    page.write_text(
+        "<!-- fingerprint:start -->" + module.block(module.PAGES[0], data) + "<!-- fingerprint:end -->",
+        encoding="utf-8",
+    )
+
+    assert module.check() == [], "the served record with a matching page should not fail"
+
+    rebuilt = fixture.with_name("rebuilt.exe")
+    rebuilt.write_bytes(b"a different build, made after the upload")
+    problems = module.check(rebuilt)
+
+    assert any("newer than the recorded upload" in problem for problem in problems), problems
+
+
+def test_a_rebuild_of_the_same_bytes_is_not_a_failure(sandbox: tuple[Any, Path, Path, Path]) -> None:
+    """Deterministic builds make this the common case; it must not fail."""
+    module, page, record, fixture = sandbox
+    module.main(["--setup", str(fixture)])
+    data = json.loads(record.read_text(encoding="utf-8"))
+    data["release"] = {
+        "state": "uploaded",
+        "tag": "v9.9.9",
+        "asset": "TanCat-Setup.exe",
+        "url": LATEST_RELEASE_URL,
+        "uploaded_at": "2020-01-01T00:00:00Z",
+        "bytes": fixture.stat().st_size,
+        "sha256": _digest(fixture),
+        "version": "9.9.9",
+    }
+    record.write_text(json.dumps(data), encoding="utf-8")
+    page.write_text(
+        "<!-- fingerprint:start -->" + module.block(module.PAGES[0], data) + "<!-- fingerprint:end -->",
+        encoding="utf-8",
+    )
+
+    assert module.check(fixture) == []
