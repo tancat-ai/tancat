@@ -50,6 +50,13 @@ after that are not included and can be bought separately if you want them.
 to buy. Security fixes and bug fixes for the version you hold are provided at no
 charge.
 
+A version released **after** your year of updates has ended will not start. It asks
+you to buy the update or reinstall the version you own, and names the date of the
+version it is comparing, so the reason is not a guess. What you already paid for
+carries on: on the version you hold, your runs, evidence exports and Jira export stay
+as they were. The year of updates buys new versions, not the features you already
+have.
+
 The software is licensed under the **Business Source License 1.1**: free to read,
 modify and use, including production use for any internal purpose, and it
 converts to Apache-2.0 four years after each version's release.

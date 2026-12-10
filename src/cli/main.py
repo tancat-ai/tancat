@@ -921,14 +921,24 @@ def _licence_command(argv: list[str]) -> int:
         print(f"Licence key:  {activation.masked_key}")
         print(f"Instance:     {activation.instance_name} ({activation.instance_id})")
         print(f"Activated:    {activation.activated_on.isoformat() if activation.activated_on else '(unknown)'}")
-        print(f"Tier:         {state.tier}")
+        # t-1708/t-1691: the tier is what this version may do. A closed window does not
+        # touch it; the store's status or a passed expiry lowers it, and a build newer
+        # than the window is refused below instead.
+        decision = entitlement.decide(state=state)
+        print(f"Tier:         {decision.tier}")
+        if decision.kind in ("store", "expiry") and decision.message:
+            print(f"Why:          {decision.message}")
         print(f"Updates to:   {state.window_end.isoformat() if state.window_end else '(unknown)'}")
         print(f"Last checked: {activation.last_checked or '(never since activation)'}")
-        build = entitlement.RELEASE_DATE
-        print(f"This build:   {build.isoformat()} - {'inside' if state.allows_build(build) else 'AFTER'} the window")
-        if not state.allows_build(build):
+        build = decision.release_date
+        inside = state.window_end is None or (build is not None and build <= state.window_end)
+        print(
+            f"This build:   {build.isoformat() if build else '(unknown)'} - "
+            f"{'inside' if inside else 'AFTER'} the window"
+        )
+        if not inside:
             print()
-            print(entitlement.startup_check().message)
+            print(decision.message)
         _print_free_usage()
         return 0
 
@@ -970,14 +980,13 @@ def _startup_backstop() -> int | None:
     message names the window end, the version that keeps working and how to
     renew. A Free install (no licence) is never refused.
     """
-    from src.licensing.entitlement import record_running_version, resolve, startup_check
+    from src.licensing.entitlement import record_this_start, startup_check
 
     decision = startup_check()
     if decision.allowed:
-        if resolve().source == "activated":
-            from src import version_check
-
-            record_running_version(version_check.current_version())
+        # t-1721: the same one call the Streamlit app makes, so a refusal can name a
+        # version that works whichever front end the buyer uses.
+        record_this_start()
         return None
     print(f"ERROR: {decision.message}", file=sys.stderr)
     return 3

@@ -53,7 +53,7 @@ from datetime import date
 from pathlib import Path
 
 from src.licensing.entitlement import LicenceState
-from src.licensing.window import RELEASE_DATE, RENEWAL_COPY
+from src.licensing.window import RENEWAL_COPY
 from src.llm_discovery import LOCAL_ENDPOINTS, Suggestion, discover_local_endpoint
 
 __all__ = [
@@ -199,10 +199,10 @@ def check_model(suggestion: Suggestion | None, provider: str = "") -> CheckResul
     )
 
 
-def check_licence(state: LicenceState, build: date = RELEASE_DATE) -> CheckResult:
-    """The licence in force and the end of its update window.
+def check_licence(state: LicenceState, build: date | None = None) -> CheckResult:
+    """The licence in force and whether this build may run under it (t-1708).
 
-    Four states, and only one of them is a pass without a paid key:
+    The same decision every other surface reads - :func:`src.licensing.entitlement.decide`:
 
     - **no licence at all** - the free tier. OK, with the tier named and the command
       to activate a key if the tester has one. This is where most installs start, so
@@ -213,8 +213,14 @@ def check_licence(state: LicenceState, build: date = RELEASE_DATE) -> CheckResul
     - **a key the store no longer calls active** (released, disabled, expired, or
       activated elsewhere and copied here) - FAIL, because reactivating asks the
       store again;
-    - **a key whose update window closed before this build** - FAIL, with the renewal.
+    - **a build released after the licence's year of updates ended** - FAIL with the
+      refusal, naming both dates. The licence keeps its tier, but this build may not run;
+    - **a closed window on a build inside it** - OK. The buyer keeps what they paid
+      for: full tier for the version they hold.
     """
+    from src.licensing.entitlement import decide
+
+    decision = decide(build_date=build, state=state)
     licence = state.activation
     if state.source == "none":
         if state.path is None:
@@ -235,30 +241,27 @@ def check_licence(state: LicenceState, build: date = RELEASE_DATE) -> CheckResul
             "tancat licence activate <KEY>",
         )
     masked = licence.masked_key if licence is not None else "(unknown key)"
-    status = (licence.status if licence is not None else "").strip().lower()
-    # The same rule :mod:`src.licensing.license` applies: only "active" passes, so a
-    # word this build has never seen cannot read as permission.
-    if status and status != "active":
-        return CheckResult(
-            "licence",
-            False,
-            f"Licence {masked} is recorded as '{status}' on this machine, so it is not active here.",
-            "tancat licence activate <KEY>",
-        )
-    if not state.allows_build(build):
-        window = state.window_end.isoformat() if state.window_end else "an unknown date"
-        return CheckResult(
-            "licence",
-            False,
-            f"Licence {masked} updates to {window}, and this build ({build.isoformat()}) is after that window.",
-            RENEWAL_COPY,
-        )
+    # The decision's `kind` is the verdict, so doctor cannot word a store-ended or
+    # expired key differently from the sidebar, the meter or the startup gate.
+    if decision.kind == "store":
+        return CheckResult("licence", False, decision.message, "tancat licence activate <KEY>")
+    if decision.kind in ("expiry", "expiry+window"):
+        # The key's own expiry lowered the tier (t-1691, ported from j-0377).
+        return CheckResult("licence", False, decision.message, RENEWAL_COPY)
+    if not decision.may_run:
+        # The refusal is the decision's own sentence, so doctor cannot word it
+        # differently from the startup gate the tester will meet.
+        return CheckResult("licence", False, decision.message, RENEWAL_COPY)
     if state.window_end is None:
         return CheckResult("licence", True, f"Licence {masked} is active; its update window is not recorded.")
+    window = state.window_end.isoformat()
+    if build is not None and build > state.window_end:
+        # Unreachable while may_run is true; kept for a caller passing a later build.
+        return CheckResult("licence", False, decision.message, RENEWAL_COPY)
     return CheckResult(
         "licence",
         True,
-        f"Licence {masked} is active; updates run to {state.window_end.isoformat()}.",
+        f"Licence {masked} is active; updates run to {window}, and this build is inside that window.",
     )
 
 
@@ -493,8 +496,10 @@ def _next_free_port(port: int, port_state: Callable[[int], str]) -> int:
 
 
 def _build_date() -> date:
-    """The date this build was released, from the one place that records it."""
-    return RELEASE_DATE
+    """The date this build was released, read from the build itself (t-1708)."""
+    from src.licensing.window import release_date
+
+    return release_date()
 
 
 def default_log_path() -> Path:

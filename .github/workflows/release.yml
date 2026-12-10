@@ -99,6 +99,14 @@ jobs:
           enable-cache: true
           cache-dependency-glob: "uv.lock"
 
+      # t-1721: the wheel carries one release date and no git history, so the
+      # constant in src/licensing/window.py is written from this tag before the
+      # build. A stale date makes a wheel judge a version by the wrong day - v0.1.2
+      # was 16 days out - and the buyer's update window then depends on how they
+      # installed. The test suite checks the committed value against the tag.
+      - name: Record the release date from the tag
+        run: python scripts/maintenance/write_release_date.py --tag "${GITHUB_REF_NAME}"
+
       # The wheel's entry point is exercised by the gated ci.yml test job
       # (install the wheel, run `tancat --help`); this job only produces the
       # artifacts the Release attaches.

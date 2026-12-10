@@ -858,6 +858,7 @@ label,group,color
 ./scripts/maintenance/project_sanitizer.py,Other,#AEB6BF
 ./scripts/maintenance/sync_and_refresh.py,Other,#AEB6BF
 ./scripts/maintenance/vendor_ocr_models.py,Other,#AEB6BF
+./scripts/maintenance/write_release_date.py,Other,#AEB6BF
 ./scripts/map_3d/audit_3d_map.py,Other,#AEB6BF
 ./scripts/map_3d/generate_3d_map.py,Other,#AEB6BF
 ./scripts/map_3d/index_selection.py,Other,#AEB6BF
@@ -1317,6 +1318,7 @@ label,group,color
 ./tests/test_rag_store.py,Other,#AEB6BF
 ./tests/test_rag_switches.py,Other,#AEB6BF
 ./tests/test_relay_reachability_gate.py,Other,#AEB6BF
+./tests/test_release_date_record.py,Other,#AEB6BF
 ./tests/test_release_guards.py,Other,#AEB6BF
 ./tests/test_release_workflows.py,Other,#AEB6BF
 ./tests/test_report_parity.py,Other,#AEB6BF
@@ -1350,6 +1352,7 @@ label,group,color
 ./tests/test_source_refs.py,Other,#AEB6BF
 ./tests/test_spec_analyzer.py,Other,#AEB6BF
 ./tests/test_sqlite_persistence.py,Other,#AEB6BF
+./tests/test_startup_record.py,Other,#AEB6BF
 ./tests/test_stateful_scrape_switch.py,Other,#AEB6BF
 ./tests/test_stateful_scraper.py,Other,#AEB6BF
 ./tests/test_storage.py,Other,#AEB6BF
