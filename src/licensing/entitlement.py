@@ -26,8 +26,13 @@ The two things are separate, and this is the rule the owner set on 2026-12-10:
   holds; it may not run a release published after the window ended, and that build
   refuses to start with :func:`refusal_message`;
 - the **store** decides whether the entitlement exists at all. A key the store
-  disables or marks expired drops to the free tier, because that is the store ending
-  the entitlement, not our year of updates.
+  disables, or one whose stored ``expires_at`` has passed, drops to the free tier,
+  because that is the store ending the entitlement, not our year of updates
+  (t-1691, ported from j-0377).
+
+The two rules never cross: the expiry lowers the **tier** and never blocks a version;
+the window blocks a **version** and never lowers the tier. When both apply, both
+answers stand - the tier is free and the build is refused.
 """
 
 from __future__ import annotations
@@ -154,7 +159,19 @@ class EntitlementDecision:
     window_end: date | None = None
     release_date: date | None = None
     licence_id: str = ""
-    kind: str = "none"  # none | unlicensed | invalid | store | window
+    kind: str = "none"  # none | unlicensed | invalid | store | expiry | window | expiry+window
+
+
+def expiry_message(expires_on: date) -> str:
+    """The sentence when the store's own expiry has passed (t-1691).
+
+    Names the date the key expired, says what the product runs on now, and keeps the
+    renewal line the buyer already reads elsewhere.
+    """
+    return (
+        f"Your licence key expired on {expires_on.isoformat()}. Running on the free tier with the free "
+        f"limits. {RENEWAL_COPY}"
+    )
 
 
 def refusal_message(build_date: date, window_end: date, installed_version: str = "") -> str:
@@ -177,6 +194,7 @@ def decide(
     build_date: date | None = None,
     installed_version: str = "",
     state: LicenceState | None = None,
+    today: date | None = None,
 ) -> EntitlementDecision:
     """Settle the tier and the right to run, in one place (t-1708).
 
@@ -187,12 +205,19 @@ def decide(
        works on the free tier);
     3. **the store ended the entitlement** (a stored status that is not ``active``:
        disabled, expired, revoked) - free, runs, with the store's reason. j-0377;
-    4. **this build is newer than the window end** - the full tier is kept, and the
+    4. **the key's own stored expiry has passed** - free, runs, with the expiry date
+       named. An unreadable or empty expiry expires nothing: unknown is not expired,
+       which is the buyer-safe direction (t-1691);
+    5. **this build is newer than the window end** - the tier is untouched, and the
        build may NOT run: the refusal names both dates. The buyer keeps what they
        paid for; they just cannot run a release they did not buy;
-    5. everything else - the stored tier, and it runs.
+    6. everything else - the stored tier, and it runs.
+
+    Rules 4 and 5 are independent, so a licence can hit both: the tier is then free
+    AND the build is refused, and the message says both things.
     """
     build = build_date or release_date()
+    clock = today or date.today()
     state = state or resolve()
 
     if state.source != "activated" or state.activation is None:
@@ -234,12 +259,46 @@ def decide(
             kind="store",
         )
 
-    if state.window_end is not None and build > state.window_end:
+    # Two independent rules from here. The expiry lowers the tier and never blocks a
+    # version; the window blocks a version and never lowers the tier.
+    expires = activation.expires_on
+    expired = expires is not None and clock > expires
+    window_blocks = state.window_end is not None and build > state.window_end
+    window_end: date | None = state.window_end if window_blocks else None
+
+    if expired:
+        assert expires is not None  # narrowed by `expired` above
+        expired_sentence = expiry_message(expires)
+        if window_blocks:
+            assert window_end is not None
+            return EntitlementDecision(
+                tier="free",
+                status="valid",
+                may_run=False,
+                message=f"{expired_sentence} {refusal_message(build, window_end, installed_version)}",
+                window_end=state.window_end,
+                release_date=build,
+                licence_id=activation.masked_key,
+                kind="expiry+window",
+            )
+        return EntitlementDecision(
+            tier="free",
+            status="valid",
+            may_run=True,
+            message=expired_sentence,
+            window_end=state.window_end,
+            release_date=build,
+            licence_id=activation.masked_key,
+            kind="expiry",
+        )
+
+    if window_blocks:
+        assert window_end is not None
         return EntitlementDecision(
             tier=state.tier,
             status="valid",
             may_run=False,
-            message=refusal_message(build, state.window_end, installed_version),
+            message=refusal_message(build, window_end, installed_version),
             window_end=state.window_end,
             release_date=build,
             licence_id=activation.masked_key,

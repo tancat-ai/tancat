@@ -28,7 +28,14 @@ from src.licensing.license import effective_tier, feature_enabled, license_statu
 from src.licensing.window import WINDOW_MONTHS, add_months, release_date
 
 
-def _write(path: Path, *, created_at: str, status: str = "active", key: str = "AAAAA-BBBBB-CCCCC-DDDDD-EEEEE") -> None:
+def _write(
+    path: Path,
+    *,
+    created_at: str,
+    status: str = "active",
+    key: str = "AAAAA-BBBBB-CCCCC-DDDDD-EEEEE",
+    expires_at: str = "",
+) -> None:
     path.write_text(
         json.dumps(
             {
@@ -37,7 +44,7 @@ def _write(path: Path, *, created_at: str, status: str = "active", key: str = "A
                 "instance_name": "ci-runner",
                 "status": status,
                 "created_at": created_at,
-                "expires_at": "",
+                "expires_at": expires_at,
                 "activation_limit": 1,
                 "last_checked": created_at,
             }
@@ -175,6 +182,131 @@ class TestTheStoreEndedTheEntitlement:
         meter = UsageMeter()
         assert meter.runs_limit == 5
         assert meter.exports_limit == 3
+
+
+class TestTheKeysOwnExpiry:
+    """t-1691 (ported from j-0377): the store's expiry lowers the tier, alone.
+
+    Nothing re-asks the store between updates, so a cached ``status`` of ``active``
+    can outlive the key's own ``expires_at``. That key kept Pro with no limits before
+    this; it now answers free with the free limits, like a store-ended key.
+    """
+
+    def test_a_key_past_its_own_expiry_drops_the_tier_and_names_the_date(self, licence: Path) -> None:
+        _write(
+            licence,
+            created_at="2026-06-01T00:00:00+00:00",
+            expires_at="2026-11-01T00:00:00Z",
+        )
+
+        result = license_status(today=date(2026, 12, 10))
+
+        assert result.status == "valid", "the key itself is not in doubt"
+        assert result.tier == "free"
+        assert result.kind == "expiry"
+        assert "expired on 2026-11-01" in result.reason
+
+    def test_the_meter_applies_the_free_limits(self, licence: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        from src.usage_meter import UsageMeter
+
+        monkeypatch.delenv("AITEST_FREE_TIER_RUNS", raising=False)
+        monkeypatch.delenv("AITEST_FREE_TIER_EXPORTS", raising=False)
+        _write(licence, created_at="2026-06-01T00:00:00+00:00", expires_at="2026-11-01T00:00:00Z")
+
+        meter = UsageMeter()
+
+        assert license_status(today=date(2026, 12, 10)).tier == "free"
+        assert meter.runs_limit == 5
+        assert meter.exports_limit == 3
+        assert meter.summary().tier == "free"
+
+    def test_an_expiry_never_blocks_a_version(self, licence: Path) -> None:
+        """The expiry lowers the tier; only the window may stop a build (t-1708)."""
+        _write(licence, created_at="2026-06-01T00:00:00+00:00", expires_at="2026-11-01T00:00:00Z")
+
+        result = license_status(today=date(2026, 12, 10))
+
+        assert result.tier == "free"
+        assert result.may_run is True
+
+    def test_a_key_expiring_today_is_still_inside(self, licence: Path) -> None:
+        """The expiry date is the last day the key counts, not the first it does not."""
+        _write(licence, created_at="2026-06-01T00:00:00+00:00", expires_at="2026-06-01")
+
+        assert license_status(today=date(2026, 6, 1)).tier == "pro"
+
+    def test_a_future_expiry_keeps_pro(self, licence: Path) -> None:
+        _write(licence, created_at="2026-06-01T00:00:00+00:00", expires_at="2027-06-01T00:00:00Z")
+
+        assert license_status(today=date(2026, 12, 10)).tier == "pro"
+
+    def test_an_empty_expiry_is_a_key_that_does_not_expire(self, licence: Path) -> None:
+        _write(licence, created_at="2026-06-01T00:00:00+00:00", expires_at="")
+
+        assert license_status(today=date(2026, 12, 10)).tier == "pro"
+
+    def test_a_nonsense_expiry_is_not_read_as_permission_or_refusal(self, licence: Path) -> None:
+        """An unparseable date is unknown, and unknown is not expired."""
+        _write(licence, created_at="2026-06-01T00:00:00+00:00", expires_at="not-a-date")
+
+        assert license_status(today=date(2026, 12, 10)).tier == "pro"
+
+    def test_the_cli_status_line_reports_the_same_tier(self, licence: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        """The CLI must not print the raw cached tier beside a meter that says free."""
+        from src.cli import main as cli_main
+
+        _write(licence, created_at="2026-06-01T00:00:00+00:00", expires_at="2020-01-01")
+
+        assert cli_main.main(["licence", "status"]) == 0
+        out = capsys.readouterr().out
+        assert "Tier:         free" in out
+        assert "Why:" in out
+        assert "expired on 2020-01-01" in out
+
+
+class TestBothRulesAtOnce:
+    """t-1691 + t-1708: a closed window AND a passed expiry - the tier and the build.
+
+    The two rules are independent, so this licence answers both facts: the tier is
+    free (the key expired) and the build is refused (the window closed before it).
+    No test on either branch covered the combination.
+    """
+
+    def test_a_closed_window_and_a_passed_expiry_give_free_and_refuse_the_build(
+        self, licence: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from src.usage_meter import UsageMeter
+
+        monkeypatch.delenv("AITEST_FREE_TIER_RUNS", raising=False)
+        monkeypatch.delenv("AITEST_FREE_TIER_EXPORTS", raising=False)
+        # Window: 2025-01-01 + 12 months = 2026-01-01, before this build.
+        _write(licence, created_at="2025-01-01T00:00:00+00:00", expires_at="2025-06-01T00:00:00Z")
+        build = date(2026, 11, 29)
+
+        result = license_status(build_date=build, today=date(2026, 12, 10))
+
+        assert result.tier == "free", "the expiry lowers the tier"
+        assert result.may_run is False, "the window refuses the build"
+        assert result.kind == "expiry+window"
+        assert "expired on 2025-06-01" in result.reason
+        assert "released on 2026-11-29" in result.reason
+        assert "year of updates ended on 2026-01-01" in result.reason
+
+        meter = UsageMeter()
+        assert meter.runs_limit == 5
+        assert meter.exports_limit == 3
+        assert meter.summary().tier == "free"
+
+    def test_the_doctor_reads_both_facts_too(self, licence: Path) -> None:
+        from src.doctor import check_licence
+        from src.licensing.entitlement import resolve
+
+        _write(licence, created_at="2025-01-01T00:00:00+00:00", expires_at="2025-06-01T00:00:00Z")
+
+        check = check_licence(resolve(), date(2026, 11, 29))
+
+        assert check.ok is False
+        assert "expired on 2025-06-01" in check.detail
 
 
 class TestTheFreeTier:

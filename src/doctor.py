@@ -242,16 +242,13 @@ def check_licence(state: LicenceState, build: date | None = None) -> CheckResult
             "tancat licence activate <KEY>",
         )
     masked = licence.masked_key if licence is not None else "(unknown key)"
-    status = (licence.status if licence is not None else "").strip().lower()
-    # The same rule :mod:`src.licensing.license` applies: only "active" passes, so a
-    # word this build has never seen cannot read as permission.
-    if status and status != "active":
-        return CheckResult(
-            "licence",
-            False,
-            f"Licence {masked} is recorded as '{status}' on this machine, so it is not active here.",
-            "tancat licence activate <KEY>",
-        )
+    # The decision's `kind` is the verdict, so doctor cannot word a store-ended or
+    # expired key differently from the sidebar, the meter or the startup gate.
+    if decision.kind == "store":
+        return CheckResult("licence", False, decision.message, "tancat licence activate <KEY>")
+    if decision.kind in ("expiry", "expiry+window"):
+        # The key's own expiry lowered the tier (t-1691, ported from j-0377).
+        return CheckResult("licence", False, decision.message, RENEWAL_COPY)
     if not decision.may_run:
         # The refusal is the decision's own sentence, so doctor cannot word it
         # differently from the startup gate the tester will meet.

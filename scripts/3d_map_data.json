@@ -86,7 +86,7 @@
       "label": "./CHANGELOG.md",
       "group": "Documentation",
       "type": "doc",
-      "size": 612,
+      "size": 613,
       "color": "#F7DC6F"
     },
     {
@@ -7350,7 +7350,7 @@
       "label": "./src/cli/main.py",
       "group": "Other",
       "type": "src",
-      "size": 1124,
+      "size": 1127,
       "color": "#AEB6BF"
     },
     {
@@ -7526,7 +7526,7 @@
       "label": "./src/doctor.py",
       "group": "Other",
       "type": "src",
-      "size": 620,
+      "size": 617,
       "color": "#AEB6BF"
     },
     {
@@ -7774,7 +7774,7 @@
       "label": "./src/licensing/activation.py",
       "group": "Other",
       "type": "src",
-      "size": 552,
+      "size": 561,
       "color": "#AEB6BF"
     },
     {
@@ -7782,7 +7782,7 @@
       "label": "./src/licensing/entitlement.py",
       "group": "Other",
       "type": "src",
-      "size": 329,
+      "size": 388,
       "color": "#AEB6BF"
     },
     {
@@ -7790,7 +7790,7 @@
       "label": "./src/licensing/license.py",
       "group": "Other",
       "type": "src",
-      "size": 163,
+      "size": 164,
       "color": "#AEB6BF"
     },
     {
@@ -9942,7 +9942,7 @@
       "label": "./tests/test_licence_window_tier.py",
       "group": "Other",
       "type": "test",
-      "size": 263,
+      "size": 395,
       "color": "#AEB6BF"
     },
     {

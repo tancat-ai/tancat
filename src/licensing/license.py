@@ -101,7 +101,7 @@ class LicenseResult:
         return f"LicenseResult(status={self.status!r}, tier={self.tier!r}, licence_id={self.licence_id!r})"
 
 
-def license_status(build_date: date | None = None) -> LicenseResult:
+def license_status(build_date: date | None = None, today: date | None = None) -> LicenseResult:
     """The licence this machine holds, with the one decision folded in (t-1708).
 
     This reads :func:`src.licensing.entitlement.decide`, the single answer every
@@ -119,12 +119,13 @@ def license_status(build_date: date | None = None) -> LicenseResult:
 
     ``build_date`` overrides this build's release date for a test or a caller that
     knows better; otherwise :func:`src.licensing.window.release_date` reads it from
-    the build.
+    the build. ``today`` is the clock the key's own stored expiry is read against
+    (t-1691); the default is the machine's date.
     """
     from src.licensing.entitlement import decide
     from src.licensing.tiers import tier_claims
 
-    decision = decide(build_date=build_date)
+    decision = decide(build_date=build_date, today=today)
     tier = decision.tier if decision.status == LicenseStatus.VALID else "free"
     reason = decision.message
     if not reason and decision.status == LicenseStatus.VALID:

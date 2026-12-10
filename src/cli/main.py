@@ -921,12 +921,15 @@ def _licence_command(argv: list[str]) -> int:
         print(f"Licence key:  {activation.masked_key}")
         print(f"Instance:     {activation.instance_name} ({activation.instance_id})")
         print(f"Activated:    {activation.activated_on.isoformat() if activation.activated_on else '(unknown)'}")
-        # t-1708: the tier is what this version may do. A closed window does not
-        # touch it; a build newer than the window is refused below instead.
-        print(f"Tier:         {entitlement.decide(state=state).tier}")
+        # t-1708/t-1691: the tier is what this version may do. A closed window does not
+        # touch it; the store's status or a passed expiry lowers it, and a build newer
+        # than the window is refused below instead.
+        decision = entitlement.decide(state=state)
+        print(f"Tier:         {decision.tier}")
+        if decision.kind in ("store", "expiry") and decision.message:
+            print(f"Why:          {decision.message}")
         print(f"Updates to:   {state.window_end.isoformat() if state.window_end else '(unknown)'}")
         print(f"Last checked: {activation.last_checked or '(never since activation)'}")
-        decision = entitlement.decide(state=state)
         build = decision.release_date
         inside = state.window_end is None or (build is not None and build <= state.window_end)
         print(
