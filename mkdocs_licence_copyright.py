@@ -20,8 +20,12 @@ Where the name comes from, in order:
 The holder comes from the licence file too: the ``Licensor:`` parameter of a BSL text
 carries the company and its registration number, so the footer reads
 ``Cat Tan Operations Ltd, company number 17576111 - Business Source License 1.1``
-with every part read from LICENSE. ``site_author`` is the fallback when the file
-cannot be read.
+with every part read from LICENSE.
+
+When the licence file cannot be read the footer is still set, not left bare: the
+holder falls back to ``site_author`` and the licence part to the SPDX id in
+``pyproject.toml``, else ``See LICENSE``. A footer that names the owner and points at
+the licence beats one that renders nothing.
 """
 
 from __future__ import annotations
@@ -132,10 +136,14 @@ def copyright_line(author: str, name: str) -> str:
     return f"{author} - {name}" if author else name
 
 
-def _spdx_from_pyproject(path: Path = PYPROJECT_FILE) -> str:
-    """The project's SPDX id, or "" when it has none."""
+def _spdx_from_pyproject(path: Path | None = None) -> str:
+    """The project's SPDX id, or "" when it has none.
+
+    The path is read at call time, so a build (and a test) can point it elsewhere.
+    """
+    target = path or PYPROJECT_FILE
     try:
-        with path.open("rb") as handle:
+        with target.open("rb") as handle:
             data = tomllib.load(handle)
     except OSError, ValueError:
         return ""
@@ -144,14 +152,24 @@ def _spdx_from_pyproject(path: Path = PYPROJECT_FILE) -> str:
 
 
 def on_config(config: Any) -> Any:
-    """MkDocs hook: set the footer's copyright from the licence file, every build."""
+    """MkDocs hook: set the footer's copyright from the licence file, every build.
+
+    The line is always set. If LICENSE cannot be read, the holder is ``site_author``
+    and the licence part is the SPDX id from ``pyproject.toml`` or ``See LICENSE`` -
+    naming the owner and pointing at the licence, rather than rendering no footer at
+    all (a bare footer is the one failure this hook exists to prevent).
+    """
+    site_author = str(config.get("site_author") or "").strip()
+    spdx = _spdx_from_pyproject()
     try:
         text = LICENCE_FILE.read_text(encoding="utf-8", errors="replace")
     except OSError:
-        print(f"[licence-copyright] no licence file at {LICENCE_FILE}; footer left as configured", file=sys.stderr)
+        print(
+            f"[licence-copyright] no licence file at {LICENCE_FILE}; the footer names the author and points at the licence",
+            file=sys.stderr,
+        )
+        config["copyright"] = copyright_line(site_author, licence_name("", spdx_fallback=spdx))
         return config
 
-    name = licence_name(text, spdx_fallback=_spdx_from_pyproject())
-    holder = licensor(text) or str(config.get("site_author") or "")
-    config["copyright"] = copyright_line(holder, name)
+    config["copyright"] = copyright_line(licensor(text) or site_author, licence_name(text, spdx_fallback=spdx))
     return config

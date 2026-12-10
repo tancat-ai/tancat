@@ -347,3 +347,15 @@ def test_the_launch_checklist_names_the_merchant_of_record() -> None:
     assert "creem" in lowered
     assert "lemon squeezy" not in lowered and "lemonsqueezy" not in lowered
     assert "not approved" not in lowered, "the store was approved on 2026-12-03 (t-1614)"
+
+
+def test_the_launch_checklist_names_the_relay_key_not_a_line_number() -> None:
+    """A line number in prose goes stale; the key does not (review of PR 256)."""
+    text = LAUNCH_CHECKLIST.read_text(encoding="utf-8")
+    relay_config = REPO_ROOT / "services" / "licence-relay" / "wrangler.toml"
+    config = relay_config.read_text(encoding="utf-8")
+
+    assert "line 23" not in text
+    assert "API_BASE" in text
+    # The key the checklist names is really in the file it names.
+    assert any(line.startswith("API_BASE") for line in config.splitlines())

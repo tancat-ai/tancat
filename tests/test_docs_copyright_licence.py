@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import yaml
 
 import mkdocs_licence_copyright as hook
@@ -86,6 +87,44 @@ def test_the_hook_sets_the_footer_from_the_real_licence_file() -> None:
     # The holder comes from LICENSE's Licensor parameter, not from site_author.
     assert updated["copyright"] == "Cat Tan Operations Ltd, company number 17576111 - Business Source License 1.1"
     assert "Some Old Licence" not in updated["copyright"]
+
+
+def test_a_missing_licence_file_still_sets_a_footer_naming_the_author(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The fallback the docstring promises, made real (review of PR 256).
+
+    The hook used to return the config untouched here, and mkdocs.yml no longer types
+    a copyright - so the footer rendered nothing at all. It now names the author and
+    points at the licence.
+    """
+    monkeypatch.setattr(hook, "LICENCE_FILE", tmp_path / "missing-LICENSE")
+
+    updated = hook.on_config({"site_author": "Cat Tan Operations Ltd"})
+
+    assert updated["copyright"] == "Cat Tan Operations Ltd - BUSL-1.1"
+
+
+def test_a_missing_licence_file_and_no_pyproject_still_says_see_licence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(hook, "LICENCE_FILE", tmp_path / "missing-LICENSE")
+    monkeypatch.setattr(hook, "PYPROJECT_FILE", tmp_path / "missing-pyproject.toml")
+
+    updated = hook.on_config({"site_author": "Cat Tan Operations Ltd"})
+
+    assert updated["copyright"] == "Cat Tan Operations Ltd - See LICENSE"
+
+
+def test_a_missing_licence_file_with_no_site_author_is_still_not_empty(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(hook, "LICENCE_FILE", tmp_path / "missing-LICENSE")
+    monkeypatch.setattr(hook, "PYPROJECT_FILE", tmp_path / "missing-pyproject.toml")
+
+    updated = hook.on_config({"site_author": ""})
+
+    assert updated["copyright"] == "See LICENSE"
 
 
 def test_mkdocs_yml_types_no_licence_name_and_loads_the_hook() -> None:

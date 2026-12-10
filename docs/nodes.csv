@@ -662,7 +662,7 @@ label,group,size,color
 ./markdown_docs/src/verify_baseline.py.md,Documentation,121,#F7DC6F
 ./markdown_docs/src/vision_enricher.py.md,Documentation,49,#F7DC6F
 ./mkdocs.yml,Configuration,92,#BB8FCE
-./mkdocs_licence_copyright.py,Other,157,#AEB6BF
+./mkdocs_licence_copyright.py,Other,175,#AEB6BF
 ./mock_sites/README.md,Documentation,99,#F7DC6F
 ./mock_sites/ambiguous/index.html,Other,61,#AEB6BF
 ./mock_sites/ambiguous/style.css,Other,56,#AEB6BF
@@ -1172,7 +1172,7 @@ label,group,size,color
 ./tests/test_director_persona_routing.py,Other,363,#AEB6BF
 ./tests/test_docker_compose_defaults.py,Other,65,#AEB6BF
 ./tests/test_docker_playwright_deps.py,Other,65,#AEB6BF
-./tests/test_docs_copyright_licence.py,Other,96,#AEB6BF
+./tests/test_docs_copyright_licence.py,Other,135,#AEB6BF
 ./tests/test_document_eval_validation.py,Other,268,#AEB6BF
 ./tests/test_e2e_placeholder_quoting.py,Other,128,#AEB6BF
 ./tests/test_e2e_placeholder_resolution_valid_python.py,Other,173,#AEB6BF
@@ -1226,7 +1226,7 @@ label,group,size,color
 ./tests/test_landing_export_cap.py,Other,67,#AEB6BF
 ./tests/test_landing_no_placeholders.py,Other,66,#AEB6BF
 ./tests/test_landing_paid_confirmation.py,Other,57,#AEB6BF
-./tests/test_landing_price.py,Other,349,#AEB6BF
+./tests/test_landing_price.py,Other,361,#AEB6BF
 ./tests/test_landing_seller_identity.py,Other,99,#AEB6BF
 ./tests/test_learning_impact.py,Other,869,#AEB6BF
 ./tests/test_learning_metrics.py,Other,85,#AEB6BF

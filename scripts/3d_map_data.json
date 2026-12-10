@@ -5326,7 +5326,7 @@
       "label": "./mkdocs_licence_copyright.py",
       "group": "Other",
       "type": "src",
-      "size": 157,
+      "size": 175,
       "color": "#AEB6BF"
     },
     {
@@ -9406,7 +9406,7 @@
       "label": "./tests/test_docs_copyright_licence.py",
       "group": "Other",
       "type": "test",
-      "size": 96,
+      "size": 135,
       "color": "#AEB6BF"
     },
     {
@@ -9838,7 +9838,7 @@
       "label": "./tests/test_landing_price.py",
       "group": "Other",
       "type": "test",
-      "size": 349,
+      "size": 361,
       "color": "#AEB6BF"
     },
     {
