@@ -11,6 +11,7 @@ stays fast and works on any platform.
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -167,6 +168,59 @@ def test_the_pages_carry_a_fingerprint_block() -> None:
         assert "printed beside the download" not in text, (
             f"{page.name} promises a value beside the download instead of printing it"
         )
+
+
+def test_the_sentence_beside_the_block_names_no_link() -> None:
+    """t-1688: "belongs to the exact file the download link serves" - there is no link.
+
+    The sentence has to be true now and stay true when a download link is added, so it names the
+    file, not a delivery mechanism.
+    """
+    for page in (INSTALL_PAGE, PDF_SOURCE):
+        text = _read(page)
+        assert "download link" not in text, f"{page.name} still names a download link"
+        assert "Check the file." in text, f"{page.name} does not carry the file-check heading"
+        assert re.search(r'href="[^"]*(TanCat-Setup|releases/download)', text) is None, (
+            f"{page.name} links to the artefact or a release; no such link exists yet"
+        )
+
+
+def test_the_block_carries_the_version_and_the_build_date() -> None:
+    """t-1688: the generated block dropped both, so the page never said which build it prints."""
+    for page in (INSTALL_PAGE, PDF_SOURCE):
+        text = _read(page)
+        block = text[text.index("<!-- fingerprint:start -->") : text.index("<!-- fingerprint:end -->")]
+        assert re.search(r"version \d+\.\d+\.\d+", block), f"{page.name}: no version in the block"
+        assert re.search(r"built \d{1,2} [A-Z][a-z]+ \d{4}", block), f"{page.name}: no build date in the block"
+
+
+def test_the_pages_agree_with_the_artifact_record() -> None:
+    """The CI shape: no artefact is built there, so the committed page is checked against the record.
+
+    What it catches: a page edited by hand, or a block regenerated from a different build than the
+    one artifact.json names. What it does not: a published file replaced without rerunning the
+    writer - that needs the artefact, and CI has none.
+    """
+    record = INSTALLER / "artifact.json"
+    assert record.is_file(), "scripts/installer/artifact.json is missing"
+    data = json.loads(record.read_text(encoding="utf-8"))
+    assert data.get("note"), "artifact.json does not say it is generated"
+    if data.get("state") != "built":
+        for page in (INSTALL_PAGE, PDF_SOURCE):
+            assert "not published yet" in _read(page), f"{page.name} claims a build that does not exist"
+        return
+    for page in (INSTALL_PAGE, PDF_SOURCE):
+        text = _read(page)
+        assert data["sha256"] in text, f"{page.name} does not carry artifact.json's SHA-256"
+        assert data["version"] in text, f"{page.name} does not carry artifact.json's version"
+        assert data["built_human"] in text, f"{page.name} does not carry artifact.json's build date"
+
+
+def test_the_build_calls_the_writer_and_claims_nothing_manual() -> None:
+    """t-1688: the build never ran the writer, and its closing text asked a person to paste a hash."""
+    text = _read(BUILD)
+    assert "write_fingerprint.py" in text, "build.ps1 does not call the fingerprint writer"
+    assert "paste" not in text.lower(), "build.ps1 still asks a person to paste the hash somewhere"
 
 
 def test_the_fingerprint_writer_reads_the_built_file() -> None:
