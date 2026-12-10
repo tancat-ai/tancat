@@ -1551,6 +1551,7 @@ source,target,type
 ./src/licensing/entitlement.py,./src/licensing/activation.py,import
 ./src/licensing/entitlement.py,./src/licensing/window.py,import
 ./src/licensing/entitlement.py,./src/secure_config.py,import
+./src/licensing/entitlement.py,./src/version_info.py,import
 ./src/licensing/license.py,./src/licensing/entitlement.py,import
 ./src/licensing/license.py,./src/licensing/tiers.py,import
 ./src/licensing/window.py,./src/version_info.py,import
@@ -1727,6 +1728,7 @@ source,target,type
 ./src/ui/shared.py,./src/ui_pipeline.py,import
 ./src/ui/streamlit_app.py,./src/export_service.py,import
 ./src/ui/streamlit_app.py,./src/gantt_utils.py,import
+./src/ui/streamlit_app.py,./src/licensing/entitlement.py,import
 ./src/ui/streamlit_app.py,./src/licensing/license.py,import
 ./src/ui/streamlit_app.py,./src/llm_client.py,import
 ./src/ui/streamlit_app.py,./src/llm_discovery.py,import
@@ -2294,6 +2296,8 @@ source,target,type
 ./tests/test_rag_switches.py,./src/rag_retriever.py,import
 ./tests/test_rag_switches.py,./src/rag_store.py,import
 ./tests/test_rag_switches.py,./src/rag_switches.py,import
+./tests/test_release_date_record.py,./src/licensing/window.py,import
+./tests/test_release_date_record.py,./src/version_info.py,import
 ./tests/test_report_parity.py,./src/cli/headless.py,import
 ./tests/test_report_parity.py,./src/cli/pipeline_runner.py,import
 ./tests/test_report_parity.py,./src/evidence_export.py,import
@@ -2368,6 +2372,9 @@ source,target,type
 ./tests/test_spec_analyzer.py,./src/spec_analyzer.py,import
 ./tests/test_sqlite_persistence.py,./src/pytest_output_parser.py,import
 ./tests/test_sqlite_persistence.py,./src/sqlite_persistence.py,import
+./tests/test_startup_record.py,./src/licensing/entitlement.py,import
+./tests/test_startup_record.py,./src/licensing/license.py,import
+./tests/test_startup_record.py,./src/version_info.py,import
 ./tests/test_stateful_scrape_switch.py,./src/placeholder_orchestrator.py,import
 ./tests/test_stateful_scraper.py,./src/journey_scraper.py,import
 ./tests/test_stateful_scraper.py,./src/stateful_scraper.py,import

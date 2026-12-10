@@ -222,7 +222,6 @@ def check_licence(state: LicenceState, build: date | None = None) -> CheckResult
 
     decision = decide(build_date=build, state=state)
     licence = state.activation
-    licence = state.activation
     if state.source == "none":
         if state.path is None:
             return CheckResult(

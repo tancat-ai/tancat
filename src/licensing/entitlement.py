@@ -57,6 +57,7 @@ __all__ = [
     "last_running_version",
     "load_licence",
     "record_running_version",
+    "record_this_start",
     "resolve",
     "startup_check",
     "upgrade_check",
@@ -89,6 +90,26 @@ def record_running_version(version: str, path: Path | None = None) -> None:
         target.write_text(json.dumps({"version": version}), encoding="utf-8")
     except OSError:  # a read-only install still runs; the record is a courtesy
         pass
+
+
+def record_this_start() -> str:
+    """Record the version that is starting, from the one place both front ends call (t-1721).
+
+    A refusal names the version that keeps working, and it can only do that if some
+    earlier start recorded one (t-1470). The CLI recorded it and the Streamlit UI
+    never did, so a UI-only buyer saw "The version you already have keeps working"
+    with no version and no command. Both front ends now call this, after the startup
+    check allowed them to run - a refused build must not overwrite the good record.
+
+    Returns the version written ("" when there is nothing to record).
+    """
+    from src.version_info import installed_version
+
+    if resolve().source != "activated":
+        return ""
+    version = installed_version()
+    record_running_version(version)
+    return version
 
 
 def last_running_version(path: Path | None = None) -> str:
@@ -180,7 +201,7 @@ def refusal_message(build_date: date, window_end: date, installed_version: str =
     It names the date it compares, the window end it uses, and the two ways forward:
     buy the update, or reinstall the version they own.
     """
-    held = held_version_sentence(installed_version)
+    held = held_version_sentence(installed_version, window_end)
     if not held.endswith("."):
         held += "."
     return (
@@ -204,7 +225,10 @@ def decide(
     2. **a licence file that cannot be used** - invalid, free, runs (the product still
        works on the free tier);
     3. **the store ended the entitlement** (a stored status that is not ``active``:
-       disabled, expired, revoked) - free, runs, with the store's reason. j-0377;
+       disabled, expired, revoked) - free, runs, with the store's reason. j-0377.
+       It runs even when the build also falls outside the window, and that is the
+       ruling (t-1721, B1): a free user has no window, so any version may run with the
+       free limits. No paid feature leaks - the tier is free;
     4. **the key's own stored expiry has passed** - free, runs, with the expiry date
        named. An unreadable or empty expiry expires nothing: unknown is not expired,
        which is the buyer-safe direction (t-1691);
@@ -243,6 +267,11 @@ def decide(
     if not installed_version:
         installed_version = last_running_version()
     stored_status = str(activation.status or "").strip().lower()
+    # The store ended the entitlement, so this is the free tier - and a free user has
+    # no update window at all, so `may_run` is true here without consulting one: any
+    # version may run with the free limits. That is deliberate, not an ordering
+    # accident (t-1721, B1): the window only ever governs a licence that still buys
+    # updates, and a disabled key buys none. The tier is what it loses; the run is not.
     if stored_status != "active":
         said = f"'{stored_status}'" if stored_status else "(no status)"
         return EntitlementDecision(
@@ -322,18 +351,32 @@ def install_command(version: str) -> str:
     return f"pip install 'tancat=={version.removeprefix('v')}'" if version else ""
 
 
-def held_version_sentence(installed_version: str) -> str:
+#: Where a buyer can find the version that still runs under their licence.
+RELEASES_URL = "https://github.com/tancat-ai/tancat/releases"
+
+
+def held_version_sentence(installed_version: str, window_end: date | None = None) -> str:
     """The half-sentence naming the version that keeps working, and how to return to it.
 
     "nothing on disk has changed" was wrong: the product is running, and the buyer
     needs an instruction, not reassurance (t-1524). A leading ``v`` is stripped for
     display as well as for the command, so the sentence never reads "Version v0.9.5"
     beside "tancat==0.9.5" (t-1527).
+
+    When nothing was ever recorded on this machine - a fresh install of the newer
+    build, or a buyer who has only ever used the UI before this recorded anything -
+    the sentence cannot name a version. It then gives the instruction that needs no
+    memory (t-1721): the releases page, and the date the working versions stop at.
     """
     version = installed_version.removeprefix("v").strip()
-    if not version:
-        return "The version you already have keeps working."
-    return f"Version {version} keeps working. To return to it: {install_command(version)}"
+    if version:
+        return f"Version {version} keeps working. To return to it: {install_command(version)}"
+    if window_end is not None:
+        return (
+            f"To go back, reinstall the last version released before {window_end.isoformat()} - every "
+            f"version released up to that date runs under your licence: {RELEASES_URL}"
+        )
+    return f"To go back, reinstall a version released before your updates ended: {RELEASES_URL}"
 
 
 def startup_check(*, build_date: date | None = None, installed_version: str = "") -> WindowDecision:

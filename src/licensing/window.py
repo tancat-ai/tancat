@@ -38,10 +38,15 @@ __all__ = [
 
 #: The date this build was released, **recorded** rather than derived - the last
 #: resort of :func:`release_date` in an installed wheel, where no git history travels
-#: with the code. Refreshed with each release. t-1708: the decision reads
-#: :func:`release_date`, never this constant directly, so a build that records its own
-#: date is compared against the date it really carries.
-RELEASE_DATE: date = date(2026, 11, 13)
+#: with the code. t-1708: the decision reads :func:`release_date`, never this constant
+#: directly, so a build that records its own date is compared against the date it
+#: really carries.
+#:
+#: t-1721: it is written from the release tag by
+#: ``scripts/maintenance/write_release_date.py --tag vX.Y.Z``, which the release
+#: workflow runs before ``uv build``; ``tests/test_release_date_record.py`` fails when
+#: it does not match the tag for the installed version. Do not edit it by hand.
+RELEASE_DATE: date = date(2026, 11, 29)
 
 #: A release job may stamp the real build date here (``YYYY-MM-DD``). None does yet:
 #: CI stamps ``AITEST_COMMIT`` and no date, which is why the git tag is the next

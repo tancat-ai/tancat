@@ -572,9 +572,12 @@ def test_a_refused_key_names_the_held_version_and_how_to_return(monkeypatch: pyt
 
 
 def test_with_no_recorded_version_the_refusal_still_points_somewhere() -> None:
-    sentence = entitlement.held_version_sentence("")
+    """t-1721: no record on this machine, so the sentence gives a command that needs none."""
+    sentence = entitlement.held_version_sentence("", date(2026, 12, 7))
 
-    assert sentence == "The version you already have keeps working."
+    assert "reinstall the last version released before 2026-12-07" in sentence
+    assert entitlement.RELEASES_URL in sentence
+    assert "pip install" not in sentence, "naming a version would be a guess with no record"
 
 
 def test_a_v_prefix_is_not_doubled_in_the_command() -> None:

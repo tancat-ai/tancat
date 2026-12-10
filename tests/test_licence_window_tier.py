@@ -184,6 +184,36 @@ class TestTheStoreEndedTheEntitlement:
         assert meter.exports_limit == 3
 
 
+class TestTheStoreEndedItAndTheBuildIsNewer:
+    """t-1721 (B1): the ruling, written down and pinned.
+
+    A store-disabled key answers before the window is consulted, so it also runs a
+    build released after the window end. That is deliberate: a free user has no update
+    window at all, and may run any version with the free limits. Nothing paid leaks -
+    the tier is free. The window only governs a licence that still buys updates.
+    """
+
+    def test_a_store_disabled_key_runs_a_build_past_the_window_on_the_free_tier(
+        self, licence: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from src.usage_meter import UsageMeter
+
+        monkeypatch.delenv("AITEST_FREE_TIER_RUNS", raising=False)
+        monkeypatch.delenv("AITEST_FREE_TIER_EXPORTS", raising=False)
+        # Window ended 2026-01-01; the build is newer; the store disabled the key.
+        _write(licence, created_at="2025-01-01T00:00:00+00:00", status="disabled")
+
+        result = license_status(build_date=date(2026, 11, 29))
+
+        assert result.tier == "free", "the disabled key gives the free tier"
+        assert result.may_run is True, "a free user has no window, so any version may run"
+        assert result.kind == "store"
+        assert "disabled" in result.reason
+        meter = UsageMeter()
+        assert meter.runs_limit == 5
+        assert meter.exports_limit == 3
+
+
 class TestTheKeysOwnExpiry:
     """t-1691 (ported from j-0377): the store's expiry lowers the tier, alone.
 

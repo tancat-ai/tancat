@@ -980,14 +980,13 @@ def _startup_backstop() -> int | None:
     message names the window end, the version that keeps working and how to
     renew. A Free install (no licence) is never refused.
     """
-    from src.licensing.entitlement import record_running_version, resolve, startup_check
+    from src.licensing.entitlement import record_this_start, startup_check
 
     decision = startup_check()
     if decision.allowed:
-        if resolve().source == "activated":
-            from src import version_check
-
-            record_running_version(version_check.current_version())
+        # t-1721: the same one call the Streamlit app makes, so a refusal can name a
+        # version that works whichever front end the buyer uses.
+        record_this_start()
         return None
     print(f"ERROR: {decision.message}", file=sys.stderr)
     return 3

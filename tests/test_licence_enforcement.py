@@ -105,9 +105,10 @@ def test_the_json_field_is_named_for_what_it_means(licence: Path) -> None:
     assert section["licence_valid"] is True
 
 
-def test_a_past_window_still_checks_out_with_the_recorded_version(licence: Path) -> None:
-    """No record on the machine: the message keeps its generic wording."""
+def test_a_past_window_with_no_record_still_gives_a_command(licence: Path) -> None:
+    """t-1721: with nothing recorded it names the releases page and the date that works."""
     _write_licence(licence, created_at="2025-01-01T00:00:00+00:00")
     refusal = headless._licence_refusal()
     assert "after your year of updates ended" in refusal
-    assert "keeps working" in refusal
+    assert "reinstall the last version released before 2026-01-01" in refusal
+    assert entitlement.RELEASES_URL in refusal
