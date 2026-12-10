@@ -77,12 +77,12 @@ step 3 opens the CLI menu or the Streamlit page. On the clone path, the same bro
 through <code>uv run</code>.</p>
 
 <h2>3a. Windows: the setup program</h2>
-<p>Download <strong>TanCat-Setup.exe</strong> and run it. It installs for your user only, under
+<p>On Windows, TanCat comes as one setup program. It installs for your user only, under
 <code>%LOCALAPPDATA%\Programs\TanCat</code>, adds a Start-menu shortcut and an entry in Add or Remove
 Programs, then does the same four steps: uv, TanCat, the Chromium browser and the app. Nothing is
 asked of you and nothing is sent anywhere.</p>
 <!-- fingerprint:start -->
-<p><strong>This build.</strong> <code>TanCat-Setup.exe</code>, version 0.1.2, built 10 December 2026, 2.0 MB, SHA-256 <code class="fingerprint">d030bb33ca8ac2f595180f0500523a2b01999aab04bdb86ff0db58c668868896</code>. Compare that with the hash of the file you have; if it does not match, do not run it: write to hello@tancat.dev.</p>
+<p><strong>Download.</strong> <a class=" hover:underline" href="https://github.com/tancat-ai/tancat/releases/latest/download/TanCat-Setup.exe" rel="noopener noreferrer">TanCat-Setup.exe</a> - version 0.1.2, published 2026-12-10, 2.0 MB. Its SHA-256 is <code class="fingerprint">d030bb33ca8ac2f595180f0500523a2b01999aab04bdb86ff0db58c668868896</code>. That is the hash of the file the download above serves.</p>
 <!-- fingerprint:end -->
 <p><strong>Check the file.</strong> That fingerprint belongs to <code>TanCat-Setup.exe</code> and to no other file. Compare it with the copy you have:</p>
 <pre>Get-FileHash .\TanCat-Setup.exe -Algorithm SHA256</pre>

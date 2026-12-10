@@ -200,12 +200,21 @@ Write-Host "  Version: $Version"
 Write-Host "  SHA-256: $hash"
 Write-Host "  Hash file: $hashFile"
 Write-Host ''
-Write-Host "Release asset name: TanCat-Setup-$Version.exe"
-Write-Host "Release download URL: https://github.com/tancat-ai/tancat/releases/download/v$Version/TanCat-Setup-$Version.exe"
-Write-Host 'The install pages and scripts/installer/artifact.json were updated from this build.'
-Write-Host 'Commit those three files with the change; the artefact itself stays out of the'
-Write-Host 'repository (dist/ is gitignored) and is attached to the release when the owner'
-Write-Host 'publishes it.'
+Write-Host 'Release asset name: TanCat-Setup.exe   (no version in the name - the page links'
+Write-Host '                   https://github.com/tancat-ai/tancat/releases/latest/download/TanCat-Setup.exe,'
+Write-Host '                   so the name must stay fixed or that address stops resolving)'
+Write-Host "Release to attach it to: the release for v$Version (create or update it by hand;"
+Write-Host '                   nothing in this repository uploads anything.)'
+Write-Host ''
+Write-Host 'Next, in this order:'
+Write-Host '  1. Upload the file to that release under the name TanCat-Setup.exe.'
+Write-Host '  2. Run: python scripts/installer/write_fingerprint.py --from-release'
+Write-Host '     That hashes the file the download address serves - not this build - and writes'
+Write-Host '     the fingerprint into both pages and scripts/installer/artifact.json.'
+Write-Host '  3. Commit those three files, then regenerate the PDF:'
+Write-Host '     python scripts/maintenance/make_landing_assets.py'
+Write-Host 'Skipping step 2 leaves the page showing the previous upload while this build sits'
+Write-Host 'unpublished; --check fails when the build is newer than the recorded upload.'
 Write-Host ''
 Write-Host 'Nothing here is code-signed: an EV certificate does not skip SmartScreen, so the'
 Write-Host 'page carries the fingerprint and the "More info, then Run anyway" path until'
