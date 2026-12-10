@@ -937,6 +937,31 @@ class MilvusLiteBackend:
                     "(`python scripts/rag_ingest.py --prune-learned` first, or start a fresh store)."
                 )
 
+    def _all_rows(
+        self,
+        output_fields: list[str],
+        *,
+        operation: str,
+        purpose: str,
+        nothing: str,
+    ) -> list[dict[str, Any]]:
+        """Read every row, and refuse when fewer came back than the store holds.
+
+        The same guarantee for every reader, not only ``dump`` (d-0218): a clipped or
+        changing read behind a merge could let a row through that the store already
+        has, which is the duplicate the merge exists to prevent. *purpose* finishes
+        the sentence "Read N of the M row(s) the store holds, so ...", and *nothing*
+        says what did not happen.
+        """
+        expected = self.count()
+        rows = self._paged_rows(output_fields, operation=operation)
+        if len(rows) < expected:
+            raise ExportFormatError(
+                f"Read {len(rows)} of the {expected} row(s) the store holds, so {purpose}. {nothing} The "
+                "store is changing under the read; run the command again."
+            )
+        return rows
+
     def _read_export(self, path: str | Path) -> list[dict[str, Any]]:
         """Read an export file and check it belongs to this store's vector space."""
         header, rows = read_export(path)
@@ -972,10 +997,17 @@ class MilvusLiteBackend:
         return inserted
 
     def _existing_identities(self) -> set[str]:
-        """Every identity this store already holds, in the merge's own spelling."""
-        rows = self._paged_rows(
+        """Every identity this store already holds, in the merge's own spelling.
+
+        Read with the same guarantee ``dump`` has (d-0218): pages plus a row-count
+        cross-check, refusing rather than merging on an incomplete read - a clipped
+        read would let a row through that the store already has.
+        """
+        rows = self._all_rows(
             ["dedup_key", "entry_type", "action_type", "description", "site_hash"],
             operation="merge",
+            purpose="a merge on that read could insert a row the store already has",
+            nothing="Nothing was merged.",
         )
         return {identity for row in rows if (identity := _row_identity(row))}
 
@@ -995,13 +1027,12 @@ class MilvusLiteBackend:
                 fewer rows came back than the store says it holds. A truncated dump
                 is never written: it would look complete.
         """
-        expected = self.count()
-        rows = self._paged_rows(["*"], operation="dump")
-        if len(rows) < expected:
-            raise ExportFormatError(
-                f"Read {len(rows)} of the {expected} row(s) the store holds - the dump would have been "
-                f"incomplete, so nothing was written. Nothing on disk was changed; try again."
-            )
+        rows = self._all_rows(
+            ["*"],
+            operation="dump",
+            purpose="the dump would have been incomplete",
+            nothing="Nothing was written.",
+        )
         payload: list[dict[str, Any]] = []
         for row in rows:
             vector = row.get("vector")

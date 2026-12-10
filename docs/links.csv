@@ -1992,6 +1992,12 @@ source,target,type
 ./tests/test_cli_doctor.py,./src/licensing/window.py,import
 ./tests/test_cli_doctor.py,./src/llm_discovery.py,import
 ./tests/test_cli_e2e.py,./src/cli/main.py,import
+./tests/test_cli_exit_codes.py,./cli/evidence_cli.py,import
+./tests/test_cli_exit_codes.py,./src/cli/main.py,import
+./tests/test_cli_exit_codes.py,./src/licensing/entitlement.py,import
+./tests/test_cli_exit_codes.py,./src/licensing/window.py,import
+./tests/test_cli_exit_codes.py,./src/rag_export.py,import
+./tests/test_cli_exit_codes.py,./src/rag_store.py,import
 ./tests/test_cli_input_parser.py,./src/cli/input_parser.py,import
 ./tests/test_cli_journey_builder_fix.py,./src/cli/testing_terminal.py,import
 ./tests/test_cli_menu_interactive_mock.py,./src/cli/testing_terminal.py,import

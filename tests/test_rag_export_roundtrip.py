@@ -286,6 +286,29 @@ def test_a_merge_leaves_out_a_row_nothing_identifies_and_counts_it(tmp_path: Pat
     assert target.count() == 1
 
 
+def test_a_merge_refuses_an_incomplete_read_and_writes_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """d-0218: the merge's read has the same guarantee as the dump's.
+
+    A clipped read would let a merge insert a row the store already holds, which is
+    the duplicate the merge exists to prevent. So it refuses, and inserts nothing.
+    """
+    source = _store(tmp_path, "source")
+    source.upsert([_entries()[2]])
+    export = tmp_path / "store.ndjson"
+    source.dump(export)
+
+    client = _PagedClient(total=2_500, rows_per_page=700)
+    backend = _stubbed_backend(tmp_path, client, monkeypatch)
+
+    with pytest.raises(ExportFormatError) as excinfo:
+        backend.merge(export)
+
+    message = str(excinfo.value)
+    assert "could insert a row the store already has" in message
+    assert "Nothing was merged." in message
+    assert client.inserts == 0, "a refused read must not write a row"
+
+
 # ---------------------------------------------------------------------------
 # d-0216: a dump is complete, or it fails loudly
 # ---------------------------------------------------------------------------
@@ -299,6 +322,7 @@ class _PagedClient:
         self.rows_per_page = rows_per_page
         self.ignore_offset = ignore_offset
         self.offsets: list[int] = []
+        self.inserts = 0
         self.rows = [
             {"id": index, "text": f"row {index}", "vector": [1.0, 0.0, 0.0, 0.0], "dedup_key": f"k{index}"}
             for index in range(total)
@@ -315,6 +339,10 @@ class _PagedClient:
         start = 0 if self.ignore_offset else offset
         size = min(limit, self.rows_per_page) if self.rows_per_page else limit
         return self.rows[start : start + size]
+
+    def insert(self, name: str, data: Any) -> dict[str, Any]:
+        self.inserts += 1
+        return {"insert_count": len(data)}
 
     def close(self) -> None:
         pass

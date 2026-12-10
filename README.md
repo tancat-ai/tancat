@@ -102,6 +102,24 @@ macOS/Linux convenience; it no longer runs a full `uv sync` on every start. The
 [Install](docs/user/getting-started/install.md) page covers the launch options,
 and `tancat --help` prints the usage text.
 
+### Moving learned patterns
+
+The RAG store learns from your own runs, and the learned rows carry hit counts and a
+site identity that exist nowhere else on disk. To move them to another machine, or keep
+them across a rebuild:
+
+```bash
+python scripts/rag_ingest.py --dump learned.ndjson    # every row, vectors included
+python scripts/rag_ingest.py --load learned.ndjson    # into an EMPTY store only
+python scripts/rag_ingest.py --merge learned.ndjson   # add only what the store lacks
+```
+
+`--load` refuses a store that already holds rows, because a load inserts every row
+again. `--merge` matches on the dedup key, and for learned patterns on action,
+description and site. **A merge never updates a row the store already has:** when the
+file and the store describe the same pattern, the stored row is kept, so a newer
+`hit_count` in the file is dropped. Merge adds; it does not refresh.
+
 ## Connect your LLM
 
 Pick the provider in the Streamlit sidebar or the CLI "Configure LLM" menu. The
