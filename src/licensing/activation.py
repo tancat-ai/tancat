@@ -176,6 +176,15 @@ class Activation:
         return add_months(start, WINDOW_MONTHS) if start else None
 
     @property
+    def expires_on(self) -> date | None:
+        """The date the store says the KEY expires, or None when it does not (t-1691).
+
+        Data only. Whether a passed expiry removes the tier is decided in one place,
+        :func:`src.licensing.entitlement.decide`, like the update window.
+        """
+        return _as_date(self.expires_at)
+
+    @property
     def masked_key(self) -> str:
         """The key with the middle hidden, for a screen someone may photograph."""
         parts = self.key.split("-")

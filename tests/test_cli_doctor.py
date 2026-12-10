@@ -167,6 +167,14 @@ def test_licence_file_that_cannot_be_used_names_the_file(tmp_path: Path) -> None
     assert result.fix == "tancat licence activate <KEY>"
 
 
+def test_a_closed_window_on_a_build_inside_it_passes() -> None:
+    """The buyer keeps what they paid for: the held version still runs, Pro."""
+    state = _activated("2024-01-01")
+    result = doctor.check_licence(state, build=date(2024, 12, 1))
+    assert result.ok is True
+    assert "inside that window" in result.detail
+
+
 def test_licence_inside_its_window_reports_the_window_end() -> None:
     state = _activated("2026-06-01")
     result = doctor.check_licence(state, build=date(2026, 11, 13))
@@ -216,11 +224,13 @@ def test_a_key_copied_from_another_machine_fails_with_its_own_sentence(tmp_path:
     assert result.fix == "tancat licence activate <KEY>"
 
 
-def test_licence_past_its_window_fails_and_names_the_renewal() -> None:
+def test_a_build_after_the_window_fails_and_names_both_dates() -> None:
+    """t-1708: the window refuses a newer build; the licence keeps its tier."""
     state = _activated("2024-01-01")
     result = doctor.check_licence(state, build=date(2026, 11, 13))
     assert result.ok is False
-    assert "after that window" in result.detail
+    assert "released on 2026-11-13" in result.detail
+    assert "your year of updates ended on 2025-01-01" in result.detail
     assert result.fix == RENEWAL_COPY
 
 

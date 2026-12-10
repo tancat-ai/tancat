@@ -607,14 +607,22 @@ def test_each_bad_state_prints_its_own_sentence(tmp_path: Any, monkeypatch: Any)
 
 
 def test_a_closed_window_sentence_names_the_date_and_the_email(tmp_path: Any, monkeypatch: Any) -> None:
+    from src.licensing import entitlement
     from src.licensing.license import license_status
 
+    # t-1721: isolate the last-run record. This machine may have one from any real
+    # `tancat` run, and that would put a version and a command in the sentence
+    # instead of the actionable fallback this test is about.
+    monkeypatch.setattr(entitlement, "default_last_run_path", lambda: tmp_path / "no-last-run.json")
     _licence_cache(tmp_path, monkeypatch, created="2020-01-01")
     headline = SidebarConfig.licence_headline(license_status())
 
-    assert "update window ended on 2021-01-01" in headline
+    assert "your year of updates ended on 2021-01-01" in headline
     assert "hello@tancat.dev" in headline
-    assert "keeps working" in headline
+    # t-1721: with no last-run record on this machine the sentence gives a command
+    # that needs no memory, instead of naming a version it does not know.
+    assert "reinstall the last version released before 2021-01-01" in headline
+    assert "https://github.com/tancat-ai/tancat/releases" in headline
 
 
 # ---------------------------------------------------------------------------
@@ -663,7 +671,11 @@ def _status_for(tmp_path: Any, monkeypatch: Any, kind: str) -> Any:
         ("none", "none", True),
         ("invalid", "invalid", True),
         ("inactive", "inactive", True),
-        ("window_closed", "window_closed", True),
+        # t-1708: a closed window keeps the paid tier, so the meter is NOT capped;
+        # the panel's window_closed state is about the BUILD (it may not run), not
+        # about the tier. That is the one state where the two read differently,
+        # and deliberately so.
+        ("window_closed", "window_closed", False),
         ("pro", "pro", False),
     ],
 )
@@ -672,9 +684,9 @@ def test_each_state_agrees_with_the_meter(
 ) -> None:
     """The reviewer's proof, inverted: the sentence and the limits say the same thing.
 
-    For a closed window and for a store-disabled key the panel used to say "red"
-    while the meter underneath said "Runs: 0 (unlimited)" - the panel re-derived the
-    window instead of reading the tier. Now both read the one answer.
+    The panel and the meter read the one decision. A store-ended key is capped (the
+    tier is free) and the panel says so; a closed window keeps the paid tier, so the
+    meter is unlimited while the panel says the *build* may not run (t-1708).
     """
     from src.usage_meter import UsageMeter
 
@@ -689,5 +701,7 @@ def test_each_state_agrees_with_the_meter(
     assert sentence, "every state needs a sentence"
     if meter_capped:
         assert "unlimited" not in sentence.lower(), f"{level}: a capped state must not promise unlimited"
+    elif level == "window_closed":
+        assert "released on" in sentence.lower(), "the refusal names the release date it compared"
     else:
         assert "active" in sentence.lower() or "pro" in sentence.lower()

@@ -276,7 +276,7 @@ def test_a_build_after_the_window_is_refused_by_cache_alone(monkeypatch: pytest.
     decision = entitlement.startup_check(build_date=date(2028, 6, 1), installed_version="1.4.0")
 
     assert not decision.allowed
-    assert "update window ended" in decision.message
+    assert "your year of updates ended" in decision.message
     assert "Version 1.4.0 keeps working" in decision.message
 
 
@@ -552,7 +552,7 @@ def test_a_closed_window_names_the_end_and_the_command_back(monkeypatch: pytest.
     decision = entitlement.startup_check(build_date=date(2026, 6, 1), installed_version="0.1.0")
 
     assert not decision.allowed
-    assert "update window ended on 2026-01-01" in decision.message
+    assert "your year of updates ended on 2026-01-01" in decision.message
     assert "Version 0.1.0 keeps working" in decision.message
     assert "pip install 'tancat==0.1.0'" in decision.message
     assert "nothing on disk has changed" not in decision.message
@@ -572,9 +572,12 @@ def test_a_refused_key_names_the_held_version_and_how_to_return(monkeypatch: pyt
 
 
 def test_with_no_recorded_version_the_refusal_still_points_somewhere() -> None:
-    sentence = entitlement.held_version_sentence("")
+    """t-1721: no record on this machine, so the sentence gives a command that needs none."""
+    sentence = entitlement.held_version_sentence("", date(2026, 12, 7))
 
-    assert sentence == "The version you already have keeps working."
+    assert "reinstall the last version released before 2026-12-07" in sentence
+    assert entitlement.RELEASES_URL in sentence
+    assert "pip install" not in sentence, "naming a version would be a guess with no record"
 
 
 def test_a_v_prefix_is_not_doubled_in_the_command() -> None:
