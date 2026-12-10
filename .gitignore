@@ -176,3 +176,8 @@ services/licence-relay/.wrangler/
 
 # The Streamlit logo ships inside the package.
 !src/ui/assets/*.png
+
+# The 3D map's line counts: rebuilt by scripts/map_3d/generate_3d_map.py and drawn by
+# the viewer. Not committed - the committed map holds the file list only, so a merge
+# conflicts on it only when files are added or removed (d-0234, owner 2026-12-10).
+scripts/3d_map_sizes.json

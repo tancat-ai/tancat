@@ -1,138 +1,86 @@
 #!/usr/bin/env python3
-"""Fast check: does docs/nodes.csv still record each tracked file's line count?
+"""Fast check: does docs/nodes.csv list exactly the files the repository has?
 
-The 3D map stores a line count per file. ``tests/test_map_3d_indexes.py``
-catches a stale count in CI, but the message is only the mismatch. This check
-is the same comparison without the 16-second regeneration: it reads the sizes
-already in ``docs/nodes.csv``, counts the tracked text files on disk, and exits
-1 with every mismatch. It never runs the generator.
+The map's index is the file list. Every stored line count used to be checked here,
+and that was the wrong question: a count changes on every edit, so a commit that
+touched any file needed a regeneration, and three merges in one day conflicted on the
+generated data (d-0234, owner 2026-12-10). The counts are no longer committed
+(``scripts/3d_map_sizes.json``, gitignored), so this check asks the one thing that
+still matters:
 
-Text files are counted the fast way: count LF bytes, count lone CR bytes, and
-add one for a final line without a newline. That is the same number the
-generator's text reader produces for valid UTF-8. Binary/model files are
-skipped when unchanged (the CI map test still covers them); a binary file that
-is changed in the working tree or index is counted with the exact text reader.
+- every tracked file the map selects is **in** ``docs/nodes.csv``; and
+- every label in ``docs/nodes.csv`` is still a tracked file the map selects.
+
+A file added or removed therefore still fails until the map is regenerated - the case
+where a regeneration is always the right answer - and a hundred edited files with the
+same names pass without touching the map.
+
+It never runs the generator: ``git ls-files`` plus the shared selection rule, so it
+stays a fraction of a second.
 """
 
 from __future__ import annotations
 
 import csv
-import subprocess
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 NODES = ROOT / "docs" / "nodes.csv"
+MAP_DIR = ROOT / "scripts" / "map_3d"
 FIX = (
     "the file map is stale - run python scripts/map_3d/generate_3d_map.py "
     "and stage docs/nodes.csv, docs/links.csv and scripts/3d_map_data.json"
 )
 
-#: Suffixes the map counts as lines but that are not read as text in the fast
-#: path. A changed one is still checked with the exact reader.
-BINARY_SUFFIXES = frozenset(
-    {
-        ".bin",
-        ".gif",
-        ".gz",
-        ".ico",
-        ".jpeg",
-        ".jpg",
-        ".onnx",
-        ".otf",
-        ".pdf",
-        ".png",
-        ".pth",
-        ".safetensors",
-        ".tar",
-        ".ttf",
-        ".woff",
-        ".woff2",
-        ".zip",
-    }
-)
+
+def _plain(label: str) -> str:
+    """A label without the ``./`` the indexes write."""
+    text = str(label or "").strip()
+    return text[2:] if text.startswith("./") else text
 
 
-def _tracked() -> set[str]:
-    """Every tracked path, as git spells it (forward slashes, no ./)."""
-    result = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True)
-    return {name for name in result.stdout.decode("utf-8").split("\0") if name}
+def map_drift(indexed: Iterable[str], expected: Iterable[str]) -> tuple[list[str], list[str]]:
+    """``(vanished, missing)``: stale labels, and files the map has never listed.
+
+    Both are one answer - regenerate - but they read differently to a person: a
+    vanished file's entry is a path the repository no longer has, and a missing file is
+    architecture nobody can see on the map.
+    """
+    have = {_plain(label) for label in indexed if _plain(label)}
+    want = {_plain(label) for label in expected if _plain(label)}
+    return sorted(have - want), sorted(want - have)
 
 
-def _changed() -> set[str]:
-    """Paths changed in the index or the working tree, so binary files can be checked exactly."""
-    changed: set[str] = set()
-    for args in (["diff", "--cached", "--name-only", "-z"], ["diff", "--name-only", "-z"]):
-        result = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, check=True)
-        changed.update(name for name in result.stdout.decode("utf-8").split("\0") if name)
-    return changed
+def check(nodes_path: Path, expected: Iterable[str]) -> tuple[bool, str]:
+    """Compare one ``nodes.csv`` with *expected*; ``(ok, message)``, never raising."""
+    try:
+        with nodes_path.open(encoding="utf-8", newline="") as handle:
+            indexed = [str(row.get("label", "")) for row in csv.DictReader(handle)]
+    except OSError as exc:
+        return False, f"{nodes_path} could not be read: {exc}. {FIX}"
 
+    vanished, missing = map_drift(indexed, expected)
+    if not vanished and not missing:
+        return True, f"3D map is fresh: {len({_plain(v) for v in indexed})} file(s), list matches the repository."
 
-def _label(value: str) -> str:
-    return value[2:] if value.startswith("./") else value
-
-
-def _fast_line_count(data: bytes) -> int:
-    """The generator's text-reader line count, from bytes, without decoding."""
-    lf = data.count(b"\n")
-    crlf = data.count(b"\r\n")
-    lone_cr = data.count(b"\r") - crlf
-    final = 1 if data and data[-1:] not in (b"\n", b"\r") else 0
-    return lf + lone_cr + final
-
-
-def _exact_line_count(path: Path) -> int:
-    """The generator's own measure: lines read with UTF-8, errors ignored."""
-    with path.open(encoding="utf-8", errors="ignore") as handle:
-        return sum(1 for _ in handle)
+    lines = ["3D map freshness failed:"]
+    if missing:
+        lines.append(f"  {len(missing)} tracked file(s) are not in the map: " + ", ".join(missing[:10]))
+    if vanished:
+        lines.append(f"  {len(vanished)} mapped path(s) no longer exist: " + ", ".join(vanished[:10]))
+    lines.append(FIX)
+    return False, "\n".join(lines)
 
 
 def main() -> int:
-    tracked = _tracked()
-    changed = _changed()
-    mismatches: list[str] = []
-    checked = 0
-    skipped = 0
+    sys.path.insert(0, str(MAP_DIR))
+    from index_selection import select_indexed_files
 
-    with NODES.open(encoding="utf-8", newline="") as handle:
-        for row in csv.DictReader(handle):
-            label = _label(str(row.get("label", "")).strip())
-            if not label or label not in tracked:
-                continue
-            path = ROOT / label
-            try:
-                if path.suffix.lower() in BINARY_SUFFIXES and label not in changed:
-                    skipped += 1
-                    continue
-                if path.suffix.lower() in BINARY_SUFFIXES or label in changed:
-                    actual = _exact_line_count(path)
-                else:
-                    data = path.read_bytes()
-                    if b"\x00" in data[:4096]:
-                        if label not in changed:
-                            skipped += 1
-                            continue
-                        actual = _exact_line_count(path)
-                    else:
-                        actual = _fast_line_count(data)
-            except OSError:
-                # A tracked path missing from the working tree is the index
-                # test's finding, not a size mismatch.
-                continue
-            recorded = int(row.get("size") or -1)
-            checked += 1
-            if recorded != actual:
-                mismatches.append(f"{label}: recorded {recorded}, actual {actual}")
-
-    if mismatches:
-        print("3D map freshness failed:")
-        for line in mismatches:
-            print(f"  {line}")
-        print(FIX)
-        return 1
-
-    print(f"3D map is fresh: {checked} tracked text file(s) match; {skipped} binary file(s) skipped.")
-    return 0
+    ok, message = check(NODES, select_indexed_files(ROOT))
+    print(message)
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

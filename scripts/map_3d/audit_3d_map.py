@@ -1,4 +1,14 @@
-"""Architectural audit of 3D map (nodes.csv + links.csv)."""
+"""Architectural audit of 3D map (nodes.csv + links.csv).
+
+**What the dead-node view lost (d-0234).** It used to print each vanished node's
+recorded line count, which was never information about the file - the file is gone -
+only how big it was when the map last saw it. The committed map no longer carries line
+counts at all (owner, 2026-12-10), so that figure is gone. What replaces it is the one
+thing this view is for: **how many links still point at the vanished path, and of what
+type** - "still referenced by 3 links (references, proximity)" tells a reader whether
+the stale entry matters, and "no links" says it can go. The line counts still exist for
+the live map, in the gitignored sidecar the viewer draws from; nothing here reads them.
+"""
 
 import csv
 import os
@@ -22,25 +32,7 @@ with open(os.path.join(BASE, "docs/links.csv")) as f:
     for row in csv.DictReader(f):
         links.append(row)
 
-# ── 3. Dead links (source/target not in nodes.csv) ─────────────────────
-print("=" * 60)
-print("3D MAP ARCHITECTURAL AUDIT")
-print("=" * 60)
 
-# Dead nodes: in nodes.csv but file doesn't exist
-dead_nodes = []
-for label, row in nodes_by_label.items():
-    clean = label.removeprefix("./")
-    full_path = os.path.join(BASE, clean)
-    if not os.path.exists(full_path):
-        dead_nodes.append((label, row["group"], row["size"]))
-
-print(f"\n1. DEAD NODES (in nodes.csv but file doesn't exist): {len(dead_nodes)}")
-for label, group, size in dead_nodes:
-    print(f"   [{group}] {label} (size={size})")
-
-
-# Dead links: source or target not in nodes.csv
 def normalize(label: str) -> str | None:
     """Try to find a matching node label."""
     if label in nodes_by_label:
@@ -53,6 +45,42 @@ def normalize(label: str) -> str | None:
     return None
 
 
+# ── 3. Dead links (source/target not in nodes.csv) ─────────────────────
+print("=" * 60)
+print("3D MAP ARCHITECTURAL AUDIT")
+print("=" * 60)
+
+
+# Dead nodes: in nodes.csv but file doesn't exist
+def links_touching(label: str) -> list[str]:
+    """The link types still pointing at, or leaving, *label*."""
+    hit = []
+    for link in links:
+        if normalize(link["source"]) == label or normalize(link["target"]) == label:
+            hit.append(link["type"])
+    return hit
+
+
+dead_nodes = []
+for label, row in nodes_by_label.items():
+    clean = label.removeprefix("./")
+    full_path = os.path.join(BASE, clean)
+    if not os.path.exists(full_path):
+        dead_nodes.append((label, row["group"], links_touching(label)))
+
+print(f"\n1. DEAD NODES (in nodes.csv but file doesn't exist): {len(dead_nodes)}")
+for label, group, touching in dead_nodes:
+    # The line count that used to be printed here described a file that no longer
+    # exists (d-0234). What matters is whether anything still points at it.
+    if touching:
+        kinds = ", ".join(sorted(set(touching)))
+        still = f"still referenced by {len(touching)} link(s) ({kinds})"
+    else:
+        still = "no links - safe to drop from the map"
+    print(f"   [{group}] {label} ({still})")
+
+
+# Dead links: source or target not in nodes.csv
 dead_links = []
 for link in links:
     src = link["source"]

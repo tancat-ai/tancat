@@ -7,12 +7,15 @@ happened to be in the working tree went into files that are committed and publis
 private research notes under ``docs/private/``. The public map named internal notes,
 and nobody else could reproduce the files.
 
-Two invariants now hold, and this test is the one that fails if they stop holding:
+Three invariants now hold, and this test is the one that fails if they stop holding:
 
 1. every path in the indexes is a **tracked** path - so the generator's output
    depends only on the repository;
 2. no path under a directory that must never be indexed appears, even if a file in
-   it were tracked one day.
+   it were tracked one day;
+3. the committed pair carries **no line counts** (d-0234) - a number that moves on
+   every edit made every merge conflict, so the counts live in a gitignored sidecar
+   and the freshness check asks about the file list instead.
 """
 
 from __future__ import annotations
@@ -21,7 +24,9 @@ import csv
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 MAP_DIR = ROOT / "scripts" / "map_3d"
@@ -120,50 +125,100 @@ def test_the_json_and_the_csvs_agree() -> None:
     assert json_labels == set(labels), "the JSON and nodes.csv describe different files"
 
 
-def _line_count(path: Path) -> int:
-    """The generator's own size measure: lines, decoded the way it decodes them."""
-    with path.open(encoding="utf-8", errors="ignore") as handle:
-        return sum(1 for _ in handle)
+def test_the_index_records_no_line_counts() -> None:
+    """The committed map is the file list, never numbers that move on every edit (d-0234).
 
-
-def test_every_recorded_size_matches_the_file() -> None:
-    """The map records each file's line count; a stale number is a stale map (t-1524).
-
-    The label checks above only ask "is this path here". A regeneration that was
-    skipped after an edit leaves the right labels with the wrong sizes - and CI stayed
-    green while ``tests/test_report_parity.py`` was recorded at 398 lines and had grown
-    to 402.
+    Three merges in one day conflicted on ``scripts/3d_map_data.json`` because every
+    node carried a line count, and a line count changes whenever any file is edited.
+    The counts live in a gitignored sidecar now; if one comes back into the committed
+    pair, this fails before the next merge does.
     """
     with NODES.open(encoding="utf-8", newline="") as handle:
-        rows = list(csv.DictReader(handle))
+        reader = csv.DictReader(handle)
+        assert reader.fieldnames == ["label", "group", "color"], (
+            "docs/nodes.csv must hold label, group and color only - a size column makes every merge conflict"
+        )
+        rows = list(reader)
 
-    wrong: list[str] = []
-    for row in rows:
-        label = _label(row["label"])
-        path = ROOT / label
-        try:
-            actual = _line_count(path)
-        except OSError:
-            continue  # a path the repository does not have is another test's finding
-        recorded = int(row.get("size") or -1)
-        if recorded != actual:
-            wrong.append(f"{label}: recorded {recorded}, actual {actual}")
+    with_size = [row["label"] for row in rows if "size" in row and row["size"]]
+    assert with_size == [], f"{len(with_size)} node(s) carry a line count in nodes.csv: {with_size[:5]}"
 
-    assert wrong == [], f"{len(wrong)} recorded size(s) no longer match the file(s) - regenerate the map. " + "; ".join(
-        wrong[:10]
-    )
-
-
-def test_the_json_records_the_same_sizes_as_the_csv() -> None:
-    """One graph, three files: the size in the JSON must be the size in nodes.csv."""
     data = json.loads(MAP_JSON.read_text(encoding="utf-8"))
-    from_csv = {_label(row["label"]): row["size"] for row in (_row for _row in _node_rows())}
-    from_json = {_label(node["label"]): str(node.get("size")) for node in data["nodes"]}
-
-    disagreements = sorted(label for label in from_csv if from_csv[label] != from_json.get(label))
-    assert disagreements == [], f"{len(disagreements)} node(s) disagree between JSON and CSV: {disagreements[:10]}"
+    sized = [node["label"] for node in data["nodes"] if "size" in node]
+    assert sized == [], f"{len(sized)} node(s) carry a line count in 3d_map_data.json: {sized[:5]}"
 
 
-def _node_rows() -> list[dict[str, str]]:
-    with NODES.open(encoding="utf-8", newline="") as handle:
-        return list(csv.DictReader(handle))
+def test_the_sizes_sidecar_is_not_tracked() -> None:
+    """The counts exist for the viewer, not for git - that is the whole point."""
+    result = subprocess.run(
+        ["git", "ls-files", "--error-unmatch", "scripts/3d_map_sizes.json"], cwd=ROOT, capture_output=True
+    )
+    assert result.returncode != 0, "scripts/3d_map_sizes.json is tracked - it holds numbers that move on every edit"
+
+
+def test_a_changed_line_count_keeps_the_map_fresh() -> None:
+    """An edit must not demand a regeneration - that was the whole cost (d-0234).
+
+    The old check failed on any changed count, so a branch that touched one file
+    needed a map rebuild before it could merge. This one asks about the file list, so
+    a file that grows or shrinks keeps the map fresh.
+    """
+    check = _freshness_module()
+
+    tmp = Path(tempfile.mkdtemp())
+    nodes = tmp / "nodes.csv"
+    nodes.write_text("label,group,color\n./src/a.py,Other,#AEB6BF\n", encoding="utf-8")
+    (tmp / "src").mkdir()
+    (tmp / "src" / "a.py").write_text("x = 1\n", encoding="utf-8")
+
+    assert check.check(nodes, ["./src/a.py"])[0] is True
+
+    # Grown from one line to fifty: same path, same answer.
+    (tmp / "src" / "a.py").write_text("x = 1\n" * 50, encoding="utf-8")
+
+    ok, message = check.check(nodes, ["./src/a.py"])
+
+    assert ok is True, message
+
+
+def test_an_added_file_fails_until_the_map_is_regenerated() -> None:
+    """A new tracked file is invisible on the map until the generator runs."""
+    check = _freshness_module()
+
+    tmp = Path(tempfile.mkdtemp())
+    nodes = tmp / "nodes.csv"
+    nodes.write_text("label,group,color\n./src/a.py,Other,#AEB6BF\n", encoding="utf-8")
+
+    ok, message = check.check(nodes, ["./src/a.py", "./src/b.py"])
+
+    assert ok is False
+    assert "src/b.py" in message
+    assert "not in the map" in message
+    assert "generate_3d_map.py" in message, "the failure must say what fixes it"
+
+
+def test_a_deleted_file_fails_until_the_map_is_regenerated() -> None:
+    """A path the repository no longer has must leave the map; absence is not a pass."""
+    check = _freshness_module()
+
+    tmp = Path(tempfile.mkdtemp())
+    nodes = tmp / "nodes.csv"
+    nodes.write_text("label,group,color\n./src/a.py,Other,#AEB6BF\n./src/gone.py,Other,#AEB6BF\n", encoding="utf-8")
+
+    ok, message = check.check(nodes, ["./src/a.py"])
+
+    assert ok is False
+    assert "src/gone.py" in message
+    assert "no longer exist" in message
+
+
+def _freshness_module() -> Any:
+    """The pre-commit check, imported the way the hook runs it."""
+    import importlib.util
+
+    path = ROOT / "scripts" / "maintenance" / "check_map_freshness.py"
+    spec = importlib.util.spec_from_file_location("check_map_freshness", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module

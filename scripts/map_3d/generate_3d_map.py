@@ -5,6 +5,14 @@ Improvements (2026-05-20):
 - Dead link filtering — only creates links where both source and target exist
 - Dynamic test → source link detection
 - Scripts README gets proximity links to files it documents
+
+**No line counts in the committed map (owner, 2026-12-10, d-0234).** Every stored
+file's line count changed on every edit, so the three committed files conflicted on
+every merge that touched the branch. The committed map is now the file list and the
+links only; the line counts still exist, in ``scripts/3d_map_sizes.json``, which is
+**gitignored** and rebuilt here every run for the viewer to draw sizes from. A merge
+then conflicts on this map only when files are added or removed, where the answer is
+always a regeneration.
 """
 
 import ast
@@ -14,6 +22,9 @@ import os
 import sys
 from collections import Counter
 from pathlib import Path
+
+#: Where the line counts go: a local, gitignored sidecar, never the committed map.
+SIZES_FILE = "scripts/3d_map_sizes.json"
 
 ###############################################################################
 # 1. LAYER MAP — all .py files → group
@@ -139,8 +150,7 @@ LAYER_MAP = {
 
 ###############################################################################
 # 2. ALL PROJECT FILES — only what git tracks
-###############################################################################
-# The selection rule lives in index_selection.py so the test that checks these files
+################################################################################ The selection rule lives in index_selection.py so the test that checks these files
 # asks the same question the generator answered (t-1446). See that module for why the
 # walk was replaced by git ls-files.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -623,9 +633,30 @@ for md_file in sorted(ALL_FILES):
 ###############################################################################
 with open("docs/nodes.csv", "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f)
-    w.writerow(["label", "group", "size", "color"])
-    for fpath, group, size, _ftype in NODES:
-        w.writerow([fpath, group, size, GROUP_COLORS.get(group, "#AEB6BF")])
+    # No "size" column: a line count moves on every edit and would make every merge
+    # conflict (d-0234). Sizes live in the gitignored sidecar written in step 7b.
+    w.writerow(["label", "group", "color"])
+    for fpath, group, _size, _ftype in NODES:
+        w.writerow([fpath, group, GROUP_COLORS.get(group, "#AEB6BF")])
+
+###############################################################################
+# 7b. WRITE the sizes sidecar (gitignored - local, rebuilt every run)
+###############################################################################
+# The viewer draws node size from this file at render time. It is not committed, so
+# a fresh clone has no sizes and the viewer falls back to a uniform node size until
+# someone runs this generator. Nothing else reads it. (d-0234)
+with open(SIZES_FILE, "w", encoding="utf-8") as f:
+    json.dump(
+        {
+            "note": "Line counts at build time. Not committed: numbers here would conflict on every merge.",
+            "count": len(NODES),
+            "sizes": {fpath: size for fpath, _group, size, _ftype in NODES},
+        },
+        f,
+        indent=2,
+    )
+
+print(f"{SIZES_FILE}: {len(NODES)} line counts (gitignored, for the viewer)")
 
 ###############################################################################
 # 8. WRITE links.csv
@@ -648,14 +679,13 @@ print("Link types:", dict(vt))
 # 9. WRITE 3d_map_data.json
 ###############################################################################
 nodes_json = []
-for i, (fpath, group, size, ftype) in enumerate(NODES):
+for i, (fpath, group, _size, ftype) in enumerate(NODES):
     nodes_json.append(
         {
             "id": i,
             "label": fpath,
             "group": group,
             "type": ftype,
-            "size": size,
             "color": GROUP_COLORS.get(group, "#AEB6BF"),
         }
     )
