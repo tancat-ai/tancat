@@ -34,9 +34,17 @@ def use_test_key() -> None:
     signature.PUBLIC_KEY_B64 = TEST_PUBLIC_KEY_B64
 
 
+#: A fixed component set for tests, so the suite proves the logic without reading the host's
+#: hardware (CI is Linux, where the Windows readers return nothing).
+FIXED_COMPONENTS = {
+    "machine_guid": "a" * 32,
+    "board_uuid": "b" * 32,
+    "cpu_id": "c" * 32,
+}
+
+
 def signed_cache(**overrides: object) -> dict[str, object]:
-    """A cache the verifier accepts: the live machine's fingerprint and a real signature."""
-    from src.licensing import fingerprint
+    """A cache the verifier accepts: the fixed fingerprint and a real signature."""
 
     record: dict[str, object] = {
         "key": "00000-00000-00000-00000-00000",
@@ -48,7 +56,7 @@ def signed_cache(**overrides: object) -> dict[str, object]:
         "activation_limit": 1,
         "last_checked": "2026-11-26T00:04:47.460Z",
         "tier": "pro",
-        "fingerprint": fingerprint.components(),
+        "fingerprint": dict(FIXED_COMPONENTS),
         "release_date": "2026-11-26",
         "certificate_window_end": "2027-11-26",
     }

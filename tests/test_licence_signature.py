@@ -29,6 +29,14 @@ from tests.licence_signing import TEST_PRIVATE_KEY_PEM, TEST_PUBLIC_KEY_B64, sig
 COMPILED_PUBLIC_KEY = signature.PUBLIC_KEY_B64
 
 
+@pytest.fixture(autouse=True)
+def _fixed_fingerprint(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The suite must not read this host's hardware: CI is Linux and has none of it."""
+    from tests.licence_signing import FIXED_COMPONENTS
+
+    monkeypatch.setattr(fingerprint, "components", lambda: dict(FIXED_COMPONENTS))
+
+
 def _production() -> None:
     """Restore the real verification for this test.
 
