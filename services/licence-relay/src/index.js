@@ -158,12 +158,139 @@ function activationFrom(body, key, instanceName) {
     created_at: licence?.created_at || new Date().toISOString(),
     expires_at: licence?.expires_at || '',
     activation_limit: typeof licence?.activation_limit === 'number' ? licence.activation_limit : null,
+    tier: licence?.tier || 'pro',
     instance: {
       id: instance.id || '',
       name: instance.name || instanceName,
       status: instance.status || 'active',
     },
   };
+}
+
+/* ---------------------------------------------------------------------------
+ * The certificate (t-1745)
+ *
+ * The product stores a licence file, and a file can be edited. On a successful
+ * activate - and on a successful validate - the Worker signs the facts that decide
+ * what a licence is worth, with a private key held as the SIGNING_KEY_JWK secret.
+ * Nothing that decays is signed: no last_checked, no short expiry. A decaying field
+ * would force a fresh signature to stay valid, which is a phone-home by another name.
+ *
+ * ECDSA P-256 with SHA-256: Cloudflare's WebCrypto documents ECDSA; Ed25519 is not
+ * documented for this runtime, so the product verifies P-256. The signature is the
+ * raw r||s form WebCrypto returns; the product converts it before verifying.
+ * ------------------------------------------------------------------------- */
+
+/** The salt src/licensing/fingerprint.py hashes each identifier with, and the digest of the set. */
+const FINGERPRINT_SALT = 'tancat-machine-identity-v1';
+
+/** Only string values with something in them are components; anything else is dropped. */
+function normaliseFingerprint(value) {
+  if (!value || typeof value !== 'object') {
+    return {};
+  }
+  const out = {};
+  for (const [name, item] of Object.entries(value)) {
+    if (typeof item === 'string' && item.trim()) {
+      out[name] = item.trim();
+    }
+  }
+  return out;
+}
+
+/**
+ * The stable digest of a fingerprint set, and the instance name the store records.
+ *
+ * The same arithmetic as `fingerprint.digest()` in the product: the salt, then the components
+ * sorted by name as `name=value` joined with `|`, SHA-256, first 32 hex characters. Both sides
+ * must agree or an activation would record a machine the product cannot recognise.
+ */
+async function digestOf(fingerprint) {
+  const names = Object.keys(fingerprint).sort();
+  if (!names.length) {
+    return '';
+  }
+  const joined = names.map((name) => `${name}=${fingerprint[name]}`).join('|');
+  const bytes = new TextEncoder().encode(`${FINGERPRINT_SALT}:${joined}`);
+  const hash = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(hash))
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('')
+    .slice(0, 32);
+}
+
+/** JSON with sorted keys and no spaces, so the Worker and the product sign the same bytes. */
+function stable(value) {
+  if (Array.isArray(value)) {
+    return `[${value.map(stable).join(',')}]`;
+  }
+  if (value && typeof value === 'object') {
+    const parts = Object.keys(value)
+      .sort()
+      .map((name) => `${JSON.stringify(name)}:${stable(value[name])}`);
+    return `{${parts.join(',')}}`;
+  }
+  return JSON.stringify(value === undefined ? null : value);
+}
+
+/** The last release date the purchased updates cover: the purchase date plus 12 months. */
+function windowEnd(createdAt) {
+  const start = new Date(createdAt);
+  if (Number.isNaN(start.getTime())) {
+    return '';
+  }
+  const end = new Date(start);
+  end.setUTCMonth(end.getUTCMonth() + 12);
+  return end.toISOString().slice(0, 10);
+}
+
+async function signingKey(env) {
+  const raw = env?.SIGNING_KEY_JWK;
+  if (!raw) {
+    return null;
+  }
+  try {
+    const jwk = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    return await crypto.subtle.importKey(
+      'jwk',
+      jwk,
+      { name: 'ECDSA', namedCurve: 'P-256' },
+      false,
+      ['sign'],
+    );
+  } catch {
+    return null;
+  }
+}
+
+function base64(bytes) {
+  let binary = '';
+  const view = new Uint8Array(bytes);
+  for (let i = 0; i < view.length; i += 1) {
+    binary += String.fromCharCode(view[i]);
+  }
+  return btoa(binary);
+}
+
+async function certificate(env, { key, instanceId, fingerprint, tier, createdAt }) {
+  const signing = await signingKey(env);
+  const set = normaliseFingerprint(fingerprint);
+  // t-1753: an empty set must never be signed. A certificate over {} would verify at issue and
+  // fail the next load, which locks a paying buyer out after their first update.
+  if (!signing || !instanceId || !Object.keys(set).length) {
+    return null;
+  }
+  const fields = {
+    key,
+    instance_id: instanceId,
+    fingerprint: set,
+    tier: tier || 'pro',
+    window_end: windowEnd(createdAt || new Date().toISOString()),
+    release_date: new Date().toISOString().slice(0, 10),
+  };
+  const bytes = new TextEncoder().encode(stable(fields));
+  const signature = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, signing, bytes);
+  return { ...fields, signature: base64(signature) };
 }
 
 async function readBody(request) {
@@ -201,13 +328,26 @@ async function handle(request, env) {
   }
 
   if (operation === 'activate') {
-    const instanceName = requiredText(body.instance_name) || 'this machine';
+    const fingerprint = normaliseFingerprint(body.fingerprint);
+    // The store's instance name is the digest of the set, so its list names a machine and its
+    // activation limit counts machines rather than reinstalls (t-1745). A request with no set
+    // (an old client) keeps the name it sent.
+    const instanceName =
+      (await digestOf(fingerprint)) || requiredText(body.instance_name) || 'this machine';
     const { status, body: upstreamBody } = await upstream(env, '/v1/licenses/activate', {
       key,
       instance_name: instanceName,
     });
     if (status === 200) {
-      return json({ activation: activationFrom(upstreamBody, key, instanceName) }, 200);
+      const activation = activationFrom(upstreamBody, key, instanceName);
+      const signed = await certificate(env, {
+        key: activation.key,
+        instanceId: activation.instance.id,
+        fingerprint,
+        tier: body.tier,
+        createdAt: activation.created_at,
+      });
+      return json({ activation: signed ? { ...activation, ...signed } : activation }, 200);
     }
     return json({ error: codeFor(status, 'activate', upstreamBody) }, status || 502);
   }
@@ -218,13 +358,37 @@ async function handle(request, env) {
   }
 
   if (operation === 'validate') {
+    const fingerprint = normaliseFingerprint(body.fingerprint);
+    if (!Object.keys(fingerprint).length) {
+      // Nothing to sign against: refuse rather than issue a certificate over an empty set.
+      return json({ error: 'not_recognised' }, 400);
+    }
     const { status, body: upstreamBody } = await upstream(env, '/v1/licenses/validate', {
       key,
       instance_id: instanceId,
     });
     if (status === 200) {
       const licence = licenceObject(upstreamBody);
-      return json({ status: licence?.status || '', expires_at: licence?.expires_at || '' }, 200);
+      const recorded = licence?.instance?.name || '';
+      if (recorded && recorded !== (await digestOf(fingerprint))) {
+        // The set does not belong to this instance: sign nothing.
+        return json({ error: 'not_recognised' }, 400);
+      }
+      const signed = await certificate(env, {
+        key,
+        instanceId,
+        fingerprint,
+        tier: body.tier,
+        createdAt: licence?.created_at,
+      });
+      return json(
+        {
+          status: licence?.status || '',
+          expires_at: licence?.expires_at || '',
+          ...(signed || {}),
+        },
+        200,
+      );
     }
     return json({ error: codeFor(status, 'validate', upstreamBody) }, status || 502);
   }
@@ -253,4 +417,13 @@ export default {
       return json({ error: 'upstream_error' }, 502, headers);
     }
   },
+};
+
+// Exported for services/licence-relay/test/sign.test.mjs; the Worker ignores them.
+export {
+  stable as __stable,
+  windowEnd as __windowEnd,
+  certificate as __certificate,
+  digestOf as __digestOf,
+  normaliseFingerprint as __normaliseFingerprint,
 };

@@ -573,9 +573,11 @@ label,group,color
 ./markdown_docs/src/licensing/__init__.py.md,Documentation,#F7DC6F
 ./markdown_docs/src/licensing/activation.py.md,Documentation,#F7DC6F
 ./markdown_docs/src/licensing/entitlement.py.md,Documentation,#F7DC6F
+./markdown_docs/src/licensing/fingerprint.py.md,Documentation,#F7DC6F
 ./markdown_docs/src/licensing/license.py.md,Documentation,#F7DC6F
 ./markdown_docs/src/licensing/merchant.py.md,Documentation,#F7DC6F
 ./markdown_docs/src/licensing/pricing.py.md,Documentation,#F7DC6F
+./markdown_docs/src/licensing/signature.py.md,Documentation,#F7DC6F
 ./markdown_docs/src/licensing/tiers.py.md,Documentation,#F7DC6F
 ./markdown_docs/src/licensing/window.py.md,Documentation,#F7DC6F
 ./markdown_docs/src/link_scoping.py.md,Documentation,#F7DC6F
@@ -887,6 +889,7 @@ label,group,color
 ./scripts/verify_production_baseline.json,Other,#AEB6BF
 ./services/licence-relay/README.md,Documentation,#F7DC6F
 ./services/licence-relay/src/index.js,Other,#AEB6BF
+./services/licence-relay/test/sign.test.mjs,Other,#AEB6BF
 ./services/licence-relay/wrangler.toml,Other,#AEB6BF
 ./src/__init__.py,utility,#98D8C8
 ./src/accessibility_enricher.py,context,#96CEB4
@@ -972,9 +975,11 @@ label,group,color
 ./src/licensing/__init__.py,Other,#AEB6BF
 ./src/licensing/activation.py,Other,#AEB6BF
 ./src/licensing/entitlement.py,Other,#AEB6BF
+./src/licensing/fingerprint.py,Other,#AEB6BF
 ./src/licensing/license.py,Other,#AEB6BF
 ./src/licensing/merchant.py,Other,#AEB6BF
 ./src/licensing/pricing.py,Other,#AEB6BF
+./src/licensing/signature.py,Other,#AEB6BF
 ./src/licensing/tiers.py,Other,#AEB6BF
 ./src/licensing/window.py,Other,#AEB6BF
 ./src/link_scoping.py,Other,#AEB6BF
@@ -1084,6 +1089,7 @@ label,group,color
 ./tests/integration/test_learning_loop_e2e.py,Other,#AEB6BF
 ./tests/integration/test_pipeline_end_to_end.py,Other,#AEB6BF
 ./tests/integration/test_pom_mode_end_to_end.py,Other,#AEB6BF
+./tests/licence_signing.py,Other,#AEB6BF
 ./tests/relay_harness.mjs,Other,#AEB6BF
 ./tests/resilience/__init__.py,Other,#AEB6BF
 ./tests/resilience/test_persistence_resilience.py,Other,#AEB6BF
@@ -1242,6 +1248,7 @@ label,group,color
 ./tests/test_licence_record.py,Other,#AEB6BF
 ./tests/test_licence_relay_contract.py,Other,#AEB6BF
 ./tests/test_licence_secrets.py,Other,#AEB6BF
+./tests/test_licence_signature.py,Other,#AEB6BF
 ./tests/test_licence_window_tier.py,Other,#AEB6BF
 ./tests/test_license.py,Other,#AEB6BF
 ./tests/test_licensing_cli.py,Other,#AEB6BF
