@@ -51,6 +51,7 @@ today; the row says what should happen, in plain words, and nothing confirms it 
 | A22 | A licence whose update window has ended (moved from B1, t-1750) | With a key bought more than 12 months ago, on the version you held: `tancat licence status`, then `tancat run` once, then `tancat update` | Status keeps the key's tier (`pro`) and the window end, and reads `This build:   <date> - inside the window`; the held version runs with every Pro feature it had. `tancat update` on that build prints the upgrade command and exits 0 - it cannot know the new build's date; the refusal happens when the **newer** build starts (B9 quotes both variants). If a newer build was installed anyway, `tancat update` prints `ERROR: ` and the refusal, and exits 3. **Unproven** without a key bought over a year ago | OWNER | Status output, the update output and its exit code |
 | A23 | Update path: previous release, then this one (moved from B5, t-1750) | `uv tool install tancat==<previous>`, activate, then `tancat update`, run the command it prints, `tancat --version`, `tancat licence status` | The version becomes v1.0.0; the licence is still there with the same tier and window; `tancat update --check` answers `You have the latest version, <v>.`; nothing asks to activate again | OWNER | The four command outputs |
 | A24 | Install page after the release moves (moved from B6, t-1750) | `python scripts/installer/write_fingerprint.py --from-release`, then `--check`, then load the install page | The page's version, date, size and SHA-256 are the served file's own; `--check` exits 0; `Get-FileHash .\TanCat-Setup.exe -Algorithm SHA256` matches the page | AGENT | `--check` output and the page's fingerprint block |
+| A25 | **The relay signs before the release that needs it (t-1753).** Without this row, a release shipped before the deploy refuses every new buyer's activation | `cd services/licence-relay && npx wrangler secret put SIGNING_KEY_JWK` (paste the P-256 JWK), `npx wrangler deploy`, then activate a **fresh** key on a machine with no licence: `tancat licence activate <NEW KEY>` and read the file at `%USERPROFILE%\.ai-test-gen\licence.json` | The file carries `signature`, `fingerprint`, `release_date` and `certificate_window_end`; `tancat licence status` reads `Tier: pro`; a second `tancat licence status` after `tancat update` (the update check) still reads pro - the activate -> validate -> load path that bricks a licence if the relay signs an empty fingerprint set. **Runs before the tag**, not after: an unsigned certificate is refused by this build | OWNER | `wrangler secret list` (name and type only), the deploy's version id, the licence file's field names, and the two status outputs |
 
 ## Group B - should pass
 
@@ -66,7 +67,7 @@ today; the row says what should happen, in plain words, and nothing confirms it 
 
 ## Row counts
 
-Group A: 23 rows. Group B: 7 rows. Anything marked unproven is still a row: it is a
+Group A: 24 rows. Group B: 7 rows. Anything marked unproven is still a row: it is a
 question to answer, and its answer goes in the release record either way. A1 is the one
 check that needs hardware we do not have - it stays in Group A and names its substitutes.
 

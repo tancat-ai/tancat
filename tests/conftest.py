@@ -1,6 +1,7 @@
 """Pytest configuration and fixtures for test suite."""
 
 import os
+from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -16,6 +17,29 @@ os.environ.setdefault("RAG_ENABLED", "0")
 # AI-042: flow memory must not consult machine-local evidence/flow_memory.json
 # in unit tests (same hermeticity principle as RAG_ENABLED=0).
 os.environ.setdefault("FLOW_MEMORY_ENABLED", "0")
+
+
+@pytest.fixture(autouse=True)
+def _licence_certificate_is_tested_where_it_lives() -> Iterator[None]:
+    """t-1745: every licence test writes a plain cache, and the product now refuses those.
+
+    The certificate and the machine binding have their own module and their own tests
+    (``tests/test_licence_signature.py``), which restore the real ``_verified`` and drive it with a
+    test key. Everywhere else the suite is about the tier, the window, the meter and the surfaces,
+    so the certificate check is stood aside here rather than every fixture in eleven files growing a
+    signature. The production functions are never modified, only bypassed for the suite.
+    """
+    from src.licensing import activation
+
+    # The real implementations stay on the module so tests/test_licence_signature.py can restore
+    # them and drive the real path.
+    activation._production_verified = activation._verified  # type: ignore[attr-defined]
+    activation._production_verified_problem = activation._verified_problem  # type: ignore[attr-defined]
+    monkeypatch = pytest.MonkeyPatch()
+    monkeypatch.setattr(activation, "_verified", lambda record: record)
+    monkeypatch.setattr(activation, "_verified_problem", lambda record: "")
+    yield
+    monkeypatch.undo()
 
 
 @pytest.fixture(autouse=True)

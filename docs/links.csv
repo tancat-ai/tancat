@@ -2141,6 +2141,7 @@ source,target,type
 ./tests/test_licence_key_activation.py,./src/licensing/license.py,import
 ./tests/test_licence_key_activation.py,./src/licensing/window.py,import
 ./tests/test_licence_key_activation.py,./src/version_info.py,import
+./tests/test_licence_signature.py,./tests/licence_signing.py,import
 ./tests/test_licence_window_tier.py,./src/doctor.py,import
 ./tests/test_licence_window_tier.py,./src/licensing/entitlement.py,import
 ./tests/test_licence_window_tier.py,./src/licensing/license.py,import
