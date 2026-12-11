@@ -28,7 +28,7 @@ today; the row says what should happen, in plain words, and nothing confirms it 
 
 | # | Check | How | Pass looks like | Who | Evidence |
 |---|---|---|---|---|---|
-| A1 | Install on a machine with no Python and no developer tools | Run `TanCat-Setup.exe` on a clean Windows machine, then Start menu -> TanCat | "Windows protected your PC" -> More info -> Run anyway; setup ends with `Starting TanCat on http://localhost:8501...` and the app opens; no Python asked for, no window closes on an error | OWNER | Screenshot of the warning, the setup window's last lines, the app's first screen |
+| A1 | Install on a machine with no Python and no developer tools - **the one check that needs hardware we do not have** | Run `TanCat-Setup.exe` on a Windows machine that has never had Python, uv or a developer tool, then Start menu -> TanCat. **No such machine exists today** (owner, 2026-12-11), so run the strongest substitute available and record which one | With a truly clean machine: "Windows protected your PC" -> More info -> Run anyway; setup ends with `Starting TanCat on http://localhost:8501...` and the app opens; no Python asked for, no window closes on an error. **Substitute 1, strongest - a throwaway Windows VM with nothing installed:** proves the whole path and the run-anyway prompt, but not SmartScreen's reputation for our file on a real machine, nor a real user's Windows Update and anti-virus policy. **Substitute 2 - a fresh local Windows user account with no Python and no developer tools:** proves the per-user install, PATH and first run, but not a machine-wide uv or Python already on the PC, and not the browser's first-download warning. **Substitute 3, weakest - a full uninstall plus deleting `%USERPROFILE%\.ai-test-gen`, then reinstalling:** proves the reinstall and the licence's absence, but uv, Chromium, the PATH entry and the downloaded file's reputation all survive, so it does not test a buyer's first experience. This row stays in Group A: it is a buyer's first five minutes | OWNER | Which substitute was used, a screenshot of the prompt (if seen), the setup window's last lines, the app's first screen, and one line on what that substitute could not prove |
 | A2 | Doctor, before a model is running | `tancat doctor` in a new PowerShell | Six lines `OK`, one `FAIL` for `model` reading `No local model server answered on 8080, 11434 or 1234.`, ending `7 checks: 6 passed, 1 failed.` | OWNER | Pasted output |
 | A3 | Doctor, with a local model running | Start llama.cpp, Ollama or LM Studio; `tancat doctor` again | Seven `OK` lines and `Nothing to do: this machine is ready.`; `python` line names the uv tool install, `browser` line names a Chromium build | OWNER | Pasted output |
 | A4 | Activate a real key, then generate and run | `tancat licence activate <KEY>`; `tancat licence status`; one `tancat run` | `Licence key activated on this machine. Updates released up to <date> are included; nothing was charged again.`; status shows `Tier:         pro` and `Updates to:   <date>`; the run finishes with no free-tier message | OWNER | Screenshot of status, the run's summary |
@@ -47,6 +47,8 @@ today; the row says what should happen, in plain words, and nothing confirms it 
 | A17 | Activation with the relay unreachable | `AITEST_LICENCE_RELAY_URL=http://127.0.0.1:9 tancat licence activate <KEY>` | `Could not reach the licence service - the product runs on the free tier until you connect and retry.`, exit code 1, no licence file written, any existing licence untouched | AGENT | The message and the exit code |
 | A18 | Activation with the relay pointed at the wrong store | Run the Worker with `API_BASE` on a host that is not the store (test-mode deploy or a local `wrangler dev`), activate against it | Fails closed: the same unreachable sentence, no licence written. **Unproven**: the code maps the relay's `upstream_error` to that sentence, but nobody has run it | AGENT | The message, and the relay's log line |
 | A19 | The payment path in test mode | In the store's test mode: Buy Pro, pay with the test card, follow the redirect, open the order email, activate the key | The install page shows `Payment received` and `Your licence key is in the order email we have just sent to the address you used.`; the key arrives by email; `tancat licence activate` accepts it; status shows `pro` and an update window 12 months after the purchase date | OWNER | Screenshots of the success page, the email and status (key masked) |
+| A20 | Codegen, then the repair engine after the page changes | Generate a test for a real page and run it; change the page slightly (move an element, change a label); run again so the test fails; repair it: `python action/adapt.py --package <package dir> --junit <junit.xml>`, or press Self-healing in the UI | Exactly one candidate, for the element the failure actually names - a right label beats a wrong href, and a prominent button never beats the link the failure was about (the j-0312 cart case); only the **first** failure is repaired; only that one test is re-run; the patch is kept when the re-run passes and reverted when it fails; `adaptation.json` lists every attempt as kept or reverted with its reason. It does not ask before patching, and it never touches a step that was passing. **Unproven:** the UI's own receipt wording (a `HealingReport` panel, not `adaptation.json`) | AGENT | `adaptation.json`, the re-run's output, the locator before and after |
+| A21 | Second and third run of one unchanged test | On a free install, run the same test three times with nothing changed | Every count is three, not six: three rows in the run history for that test; the free tier reads 3 of 5 runs; the evidence folder still holds one sidecar for that test (`<test_name>.evidence.json` is overwritten by the re-run) and the index one row for it; the vector store gains no row - a repeated learned pattern increments `hit_count` instead of inserting. Any count that differs is a **fail**, and the row's verdict names both numbers. **Unproven:** whether a plain repeated run writes any learned row at all, which depends on learning being on | AGENT | The run history, the free-tier line, the sidecar list, and the store's row count before and after |
 
 ## Group B - should pass
 
@@ -64,8 +66,9 @@ today; the row says what should happen, in plain words, and nothing confirms it 
 
 ## Row counts
 
-Group A: 19 rows. Group B: 9 rows. Anything marked unproven is still a row: it is a
-question to answer, and its answer goes in the release record either way.
+Group A: 21 rows. Group B: 9 rows. Anything marked unproven is still a row: it is a
+question to answer, and its answer goes in the release record either way. A1 is the one
+check that needs hardware we do not have - it stays in Group A and names its substitutes.
 
 ## What none of this covers
 
@@ -77,6 +80,8 @@ question to answer, and its answer goes in the release record either way.
   machine with a different GPU, no GPU, or a different Windows build.
 - A macOS or Linux installation: the setup program is Windows only; other platforms use
   `uv tool install tancat`, which no row here walks through.
+- A genuinely first-time machine: A1 can only be run on a substitute today, because there
+  is no machine here with no Python and no developer tools, and each substitute proves less.
 
 ## Where each expected result comes from
 
@@ -98,5 +103,13 @@ question to answer, and its answer goes in the release record either way.
   (HTML and Jira), `src/cli/pipeline_runner.py` (the evidence zip).
 - Update and fingerprint: `src/cli/main.py: _update_command`, `src/version_check.py`,
   `scripts/installer/write_fingerprint.py`, `scripts/installer/artifact.json`.
+- Repair engine: `action/adapt.py` (first failure only, keep-on-pass and revert-on-fail,
+  `adaptation.json`) with `tests/test_ci_adapt.py` and
+  `tests/test_ci_adapt_cart_regression.py` for the j-0312 cases; the UI's button is in
+  `src/ui/ui_run_results.py` and the loop in `src/self_healing.py`.
+- Second runs: `src/sqlite_persistence.py` (one `runs` row per execution),
+  `src/usage_meter.py` (`count_runs_this_month`), `src/evidence_tracker.py` (the sidecar's
+  name), `src/evidence_index.py` (upsert keyed on the sidecar path) and `src/rag_store.py`
+  (`increment_learned_hit` on a repeated learned pattern).
 - Payment page: `landing/install.html` (`?paid=1` block) and `landing/index.html`
   (`checkoutUrl`).
