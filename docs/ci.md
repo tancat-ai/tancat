@@ -151,8 +151,25 @@ CI never fixes tests on its own. After a failure it offers (never applies)
 > Locator-class failures only. The engine parses the failure, re-resolves the
 > step's semantic label with the product's own resolution machinery (no LLM),
 > patches the locator, **re-runs only that test**, and keeps the patch only if
-> the test's own assertions still pass — otherwise it reverts. Every attempt
+> the test's own assertions still pass - otherwise it reverts. Every attempt
 > is recorded in `adaptation.json` and surfaced in the thread.
+
+Two bounds make the re-run end, and both are recorded in `adaptation.json`
+under `bounds` (t-1763, d-0254):
+
+- **120 s per test** (`--timeout=120`, pytest-timeout): an ordinary slow test
+  fails, which is a verification result the engine already handles - revert.
+- **300 s for the whole run**: when it is reached the process **group** is
+  killed (`taskkill /T` on Windows, `killpg` on POSIX), so a browser child
+  holding the pipes cannot keep the engine waiting. A killed run is reported as
+  `timed-out`, the patch is reverted, and the source file is restored **byte for
+  byte** with its digest in the receipt (`restored_sha256`).
+
+The engine patches **only the line it classified** as a step. A selector table or
+any other unclassified line that happens to hold the same locator is left alone:
+it can be shared by tests the re-run never ran, so editing it would be an
+unverified change. `adaptation.json` is rewritten after every candidate, so an
+interrupted run still leaves an account of what it attempted.
 
 **When to enable `adapt: true` (repo-level) — the environment-topology rule:**
 
