@@ -81,7 +81,8 @@ def _mock_page_with_attributes(attributes: dict[str, str], label_text: str = "")
     page = MagicMock()
     loc = page.locator.return_value.first
 
-    def get_attribute(name: str) -> Any:
+    def get_attribute(name: str, **_kwargs: Any) -> Any:
+        # **_kwargs: the real call now passes a timeout bound (t-1764).
         return attributes.get(name)
 
     loc.get_attribute.side_effect = get_attribute

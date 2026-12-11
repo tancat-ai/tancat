@@ -30,6 +30,28 @@ from src.evidence_tracker import JOURNEY_PROTOCOL, EvidenceTracker
 # conftest with an old tracker (which fails even earlier, at import).
 CONFTEST_JOURNEY_PROTOCOL = "carry-on-2"
 
+#: The bound every action and expectation in a generated test gets (t-1764, d-0252).
+#:
+#: Playwright's default is 30 s per call, so one generated step on a locator that no
+#: longer matches could spend minutes before it failed -- and a suite of ten of those
+#: never finished. A generated test must fail in seconds and leave junit behind. Five
+#: seconds is the number the tracker already uses for its own actions; navigation keeps
+#: Playwright's 30 s because a slow first load is real, not a hang.
+GENERATED_ACTION_TIMEOUT_MS = 5_000
+GENERATED_NAVIGATION_TIMEOUT_MS = 30_000
+
+
+def _bound_every_action(page: Page) -> None:
+    """Give a page the package's default bounds, so no generated call is unbounded.
+
+    This is the belt to the tracker's braces: the tracker bounds its own calls, and this
+    bounds anything else the generated file (or the model that wrote it) calls directly -
+    ``page.click(...)`` with no timeout, ``expect(...)`` with no timeout, a ``wait_for``
+    with none. Called from the fixture, so every generated test gets it.
+    """
+    page.set_default_timeout(GENERATED_ACTION_TIMEOUT_MS)
+    page.set_default_navigation_timeout(GENERATED_NAVIGATION_TIMEOUT_MS)
+
 
 def _check_journey_protocol() -> None:
     """Fail loudly when the tracker and this conftest do not belong together."""
@@ -95,6 +117,7 @@ def evidence_tracker(page: Page, request: pytest.FixtureRequest) -> EvidenceTrac
     contains a test file gets its own isolated evidence folder.
     """
     _check_journey_protocol()
+    _bound_every_action(page)
     refs = _get_evidence_refs(request)
 
     # Determine the test file's directory (not this conftest's directory).

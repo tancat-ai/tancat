@@ -2103,6 +2103,7 @@ source,target,type
 ./tests/test_free_tier_visibility.py,./src/ui/ui_sidebar.py,import
 ./tests/test_free_tier_visibility.py,./src/usage_meter.py,import
 ./tests/test_gantt_utils.py,./src/gantt_utils.py,import
+./tests/test_generated_bounds.py,./src/code_validator.py,import
 ./tests/test_global_best_resolution.py,./src/placeholder_orchestrator.py,import
 ./tests/test_heatmap_alignment.py,./src/heatmap_alignment.py,import
 ./tests/test_heatmap_alignment.py,./src/heatmap_utils.py,import
@@ -2458,6 +2459,7 @@ source,target,type
 ./tests/test_test_table.py,./src/test_table.py,import
 ./tests/test_tier_retirement.py,./src/licensing/license.py,import
 ./tests/test_tier_retirement.py,./src/licensing/tiers.py,import
+./tests/test_tracker_bounds.py,./src/evidence_tracker.py,import
 ./tests/test_ui_pipeline_scrape_feedback.py,./src/ui_pipeline.py,import
 ./tests/test_ui_pipeline_test_table.py,./src/spec_analyzer.py,import
 ./tests/test_ui_pipeline_test_table.py,./src/test_plan.py,import
