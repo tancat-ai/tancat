@@ -22,6 +22,7 @@ machine's activation is refused by the store's own limit and the store's list na
 from __future__ import annotations
 
 import hashlib
+import importlib
 import subprocess  # noqa: S404 - one local command, no shell, fixed argument list
 from typing import Any
 
@@ -43,7 +44,9 @@ def _hash(value: str) -> str:
 def _windows_machine_guid() -> str:
     """The installation's MachineGuid, from the registry."""
     try:
-        import winreg  # noqa: PLC0415 - Windows only
+        # Imported through importlib so a type checker on Linux (no winreg) sees Any rather than a
+        # stub with no attributes. The call is Windows-only and caught below.
+        winreg = importlib.import_module("winreg")
 
         with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Cryptography") as key:
             value, _ = winreg.QueryValueEx(key, "MachineGuid")
@@ -76,9 +79,12 @@ def _windows_board_uuid() -> str:
 def _windows_cpu_id() -> str:
     """The processor's identifier string, from the registry."""
     try:
-        import winreg  # noqa: PLC0415
+        winreg = importlib.import_module("winreg")
 
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as key:
+        with winreg.OpenKey(
+            winreg.HKEY_LOCAL_MACHINE,
+            r"HARDWARE\DESCRIPTION\System\CentralProcessor\0",
+        ) as key:
             value, _ = winreg.QueryValueEx(key, "ProcessorNameString")
         return str(value)
     except ImportError, OSError:
