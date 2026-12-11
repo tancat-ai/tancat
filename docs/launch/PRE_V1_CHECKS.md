@@ -121,3 +121,39 @@ gate that proves the Worker's store base is removed.
   (`increment_learned_hit` on a repeated learned pattern).
 - Payment page: `landing/install.html` (`?paid=1` block) and `landing/index.html`
   (`checkoutUrl`).
+
+## Verdicts, 2026-12-11 (t-1761, maker-2)
+
+One line per row that was run. Evidence for every line is under
+`docs/private/v1-evidence/<row>/`; the detail is in that folder's `README.md`.
+Build under test: the current `main` build, installed over the 0.1.2 wheel on this
+machine so the installed path could be exercised.
+
+| row | verdict | one line of proof |
+|---|---|---|
+| A2 | **pass** | `tancat doctor` with no model: `7 checks: 6 passed, 1 failed`, the FAIL being the row's exact model sentence. |
+| A3 | **pass** | With the model up: `7 checks: 7 passed, 0 failed` and `Nothing to do: this machine is ready.` |
+| A13 | **pass** | `check-llm` starts `LLM UNREACHABLE - could not reach openai-local at http://localhost:8080.`; `tancat run` exits 1 in 8.21s with one line and writes no files. |
+| A15 | **partial** | CSV, NDJSON and JUnit each exported 10 sidecars and the JUnit parses; the HTML report renders but names no test; the evidence zip was not produced (interactive-menu only). |
+| A16 | **pass** | Pro allows the Jira export; the free install refuses with `Jira export requires a paid tier.` |
+| A20 | **fail** | One candidate and the right element were resolved (`#email` -> `#email-address`) and patched; the engine's re-run then hung, so no `adaptation.json`, no keep-or-revert decision, and the patch stayed applied until it was restored. |
+| A8 | **pass, cap substituted** | With the cap lowered to one, a free export is refused with the row's sentence shape and names the return date; the real 3/3 text is unverified. |
+| A9 | **pass** | At the limit, generate, self-heal, evidence export and RAG all stay enabled; Jira and POM stay withheld; the sidebar names the return date. |
+
+Not run, and why, is in `docs/private/v1-evidence/NOT-DONE.md`: A7 and A21 (a generation
+failed after 678s, so no runs were recorded), A14 (the longest row, skipped on time), B7
+(the uninstaller is interactive and this machine holds a live licence).
+
+### Runbook defects found
+
+- **A2 and A3** assume the installed build has `doctor`. This machine's installed 0.1.2
+  wheel does not (four commands only), so the rows can only be run after installing the
+  build under test. The rows should say which build to test.
+- **A13** reads as if the check and the run print the same sentence. They do not: the run
+  prints `GENERATION FAILED after 8.21s: ... [WinError 10061] ...` and names neither the
+  provider nor the base URL.
+- **A15** asks for the evidence bundle, which is an interactive-menu action with no
+  headless command; a scout cannot produce it.
+- **A20** does not say what to expect when the repaired test hangs. In that case the engine
+  hangs too (its 300s re-run bound does not release while browser children hold the pipes),
+  the patch is left in place and no `adaptation.json` is written.
