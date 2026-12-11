@@ -306,6 +306,33 @@ def test_release_removes_the_cache_and_tells_the_relay(monkeypatch: pytest.Monke
     assert sent[0]["body"]["instance_id"] == "lki_testinstance000000000000"
 
 
+def test_release_with_an_unreachable_relay_names_release_not_the_update_check(
+    monkeypatch: pytest.MonkeyPatch, cache: Path
+) -> None:
+    """t-1760: the buyer asked to release, so the sentence says release.
+
+    The behaviour is the same either way - it fails closed and keeps the file - but the old
+    sentence ended "... so the update check could not be made", which is a different command.
+    """
+    _relay(monkeypatch, 200, _activation_body())
+    keys.activate("00000-00000-00000-00000-00000", path=cache)
+    before = cache.read_text(encoding="utf-8")
+
+    def _unreachable(request: Any, timeout: float = 0) -> Any:
+        raise urllib.error.URLError("no route to host")
+
+    monkeypatch.setattr(keys.urllib.request, "urlopen", _unreachable)
+
+    ok, message = keys.deactivate(path=cache)
+
+    assert ok is False
+    assert message == keys.RELEASE_UNREACHABLE
+    assert "still activated" in message
+    assert "tancat licence release" in message
+    assert "update check" not in message, "release is not the update check"
+    assert cache.read_text(encoding="utf-8") == before, "a failed release must not change the licence"
+
+
 def test_a_failed_activation_never_removes_a_working_licence(monkeypatch: pytest.MonkeyPatch, cache: Path) -> None:
     _relay(monkeypatch, 200, _activation_body())
     keys.activate("00000-00000-00000-00000-00000", path=cache)
