@@ -1,8 +1,12 @@
-# tancat-ai/tancat
+# TanCat
+
+TanCat turns a user story into Playwright tests you can read, review and run - on your own
+machine, with your own model.
 
 Paste a user story → get executable Playwright pytest tests with real DOM selectors.
 
-Powered by local LLMs — no cloud API keys needed.
+Works offline with a local model and no API key. A cloud endpoint is optional: point it at your
+own OpenAI, Azure OpenAI or OpenAI-compatible gateway if you prefer one.
 
 | Metric | Status |
 |--------|--------|
@@ -14,7 +18,7 @@ Powered by local LLMs — no cloud API keys needed.
 ## Demo
 
 A short walkthrough video is planned. Until it is recorded, the
-[Your first run](docs/user/getting-started/first-run.md) page in the user docs
+[Your first run](https://github.com/tancat-ai/tancat/blob/main/docs/user/getting-started/first-run.md) page in the user docs
 specifies exactly what the video will show, and walks the same story end to end
 with real expected output.
 
@@ -37,7 +41,7 @@ Executable pytest file (sync format, ready to run)
 - **AI-Powered Generation** — Natural language stories → pytest sync tests
 - **Self-Learning RAG** — the resolver improves with use: passing runs and self-healed locators teach a local, site-scoped store (no telemetry, no cloud)
 - **Self-Healing** — failed locators are reviewed and repaired automatically, then written back so the next generation resolves correctly
-- **Local LLMs** — Runs entirely offline via llama.cpp, Ollama, or LM Studio
+- **Local LLMs, or yours** — runs offline with llama.cpp, Ollama or LM Studio; a cloud endpoint is configured, never required
 - **Semantic Scraper** — Three-layer extraction (BS4 + CDP accessibility tree + ARIA snapshot) captures computed accessible names, placeholder text, and container elements that CSS-only scrapers miss
 - **Real Selectors** — Scrapes actual DOM; no selector hallucination
 - **Skeleton-First Pipeline** — Two-phase generation eliminates bad selectors
@@ -53,7 +57,7 @@ Executable pytest file (sync format, ready to run)
 
 - Python 3.14+
 - [uv](https://github.com/astral-sh/uv) (package manager)
-- A local LLM server — llama.cpp on `:8080` (default), Ollama, or LM Studio
+- A model to point it at: a local server (llama.cpp on `:8080` by default, Ollama, or LM Studio), or a cloud endpoint you have configured
 
 ### Install & Run
 
@@ -99,7 +103,7 @@ tancat
 (`.venv\Scripts\python -m cli.main` on Windows, `.venv/bin/python -m cli.main` on
 macOS/Linux). `bash launch_cli.sh` stays as a
 macOS/Linux convenience; it no longer runs a full `uv sync` on every start. The
-[Install](docs/user/getting-started/install.md) page covers the launch options,
+[Install](https://github.com/tancat-ai/tancat/blob/main/docs/user/getting-started/install.md) page covers the launch options,
 and `tancat --help` prints the usage text.
 
 ### Moving learned patterns
@@ -178,7 +182,7 @@ exactly what the compatible provider sends.
 The same compatible path covers LiteLLM, Portkey, Azure API Management,
 self-hosted vLLM/SGLang/TGI, Together, Groq, and DeepSeek: set the provider to
 OpenAI-compatible, paste the gateway's `/v1` base URL and key, and name the
-model. See [.env.example](.env.example) for the full list of variables.
+model. See [.env.example](https://github.com/tancat-ai/tancat/blob/main/.env.example) for the full list of variables.
 
 ## Architecture
 
@@ -233,33 +237,35 @@ Phase 3: PERSISTENCE + REPORTING
   report_formatters → markdown / jira / html
 ```
 
-For a full module map and dependency graph, see [ARCHITECTURE.md](docs/ARCHITECTURE.md).
+For a full module map and dependency graph, see [ARCHITECTURE.md](https://github.com/tancat-ai/tancat/blob/main/docs/ARCHITECTURE.md).
 - Interactive call-flow diagram: generated locally with `graphify update .` (not committed to the repo).
 
 ## Documentation
 
 | Doc | Purpose |
 |-----|---------|
-| [docs/user/](docs/user/index.md) | User documentation - install, configure your LLM, first run, guides, licensing |
-| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | System architecture, data flows, dependency graph |
-| [PROJECT_KNOWLEDGE.md](docs/PROJECT_KNOWLEDGE.md) | Decisions, gotchas, recurring bugs |
-| [DEMO_GUIDE.md](docs/DEMO_GUIDE.md) | Step-by-step demo for stakeholders |
-| [BACKLOG.md](BACKLOG.md) | Feature backlog and bug tracker |
-| [AGENTS.md](AGENTS.md) | AI coding agent conventions |
-| [CONTEXT.md](CONTEXT.md) | Single-page project context |
+| [docs/user/](https://tancat.dev/docs/) | User documentation - install, configure your LLM, first run, guides, licensing |
+| [ARCHITECTURE.md](https://github.com/tancat-ai/tancat/blob/main/docs/ARCHITECTURE.md) | System architecture, data flows, dependency graph |
+| [PROJECT_KNOWLEDGE.md](https://github.com/tancat-ai/tancat/blob/main/docs/PROJECT_KNOWLEDGE.md) | Decisions, gotchas, recurring bugs |
+| [DEMO_GUIDE.md](https://github.com/tancat-ai/tancat/blob/main/docs/DEMO_GUIDE.md) | Step-by-step demo for stakeholders |
+| [BACKLOG.md](https://github.com/tancat-ai/tancat/blob/main/BACKLOG.md) | Feature backlog and bug tracker |
+| [AGENTS.md](https://github.com/tancat-ai/tancat/blob/main/AGENTS.md) | AI coding agent conventions |
+| [CONTEXT.md](https://github.com/tancat-ai/tancat/blob/main/CONTEXT.md) | Single-page project context |
 
 ## For Contributors
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
+See [CONTRIBUTING.md](https://github.com/tancat-ai/tancat/blob/main/CONTRIBUTING.md) and [AGENTS.md](https://github.com/tancat-ai/tancat/blob/main/AGENTS.md).
 
 Pre-commit checklist: `smoke.py` (offline import/resolver check) → `ruff` → `mypy` → `pytest`.
 
-## License
+## Licence and price
 
-Business Source License 1.1 (source-available) — see [LICENSE](LICENSE).
+The code is under the **Business Source License 1.1** - see [LICENSE](https://github.com/tancat-ai/tancat/blob/main/LICENSE).
 
 The source is free to read, modify and use, including production use for any internal
 purpose. Two limits apply until each version's Change Date (four years after its first
 public release): you may not offer TanCat as a competing product or service, and the
 licence is not OSI open source until it converts to the Apache License, Version 2.0 on
 that date.
+
+TanCat Pro is the paid product: one licence per machine, sold on [tancat.dev](https://tancat.dev). The price, the terms of sale and the update window live there - on [tancat.dev/pricing.html](https://tancat.dev/pricing.html) and [tancat.dev/terms.html](https://tancat.dev/terms.html) - so this page does not repeat them.
