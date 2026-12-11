@@ -562,3 +562,19 @@ class _StatusAnswer:
 
     def __exit__(self, *exc: object) -> None:
         return None
+
+
+def test_the_relay_signs_a_certificate_and_holds_the_key_as_a_secret() -> None:
+    """t-1745: the licence file is signed at the relay, with a key that is never in the repo."""
+    worker = (REPO_ROOT / "services" / "licence-relay" / "src" / "index.js").read_text(encoding="utf-8")
+
+    assert "SIGNING_KEY_JWK" in worker, "the relay has no signing key secret"
+    assert "ECDSA" in worker and "P-256" in worker, "the relay does not sign with ECDSA P-256"
+    assert "crypto.subtle.sign" in worker, "the relay does not sign anything"
+    # The word may appear in the comment that says it is NOT signed; the signed object is
+    const = worker[worker.index("const fields = {") : worker.index("};", worker.index("const fields = {"))]
+    assert "last_checked" not in const, "the relay signs a field that decays"
+    assert "window_end" in worker and "release_date" in worker
+
+    # The private key must never be a value in the repository.
+    assert "-----BEGIN" not in worker, "a private key appears to be embedded in the Worker"

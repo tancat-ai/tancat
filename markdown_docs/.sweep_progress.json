@@ -1429,6 +1429,22 @@
       "symbols_added": 0,
       "helpers_added": 0,
       "parse": "ast-sanitized"
+    },
+    {
+      "source": "src/licensing/fingerprint.py",
+      "doc": "markdown_docs/src/licensing/fingerprint.py.md",
+      "status": "completed",
+      "symbols_added": 0,
+      "helpers_added": 0,
+      "parse": "ast"
+    },
+    {
+      "source": "src/licensing/signature.py",
+      "doc": "markdown_docs/src/licensing/signature.py.md",
+      "status": "completed",
+      "symbols_added": 0,
+      "helpers_added": 0,
+      "parse": "ast"
     }
   ],
   "not_yet_documented": [

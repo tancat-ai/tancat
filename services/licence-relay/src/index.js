@@ -158,12 +158,98 @@ function activationFrom(body, key, instanceName) {
     created_at: licence?.created_at || new Date().toISOString(),
     expires_at: licence?.expires_at || '',
     activation_limit: typeof licence?.activation_limit === 'number' ? licence.activation_limit : null,
+    tier: licence?.tier || 'pro',
     instance: {
       id: instance.id || '',
       name: instance.name || instanceName,
       status: instance.status || 'active',
     },
   };
+}
+
+/* ---------------------------------------------------------------------------
+ * The certificate (t-1745)
+ *
+ * The product stores a licence file, and a file can be edited. On a successful
+ * activate - and on a successful validate - the Worker signs the facts that decide
+ * what a licence is worth, with a private key held as the SIGNING_KEY_JWK secret.
+ * Nothing that decays is signed: no last_checked, no short expiry. A decaying field
+ * would force a fresh signature to stay valid, which is a phone-home by another name.
+ *
+ * ECDSA P-256 with SHA-256: Cloudflare's WebCrypto documents ECDSA; Ed25519 is not
+ * documented for this runtime, so the product verifies P-256. The signature is the
+ * raw r||s form WebCrypto returns; the product converts it before verifying.
+ * ------------------------------------------------------------------------- */
+
+/** JSON with sorted keys and no spaces, so the Worker and the product sign the same bytes. */
+function stable(value) {
+  if (Array.isArray(value)) {
+    return `[${value.map(stable).join(',')}]`;
+  }
+  if (value && typeof value === 'object') {
+    const parts = Object.keys(value)
+      .sort()
+      .map((name) => `${JSON.stringify(name)}:${stable(value[name])}`);
+    return `{${parts.join(',')}}`;
+  }
+  return JSON.stringify(value === undefined ? null : value);
+}
+
+/** The last release date the purchased updates cover: the purchase date plus 12 months. */
+function windowEnd(createdAt) {
+  const start = new Date(createdAt);
+  if (Number.isNaN(start.getTime())) {
+    return '';
+  }
+  const end = new Date(start);
+  end.setUTCMonth(end.getUTCMonth() + 12);
+  return end.toISOString().slice(0, 10);
+}
+
+async function signingKey(env) {
+  const raw = env?.SIGNING_KEY_JWK;
+  if (!raw) {
+    return null;
+  }
+  try {
+    const jwk = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    return await crypto.subtle.importKey(
+      'jwk',
+      jwk,
+      { name: 'ECDSA', namedCurve: 'P-256' },
+      false,
+      ['sign'],
+    );
+  } catch {
+    return null;
+  }
+}
+
+function base64(bytes) {
+  let binary = '';
+  const view = new Uint8Array(bytes);
+  for (let i = 0; i < view.length; i += 1) {
+    binary += String.fromCharCode(view[i]);
+  }
+  return btoa(binary);
+}
+
+async function certificate(env, { key, instanceId, fingerprint, tier, createdAt }) {
+  const signing = await signingKey(env);
+  if (!signing || !instanceId) {
+    return null;
+  }
+  const fields = {
+    key,
+    instance_id: instanceId,
+    fingerprint: fingerprint && typeof fingerprint === 'object' ? fingerprint : {},
+    tier: tier || 'pro',
+    window_end: windowEnd(createdAt || new Date().toISOString()),
+    release_date: new Date().toISOString().slice(0, 10),
+  };
+  const bytes = new TextEncoder().encode(stable(fields));
+  const signature = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, signing, bytes);
+  return { ...fields, signature: base64(signature) };
 }
 
 async function readBody(request) {
@@ -207,7 +293,15 @@ async function handle(request, env) {
       instance_name: instanceName,
     });
     if (status === 200) {
-      return json({ activation: activationFrom(upstreamBody, key, instanceName) }, 200);
+      const activation = activationFrom(upstreamBody, key, instanceName);
+      const signed = await certificate(env, {
+        key: activation.key,
+        instanceId: activation.instance.id,
+        fingerprint: body.fingerprint,
+        tier: body.tier,
+        createdAt: activation.created_at,
+      });
+      return json({ activation: signed ? { ...activation, ...signed } : activation }, 200);
     }
     return json({ error: codeFor(status, 'activate', upstreamBody) }, status || 502);
   }
@@ -224,7 +318,21 @@ async function handle(request, env) {
     });
     if (status === 200) {
       const licence = licenceObject(upstreamBody);
-      return json({ status: licence?.status || '', expires_at: licence?.expires_at || '' }, 200);
+      const signed = await certificate(env, {
+        key,
+        instanceId,
+        fingerprint: body.fingerprint,
+        tier: body.tier,
+        createdAt: licence?.created_at,
+      });
+      return json(
+        {
+          status: licence?.status || '',
+          expires_at: licence?.expires_at || '',
+          ...(signed || {}),
+        },
+        200,
+      );
     }
     return json({ error: codeFor(status, 'validate', upstreamBody) }, status || 502);
   }
@@ -254,3 +362,6 @@ export default {
     }
   },
 };
+
+// Exported for services/licence-relay/test/sign.test.mjs; the Worker ignores them.
+export { stable as __stable, windowEnd as __windowEnd, certificate as __certificate };

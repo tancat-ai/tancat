@@ -28,11 +28,13 @@ import os
 import socket
 import urllib.error
 import urllib.request
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
+from src.licensing import fingerprint as fp
+from src.licensing import signature as sig
 from src.licensing.window import WINDOW_MONTHS, add_months
 
 __all__ = [
@@ -105,6 +107,22 @@ UNKNOWN_STATUS = "unknown_status"
 
 #: Activation refusals. The last one is the network case, and it keeps the buyer on
 #: the free tier rather than blocking them.
+# The two refusals the file check owns (t-1745). They are not relay codes: the relay never
+# sees an unverifiable or wrongly bound file, the product decides here.
+UNVERIFIED = "unverified"
+OTHER_MACHINE = "other_machine"
+FILE_MESSAGES: dict[str, str] = {
+    UNVERIFIED: (
+        "This licence file cannot be verified, so it is not being trusted here. Activate the "
+        "key from your order email again - that replaces the file with a signed one."
+    ),
+    OTHER_MACHINE: (
+        "This licence was issued to another machine. To move it, run 'tancat licence release' "
+        "on the old machine, then activate the key here. If the old machine is gone, email "
+        "hello@tancat.dev."
+    ),
+}
+
 ACTIVATION_MESSAGES: dict[str, str] = {
     ACTIVATION_LIMIT: (
         "This key has been used on its maximum number of machines. "
@@ -163,6 +181,12 @@ class Activation:
     activation_limit: int | None = None
     last_checked: str = ""
     tier: str = "pro"
+    #: t-1745: the machine this licence was issued to (salted digests, fingerprint.py), the
+    #: certificate the relay signed over these facts, and the window end it signed.
+    fingerprint: dict[str, str] = field(default_factory=dict)
+    signature: str = ""
+    release_date: str = ""
+    certificate_window_end: str = ""
 
     @property
     def activated_on(self) -> date | None:
@@ -342,8 +366,48 @@ def load(path: Path | None = None) -> tuple[Activation | None, Path | None, str]
         activation_limit=data.get("activation_limit") if isinstance(data.get("activation_limit"), int) else None,
         last_checked=str(data.get("last_checked", "")),
         tier=str(data.get("tier") or "pro"),
+        fingerprint=_string_map(data.get("fingerprint")),
+        signature=str(data.get("signature") or ""),
+        release_date=str(data.get("release_date") or ""),
+        certificate_window_end=str(data.get("certificate_window_end") or ""),
     )
+    problem = _verified_problem(activation)
+    if problem:
+        return None, target, problem
     return activation, target, ""
+
+
+def _string_map(value: object) -> dict[str, str]:
+    """A JSON object of strings, or an empty map. Anything else is not a fingerprint."""
+    if not isinstance(value, dict):
+        return {}
+    return {str(name): str(item) for name, item in value.items()}
+
+
+def _certificate_fields(activation: Activation) -> dict[str, object]:
+    """The facts the relay signs. Nothing that decays is in here (t-1745)."""
+    return {
+        "key": activation.key,
+        "instance_id": activation.instance_id,
+        "fingerprint": activation.fingerprint,
+        "tier": activation.tier,
+        "window_end": activation.certificate_window_end,
+        "release_date": activation.release_date,
+    }
+
+
+def _verified_problem(activation: Activation) -> str:
+    """Why a stored licence was refused, in one sentence a buyer can act on."""
+    if not activation.signature or not sig.verify(_certificate_fields(activation), activation.signature):
+        return FILE_MESSAGES[UNVERIFIED]
+    if not fp.matches(activation.fingerprint, fp.components()):
+        return FILE_MESSAGES[OTHER_MACHINE]
+    return ""
+
+
+def _verified(activation: Activation) -> Activation | None:
+    """The stored licence, or None when its certificate or its machine does not check out."""
+    return activation if not _verified_problem(activation) else None
 
 
 def save(activation: Activation, path: Path | None = None) -> Path:
@@ -435,7 +499,13 @@ def _code_for(result: dict[str, Any], status: int, operation: str) -> str:
     return UNREACHABLE
 
 
-def _activation_from(result: dict[str, Any], *, key: str, instance_name: str) -> Activation | None:
+def _activation_from(
+    result: dict[str, Any],
+    *,
+    key: str,
+    instance_name: str,
+    fingerprint: dict[str, str] | None = None,
+) -> Activation | None:
     """Read the relay's activation object into our cache shape."""
     body = result.get("activation")
     if not isinstance(body, dict):
@@ -452,6 +522,12 @@ def _activation_from(result: dict[str, Any], *, key: str, instance_name: str) ->
         activation_limit=body.get("activation_limit") if isinstance(body.get("activation_limit"), int) else None,
         last_checked=_now_iso(),
         tier=str(body.get("tier") or "pro"),
+        fingerprint={str(k): str(v) for k, v in (body.get("fingerprint") or fingerprint or {}).items()}
+        if isinstance(body.get("fingerprint") or fingerprint, dict)
+        else {},
+        signature=str(body.get("signature") or ""),
+        release_date=str(body.get("release_date") or ""),
+        certificate_window_end=str(body.get("window_end") or ""),
     )
 
 
@@ -467,9 +543,15 @@ def activate(key: str, instance_name: str = "", *, path: Path | None = None) -> 
         return ActivationResult(False, code=NOT_RECOGNISED, message=ACTIVATION_MESSAGES[NOT_RECOGNISED])
 
     name = instance_name.strip() or default_instance_name()
-    status, body = _post("activate", {"key": cleaned, "instance_name": name})
+    # The fingerprint set travels with the request: the relay digests it into the instance
+    # name, so the store's limit is spent on a machine rather than on a reinstall (t-1745).
+    live = fp.components()
+    status, body = _post(
+        "activate",
+        {"key": cleaned, "instance_name": name, "fingerprint": live},
+    )
     if status == 200:
-        activation = _activation_from(body, key=cleaned, instance_name=name)
+        activation = _activation_from(body, key=cleaned, instance_name=name, fingerprint=live)
         if activation is not None and activation.instance_id:
             save(activation, path)
             return ActivationResult(True, activation=activation, message=_activated_sentence(activation))
@@ -509,6 +591,10 @@ def validate(*, path: Path | None = None) -> ValidationResult:
                 expires_at=str(body.get("expires_at") or activation.expires_at or ""),
                 activation_limit=activation.activation_limit,
                 last_checked=_now_iso(),
+                fingerprint=activation.fingerprint,
+                signature=str(body.get("signature") or activation.signature),
+                release_date=str(body.get("release_date") or activation.release_date),
+                certificate_window_end=str(body.get("window_end") or activation.certificate_window_end),
             )
             try:
                 save(refreshed, path)

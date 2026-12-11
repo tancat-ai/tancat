@@ -74,7 +74,30 @@ No key value appears in this document, the repository, or any report. If you sus
 wrong key is deployed, the symptom is every activation answering `upstream_error` rather
 than `not_recognised`; `python scripts/check_relay_reachable.py` says so directly.
 
-Rotate it: create a new key in the store, `wrangler secret put API_KEY`, deploy, then
+### The licence certificate (2026-12-11, t-1745)
+
+The stored licence is a file, so it is signed and bound to the machine:
+
+- **signed**: the relay signs the key, the instance id, the machine fingerprint, the tier, the window
+  end and the licence's release date, with ECDSA P-256. Nothing that decays is signed - no
+  `last_checked`, no short expiry - because a decaying field would need a fresh signature to stay
+  valid, which is a phone-home by another name.
+- **bound**: at activation the product reads the Windows `MachineGuid`, the board UUID and the CPU
+  identifier, hashes each with a shipped salt, and sends the set. The relay digests the set into the
+  instance name it gives the store, so a second machine is refused by the store's activation limit
+  and the store's list names the machine. `load()` compares the stored set with the live one and
+  tolerates one changed component (a new disk, a new dock), so a repair is not a new machine.
+- **refused, plainly**: an edited or unsigned file says the file cannot be verified and to activate
+  again; a set that does not match says the licence belongs to another machine and to run
+  `tancat licence release` there. Neither case crashes, and neither falls silently to free.
+- **existing licences**: a record without a signature is refused with the reactivation sentence. There
+  is no grandfathering, including for our own test key.
+
+Set the key once per environment: `npx wrangler secret put SIGNING_KEY_JWK` (paste the JWK). Rotating
+it invalidates every licence in force, because the public half is compiled into the product - so a
+rotation ships with a release, and the old key must stay available for licences issued under it.
+
+Rotate the merchant key: create a new key in the store, `wrangler secret put API_KEY`, deploy, then
 revoke the old one. A rotation needs no product release, because the product never had
 the key.
 
@@ -98,6 +121,7 @@ package is a key in every customer's hands.
 | Shipped default | `src/licensing/activation.py` `DEFAULT_RELAY_URL` - the address above; `AITEST_LICENCE_RELAY_URL` overrides it |
 | Store base | `https://api.creem.io` (the **live** store, since 2026-12-03), in `services/licence-relay/wrangler.toml` |
 | Merchant key | a Cloudflare secret on the Worker; the **live** key, set 2026-12-03 |
+| Signing key | `SIGNING_KEY_JWK` on the Worker: an ECDSA P-256 private key as a JWK. It signs the licence certificate (t-1745); its public half is `src/licensing/signature.py`. Never in the repository, never in the product. |
 | Proved | `POST /activate` with an invalid key answers `404 {"error":"not_recognised"}` against the live store (3 December 2026); `GET /` answers 405 `method_not_allowed`, `POST /unknown` answers 404 `not_found` |
 
 **Why the default had to change:** it was `https://licence.tancat.dev`, a host that does
