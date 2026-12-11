@@ -1,0 +1,102 @@
+# Pre-v1.0.0 checks
+
+The list to work through before v1.0.0 is tagged. Nothing here has been run yet: this is
+the plan, and each row says what a pass looks like, taken from the code and the tests
+where they exist.
+
+**Group A must pass before v1 ships.** **Group B should pass: ship anyway if a row fails,
+and write down why.** Rows marked **unproven** have no code or test that fixes the answer
+today; the row says what should happen, in plain words, and nothing confirms it yet.
+
+## How to use this file
+
+- One row is one action. Do the rows in order within a group.
+- Marks: **OWNER** = needs you at the keyboard (a real key, a real card, a machine with no
+  Python). **AGENT** = an agent can do it on this machine with commands. **SCOUT** = no
+  browser and no model: reading files and running offline checks only.
+- Evidence, two halves, both needed for a row to count as done:
+  1. one verdict line in the v1 release record: `<row> pass|fail, <date>, <who>` plus one
+     line of why on a fail;
+  2. the raw artefact (screenshot, log, export file, zip) in
+     `docs/private/v1-evidence/<row id>/` - that folder is gitignored, so a screenshot of
+     a real key never reaches the repository.
+- Where a row names a sentence in quotes, that is the exact string the product prints.
+- Commands are written without a path prefix. Add `../../.venv/Scripts/python.exe` instead
+  of `python` when working in a job worktree (d-0232).
+
+## Group A - must pass before v1 ships
+
+| # | Check | How | Pass looks like | Who | Evidence |
+|---|---|---|---|---|---|
+| A1 | Install on a machine with no Python and no developer tools | Run `TanCat-Setup.exe` on a clean Windows machine, then Start menu -> TanCat | "Windows protected your PC" -> More info -> Run anyway; setup ends with `Starting TanCat on http://localhost:8501...` and the app opens; no Python asked for, no window closes on an error | OWNER | Screenshot of the warning, the setup window's last lines, the app's first screen |
+| A2 | Doctor, before a model is running | `tancat doctor` in a new PowerShell | Six lines `OK`, one `FAIL` for `model` reading `No local model server answered on 8080, 11434 or 1234.`, ending `7 checks: 6 passed, 1 failed.` | OWNER | Pasted output |
+| A3 | Doctor, with a local model running | Start llama.cpp, Ollama or LM Studio; `tancat doctor` again | Seven `OK` lines and `Nothing to do: this machine is ready.`; `python` line names the uv tool install, `browser` line names a Chromium build | OWNER | Pasted output |
+| A4 | Activate a real key, then generate and run | `tancat licence activate <KEY>`; `tancat licence status`; one `tancat run` | `Licence key activated on this machine. Updates released up to <date> are included; nothing was charged again.`; status shows `Tier:         pro` and `Updates to:   <date>`; the run finishes with no free-tier message | OWNER | Screenshot of status, the run's summary |
+| A5 | Run with the network off | Disconnect the machine (or block outbound), repeat A4's run | The run behaves exactly as A4; `tancat licence status` still `pro`; nothing complains about the licence | OWNER | Short screen recording or two screenshots |
+| A6 | Release the licence, then activate again | `tancat licence release`; `tancat licence status`; `tancat licence activate <KEY>` | `This machine has been released from the key. The product runs on the free tier here now.`; status shows free with the free limits; the second activation succeeds with A4's sentence | OWNER | Pasted output of all three commands |
+| A7 | Free tier: the fifth run, and the message at the limit | On a free install, run five times, then a sixth | The sixth prints `Free tier run limit reached (5/5 runs in the current 30-day window). Your next free run returns on <day month>.` and names what Pro adds | AGENT | The exact printed message and the sidebar line |
+| A8 | Free tier: three exports, and the message | Free install: export evidence three times, then a fourth | The fourth prints `Free tier evidence-export limit reached (3/3 exports in the current 30-day window).` plus the return date | AGENT | The printed message |
+| A9 | Free tier: nothing switches off | At the limit, open the app and use everything that is not a run or an export | All core screens open; generation, settings and self-heal still work; the sidebar says `Free tier: 0 of 5 runs left this month` and the date the slot returns | AGENT | Screenshot of the sidebar at the limit |
+| A10 | Free tier: the counter returns | Read the return date in `tancat licence status` (the free-tier line), or `next_run_free_at` in the headless `--json` summary, then confirm a use older than 30 days stops counting | The counter drops one when the oldest use leaves the window and the date shown matches; **unproven** on a live clock without waiting 30 days - the only proof today is `tests/test_usage_meter.py` with a backdated `now` | SCOUT | The test run's output, plus the date in status |
+| A11 | A local model generates a test from a real page | Start a local model; `tancat check-llm`; `tancat run --story "<one real story>" --url <a real page>` | The check's line starts `LLM OK`, names the provider and the model, and says it is reachable and responsive; a pytest file is written, executes, and its evidence sidecar appears | OWNER | The generated file's path and the run summary |
+| A12 | A cloud API key generates a test from the same page | `LLM_PROVIDER=openai`, `OPENAI_API_KEY=...`, `OPENAI_MODEL=...`; `tancat check-llm`; the same `tancat run` | Same as A11; `tancat --version` names the provider and model actually used | OWNER | The version line, the run summary, and the key's billing page showing one call |
+| A13 | No model reachable | Stop every local model server; `tancat check-llm`; then `tancat run` anyway | The check's line starts `LLM UNREACHABLE` and names the provider and the base URL it could not reach; the run stops with one sentence and writes no half-built package. **The run's own sentence is unproven** - no code or test fixes its wording | AGENT | Both messages |
+| A14 | Eval run against the recorded baseline | `python scripts/eval/eval_harness.py run --mode static`, then `python scripts/eval/eval_harness.py compare` | No worse than the reference in `scripts/eval/baseline.json`. Do not retype a number here: that file holds the number, and `fixtures/heldout_runs/RUNS.md` names the file that owns each recorded score | AGENT | The harness's own output, both commands |
+| A15 | Exports: pytest file, HTML, CSV, NDJSON, JUnit, evidence bundle | After a finished run: open the HTML report; `python -m cli.evidence_cli export --format csv -o evidence.csv` and the same for `ndjson` and `junit`; bundle the evidence | The pytest file is the generated test as written; the HTML report opens and shows the run; all three exports open in their format; the bundle is a zip of the evidence folder | AGENT | One file of each format, and the zip |
+| A16 | Jira export (Pro) | On a Pro licence, export the Jira report; then repeat on a free install | On Pro the report file is written; on free it is refused with `Jira export requires a paid tier.` and nothing is written | AGENT | Both outcomes, the refusal text included |
+| A17 | Activation with the relay unreachable | `AITEST_LICENCE_RELAY_URL=http://127.0.0.1:9 tancat licence activate <KEY>` | `Could not reach the licence service - the product runs on the free tier until you connect and retry.`, exit code 1, no licence file written, any existing licence untouched | AGENT | The message and the exit code |
+| A18 | Activation with the relay pointed at the wrong store | Run the Worker with `API_BASE` on a host that is not the store (test-mode deploy or a local `wrangler dev`), activate against it | Fails closed: the same unreachable sentence, no licence written. **Unproven**: the code maps the relay's `upstream_error` to that sentence, but nobody has run it | AGENT | The message, and the relay's log line |
+| A19 | The payment path in test mode | In the store's test mode: Buy Pro, pay with the test card, follow the redirect, open the order email, activate the key | The install page shows `Payment received` and `Your licence key is in the order email we have just sent to the address you used.`; the key arrives by email; `tancat licence activate` accepts it; status shows `pro` and an update window 12 months after the purchase date | OWNER | Screenshots of the success page, the email and status (key masked) |
+
+## Group B - should pass
+
+| # | Check | How | Pass looks like | Who | Evidence |
+|---|---|---|---|---|---|
+| B1 | A licence whose update window has ended | With a key bought more than 12 months ago: `tancat licence status`, then `tancat update` | Status still shows the key's tier (`pro`) and the window end, with `This build: ... inside the window`; the version held keeps working with every Pro feature it had. `tancat update` exits 3 and refuses the newer version, naming the one that keeps working (B9's sentence). **Unproven** without such a key - a written cache (B3) is not the same thing | OWNER | Status output, the exit code |
+| B2 | A key the store disabled | Disable the key in the store, then `tancat licence status` and `tancat update` | Status keeps the old answer until an update (accepted trade); `tancat update` refuses with the store's word and the tier drops to free with the free limits | OWNER | Both outputs, and the store's own page | 
+| B3 | A licence file edited by hand | Edit `created_at` or `tier` in `%USERPROFILE%\.ai-test-gen\licence.json`, then `tancat licence status` | **Correct only after the signed-licence work (j-0387) lands.** After it: the file is refused as unusable and the product runs free. Today the cache has no integrity check, so the edit is believed; that is why this row is in Group B | AGENT | The edited file (key masked) and both status outputs |
+| B4 | The same licence file copied to a second machine | Copy that file to a second machine, `tancat licence status`, `tancat run`, then `tancat update` | **Correct only after j-0387 lands.** After it: the copy is refused and the first machine keeps its licence. Today the copy runs, and the store notices at the next update check | OWNER | Both machines' status output |
+| B5 | Update path: previous release, then this one | `uv tool install tancat==<previous>`, activate, then `tancat update`, run the command it prints, `tancat --version`, `tancat licence status` | The version becomes v1.0.0; the licence is still there with the same tier and window; `tancat update --check` answers `You have the latest version, <v>.` | OWNER | The four command outputs |
+| B6 | Install page after the release moves | `python scripts/installer/write_fingerprint.py --from-release`, then `--check`, then load the install page | The page's version, date, size and SHA-256 are the served file's own; `--check` exits 0; `Get-FileHash .\TanCat-Setup.exe -Algorithm SHA256` matches the page | AGENT | `--check` output and the page's fingerprint block |
+| B7 | Uninstall, then reinstall | Uninstall from Add/Remove Programs; read the prompt; reinstall; `tancat licence status` | The prompt asks about `%USERPROFILE%\.ai-test-gen` by name, lists what is in it, and defaults to keep; the workspace folder is never deleted; after reinstall the licence and settings are still there | OWNER | Screenshots of the prompt, before-and-after status |
+| B8 | Clock edge: a licence expiring today | A cache with `expires_at` set to today; `tancat licence status` | Pro today: the expiry date is the key's last good day (the next day is free, and that half is **unproven** without moving the clock) | AGENT | Status output |
+| B9 | Clock edge: a build dated just after a window end | Ask the gate for a build one day past the window: `python -c "from src.licensing.entitlement import decide; print(decide(build_date=...).message)"` | It refuses with `This version was released on <build date>, after your year of updates ended on <window end>. Buy the update, or reinstall the version you own. Version <v> keeps working. To return to it: pip install 'tancat==<v>'.`; the tier is untouched; an older build still runs | AGENT | The message |
+
+## Row counts
+
+Group A: 19 rows. Group B: 9 rows. Anything marked unproven is still a row: it is a
+question to answer, and its answer goes in the release record either way.
+
+## What none of this covers
+
+- A real card payment: A19 runs in the store's test mode, so no money moves and no real
+  fraud check runs.
+- A signed installer: nothing is signed. A1 is the "More info, then Run anyway" path, and
+  reputation cannot be tested on one machine.
+- Genuinely different hardware: B4 copies a file between two machines; it does not test a
+  machine with a different GPU, no GPU, or a different Windows build.
+- A macOS or Linux installation: the setup program is Windows only; other platforms use
+  `uv tool install tancat`, which no row here walks through.
+
+## Where each expected result comes from
+
+- Installer and setup: `scripts/installer/bootstrap.ps1`, `TanCat.cmd`, `tancat.iss`, and
+  `scripts/installer/README.md` (uninstall prompt, signing, fingerprint).
+- Doctor: `src/doctor.py` (seven checks, `OK`/`FAIL` layout, the sentences) and
+  `tests/test_cli_doctor.py`.
+- Licence tier and window: `src/licensing/entitlement.py: decide()` and
+  `src/licensing/license.py`; `tests/test_licence_window_tier.py`.
+- Activation, release, refusals: `src/licensing/activation.py` (the message table);
+  `tests/test_licence_key_activation.py`, `tests/test_licensing_cli.py`.
+- Free tier: `src/usage_meter.py` (`FreeTierLimitError`, the sidebar line) and
+  `tests/test_usage_meter.py`.
+- Models: `src/llm_providers/__init__.py` (provider names and their variables),
+  `src/llm_health.py` (the one-line verdicts), `src/llm_discovery.py` (the three ports).
+- Eval: `scripts/eval/eval_harness.py`, `scripts/eval/baseline.json`, and the register in
+  `fixtures/heldout_runs/RUNS.md`.
+- Exports: `src/evidence_export.py` (CSV, NDJSON, JUnit), `src/pipeline_report_service.py`
+  (HTML and Jira), `src/cli/pipeline_runner.py` (the evidence zip).
+- Update and fingerprint: `src/cli/main.py: _update_command`, `src/version_check.py`,
+  `scripts/installer/write_fingerprint.py`, `scripts/installer/artifact.json`.
+- Payment page: `landing/install.html` (`?paid=1` block) and `landing/index.html`
+  (`checkoutUrl`).
