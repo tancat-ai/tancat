@@ -253,3 +253,50 @@ def test_a_one_component_set_must_match_exactly(tmp_path: Path) -> None:
 
     assert fingerprint.matches(only_cpu, dict(only_cpu)) is True
     assert fingerprint.matches(only_cpu, other_cpu) is False, "a one-component set accepted a different machine"
+
+
+def test_release_runs_on_a_record_this_machine_cannot_verify(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """t-1755: the decision. A buyer whose board was replaced can still release this machine.
+
+    The move-it sentence tells them to run `tancat licence release` here, then activate again. On a
+    refused record that command used to fail (it read through ``load``), so the one self-help step a
+    buyer is offered was dead. Releasing is a question to our licence service about a key, which the
+    file's own key and instance id are enough for - and it grants nothing, so it is not a bypass.
+    """
+    _production()
+    from tests.licence_signing import FIXED_COMPONENTS
+
+    elsewhere = dict.fromkeys(FIXED_COMPONENTS, "f" * 32)
+    path = _write(tmp_path, signed_cache(fingerprint=elsewhere))
+
+    refused, _target, problem = activation.load(path)
+    assert refused is None and problem == activation.FILE_MESSAGES[activation.OTHER_MACHINE]
+    assert "tancat licence release" in problem, "the sentence a refused buyer reads names no release"
+
+    sent: list[dict[str, object]] = []
+
+    def _post(endpoint: str, body: dict[str, object]) -> tuple[int, dict[str, object]]:
+        sent.append({"endpoint": endpoint, **body})
+        return 200, {}
+
+    monkeypatch.setattr(activation, "_post", _post)
+
+    ok, message = activation.deactivate(path=path)
+
+    assert ok, f"the command the sentence names failed on a refused record: {message}"
+    assert sent and sent[0]["endpoint"] == "deactivate"
+    assert sent[0]["key"] and sent[0]["instance_id"]
+    assert not path.exists(), "the released licence was left on the disk"
+
+
+def test_a_file_with_no_key_names_the_email_not_a_dead_command(tmp_path: Path) -> None:
+    """t-1755: when even the key is unreadable, the way out is the email, and it is named."""
+    _production()
+    path = tmp_path / "licence.json"
+    path.write_text('{"status": "active"}', encoding="utf-8")
+
+    ok, message = activation.deactivate(path=path)
+
+    assert not ok
+    assert "hello@tancat.dev" in message, message
+    assert "tancat licence release" not in message, "the sentence sends the buyer to a command that cannot run"

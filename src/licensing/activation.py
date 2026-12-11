@@ -644,16 +644,45 @@ def validate(*, path: Path | None = None) -> ValidationResult:
     )
 
 
+def _key_and_instance(target: Path) -> tuple[str, str]:
+    """The key and instance id in the file, read without asking whether it verifies.
+
+    t-1755: releasing is a request to our licence service about a key, and the service - not the
+    file - decides. A buyer whose record is refused here (the board was replaced, or too many
+    components changed) must still be able to release this machine, which the file's own key and
+    instance id are enough for. Release never grants anything, so reading them is not a bypass.
+    """
+    try:
+        data = json.loads(target.read_text(encoding="utf-8"))
+    except OSError, ValueError, UnicodeDecodeError:
+        return "", ""
+    if not isinstance(data, dict):
+        return "", ""
+    return str(data.get("key") or ""), str(data.get("instance_id") or "")
+
+
 def deactivate(*, path: Path | None = None) -> tuple[bool, str]:
     """Release this machine from the key, so it can be activated elsewhere.
 
     The cache is removed whichever way the relay answers - a buyer moving machines
     must not be stuck with a licence they cannot release.
     """
-    activation, _target, problem = load(path)
-    if activation is None:
-        return False, problem or "No licence is stored on this machine."
-    status, body = _post("deactivate", {"key": activation.key, "instance_id": activation.instance_id})
+    activation, target, problem = load(path)
+    credentials = ("", "")
+    if activation is not None:
+        credentials = (activation.key, activation.instance_id)
+    elif target is not None:
+        credentials = _key_and_instance(target)
+    if not all(credentials):
+        if target is None:
+            return False, "No licence is stored on this machine."
+        # A file that exists but names no key cannot be released here, so the sentence names the
+        # email leg rather than a command the buyer cannot run (t-1755).
+        return False, (
+            f"The licence file at {target} cannot be read, so nothing can be released from this machine. "
+            "Email hello@tancat.dev with the key from your order email and we will move it for you."
+        )
+    status, body = _post("deactivate", {"key": credentials[0], "instance_id": credentials[1]})
     if status == 200:
         clear(path)
         return True, "This machine has been released from the key. The product runs on the free tier here now."
