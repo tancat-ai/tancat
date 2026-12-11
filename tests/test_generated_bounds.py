@@ -26,8 +26,8 @@ def test_the_generated_package_bounds_every_action() -> None:
 
     assert "GENERATED_ACTION_TIMEOUT_MS = 5_000" in text
     assert "GENERATED_NAVIGATION_TIMEOUT_MS = 30_000" in text
-    assert "page.set_default_timeout(GENERATED_ACTION_TIMEOUT_MS)" in text
-    assert "page.set_default_navigation_timeout(GENERATED_NAVIGATION_TIMEOUT_MS)" in text
+    assert "set_action(GENERATED_ACTION_TIMEOUT_MS)" in text
+    assert "set_navigation(GENERATED_NAVIGATION_TIMEOUT_MS)" in text
     assert "_bound_every_action(page)" in text, "the fixture must call it, or no generated page is bounded"
 
 

@@ -47,10 +47,15 @@ def _bound_every_action(page: Page) -> None:
     This is the belt to the tracker's braces: the tracker bounds its own calls, and this
     bounds anything else the generated file (or the model that wrote it) calls directly -
     ``page.click(...)`` with no timeout, ``expect(...)`` with no timeout, a ``wait_for``
-    with none. Called from the fixture, so every generated test gets it.
+    with none. Called from the fixture, so every generated test gets it. A test double
+    without these methods is left alone: a real Playwright ``Page`` always has both.
     """
-    page.set_default_timeout(GENERATED_ACTION_TIMEOUT_MS)
-    page.set_default_navigation_timeout(GENERATED_NAVIGATION_TIMEOUT_MS)
+    set_action = getattr(page, "set_default_timeout", None)
+    set_navigation = getattr(page, "set_default_navigation_timeout", None)
+    if callable(set_action):
+        set_action(GENERATED_ACTION_TIMEOUT_MS)
+    if callable(set_navigation):
+        set_navigation(GENERATED_NAVIGATION_TIMEOUT_MS)
 
 
 def _check_journey_protocol() -> None:
