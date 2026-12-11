@@ -66,6 +66,7 @@ label,group,color
 ./docs/implementation/pypi-first-release.md,Documentation,#F7DC6F
 ./docs/implementation/refactor_audit_2026-05-20.md,Documentation,#F7DC6F
 ./docs/implementation/tancat-pro-install-and-licence.html,Other,#AEB6BF
+./docs/launch/PRE_V1_CHECKS.md,Documentation,#F7DC6F
 ./docs/launch/launch-checklist.html,Other,#AEB6BF
 ./docs/licenses/DEPENDENCIES.md,Documentation,#F7DC6F
 ./docs/licenses/DOCUMENT_READER_LICENSES.md,Documentation,#F7DC6F
