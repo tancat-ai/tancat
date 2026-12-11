@@ -195,7 +195,14 @@ class Activation:
 
     @property
     def window_end(self) -> date | None:
-        """The last release date this licence's updates cover, or None if unknown."""
+        """The last release date this licence's updates cover, or None if unknown.
+
+        t-1753: when the relay signed a window end, that is the answer. The value derived from
+        ``created_at`` is only a fallback for a record with no certificate - and such a record is
+        refused at load anyway, so in practice the signed date is what decides.
+        """
+        if self.certificate_window_end:
+            return _as_date(self.certificate_window_end)
         start = self.activated_on
         return add_months(start, WINDOW_MONTHS) if start else None
 
@@ -402,6 +409,12 @@ def _verified_problem(activation: Activation) -> str:
         return FILE_MESSAGES[UNVERIFIED]
     if not fp.matches(activation.fingerprint, fp.components()):
         return FILE_MESSAGES[OTHER_MACHINE]
+    # The window is signed; created_at is not. A file whose unsigned dates imply a different
+    # window than the signed one was edited (t-1753), so it is refused rather than trusted.
+    if activation.certificate_window_end and activation.created_at:
+        start = activation.activated_on
+        if start is not None and add_months(start, WINDOW_MONTHS).isoformat() != activation.certificate_window_end:
+            return FILE_MESSAGES[UNVERIFIED]
     return ""
 
 
@@ -574,7 +587,18 @@ def validate(*, path: Path | None = None) -> ValidationResult:
         kind = "none"
         return ValidationResult(kind, code="", message=problem)
 
-    status, body = _post("validate", {"key": activation.key, "instance_id": activation.instance_id})
+    # The fingerprint set travels on validate too (t-1753): the relay signs what it is given, and a
+    # certificate over an empty set would fail at the next load, locking a paying buyer out. A record
+    # written before certificates has no stored set, so the live one is sent and the relay's
+    # signature upgrades the file.
+    status, body = _post(
+        "validate",
+        {
+            "key": activation.key,
+            "instance_id": activation.instance_id,
+            "fingerprint": activation.fingerprint or fp.components(),
+        },
+    )
     if status == 200:
         raw_state = body.get("status")
         state = str(raw_state).strip().lower() if raw_state is not None else ""

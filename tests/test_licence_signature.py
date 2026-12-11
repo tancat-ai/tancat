@@ -163,3 +163,93 @@ def test_the_compiled_public_key_is_a_valid_p256_point() -> None:
         )
     finally:
         signature.PUBLIC_KEY_B64 = compiled
+
+
+def _certificate(**overrides: object) -> dict[str, object]:
+    """What the relay returns: the activation fields plus the certificate it signed."""
+    from tests.licence_signing import FIXED_COMPONENTS
+
+    fields: dict[str, object] = {
+        "key": "00000-00000-00000-00000-00000",
+        "instance_id": "lki_testinstance000000000000",
+        "fingerprint": dict(FIXED_COMPONENTS),
+        "tier": "pro",
+        "window_end": "2027-11-26",
+        "release_date": "2026-11-26",
+    }
+    fields.update(overrides)
+    return {**fields, "signature": signature.sign(fields, TEST_PRIVATE_KEY_PEM.encode())}
+
+
+def test_activate_then_validate_then_load_still_verifies(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """t-1753: the path that broke. Validate used to sign an empty set and brick the licence."""
+    _production()
+    from tests.licence_signing import FIXED_COMPONENTS
+
+    path = tmp_path / "licence.json"
+    seen: list[dict[str, object]] = []
+
+    def _post(endpoint: str, body: dict[str, object]) -> tuple[int, dict[str, object]]:
+        seen.append({"endpoint": endpoint, **body})
+        if endpoint == "activate":
+            activation_body = dict(_certificate())
+            activation_body["instance"] = {"id": "lki_testinstance000000000000", "name": "digest"}
+            activation_body["status"] = "active"
+            activation_body["created_at"] = "2026-11-26T00:04:47.460Z"
+            return 200, {"activation": activation_body}
+        # validate: the relay signs the fingerprint the request carried (the fixed shape)
+        carried = body.get("fingerprint")
+        assert carried, "the product did not send its fingerprint set on validate"
+        signed = _certificate(fingerprint=carried)
+        return 200, {"status": "active", "expires_at": "", **signed}
+
+    monkeypatch.setattr(activation, "_post", _post)
+    monkeypatch.setattr(fingerprint, "components", lambda: dict(FIXED_COMPONENTS))
+
+    activated = activation.activate("00000-00000-00000-00000-00000", path=path)
+    assert activated.ok, activated.message
+
+    validated = activation.validate(path=path)
+    assert validated.kind == "ok", validated.message
+    assert seen[1]["fingerprint"] == FIXED_COMPONENTS, "validate sent no fingerprint"
+
+    loaded, _target, problem = activation.load(path)
+    assert problem == "", f"the licence no longer verifies after a validate: {problem}"
+    assert loaded is not None
+
+
+def test_editing_created_at_forward_does_not_move_the_window(
+    tmp_path: Path,
+) -> None:
+    """t-1753: the window is signed; created_at is not, so a disagreement is a refusal."""
+    _production()
+    record = signed_cache(created_at="2030-11-26T00:04:47.460Z")  # signed window stays 2027-11-26
+    path = _write(tmp_path, record)
+
+    loaded, _target, problem = activation.load(path)
+
+    assert loaded is None, "a record whose dates disagree with its certificate was accepted"
+    assert problem == activation.FILE_MESSAGES[activation.UNVERIFIED]
+
+    honest = activation.Activation(
+        key="k",
+        instance_id="i",
+        instance_name="n",
+        status="active",
+        created_at="2026-11-26T00:04:47.460Z",
+        certificate_window_end="2027-11-26",
+    )
+    assert honest.window_end is not None
+    assert honest.window_end.isoformat() == "2027-11-26"
+
+
+def test_a_one_component_set_must_match_exactly(tmp_path: Path) -> None:
+    """t-1753: a lone readable identifier gets no tolerance, or any machine with it matches."""
+    _production()
+    from tests.licence_signing import FIXED_COMPONENTS
+
+    only_cpu = {"cpu_id": FIXED_COMPONENTS["cpu_id"]}
+    other_cpu = {"cpu_id": "d" * 32}
+
+    assert fingerprint.matches(only_cpu, dict(only_cpu)) is True
+    assert fingerprint.matches(only_cpu, other_cpu) is False, "a one-component set accepted a different machine"

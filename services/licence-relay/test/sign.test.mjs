@@ -9,7 +9,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 
-import { __stable, __windowEnd, __certificate } from "../src/index.js";
+import { __stable, __windowEnd, __certificate, __digestOf, __normaliseFingerprint } from "../src/index.js";
 
 if (!globalThis.crypto) {
   globalThis.crypto = webcrypto;
@@ -134,4 +134,28 @@ test("no key configured means no certificate, rather than an unsigned one", asyn
 test("the base64 helper round-trips the signature bytes", () => {
   const bytes = new Uint8Array([0, 1, 2, 250, 255]);
   assert.deepEqual(Array.from(fromBase64(base64(bytes))), [0, 1, 2, 250, 255]);
+});
+
+test("the digest matches src/licensing/fingerprint.py for the same set", async () => {
+  // Python: sha256("tancat-machine-identity-v1:" + "cpu_id=a|machine_guid=b")[:32].
+  // The constant below is that value, so a change to either side fails here.
+  const digest = await __digestOf({ machine_guid: "b", cpu_id: "a" });
+  // Pinned from `python -c "from src.licensing import fingerprint; print(fingerprint.digest(...))"`.
+  assert.equal(digest, "2b4ef2872fac6e8a0434c63314a642fc");
+  assert.equal(digest, await __digestOf({ cpu_id: "a", machine_guid: "b" }), "order must not matter");
+  assert.equal(await __digestOf({}), "", "an empty set has no digest");
+});
+
+test("a certificate is never issued over an empty fingerprint set", async () => {
+  const { privateJwk } = await keyPairJwk();
+  const signed = await __certificate(
+    { SIGNING_KEY_JWK: JSON.stringify(privateJwk) },
+    { key: "k", instanceId: "i", fingerprint: {}, tier: "pro", createdAt: "2026-11-26T00:04:47.460Z" },
+  );
+  assert.equal(signed, null, "an empty set must not be signed");
+});
+
+test("only non-empty strings are components", () => {
+  assert.deepEqual(__normaliseFingerprint({ a: "x", b: "", c: 3, d: null }), { a: "x" });
+  assert.deepEqual(__normaliseFingerprint(null), {});
 });

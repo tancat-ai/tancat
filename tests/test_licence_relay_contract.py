@@ -165,6 +165,7 @@ def test_the_validate_answer_is_the_one_the_product_reads(monkeypatch: pytest.Mo
             instance_name="acme-laptop",
             status="active",
             created_at="2026-11-26T00:04:47.460Z",
+            fingerprint={"machine_guid": "a" * 32, "cpu_id": "c" * 32},
         ),
         cache,
     )
@@ -200,7 +201,11 @@ def test_the_product_treats_an_inactive_worker_answer_as_a_refusal(
     )
     _status, body = _worker(
         "validate",
-        {"key": "00000-00000-00000-00000-00000", "instance_id": "lki_testinstance000000000000"},
+        {
+            "key": "00000-00000-00000-00000-00000",
+            "instance_id": "lki_testinstance000000000000",
+            "fingerprint": {"machine_guid": "a" * 32, "cpu_id": "c" * 32},
+        },
         upstream={"license": {"status": "inactive", "expires_at": None}},
     )
 
@@ -228,7 +233,11 @@ class _Answer:
 def test_the_deactivate_answer_is_the_one_the_product_reads(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     status, body = _worker(
         "deactivate",
-        {"key": "00000-00000-00000-00000-00000", "instance_id": "lki_testinstance000000000000"},
+        {
+            "key": "00000-00000-00000-00000-00000",
+            "instance_id": "lki_testinstance000000000000",
+            "fingerprint": {"machine_guid": "a" * 32, "cpu_id": "c" * 32},
+        },
         upstream={"license": {"status": "inactive"}},
     )
     assert status == 200
@@ -246,7 +255,11 @@ def test_a_store_refusal_reaches_the_product_as_our_code() -> None:
     """The Worker translates the store's status; the product maps our code to copy."""
     status, body = _worker(
         "validate",
-        {"key": "00000-00000-00000-00000-00000", "instance_id": "lki_x"},
+        {
+            "key": "00000-00000-00000-00000-00000",
+            "instance_id": "lki_x",
+            "fingerprint": {"machine_guid": "a" * 32},
+        },
         upstream={},
         status=410,
     )
@@ -375,7 +388,11 @@ def test_with_no_merchant_secret_the_worker_fails_closed() -> None:
 def test_with_no_upstream_base_the_worker_fails_closed() -> None:
     status, body = _worker(
         "validate",
-        {"key": "00000-00000-00000-00000-00000", "instance_id": "lki_x"},
+        {
+            "key": "00000-00000-00000-00000-00000",
+            "instance_id": "lki_x",
+            "fingerprint": {"machine_guid": "a" * 32},
+        },
         upstream={},
         env={"API_BASE": ""},
     )
@@ -455,6 +472,8 @@ def test_each_recorded_store_body_becomes_our_code(case: dict[str, Any]) -> None
         "key": "00000-00000-00000-00000-00000",
         "instance_name": "acme-laptop",
         "instance_id": "lki_testinstance000000000000",
+        # t-1753: validate must carry the set, or the relay refuses to sign anything
+        "fingerprint": {"machine_guid": "a" * 32, "cpu_id": "c" * 32},
     }
 
     status, answer = _worker(case["operation"], body, upstream=case["body"], status=case["status"])
@@ -480,12 +499,18 @@ def test_the_product_says_the_right_sentence_for_each_recorded_body(
             instance_name="acme-laptop",
             status="active",
             created_at="2026-11-26T00:04:47.460Z",
+            fingerprint={"machine_guid": "a" * 32, "cpu_id": "c" * 32},
         ),
         cache,
     )
     status, answer = _worker(
         case["operation"],
-        {"key": "k", "instance_name": "n", "instance_id": "i"},
+        {
+            "key": "k",
+            "instance_name": "n",
+            "instance_id": "i",
+            "fingerprint": {"machine_guid": "a" * 32, "cpu_id": "c" * 32},
+        },
         upstream=case["body"],
         status=case["status"],
     )
@@ -578,3 +603,38 @@ def test_the_relay_signs_a_certificate_and_holds_the_key_as_a_secret() -> None:
 
     # The private key must never be a value in the repository.
     assert "-----BEGIN" not in worker, "a private key appears to be embedded in the Worker"
+
+
+def test_the_worker_refuses_to_sign_a_validate_without_a_fingerprint() -> None:
+    """t-1753: the failure that bricked a licence. No set in, no certificate out."""
+    status, body = _worker("validate", {"key": "k", "instance_id": "i"}, upstream={})
+
+    assert status == 400, f"a validate with no fingerprint answered {status}"
+    assert body == {"error": "not_recognised"}
+
+
+def test_the_worker_and_the_product_agree_on_the_fingerprint_digest() -> None:
+    """t-1753: the store's instance name is this digest on both sides, so both must compute it.
+
+    Run the Worker's own function, then the product's, over the same set. A divergence would
+    activate a machine the product cannot recognise on the next load.
+    """
+    from src.licensing import fingerprint as product_fingerprint
+
+    script = (
+        'import { __digestOf } from "./services/licence-relay/src/index.js";'
+        'process.stdout.write(await __digestOf({ machine_guid: "b", cpu_id: "a" }));'
+    )
+    proc = subprocess.run(
+        [_node(), "--input-type=module", "-e", script],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert proc.returncode == 0, f"the Worker's digest could not run: {proc.stderr[-400:]}"
+    worker_digest = proc.stdout.strip()
+
+    assert worker_digest == product_fingerprint.digest({"machine_guid": "b", "cpu_id": "a"})
+    assert len(worker_digest) == 32

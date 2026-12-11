@@ -82,6 +82,7 @@ The stored licence is a file, so it is signed and bound to the machine:
   end and the licence's release date, with ECDSA P-256. Nothing that decays is signed - no
   `last_checked`, no short expiry - because a decaying field would need a fresh signature to stay
   valid, which is a phone-home by another name.
+- **the tolerance is bounded**: one changed component is tolerated only while at least two are compared. A machine where a single identifier reads must match it exactly, and a machine where none reads is refused rather than accepted - both are fail-closed (t-1753).
 - **bound**: at activation the product reads the Windows `MachineGuid`, the board UUID and the CPU
   identifier, hashes each with a shipped salt, and sends the set. The relay digests the set into the
   instance name it gives the store, so a second machine is refused by the store's activation limit

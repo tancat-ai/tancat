@@ -133,7 +133,11 @@ def matches(stored: dict[str, Any], live: dict[str, str]) -> bool:
     if not compared:
         return False
     differing = [name for name in compared if stored[name] != live[name]]
-    return len(differing) <= ALLOWED_MISMATCHES
+    # The tolerance is for a *set*: with only one component compared, one difference is the whole
+    # set, so it must match exactly. Without this, a machine where only the CPU id reads would
+    # accept any other machine whose CPU id reads (t-1753).
+    allowed = ALLOWED_MISMATCHES if len(compared) > 1 else 0
+    return len(differing) <= allowed
 
 
 def differing(stored: dict[str, Any], live: dict[str, str]) -> list[str]:

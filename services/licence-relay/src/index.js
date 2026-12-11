@@ -181,6 +181,44 @@ function activationFrom(body, key, instanceName) {
  * raw r||s form WebCrypto returns; the product converts it before verifying.
  * ------------------------------------------------------------------------- */
 
+/** The salt src/licensing/fingerprint.py hashes each identifier with, and the digest of the set. */
+const FINGERPRINT_SALT = 'tancat-machine-identity-v1';
+
+/** Only string values with something in them are components; anything else is dropped. */
+function normaliseFingerprint(value) {
+  if (!value || typeof value !== 'object') {
+    return {};
+  }
+  const out = {};
+  for (const [name, item] of Object.entries(value)) {
+    if (typeof item === 'string' && item.trim()) {
+      out[name] = item.trim();
+    }
+  }
+  return out;
+}
+
+/**
+ * The stable digest of a fingerprint set, and the instance name the store records.
+ *
+ * The same arithmetic as `fingerprint.digest()` in the product: the salt, then the components
+ * sorted by name as `name=value` joined with `|`, SHA-256, first 32 hex characters. Both sides
+ * must agree or an activation would record a machine the product cannot recognise.
+ */
+async function digestOf(fingerprint) {
+  const names = Object.keys(fingerprint).sort();
+  if (!names.length) {
+    return '';
+  }
+  const joined = names.map((name) => `${name}=${fingerprint[name]}`).join('|');
+  const bytes = new TextEncoder().encode(`${FINGERPRINT_SALT}:${joined}`);
+  const hash = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(hash))
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('')
+    .slice(0, 32);
+}
+
 /** JSON with sorted keys and no spaces, so the Worker and the product sign the same bytes. */
 function stable(value) {
   if (Array.isArray(value)) {
@@ -236,13 +274,16 @@ function base64(bytes) {
 
 async function certificate(env, { key, instanceId, fingerprint, tier, createdAt }) {
   const signing = await signingKey(env);
-  if (!signing || !instanceId) {
+  const set = normaliseFingerprint(fingerprint);
+  // t-1753: an empty set must never be signed. A certificate over {} would verify at issue and
+  // fail the next load, which locks a paying buyer out after their first update.
+  if (!signing || !instanceId || !Object.keys(set).length) {
     return null;
   }
   const fields = {
     key,
     instance_id: instanceId,
-    fingerprint: fingerprint && typeof fingerprint === 'object' ? fingerprint : {},
+    fingerprint: set,
     tier: tier || 'pro',
     window_end: windowEnd(createdAt || new Date().toISOString()),
     release_date: new Date().toISOString().slice(0, 10),
@@ -287,7 +328,12 @@ async function handle(request, env) {
   }
 
   if (operation === 'activate') {
-    const instanceName = requiredText(body.instance_name) || 'this machine';
+    const fingerprint = normaliseFingerprint(body.fingerprint);
+    // The store's instance name is the digest of the set, so its list names a machine and its
+    // activation limit counts machines rather than reinstalls (t-1745). A request with no set
+    // (an old client) keeps the name it sent.
+    const instanceName =
+      (await digestOf(fingerprint)) || requiredText(body.instance_name) || 'this machine';
     const { status, body: upstreamBody } = await upstream(env, '/v1/licenses/activate', {
       key,
       instance_name: instanceName,
@@ -297,7 +343,7 @@ async function handle(request, env) {
       const signed = await certificate(env, {
         key: activation.key,
         instanceId: activation.instance.id,
-        fingerprint: body.fingerprint,
+        fingerprint,
         tier: body.tier,
         createdAt: activation.created_at,
       });
@@ -312,16 +358,26 @@ async function handle(request, env) {
   }
 
   if (operation === 'validate') {
+    const fingerprint = normaliseFingerprint(body.fingerprint);
+    if (!Object.keys(fingerprint).length) {
+      // Nothing to sign against: refuse rather than issue a certificate over an empty set.
+      return json({ error: 'not_recognised' }, 400);
+    }
     const { status, body: upstreamBody } = await upstream(env, '/v1/licenses/validate', {
       key,
       instance_id: instanceId,
     });
     if (status === 200) {
       const licence = licenceObject(upstreamBody);
+      const recorded = licence?.instance?.name || '';
+      if (recorded && recorded !== (await digestOf(fingerprint))) {
+        // The set does not belong to this instance: sign nothing.
+        return json({ error: 'not_recognised' }, 400);
+      }
       const signed = await certificate(env, {
         key,
         instanceId,
-        fingerprint: body.fingerprint,
+        fingerprint,
         tier: body.tier,
         createdAt: licence?.created_at,
       });
@@ -364,4 +420,10 @@ export default {
 };
 
 // Exported for services/licence-relay/test/sign.test.mjs; the Worker ignores them.
-export { stable as __stable, windowEnd as __windowEnd, certificate as __certificate };
+export {
+  stable as __stable,
+  windowEnd as __windowEnd,
+  certificate as __certificate,
+  digestOf as __digestOf,
+  normaliseFingerprint as __normaliseFingerprint,
+};
