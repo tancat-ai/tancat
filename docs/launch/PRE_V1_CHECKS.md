@@ -205,3 +205,28 @@ Two notes from the run, neither a fail:
 - the evidence index finds these sidecars when it is pointed at the package directory, not
   at the storage root's own evidence folder, where a build scores 0 rows. The row's "one
   index row" is met; the row does not say which directory it means.
+
+## Verdicts, 2026-12-12 (t-1789, maker-2) - A12, the cloud key
+
+| row | verdict | one line of proof |
+|---|---|---|
+| A12 | **fail** | The key authenticates (`key: ok`, `model: listed (37 available)`) and the endpoint is reachable, but every chat call is refused `400 Bad Request` - the gateway requires an `x-opencode-session` header the product cannot send; the same request with that header answers 200. |
+
+Detail, in `docs/private/v1-evidence/A12/`: `check-llm` with the environment alone tested the
+*saved* provider (openai-local/llama) and reported `LLM UNREACHABLE`; with explicit flags it
+reported `LLM BROKEN RESPONSE - openai / deepseek-v4.1-flash`; generation failed in 0.54s with
+the same 400, so no pytest file was written and there was nothing to run with `run-tests`.
+`tancat --version` printed the saved setting, not the provider a run used.
+
+### Runbook defects found in this sitting
+
+- **A12's setup does not survive a saved provider setting.** The row says to load the four
+  environment variables; the command's precedence is `--provider`, then the saved setting, then
+  `$LLM_PROVIDER`, so on a machine that has ever saved a provider the environment is ignored and
+  the row tests the local endpoint instead. The row should pass `--provider`, `--model` and
+  `--llm-base-url` explicitly.
+- **A12 requires `tancat --version` to name "the provider and model actually used".** It prints
+  the saved setting, so with flags or the environment it names something else.
+- **A12 assumes a plain OpenAI-compatible endpoint.** A gateway that needs an extra header
+  (opencode-go needs `x-opencode-session`) is refused 400 on every call, and the product has no
+  way to send one. A buyer with such a key cannot use TanCat today.
