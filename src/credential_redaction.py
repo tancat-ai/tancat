@@ -64,6 +64,15 @@ _SENSITIVE_TOKEN_RE = re.compile(
 #: classifying a field as sensitive.
 _PROBED_ATTRIBUTES = ("id", "name", "placeholder", "aria-label", "data-testid")
 
+#: How long one sensitivity probe may wait for the element (t-1764, d-0252).
+#:
+#: The probe reads a few attributes to decide whether redaction is needed. Playwright's
+#: default is 30 s per call, so on a locator that matched nothing this classifier alone
+#: spent 30 s x five attributes (plus the tag and label reads) before the fill it was
+#: classifying even started - minutes for one generated step. A probe needs to know
+#: whether the element is there, not to wait for it: one second is generous for that.
+_PROBE_TIMEOUT_MS = 1_000
+
 
 _CAMEL_BOUNDARY_RE = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
 
@@ -106,18 +115,19 @@ def is_sensitive_field(page: Any, locator: str) -> bool:
     except Exception:
         return False
 
-    # Layer 2: element attributes.
+    # Layer 2: element attributes. The first probe that times out means the element is
+    # not on the page at all, so the rest are skipped - waiting five probe timeouts for
+    # something that is not there is the cost this bound exists to remove (t-1764).
     for attr in _PROBED_ATTRIBUTES:
-        value: Any = None
         try:
-            value = loc.get_attribute(attr)
+            value: Any = loc.get_attribute(attr, timeout=_PROBE_TIMEOUT_MS)
         except Exception:
-            value = None
+            return False
         if isinstance(value, str) and looks_sensitive(value):
             return True
 
     try:
-        input_type = loc.get_attribute("type")
+        input_type = loc.get_attribute("type", timeout=_PROBE_TIMEOUT_MS)
     except Exception:
         input_type = None
     if isinstance(input_type, str) and input_type.strip().lower() == "password":
@@ -128,7 +138,8 @@ def is_sensitive_field(page: Any, locator: str) -> bool:
         label_text = loc.evaluate(
             "el => { const l = el.labels && el.labels[0];"
             " const d = el.closest('label');"
-            " return (l ? l.textContent : '') || (d ? d.textContent : ''); }"
+            " return (l ? l.textContent : '') || (d ? d.textContent : ''); }",
+            timeout=_PROBE_TIMEOUT_MS,
         )
         if isinstance(label_text, str) and looks_sensitive(label_text):
             return True

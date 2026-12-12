@@ -55,7 +55,7 @@ def _page(url: str, *, closed: bool = False) -> MagicMock:
     response = MagicMock()
     response.status = 200
 
-    def _goto(target: str) -> Any:
+    def _goto(target: str, **_kwargs: Any) -> Any:
         page.url = url  # the configured landing page
         return response
 

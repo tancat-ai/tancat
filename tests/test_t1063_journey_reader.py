@@ -49,18 +49,18 @@ class _FakeLocator:
         if self._fail:
             raise TimeoutError("element not visible")
 
-    def fill(self, _value: str) -> None:
+    def fill(self, _value: str, **_kwargs: Any) -> None:  # **_kwargs: t-1764's bound
         if self._fail:
             raise TimeoutError("element not visible")
 
-    def click(self) -> None:
+    def click(self, **_kwargs: Any) -> None:
         if self._fail:
             raise TimeoutError("element not visible")
 
     def text_content(self) -> str:
         return "filters"
 
-    def get_attribute(self, _name: str) -> str | None:
+    def get_attribute(self, _name: str, **_kwargs: Any) -> str | None:
         return None
 
     def is_visible(self) -> bool:
@@ -94,7 +94,7 @@ class _FakePage:
     def screenshot(self, **_kwargs: Any) -> None:
         return None
 
-    def goto(self, _url: str) -> Any:
+    def goto(self, _url: str, **_kwargs: Any) -> Any:
         response = MagicMock()
         response.status = 200
         response.request = None

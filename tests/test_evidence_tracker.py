@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 import pytest
 from playwright.sync_api import Page
 
-from src.evidence_tracker import EvidenceTracker, _same_page
+from src.evidence_tracker import ACTION_TIMEOUT_MS, EvidenceTracker, _same_page
 
 
 def test_evidence_tracker_records_navigation(tmp_path: Any) -> None:
@@ -425,7 +425,7 @@ def test_fill_select_uses_select_option_when_tag_is_select(tmp_path: Any) -> Non
 
     tracker.fill("#payee", "Electric Company")
 
-    locator_mock.select_option.assert_called_once_with("Electric Company")
+    locator_mock.select_option.assert_called_once_with("Electric Company", timeout=ACTION_TIMEOUT_MS)
     locator_mock.fill.assert_not_called()
     assert tracker.steps[-1]["type"] == "fill"
     assert tracker.steps[-1]["result"]["status"] == "passed"
@@ -449,7 +449,9 @@ def test_fill_select_falls_back_to_substring_option_label(tmp_path: Any) -> None
 
     assert locator_mock.select_option.call_count == 3
     # Substring pass selected by resolved value.
-    assert locator_mock.select_option.call_args_list[-1] == (("electric",),)
+    last_args, last_kwargs = locator_mock.select_option.call_args
+    assert last_args == ("electric",)
+    assert last_kwargs == {"timeout": ACTION_TIMEOUT_MS}
 
 
 def test_fill_plain_input_uses_fill_not_select_option(tmp_path: Any) -> None:
@@ -463,7 +465,7 @@ def test_fill_plain_input_uses_fill_not_select_option(tmp_path: Any) -> None:
 
     tracker.fill("#amount", "100")
 
-    locator_mock.fill.assert_called_once_with("100")
+    locator_mock.fill.assert_called_once_with("100", timeout=ACTION_TIMEOUT_MS)
     locator_mock.select_option.assert_not_called()
 
 
@@ -479,7 +481,7 @@ def test_fill_select_evaluate_failure_falls_back_to_fill(tmp_path: Any) -> None:
 
     tracker.fill("#maybe-late", "x")
 
-    locator_mock.fill.assert_called_once_with("x")
+    locator_mock.fill.assert_called_once_with("x", timeout=ACTION_TIMEOUT_MS)
     locator_mock.select_option.assert_not_called()
 
 

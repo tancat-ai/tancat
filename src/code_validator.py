@@ -130,6 +130,21 @@ def validate_generated_locator_quality(code: str) -> str | None:
             "Use `page.goto(url)` and explicit URL/title assertions instead."
         )
 
+    # t-1764 (d-0252): an unbounded wait in generated code is never acceptable. Playwright
+    # reads ``timeout=0`` as "wait forever", and ``time.sleep`` blocks the pytest thread
+    # without letting the browser work. The generated package's conftest bounds every
+    # action at 5 s, so neither has a use here.
+    if re.search(r"timeout\s*=\s*0\b", code):
+        return (
+            "Error: Generated code passes `timeout=0`, which tells Playwright to wait forever. "
+            "Remove it - the package's conftest already bounds every action (5 s), so no step can hang."
+        )
+    if re.search(r"\btime\.sleep\(", code):
+        return (
+            "Error: Generated code uses `time.sleep(...)`, which blocks the test thread instead of letting the "
+            "browser work. Use a Playwright wait (`expect(...)`, `wait_for(...)`) instead."
+        )
+
     if re.search(r"re\.compile\(", code) and not re.search(r"import\s+re", code):
         return (
             "Error: Generated code uses `re.compile(...)` but does not import the `re` module. "
