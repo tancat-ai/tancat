@@ -210,7 +210,7 @@ Two notes from the run, neither a fail:
 
 | row | verdict | one line of proof |
 |---|---|---|
-| A12 | **fail** | The key authenticates (`key: ok`, `model: listed (37 available)`) and the endpoint is reachable, but every chat call is refused `400 Bad Request` - the gateway requires an `x-opencode-session` header the product cannot send; the same request with that header answers 200. |
+| A12 | **fail** (superseded 2026-12-12, below) | The key authenticates (`key: ok`, `model: listed (37 available)`) and the endpoint is reachable, but every chat call is refused `400 Bad Request` - the gateway requires an `x-opencode-session` header the product cannot send; the same request with that header answers 200. |
 
 Detail, in `docs/private/v1-evidence/A12/`: `check-llm` with the environment alone tested the
 *saved* provider (openai-local/llama) and reported `LLM UNREACHABLE`; with explicit flags it
@@ -230,3 +230,26 @@ the same 400, so no pytest file was written and there was nothing to run with `r
 - **A12 assumes a plain OpenAI-compatible endpoint.** A gateway that needs an extra header
   (opencode-go needs `x-opencode-session`) is refused 400 on every call, and the product has no
   way to send one. A buyer with such a key cannot use TanCat today.
+
+## Verdicts, 2026-12-12 (t-1795, maker-2) - A12 retried, with the opencode-go provider
+
+PR 274 gave the gateway a named provider that sends its two attribution headers, and PR 275
+made it read its own `OPENCODE_GO_*` variables. Same key, same page; evidence under
+`docs/private/v1-evidence/A12/` (the earlier fail is kept there as `README-2026-12-12-fail-superseded.md`).
+
+| row | verdict | one line of proof |
+|---|---|---|
+| A12 | **pass** | `LLM OK - opencode-go / deepseek-v4.1-flash is reachable and responsive.`; 17 tests generated in **215.94 s** (the local 27B took ~11 min on the same page); `tancat --version` then reads `Provider opencode-go, model deepseek-v4.1-flash (the last run)`; `run-tests` executed and recorded one run (17 total, 2 passed, 14 failed). |
+
+Notes from the retry, none of them a row failure:
+- **On a machine with a saved provider, all three must be named.** `check-llm` with no flag
+  tested `openai-local` at localhost; with `--provider opencode-go` alone it still used the
+  saved base URL and model (`http://localhost:8080`, `llama`). Passing `--provider`,
+  `--model` and `--llm-base-url` is what makes the row test the cloud endpoint, so the row
+  should say so.
+- **`tancat --version` reports the last *run*, not the last generation.** Straight after the
+  generation it read "the saved setting - no run recorded yet"; only after `run-tests` did it
+  name opencode-go. The row's order (version before run) therefore cannot pass as written.
+- **14 of 17 generated tests failed on the live page**, mostly on criteria the page cannot
+  satisfy ("localisation rules unspecified", "accessibility requirements undefined"). That is
+  a generation-quality observation for the owner, not this row's subject.
