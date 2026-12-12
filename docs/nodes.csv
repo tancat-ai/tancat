@@ -1161,6 +1161,7 @@ label,group,color
 ./tests/test_cli_menu_renderer.py,Other,#AEB6BF
 ./tests/test_cli_navigation.py,Other,#AEB6BF
 ./tests/test_cli_pipeline_runner.py,Other,#AEB6BF
+./tests/test_cli_provider_resolution.py,Other,#AEB6BF
 ./tests/test_cli_report_generator.py,Other,#AEB6BF
 ./tests/test_cli_run_results_display.py,Other,#AEB6BF
 ./tests/test_cli_saved_package_diagnostics.py,Other,#AEB6BF

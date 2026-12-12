@@ -2030,6 +2030,10 @@ source,target,type
 ./tests/test_cli_pipeline_runner.py,./src/spec_analyzer.py,import
 ./tests/test_cli_pipeline_runner.py,./src/test_plan.py,import
 ./tests/test_cli_pipeline_runner.py,./src/test_table.py,import
+./tests/test_cli_provider_resolution.py,./src/cli/main.py,import
+./tests/test_cli_provider_resolution.py,./src/cli/session.py,import
+./tests/test_cli_provider_resolution.py,./src/llm_health.py,import
+./tests/test_cli_provider_resolution.py,./src/settings_store.py,import
 ./tests/test_cli_report_generator.py,./src/analyzer.py,import
 ./tests/test_cli_report_generator.py,./src/cli/report_generator.py,import
 ./tests/test_cli_report_generator.py,./src/config.py,import

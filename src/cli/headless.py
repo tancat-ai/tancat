@@ -35,7 +35,7 @@ from urllib.parse import urlparse
 from src.ci_ignore import load_ignore_spec
 from src.journey_models import CredentialProfile
 from src.llm_headers import HEADERS_ENV, reset_session
-from src.provider_config import SUPPORTED_PROVIDERS, get_provider_defaults
+from src.provider_config import SUPPORTED_PROVIDERS
 from src.storage import init_storage
 from src.ui_pipeline import PipelineSessionState, run_pipeline
 from src.url_guard import UrlGuard
@@ -239,16 +239,30 @@ def _add_run_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--pom", action="store_true", help="Page Object Model mode (off by default)")
     parser.add_argument(
         "--provider",
-        default="openai-local",
+        default="",
         help=(
             f"LLM provider ({', '.join(SUPPORTED_PROVIDERS)}); default: openai-local. Precedence: "
             "--provider, then the SAVED setting, then $LLM_PROVIDER - an exported variable does "
-            "not beat a saved setting. An unknown name is refused (exit code 2), not defaulted."
+            "not beat a saved setting. An unknown name is refused (exit code 2), not defaulted. "
+            "Naming --provider also takes that provider's own base URL and model, unless you pass "
+            "--llm-base-url or --model too."
         ),
     )
-    parser.add_argument("--model", default="", help="Model name (defaults to the provider's default)")
     parser.add_argument(
-        "--llm-base-url", default="", help="OpenAI-compatible base URL (defaults to the provider's default)"
+        "--model",
+        default="",
+        help=(
+            "Model name. With --provider: that provider's environment, then its default. Without: "
+            "the saved setting, then the provider's environment, then its default."
+        ),
+    )
+    parser.add_argument(
+        "--llm-base-url",
+        default="",
+        help=(
+            "Base URL. With --provider: that provider's environment, then its default. Without: the "
+            "saved setting, then the provider's environment, then its default."
+        ),
     )
     parser.add_argument("--llm-api-key", default="", help="API key for cloud providers (use a CI secret)")
     parser.add_argument(
@@ -379,6 +393,7 @@ def _apply_extra_headers(flag_pairs: list[str]) -> str:
 
 def run(args: argparse.Namespace) -> int:
     """Execute a parsed ``tancat run`` invocation. Returns the exit code."""
+    from src.cli.session import resolve_connection
     from src.llm_providers import ProviderConfigError
 
     # --- config validation -------------------------------------------------
@@ -416,15 +431,23 @@ def run(args: argparse.Namespace) -> int:
         print(f"ERROR: {exc}", file=sys.stderr)
         return EXIT_CONFIG_ERROR
 
-    provider = args.provider
     try:
-        base_url = args.llm_base_url or get_provider_defaults(provider)[0]
-        model_name = args.model or get_provider_defaults(provider)[1]
+        # t-1797: naming a provider also picks that provider's endpoint and model. A saved
+        # openai-local base URL and model used to survive --provider opencode-go, which built a
+        # client that could not work. resolve_connection owns that rule for both commands.
+        connection = resolve_connection(
+            provider_flag=args.provider,
+            base_url_flag=args.llm_base_url,
+            model_flag=args.model,
+        )
     except ValueError as exc:
         # d-0132: an unknown --provider refuses here instead of inheriting the
         # Ollama defaults and failing later as an unreachable endpoint.
         print(f"ERROR: {exc}", file=sys.stderr)
         return EXIT_CONFIG_ERROR
+    provider = connection.provider
+    base_url = connection.base_url
+    model_name = connection.model
 
     # --- licence gate (j-0309, t-1470) --------------------------------------
     # Report-only by default: the free tier is a legitimate way to run, so a
@@ -601,7 +624,7 @@ def add_check_llm_parser(subparsers: Any) -> argparse.ArgumentParser:
 
 def check_llm_main(args: argparse.Namespace) -> int:
     """Run the health probe. Exit 0 when healthy, 1 otherwise."""
-    from src.cli.session import create_session, resolve_session_provider
+    from src.cli.session import describe_connection, resolve_connection
     from src.llm_health import build_client, check_llm, render_report
 
     header_error = _apply_extra_headers(list(getattr(args, "header", []) or []))
@@ -609,17 +632,24 @@ def check_llm_main(args: argparse.Namespace) -> int:
         print(f"ERROR: {header_error}", file=sys.stderr)
         return EXIT_CONFIG_ERROR
 
-    # d-0132: resolve and validate BEFORE the session is built, with the flag
-    # first and the environment second. A stale $LLM_PROVIDER used to raise out
-    # of create_session as a traceback even when a valid --provider was given.
+    # d-0132: resolve and validate BEFORE anything is built, with the flag first and the
+    # environment second. t-1797: the same rule as `run`, so a named provider takes its own
+    # endpoint and model instead of inheriting the saved openai-local ones.
     try:
-        provider = resolve_session_provider(args.provider)
+        connection = resolve_connection(
+            provider_flag=args.provider,
+            base_url_flag=args.llm_base_url,
+            model_flag=args.model,
+        )
     except ValueError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return EXIT_CONFIG_ERROR
-    session = create_session(provider=provider)
-    base_url = args.llm_base_url or session.provider_base_url
-    model = args.model or session.model_name
+    provider = connection.provider
+    base_url = connection.base_url
+    model = connection.model
+    if not args.json:
+        for line in describe_connection(connection):
+            print(line)
     from src.llm_providers import ProviderConfigError
 
     try:
@@ -640,6 +670,10 @@ def check_llm_main(args: argparse.Namespace) -> int:
                     "provider": result.provider,
                     "base_url": result.base_url,
                     "model": result.requested_model,
+                    # t-1797: where each value came from - flag, saved setting, environment or default.
+                    "provider_source": "flag" if args.provider.strip() else "resolved",
+                    "base_url_source": connection.base_url_source,
+                    "model_source": connection.model_source,
                     "reachable": result.reachable,
                     "key_ok": result.key_ok,
                     "model_available": result.model_available,
