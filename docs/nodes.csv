@@ -1217,6 +1217,7 @@ label,group,color
 ./tests/test_free_tier_visibility.py,Other,#AEB6BF
 ./tests/test_fresh_install_page.py,Other,#AEB6BF
 ./tests/test_gantt_utils.py,Other,#AEB6BF
+./tests/test_generated_bounds.py,Other,#AEB6BF
 ./tests/test_gitleaks_scan.py,Other,#AEB6BF
 ./tests/test_global_best_resolution.py,Other,#AEB6BF
 ./tests/test_heatmap_alignment.py,Other,#AEB6BF
@@ -1401,6 +1402,7 @@ label,group,color
 ./tests/test_test_structure_assembler.py,Other,#AEB6BF
 ./tests/test_test_table.py,Other,#AEB6BF
 ./tests/test_tier_retirement.py,Other,#AEB6BF
+./tests/test_tracker_bounds.py,Other,#AEB6BF
 ./tests/test_uat.py,Other,#AEB6BF
 ./tests/test_uat_rag_recording.py,Other,#AEB6BF
 ./tests/test_uat_script.py,Other,#AEB6BF

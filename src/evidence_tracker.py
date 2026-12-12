@@ -35,6 +35,19 @@ from src.storage import get_storage
 
 logger = logging.getLogger(__name__)
 
+#: Every Playwright call this tracker makes carries a bound (t-1764, d-0252).
+#:
+#: Playwright's own default is 30 s per call, and that default multiplies: a fill on a
+#: locator that matches nothing used to spend 30 s on each of the five credential
+#: probes, then 30 s more reading the tag and the label, then 30 s on the fill itself -
+#: minutes for one generated step, and a suite that never finished and wrote no junit.
+#: A probe only reads something that is either there or not, so it gets one second; an
+#: action gets five, the same number the rest of the tracker already uses; a navigation
+#: keeps Playwright's 30 s, because a slow page load is real and is not a hang.
+PROBE_TIMEOUT_MS = 1_000
+ACTION_TIMEOUT_MS = 5_000
+NAVIGATION_TIMEOUT_MS = 30_000
+
 
 def _same_page(expected: str, actual: str) -> bool:
     """Return True when two URLs address the same page.
@@ -487,7 +500,7 @@ class EvidenceTracker:
         tag = ""
         try:
             # We evaluate tag name
-            tag = loc.evaluate("el => el.tagName.toLowerCase()")
+            tag = loc.evaluate("el => el.tagName.toLowerCase()", timeout=PROBE_TIMEOUT_MS)
         except Exception:
             pass
 
@@ -496,14 +509,14 @@ class EvidenceTracker:
         href = ""
         target = ""
         try:
-            element_id = loc.get_attribute("id") or ""
-            test_id = loc.get_attribute("data-testid") or ""
-            raw_href = loc.get_attribute("href") or ""
+            element_id = loc.get_attribute("id", timeout=PROBE_TIMEOUT_MS) or ""
+            test_id = loc.get_attribute("data-testid", timeout=PROBE_TIMEOUT_MS) or ""
+            raw_href = loc.get_attribute("href", timeout=PROBE_TIMEOUT_MS) or ""
             # Mock pages return MagicMock here — only keep real strings (B-029).
             href = raw_href if isinstance(raw_href, str) else ""
             # B-072: target="_blank" links open a new tab — the post-click
             # check needs to know, to distinguish "new tab" from "swallowed".
-            raw_target = loc.get_attribute("target") or ""
+            raw_target = loc.get_attribute("target", timeout=PROBE_TIMEOUT_MS) or ""
             target = raw_target if isinstance(raw_target, str) else ""
         except Exception:
             pass
@@ -1232,7 +1245,7 @@ class EvidenceTracker:
         _t0 = time.time()
         page_before = self._safe_page_url()
         try:
-            response = self.page.goto(url)
+            response = self.page.goto(url, timeout=NAVIGATION_TIMEOUT_MS)
             status = _response_status(response)
             final_url = self._safe_page_url()
             # The step now runs on the page it landed on. Keep the tracker's
@@ -1377,7 +1390,7 @@ class EvidenceTracker:
             if tag == "select":
                 self._select_option(locator, value)
             else:
-                self.page.locator(locator).fill(value)
+                self.page.locator(locator).fill(value, timeout=ACTION_TIMEOUT_MS)
             self._record_step(
                 "fill",
                 label,
@@ -1415,12 +1428,12 @@ class EvidenceTracker:
         """
         locator_obj = self.page.locator(locator)
         try:
-            locator_obj.select_option(value)
+            locator_obj.select_option(value, timeout=ACTION_TIMEOUT_MS)
             return
         except Exception:
             pass
         try:
-            locator_obj.select_option(label=value)
+            locator_obj.select_option(label=value, timeout=ACTION_TIMEOUT_MS)
             return
         except Exception:
             pass
@@ -1433,11 +1446,12 @@ class EvidenceTracker:
                 return hit ? hit.value : null;
             }""",
             needle,
+            timeout=PROBE_TIMEOUT_MS,
         )
         if matched_value is None:
             # Surface the real error from the first attempt.
-            locator_obj.select_option(value)
-        locator_obj.select_option(matched_value)
+            locator_obj.select_option(value, timeout=ACTION_TIMEOUT_MS)
+        locator_obj.select_option(matched_value, timeout=ACTION_TIMEOUT_MS)
 
     def _locator_tag(self, locator: str) -> str:
         """Return the resolved element's tag name for a locator, or empty.
@@ -1448,7 +1462,7 @@ class EvidenceTracker:
         evaluation fails, etc.) so the caller falls back to plain .fill().
         """
         try:
-            return str(self.page.locator(locator).evaluate("el => el.tagName").lower())
+            return str(self.page.locator(locator).evaluate("el => el.tagName", timeout=PROBE_TIMEOUT_MS)).lower()
         except Exception:
             return ""
 

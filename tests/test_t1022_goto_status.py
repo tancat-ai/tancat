@@ -46,7 +46,7 @@ def _page(url: str, status: int | None, *, at: str = "about:blank", follow: bool
     else:
         response.status = status
 
-    def _goto(target: str) -> Any:
+    def _goto(target: str, **_kwargs: Any) -> Any:  # **_kwargs: t-1764's bound
         page.url = target if follow else url
         return response
 
