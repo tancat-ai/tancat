@@ -989,6 +989,7 @@ label,group,color
 ./src/llm_client.py,intelligence,#45B7D1
 ./src/llm_discovery.py,Other,#AEB6BF
 ./src/llm_errors.py,intelligence,#45B7D1
+./src/llm_headers.py,Other,#AEB6BF
 ./src/llm_health.py,Other,#AEB6BF
 ./src/llm_providers/__init__.py,intelligence,#45B7D1
 ./src/llm_reasoning_filter.py,refinement,#FFEAA7
@@ -1262,6 +1263,7 @@ label,group,color
 ./tests/test_llm_client.py,Other,#AEB6BF
 ./tests/test_llm_discovery.py,Other,#AEB6BF
 ./tests/test_llm_errors.py,Other,#AEB6BF
+./tests/test_llm_extra_headers.py,Other,#AEB6BF
 ./tests/test_llm_health.py,Other,#AEB6BF
 ./tests/test_llm_provider_env_default.py,Other,#AEB6BF
 ./tests/test_locator_builder.py,Other,#AEB6BF
