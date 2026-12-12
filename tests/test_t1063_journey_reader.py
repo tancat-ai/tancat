@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import importlib
 import importlib.util
 import json
 import sys
@@ -293,8 +294,12 @@ def test_the_tracker_and_the_conftest_agree_today() -> None:
 
 
 def test_a_mismatched_conftest_marker_fails_loudly(monkeypatch: pytest.MonkeyPatch) -> None:
+    # t-1769: the conftest's code lives in src/generated_conftest.py (it has to travel inside the
+    # wheel), and generated_tests/conftest.py imports it. The marker is therefore patched where it
+    # is defined; the guard the repository relies on is unchanged.
     conftest = _conftest_module()
-    monkeypatch.setattr(conftest, "CONFTEST_JOURNEY_PROTOCOL", "carry-on-0")
+    defining = importlib.import_module("src.generated_conftest")
+    monkeypatch.setattr(defining, "CONFTEST_JOURNEY_PROTOCOL", "carry-on-0")
 
     with pytest.raises(RuntimeError) as raised:
         conftest._check_journey_protocol()
@@ -308,7 +313,8 @@ def test_a_mismatched_conftest_marker_fails_loudly(monkeypatch: pytest.MonkeyPat
 
 def test_a_mismatched_tracker_marker_also_fails(monkeypatch: pytest.MonkeyPatch) -> None:
     conftest = _conftest_module()
-    monkeypatch.setattr(conftest, "JOURNEY_PROTOCOL", "carry-on-9")
+    defining = importlib.import_module("src.generated_conftest")
+    monkeypatch.setattr(defining, "JOURNEY_PROTOCOL", "carry-on-9")
 
     with pytest.raises(RuntimeError):
         conftest._check_journey_protocol()
