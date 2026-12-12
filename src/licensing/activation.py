@@ -40,6 +40,7 @@ from src.licensing.window import WINDOW_MONTHS, add_months
 __all__ = [
     "CACHE_FILENAME",
     "DEFAULT_RELAY_URL",
+    "RELEASE_UNREACHABLE",
     "RELAY_URL_ENV",
     "Activation",
     "ActivationResult",
@@ -141,6 +142,14 @@ ACTIVATION_MESSAGES: dict[str, str] = {
 }
 
 #: Validation refusals, for the upgrade gate only.
+#: Release refusals (t-1760). Release is not the update check, so it says its own sentence:
+#: the buyer asked to move the licence, and the answer names that, their machine's state, and
+#: the one command to run again. The behaviour is unchanged - the file is kept either way.
+RELEASE_UNREACHABLE = (
+    "Could not reach the licence service, so this machine is still activated. Nothing on this machine has "
+    "changed - run 'tancat licence release' again when you are connected."
+)
+
 VALIDATION_MESSAGES: dict[str, str] = {
     REVOKED_OR_EXPIRED: "This licence key is no longer active: the store reports it as revoked or expired.",
     INACTIVE: "This licence key is inactive: the store reports it as disabled.",
@@ -688,7 +697,7 @@ def deactivate(*, path: Path | None = None) -> tuple[bool, str]:
         return True, "This machine has been released from the key. The product runs on the free tier here now."
     code = _code_for(body, status, "deactivate")
     if code == UNREACHABLE:
-        return False, VALIDATION_MESSAGES[UNREACHABLE] + " Nothing on this machine has changed."
+        return False, RELEASE_UNREACHABLE
     clear(path)
     return True, "This machine has been released from the key."
 

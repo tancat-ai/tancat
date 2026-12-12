@@ -214,7 +214,7 @@ The headless CI/CD surface — the **same pipeline** (the src/ layers above) beh
 | `action/entrypoint.sh` | Thin Docker-action orchestrator over the driver + pytest + report/adapt/flaky; reads the GitHub `INPUT_*` / GitLab underscore env surface; `detect_platform` routes comment posting to the right adapter. |
 | `action/cache_key.py` | The §7 cache key (`sha256(story+url+model+provider+PROMPT_FINGERPRINT)`) — one source of truth shared by workflow cache steps and the action's internal cache check. |
 | `action/report.py` | JUnit → §6 report payload (counts, repair candidates, flaky block, Site/Model context). |
-| `action/adapt.py` | Verified adaptation engine — locator-only patch → re-run → assertion gate → keep-or-revert; `adaptation.json`. |
+| `action/adapt.py` | Verified adaptation engine - locator-only patch to the one classified line, re-run under two bounds (120 s per test, 300 s wall clock with a process-group kill), assertion gate, keep-or-revert with the file restored byte for byte; `adaptation.json` written after every candidate. |
 | `action/flaky_history.py` | Per-branch run-history store → AI-011 flaky markers. |
 | `scripts/ci_slash_commands.py` | Slash-command core (`/adapt`, `/ignore`) — platform-neutral parse + reply rendering. |
 | `ci/platform/github.py` | **GitHub adapter** — PR comments (find-by-marker → edit-not-duplicate), injectable base URL, stdlib urllib. |
