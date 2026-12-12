@@ -25,26 +25,49 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
-class _Gateway(BaseHTTPRequestHandler):
-    """The gateway: attribution headers required, models and a chat answer served."""
+#: The key the stub's LISTING accepts. A menu that reads the wrong variable sends none or another
+#: value, gets 401, and the test fails - which is the point (t-1800).
+LISTING_KEY = "listing-key"
 
-    def _answer(self, ok: bool, body: dict[str, object]) -> None:
+
+class _Gateway(BaseHTTPRequestHandler):
+    """The gateway: attribution headers and the right key for the listing, chat answered.
+
+    The **listing** (`GET /models`) is refused with 401 unless ``Authorization`` carries
+    :data:`LISTING_KEY`, so a regression to ``OPENAI_COMPATIBLE_API_KEY`` - or to no key at all -
+    fails the test instead of passing quietly. Chat calls carry whatever key the provider was built
+    with, as a real gateway would accept a valid key from either.
+    """
+
+    #: Off for the fixture that stands in for a non-attribution gateway (openrouter, compatible).
+    attribution_required = True
+
+    def _answer(self, ok: bool, body: dict[str, object], *, status: int | None = None) -> None:
         payload = json.dumps(body).encode("utf-8")
-        self.send_response(200 if ok else 400)
+        self.send_response(status or (200 if ok else 400))
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(payload)))
         self.end_headers()
         self.wfile.write(payload)
 
     def _guarded(self) -> bool:
+        if not self.attribution_required:
+            return True
         if self.headers.get("x-opencode-client") and self.headers.get("x-opencode-session"):
             return True
         self._answer(False, {"error": {"message": "MissingSessionID"}})
         return False
 
+    def _listing_allowed(self) -> bool:
+        if self.headers.get("Authorization") == f"Bearer {LISTING_KEY}":
+            return True
+        self._answer(False, {"error": {"message": "Invalid API key"}}, status=401)
+        return False
+
     def do_GET(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler's contract
-        if self._guarded():
-            self._answer(True, {"data": [{"id": "deepseek-v4.1-flash"}]})
+        if not self._guarded() or not self._listing_allowed():
+            return
+        self._answer(True, {"data": [{"id": "deepseek-v4.1-flash"}]})
 
     def do_POST(self) -> None:  # noqa: N802
         self.rfile.read(int(self.headers.get("Content-Length", "0")))
@@ -70,6 +93,22 @@ def gateway() -> Iterator[str]:
     try:
         yield f"http://127.0.0.1:{server.server_address[1]}/v1"
     finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+@pytest.fixture
+def plain_gateway() -> Iterator[str]:
+    """A gateway that needs only the key on the listing - the shape openrouter/compatible meet."""
+    _Gateway.attribution_required = False
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _Gateway)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}/v1"
+    finally:
+        _Gateway.attribution_required = True
         server.shutdown()
         server.server_close()
         thread.join(timeout=5)
@@ -119,7 +158,7 @@ def test_the_menu_prompts_for_the_key_and_builds_a_working_gateway_client(gatewa
         patch.object(menu_renderer, "read_non_empty", return_value=gateway),
         patch.object(menu_renderer, "read_optional", side_effect=["deepseek-v4.1-flash"]),
         patch.object(menu_renderer, "_get_available_models", return_value=[]),
-        patch.object(menu_renderer, "_prompt_openai_api_key", return_value="gateway-key") as prompt,
+        patch.object(menu_renderer, "_prompt_openai_api_key", return_value=LISTING_KEY) as prompt,
     ):
         provider, base_url, model = menu_renderer.configure_llm("openai-local", "http://localhost:8080", "llama")
 
@@ -143,25 +182,43 @@ def test_the_menu_puts_the_key_in_the_providers_own_variable(gateway: str) -> No
         patch.object(menu_renderer, "read_non_empty", return_value=gateway),
         patch.object(menu_renderer, "read_optional", side_effect=["deepseek-v4.1-flash"]),
         patch.object(menu_renderer, "_get_available_models", return_value=[]),
-        patch.object(menu_renderer, "_prompt_openai_api_key", return_value="gateway-key"),
+        patch.object(menu_renderer, "_prompt_openai_api_key", return_value=LISTING_KEY),
     ):
         menu_renderer.configure_llm("openai-local", "http://localhost:8080", "llama")
 
-    assert os.environ.get("OPENCODE_GO_API_KEY") == "gateway-key"
+    assert os.environ.get("OPENCODE_GO_API_KEY") == LISTING_KEY
     assert "OPENAI_API_KEY" not in os.environ, "the key was written to the wrong variable"
 
 
-def test_the_menu_can_list_the_gateways_models(gateway: str) -> None:
-    """The menu's own model list is a plain request, not the provider's client.
+def test_the_menu_lists_the_gateways_models_with_the_providers_own_key(
+    gateway: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The menu's listing must carry BOTH halves (t-1796, tightened in t-1800).
 
-    A gateway that demands the attribution headers answers that request with 400 unless they are
-    sent, so the menu would show no models while ``check-llm`` worked. The listing must carry them.
+    The stub refuses the listing with 401 unless ``Authorization`` carries the key the provider's
+    own variable holds, and with 400 unless both attribution headers are present. So this fails if
+    the menu reads ``OPENAI_COMPATIBLE_API_KEY`` - the value is deliberately set to something else -
+    or forgets the attribution headers.
     """
     from src.cli import menu_renderer
+
+    monkeypatch.setenv("OPENCODE_GO_API_KEY", LISTING_KEY)
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "the-wrong-variable")
 
     models = menu_renderer._get_available_models("opencode-go", gateway)
 
     assert models == ["deepseek-v4.1-flash"], f"the menu's listing got no models back: {models}"
+
+
+def test_the_listing_uses_each_providers_own_key_variable(plain_gateway: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """openrouter and a generic compatible endpoint keep reading the compatible variable."""
+    from src.cli import menu_renderer
+
+    monkeypatch.setenv("OPENCODE_GO_API_KEY", "not-the-compatible-key")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", LISTING_KEY)
+
+    for provider in ("openrouter", "openai-compatible"):
+        assert menu_renderer._get_available_models(provider, plain_gateway) == ["deepseek-v4.1-flash"], provider
 
 
 # ---------------------------------------------------------------------------
@@ -199,10 +256,10 @@ def test_a_key_typed_in_the_sidebar_builds_the_gateway_provider(
 
     base_url_box = next(box for box in app.sidebar.text_input if box.label == "Provider Base URL")
     base_url_box.set_value(gateway)
-    next(box for box in app.sidebar.text_input if box.label == "API Key").set_value("typed-key")
+    next(box for box in app.sidebar.text_input if box.label == "API Key").set_value(LISTING_KEY)
     app.run()
 
-    assert os.environ.get("OPENCODE_GO_API_KEY") == "typed-key", (
+    assert os.environ.get("OPENCODE_GO_API_KEY") == LISTING_KEY, (
         "the key typed in the sidebar did not reach the provider's variable"
     )
     from src.llm_providers import get_provider

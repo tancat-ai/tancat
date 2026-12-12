@@ -458,7 +458,12 @@ def _get_available_models(provider_name: str, provider_url: str) -> list[str]:
         elif provider_name in ("openai-compatible", "openrouter", "opencode-go"):
             from src.llm_providers import BROWSER_USER_AGENT
 
-            key = os.environ.get("OPENAI_COMPATIBLE_API_KEY", "").strip()
+            # t-1800: the winning provider's OWN variable, the same mapping the driver uses.
+            # Reading OPENAI_COMPATIBLE_API_KEY here sent the listing to the gateway with the
+            # wrong (or no) key, so a real gateway answered 401 and the menu showed no models.
+            from src.provider_config import api_key_env_var
+
+            key = os.environ.get(api_key_env_var(provider_name), "").strip()
             headers = {"User-Agent": BROWSER_USER_AGENT, **_extra_headers(provider_name)}
             if key:
                 headers["Authorization"] = f"Bearer {key}"
