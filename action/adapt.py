@@ -77,6 +77,47 @@ _RERUN_OUTPUT_TAIL = 12
 TIMED_OUT = -1000
 
 
+def failure_excerpt(output: str, *, max_lines: int = _RERUN_OUTPUT_TAIL) -> str:
+    """The lines that say why a re-run failed, with pytest's warnings summary dropped.
+
+    pytest prints the warnings summary between the failure detail and the short summary,
+    and a generated run can raise a lot of them (pytest-asyncio's plugin warning alone is
+    five lines). Keeping the last N lines of that stream put ~300 characters of warnings
+    into ``adaptation.json`` and nothing about the failure (A20 re-run, 2026-12-12), so a
+    reverted repair gave a reader no reason. This drops the warnings block and keeps the
+    assertion text, the ``FAILED`` line and the final count.
+    """
+    kept: list[str] = []
+    in_warnings = False
+    for line in (output or "").splitlines():
+        stripped = line.strip()
+        if stripped.startswith("=") and "warnings summary" in stripped:
+            in_warnings = True
+            continue
+        if in_warnings and not stripped.startswith("="):
+            # Warning bodies and the "-- Docs:" footer live inside the block.
+            continue
+        in_warnings = False
+        if stripped.startswith("-- Docs:"):
+            continue
+        kept.append(line)
+    if not kept:
+        kept = (output or "").splitlines()
+    return "\n".join(kept[-max_lines:])
+
+
+def failure_reason(tail: str) -> str:
+    """One line naming what failed: the ``FAILED``/``ERROR`` line, else the assertion text."""
+    lines = [line.strip() for line in (tail or "").splitlines() if line.strip()]
+    for line in lines:
+        if line.startswith(("FAILED ", "ERROR ")):
+            return line
+    for line in lines:
+        if line.startswith("E "):
+            return line[2:].strip()
+    return lines[-1] if lines else ""
+
+
 def _sha256(path: Path) -> str:
     """The file's digest, or "" when it cannot be read."""
     try:
@@ -577,15 +618,13 @@ def run_bounded(
                 except OSError:
                     pass
             stdout, stderr = "", ""
-        tail = (stdout or "").strip().splitlines()[-8:]
         note = (
             f"re-run killed at the {bound}s bound (per-test bound {VERIFY_TEST_TIMEOUT_S}s): "
             "the repaired test did not finish, so the patch is not proved"
         )
-        return TIMED_OUT, "\n".join([*tail[-_RERUN_OUTPUT_TAIL:], note])
-    tail = (stdout or "").strip().splitlines()
-    tail = tail[-8:] + ((stderr or "").strip().splitlines()[-4:] if stderr else [])
-    return proc.returncode, "\n".join(tail)
+        excerpt = failure_excerpt((stdout or "") + "\n" + (stderr or ""), max_lines=6)
+        return TIMED_OUT, "\n".join([excerpt, note]) if excerpt else note
+    return proc.returncode, failure_excerpt((stdout or "") + "\n" + (stderr or ""))
 
 
 def run_single_test(package: Path, test_name: str, repo_root: Path) -> tuple[int, str]:
@@ -817,6 +856,10 @@ def adapt_package(
 
         entry["patched_sha256"] = _sha256(Path(step.path))
         rc, tail = run_single_test(package, test, repo_root)
+        # t-1787: the receipt is what a person reads, so the excerpt is applied here as well
+        # as in run_bounded - whatever produced the output, the tail that is written holds
+        # the failure and not pytest's warnings summary.
+        tail = failure_excerpt(tail)
         entry["re_run"] = {
             "exit_code": rc,
             "tail": tail[-800:],
@@ -833,18 +876,24 @@ def adapt_package(
             restored = restore_bytes(step.path, original)
             entry["restored_sha256"] = restored
             entry["restored_matches_original"] = restored == original_sha
+            reason = failure_reason(tail)
+            entry["why_reverted"] = {"test": test, "message": reason}
             if rc == TIMED_OUT:
                 entry["status"] = "timed-out"
                 entry["verification"] = "timed out"
                 entry["message"] = (
                     f"re-run did not finish within the bound, so the patch is not proved - "
-                    f"reverted (file restored, sha256 {restored[:12]}). tail: {tail[-300:]}"
+                    f"reverted (file restored, sha256 {restored[:12]})."
                 )
                 report.timed_out.append(entry)
             else:
                 entry["status"] = "reverted"
                 entry["verification"] = "reverted"
-                entry["message"] = f"re-run failed after patch - reverted (assertion gate). tail: {tail[-300:]}"
+                entry["message"] = (
+                    f"re-run failed after patch - reverted (assertion gate). {test}: {reason}"
+                    if reason
+                    else "re-run failed after patch - reverted (assertion gate)."
+                )
                 report.reverted.append(entry)
         report.candidates.append(entry)
         if receipt_path is not None:

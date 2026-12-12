@@ -32,6 +32,7 @@ from action.adapt import (
     VERIFY_TIMEOUT_S,
     AdaptationReport,
     adapt_package,
+    failure_excerpt,
     main,
     pytest_command,
     run_bounded,
@@ -235,3 +236,64 @@ def test_a_receipt_written_after_each_candidate_survives_an_interruption(
     write_receipt(report, receipt)
 
     assert json.loads(receipt.read_text(encoding="utf-8"))["candidates"][0]["test"] == "test_01"
+
+
+# ---------------------------------------------------------------------------
+# A revert says why (t-1787, A20 re-run 2026-12-12)
+# ---------------------------------------------------------------------------
+
+#: The shape the A20 re-run produced: the failure detail, then pytest's warnings summary,
+#: then the short summary. Keeping the last lines of the whole stream kept the warnings.
+_PYTEST_FAILURE_WITH_WARNINGS = """\
+=========================== FAILURES ===========================
+________________________ test_01 ________________________
+    def test_01(page):
+>       assert page.url.endswith("/products.html")
+E       AssertionError: landed on the home page
+E       assert False
+
+test_main.py:5: AssertionError
+=============================== warnings summary ===============================
+..\\..\\site-packages\\pytest_asyncio\\plugin.py:14
+  PytestDeprecationWarning: the asyncio fixture loop scope is unset
+  The event loop scope for asynchronous fixtures will default to the fixture scope.
+    warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED test_main.py::test_01 - AssertionError: landed on the home page
+========================= 1 failed in 0.12s =========================
+"""
+
+
+def test_the_excerpt_drops_the_warnings_block_and_keeps_the_failure() -> None:
+    excerpt = failure_excerpt(_PYTEST_FAILURE_WITH_WARNINGS)
+
+    assert "FAILED test_main.py::test_01" in excerpt
+    assert "AssertionError: landed on the home page" in excerpt
+    assert "warnings summary" not in excerpt
+    assert "PytestDeprecationWarning" not in excerpt
+    assert "-- Docs:" not in excerpt
+
+
+def test_a_reverted_repair_names_the_failing_test_and_its_message(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A20, 2026-12-12: the receipt's tail was 300 characters of warnings and no reason."""
+    pkg = _package(tmp_path)
+    monkeypatch.setattr("action.adapt.scrape_elements", lambda url: _elements())
+    monkeypatch.setattr(
+        "action.adapt.run_single_test",
+        lambda package, test, root: (1, _PYTEST_FAILURE_WITH_WARNINGS),
+    )
+
+    adapt_package(pkg, _junit(tmp_path), receipt_path=pkg / "adaptation.json")
+
+    entry = json.loads((pkg / "adaptation.json").read_text(encoding="utf-8"))["candidates"][0]
+    why = entry["why_reverted"]
+    assert entry["verification"] == "reverted"
+    assert why["test"], "the receipt must name the failing test"
+    assert "test_01" in why["test"]
+    assert "AssertionError: landed on the home page" in why["message"]
+    assert why["test"] in entry["message"], "the reader of message alone must see the test too"
+    assert "warnings summary" not in entry["re_run"]["tail"]
+    assert "PytestDeprecationWarning" not in entry["re_run"]["tail"]
