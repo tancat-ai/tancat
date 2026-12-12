@@ -642,6 +642,7 @@ First run - paste this (it needs a local LLM on :8080; 'tancat check-llm' probes
 Usage:
   tancat                     Start the interactive session (the default).
   tancat run [options]       Generate tests headlessly (CI/script friendly).
+  tancat run-tests <DIR>     Run a generated package's tests; counts against the free limit.
   tancat check-llm [options] Probe the configured LLM endpoint.
   tancat ui [--port N]       Start the Streamlit UI (default port 8501, or AITEST_UI_PORT).
   tancat install-browser     Install the Chromium browser the generated tests drive.
@@ -654,7 +655,7 @@ Usage:
   tancat --help              Show this message.
   tancat --version, -V       Version, commit, Python, platform and provider/model.
 
-Run 'tancat run --help' or 'tancat check-llm --help' for the options.
+Run 'tancat run --help', 'tancat run-tests --help' or 'tancat check-llm --help' for the options.
 
 The interactive session walks through:
   1. Configure LLM      pick your provider, base URL and model
@@ -747,12 +748,33 @@ def build_parser() -> argparse.ArgumentParser:
         description="TanCat - generate Playwright pytest tests from a user story with your own LLM.",
         epilog="With no command, starts the interactive session. See 'tancat --help'.",
     )
-    subparsers = parser.add_subparsers(dest="command", metavar="{run,check-llm,ui,install-browser}")
+    subparsers = parser.add_subparsers(dest="command", metavar="{run,run-tests,check-llm,ui,install-browser}")
     add_run_parser(subparsers)
     add_check_llm_parser(subparsers)
     ui = subparsers.add_parser("ui", help="Start the Streamlit UI")
     ui.add_argument("--port", type=int, default=None, help="Port to serve on (default 8501, or AITEST_UI_PORT)")
     subparsers.add_parser("install-browser", help="Install the Chromium browser for generated tests")
+    # t-1783: running a saved package headlessly. Before this, the CLI could generate tests
+    # but not execute them, so the run limit only ever met the UI.
+    from .run_tests import EXIT_CONFIG_ERROR as _RUN_TESTS_CONFIG_ERROR
+    from .run_tests import EXIT_REFUSED as _RUN_TESTS_REFUSED
+    from .run_tests import build_parser as _run_tests_options
+
+    subparsers.add_parser(
+        "run-tests",
+        parents=[_run_tests_options()],
+        help="Run a generated package's tests, counting the run",
+        description=(
+            "Run the tests in a generated package and record the run. "
+            "The run counts against the free-tier limit; Pro has no limit."
+        ),
+        epilog=(
+            f"Exit codes: 0 the tests passed, pytest's own code when they fail, "
+            f"{_RUN_TESTS_REFUSED} refused by the free-tier run limit, "
+            f"{_RUN_TESTS_CONFIG_ERROR} not a package. At the limit the run does not start, and the "
+            "reason names the date the next free run returns."
+        ),
+    )
     return parser
 
 
@@ -1113,6 +1135,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if parsed.command == "run":
         return run_headless(parsed)
+    if parsed.command == "run-tests":
+        from .run_tests import run as run_tests_headless
+
+        return run_tests_headless(parsed)
     if parsed.command == "check-llm":
         return check_llm_main(parsed)
     if parsed.command == "ui":

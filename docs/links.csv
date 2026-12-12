@@ -1453,6 +1453,8 @@ source,target,type
 ./src/cli/run_results_display.py,./src/failure_classifier.py,import
 ./src/cli/run_results_display.py,./src/pytest_output_parser.py,import
 ./src/cli/run_results_display.py,./src/run_history_cli.py,import
+./src/cli/run_tests.py,./src/pipeline_run_service.py,import
+./src/cli/run_tests.py,./src/usage_meter.py,import
 ./src/cli/session.py,./src/file_utils.py,import
 ./src/cli/session.py,./src/journey_scraper.py,import
 ./src/cli/session.py,./src/pipeline_artifact_manager.py,import
@@ -1731,7 +1733,6 @@ source,target,type
 ./src/test_table.py,./src/llm_client.py,import
 ./src/test_table.py,./src/spec_analyzer.py,import
 ./src/ui/shared.py,./src/pytest_output_parser.py,import
-./src/ui/shared.py,./src/run_result_persistence.py,import
 ./src/ui/shared.py,./src/ui_pipeline.py,import
 ./src/ui/streamlit_app.py,./src/export_service.py,import
 ./src/ui/streamlit_app.py,./src/gantt_utils.py,import
@@ -2338,6 +2339,12 @@ source,target,type
 ./tests/test_run_history_cli.py,./src/run_result_persistence.py,import
 ./tests/test_run_result_persistence.py,./src/pytest_output_parser.py,import
 ./tests/test_run_result_persistence.py,./src/run_result_persistence.py,import
+./tests/test_run_tests_command.py,./src/cli/run_tests.py,import
+./tests/test_run_tests_command.py,./src/pipeline_run_service.py,import
+./tests/test_run_tests_command.py,./src/run_result_persistence.py,import
+./tests/test_run_tests_command.py,./src/storage.py,import
+./tests/test_run_tests_command.py,./src/usage_meter.py,import
+./tests/test_run_tests_command.py,./tests/licence_signing.py,import
 ./tests/test_run_utils.py,./src/run_utils.py,import
 ./tests/test_scraper.py,./src/scraper.py,import
 ./tests/test_scraper_ai037.py,./src/scraper.py,import
