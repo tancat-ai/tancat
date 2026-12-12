@@ -409,14 +409,20 @@ def run(args: argparse.Namespace) -> int:
         # link-local/metadata/private address. Private networks are opt-in.
         UrlGuard(allow_private_networks=args.allow_private_networks).validate(args.url)
         ignore_spec = load_ignore_spec(args.ignore_file or None)
-        if args.llm_api_key:
-            os.environ["OPENAI_API_KEY"] = args.llm_api_key
         credential_profile = _parse_credential_profile(args.credential_profile) if args.credential_profile else None
     except ValueError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return EXIT_CONFIG_ERROR
 
     provider = args.provider
+    if args.llm_api_key:
+        # t-1796: the key goes in the provider's OWN variable. Writing OPENAI_API_KEY for every
+        # provider meant a key passed this way could never configure azure-openai,
+        # openai-compatible, openrouter or opencode-go - and this flag is exactly how the CI action
+        # passes it, so the action could not drive the gateway at all.
+        from src.provider_config import api_key_env_var
+
+        os.environ[api_key_env_var(provider)] = args.llm_api_key
     try:
         base_url = args.llm_base_url or get_provider_defaults(provider)[0]
         model_name = args.model or get_provider_defaults(provider)[1]
