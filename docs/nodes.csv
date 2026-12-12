@@ -926,6 +926,7 @@ label,group,color
 ./src/cli/report_generator.py,Other,#AEB6BF
 ./src/cli/retro_ui.py,Other,#AEB6BF
 ./src/cli/run_results_display.py,Other,#AEB6BF
+./src/cli/run_tests.py,Other,#AEB6BF
 ./src/cli/session.py,Other,#AEB6BF
 ./src/cli/terminal_adapter.py,Other,#AEB6BF
 ./src/cli/test_case_orchestrator.py,Other,#AEB6BF
@@ -1341,6 +1342,7 @@ label,group,color
 ./tests/test_run_history_chart.py,Other,#AEB6BF
 ./tests/test_run_history_cli.py,Other,#AEB6BF
 ./tests/test_run_result_persistence.py,Other,#AEB6BF
+./tests/test_run_tests_command.py,Other,#AEB6BF
 ./tests/test_run_utils.py,Other,#AEB6BF
 ./tests/test_scraper.py,Other,#AEB6BF
 ./tests/test_scraper_ai037.py,Other,#AEB6BF

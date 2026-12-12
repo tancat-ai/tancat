@@ -51,11 +51,19 @@ def extract_failed_nodeids_from_raw_output(raw_output: str) -> list[str]:
     return nodeids
 
 
-def build_pytest_run_command(saved_path: str, failed_nodeids: Sequence[str] | None = None) -> list[str]:
+def build_pytest_run_command(
+    saved_path: str,
+    failed_nodeids: Sequence[str] | None = None,
+    match: str = "",
+) -> list[str]:
     """Build the pytest command for full or failed-only execution in the UI flow.
 
     --durations=0 shows the "slowest durations" section after test execution,
     which the output parser uses to capture individual test durations.
+
+    *match* (t-1783) narrows the run with pytest's ``-k`` - the headless
+    ``tancat run-tests --test NAME`` path needs one named test without inventing
+    a second pytest command line.
     """
     command = [
         "pytest",
@@ -76,4 +84,6 @@ def build_pytest_run_command(saved_path: str, failed_nodeids: Sequence[str] | No
         command.extend(failed_nodeids)
     else:
         command.append(saved_path)
+    if match:
+        command.extend(["-k", match])
     return command
