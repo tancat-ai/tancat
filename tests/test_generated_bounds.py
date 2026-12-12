@@ -18,7 +18,9 @@ from pathlib import Path
 
 from src.code_validator import validate_generated_locator_quality
 
-CONFTEST = Path(__file__).resolve().parent.parent / "generated_tests" / "conftest.py"
+# t-1769: the conftest's code lives in the shipped template (the wheel carries it), and
+# generated_tests/conftest.py imports it. The guard reads the file that ships.
+CONFTEST = Path(__file__).resolve().parent.parent / "src" / "generated_conftest.py"
 
 
 def test_the_generated_package_bounds_every_action() -> None:
@@ -29,6 +31,13 @@ def test_the_generated_package_bounds_every_action() -> None:
     assert "set_action(GENERATED_ACTION_TIMEOUT_MS)" in text
     assert "set_navigation(GENERATED_NAVIGATION_TIMEOUT_MS)" in text
     assert "_bound_every_action(page)" in text, "the fixture must call it, or no generated page is bounded"
+
+    repo_conftest = (Path(__file__).resolve().parent.parent / "generated_tests" / "conftest.py").read_text(
+        encoding="utf-8"
+    )
+    assert "from src.generated_conftest import *" in repo_conftest, (
+        "this repository's own generated suite must import the same template"
+    )
 
 
 def test_an_unbounded_wait_in_generated_code_is_refused() -> None:
