@@ -32,8 +32,11 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
+import os
 import re
+import signal
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -43,6 +46,44 @@ from pathlib import Path
 from typing import Any
 
 from action.report import is_repair_candidate
+
+# ---------------------------------------------------------------------------
+# Bounds on the re-run (t-1763, d-0254)
+#
+# A real run on 2026-12-11 (pre-v1 row A20) patched the right locator and then hung: the repaired
+# test never returned, and nothing after it ran - no receipt, no revert - so the patch stayed on
+# disk until a human restored it. `subprocess.run(timeout=300)` was the only bound, and on Windows
+# it does not release while the hung pytest's browser children still hold the pipes.
+#
+# Two bounds now, and they answer different questions:
+#
+# * ``VERIFY_TEST_TIMEOUT_S`` is pytest's own per-test timeout (pytest-timeout). A slow test then
+#   FAILS, which is a verification result the engine already handles: revert.
+# * ``VERIFY_TIMEOUT_S`` is the wall clock for the whole re-run. When it is reached the process
+#   group is killed, so a browser child cannot hold the pipes open.
+#
+# 120 s per test: a generated journey against a local site takes roughly 10-45 s (the UAT run that
+# found this bound plays eight conditions in 53 s), so 120 s is two to three times the slowest
+# legitimate test - slow enough not to fail honest work, short enough to end a stuck one.
+# 300 s for the run: several tests can run when the filter matches more than one, and the kill is a
+# last resort, not the normal ending.
+# ---------------------------------------------------------------------------
+VERIFY_TEST_TIMEOUT_S = 120
+VERIFY_TIMEOUT_S = 300
+_RERUN_OUTPUT_TAIL = 12
+
+#: What ``run_single_test`` reports when the wall bound killed the run. Not a pytest exit code:
+#: pytest never exits with it, and the caller must be able to tell a timeout from a red test.
+TIMED_OUT = -1000
+
+
+def _sha256(path: Path) -> str:
+    """The file's digest, or "" when it cannot be read."""
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return ""
+
 
 # Locators inside failure messages come in two shapes:
 #   - Playwright native: ``waiting for locator('a[href=…]')``
@@ -111,6 +152,10 @@ class AdaptationReport:
     candidates: list[dict[str, Any]] = field(default_factory=list)
     kept: list[dict[str, Any]] = field(default_factory=list)
     reverted: list[dict[str, Any]] = field(default_factory=list)
+    #: Runs the wall bound killed. Counted apart from ``reverted``: both leave the file as it was,
+    #: but only this one says the test could not be proved in time (t-1763).
+    timed_out: list[dict[str, Any]] = field(default_factory=list)
+    bounds: dict[str, int] = field(default_factory=dict)
     summary: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -118,9 +163,11 @@ class AdaptationReport:
             "generated_at": self.generated_at,
             "package": self.package,
             "url": self.url,
+            "bounds": self.bounds,
             "candidates": self.candidates,
             "kept": self.kept,
             "reverted": self.reverted,
+            "timed_out": self.timed_out,
             "summary": self.summary,
         }
 
@@ -297,6 +344,8 @@ def find_replacement_locator(
     action: str,
     description: str,
     old_locator: str,
+    *,
+    why: dict[str, Any] | None = None,
 ) -> str | None:
     """Re-resolve *description* to a locator; None when nothing better exists.
 
@@ -337,6 +386,23 @@ def find_replacement_locator(
         return None
     # Stable sort: within an identity tier the product's own ranking stands.
     usable.sort(key=lambda row: (-row[0], -row[1], row[2]))
+    if why is not None:
+        tier, score, order, selector = usable[0]
+        why.update(
+            {
+                "tier": tier,
+                "tier_meaning": {
+                    3: "label and link target both match",
+                    2: "exact accessible-name match",
+                    1: "link target matches the broken locator's page",
+                    0: "the product scorer's order, no identity evidence",
+                }[tier],
+                "score": score,
+                "rank_on_page": order + 1,
+                "candidates_considered": len(usable),
+                "new_locator": selector,
+            }
+        )
     return usable[0][3]
 
 
@@ -346,12 +412,11 @@ def find_replacement_locator(
 
 
 def patch_locator(path: str, old_locator: str, new_locator: str) -> int:
-    """Replace *old_locator* with *new_locator* in a source file.
+    """Replace *old_locator* with *new_locator* everywhere in a file, quoted forms only.
 
-    Returns the number of lines changed. Replacing the quoted-string form is
-    inherently idempotent: once replaced, *old_locator* is gone and the next
-    call returns 0. The *new_locator* may legitimately already exist elsewhere
-    in the file (other steps can already use it) — that must not abort.
+    Kept for callers that mean "the whole file" - the engine does not use it (see
+    :func:`patch_source_step`): a file-wide replace edits lines the repair never classified, which
+    is how a repair becomes a surprise (t-1763, d-0254).
     """
     p = Path(path)
     text = p.read_text(encoding="utf-8")
@@ -366,10 +431,51 @@ def patch_locator(path: str, old_locator: str, new_locator: str) -> int:
     return 1
 
 
-def run_single_test(package: Path, test_name: str, repo_root: Path) -> tuple[int, str]:
-    """Run one test via pytest; returns (exit_code, tail_of_output)."""
+def patch_source_step(step: SourceStep, new_locator: str) -> int:
+    """Replace the locator on the ONE classified line, and touch nothing else.
+
+    d-0254: the engine used to replace the quoted locator across the whole file, so a selector
+    table that happened to hold the same string was edited too - a line ``_classify_line`` never
+    looked at, and a line the re-run does not cover. The edit is now the line the repair was
+    classified for. An unclassified occurrence is therefore left alone by design: it may be shared
+    by tests the re-run never ran, so patching it would be an unverified change.
+
+    The file is written byte for byte apart from that one line: it is read as bytes and split on
+    ``\n``, so ``\r`` stays where it was and the encoding is unchanged.
+    """
+    path = Path(step.path)
+    try:
+        raw = path.read_bytes()
+    except OSError:
+        return 0
+    text = raw.decode("utf-8", errors="surrogateescape")
+    lines = text.split("\n")
+    index = step.lineno - 1
+    if index < 0 or index >= len(lines):
+        return 0
+    line = lines[index]
+    if step.old_locator not in line:
+        return 0
+    new_line = line.replace(f"'{step.old_locator}'", f"'{new_locator}'")
+    new_line = new_line.replace(f'"{step.old_locator}"', f'"{new_locator}"')
+    if new_line == line:
+        return 0
+    lines[index] = new_line
+    path.write_bytes("\n".join(lines).encode("utf-8", errors="surrogateescape"))
+    return 1
+
+
+def restore_bytes(path: str, original: bytes) -> str:
+    """Put the file back exactly as it was, and return the digest that proves it."""
+    target = Path(path)
+    target.write_bytes(original)
+    return _sha256(target)
+
+
+def pytest_command(package: Path, test_name: str, repo_root: Path) -> list[str]:
+    """The re-run's command line. Split out so the bounds can be read and tested without a run."""
     base_name = test_name.split("[", 1)[0]
-    cmd = [
+    return [
         sys.executable,
         "-m",
         "pytest",
@@ -384,15 +490,107 @@ def run_single_test(package: Path, test_name: str, repo_root: Path) -> tuple[int
         "--no-header",
         "-p",
         "no:cacheprovider",
+        # One process, whatever the repo's own ini says: the re-run is a single test, and a process
+        # tree this engine started is one it can kill (t-1763).
+        "-p",
+        "no:xdist",
         "-k",
         base_name,
         "-m",
         "not slow",
+        # The per-test bound (t-1763): an ordinary slow test fails here instead of hanging, and a
+        # failure is already a revert. A wall-clock kill is the last resort below.
+        f"--timeout={VERIFY_TEST_TIMEOUT_S}",
     ]
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
-    tail = (proc.stdout or "").strip().splitlines()
-    tail = tail[-8:] + ((proc.stderr or "").strip().splitlines()[-4:] if proc.stderr else [])
+
+
+def _kill_tree(proc: subprocess.Popen[str]) -> None:
+    """Kill the re-run and everything it started.
+
+    The browser is a child of pytest and holds the pipes, so killing pytest alone can leave
+    ``communicate()`` waiting on them - which is exactly how the 2026-12-11 run never returned.
+    On Windows ``taskkill /T`` walks the child tree; on POSIX the run starts in its own session, so
+    the process group can be killed in one call.
+    """
+    if os.name == "nt":
+        try:
+            subprocess.run(
+                ["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+                capture_output=True,
+                check=False,
+                timeout=30,
+            )
+        except OSError, subprocess.SubprocessError:
+            pass
+    else:
+        # Resolved through getattr because the type checkers here run on Windows, where these do
+        # not exist. On POSIX they always do.
+        killpg = getattr(os, "killpg", None)
+        getpgid = getattr(os, "getpgid", None)
+        if killpg is not None and getpgid is not None:
+            try:
+                killpg(getpgid(proc.pid), getattr(signal, "SIGKILL", signal.SIGTERM))
+            except ProcessLookupError, PermissionError, OSError:
+                pass
+    try:
+        proc.kill()
+    except OSError:
+        pass
+
+
+def run_bounded(
+    cmd: list[str],
+    *,
+    timeout: int | None = None,
+) -> tuple[int, str]:
+    """Run *cmd* under a bound that ends, killing the whole child tree when it is reached.
+
+    Returns ``(exit_code, tail_of_output)``. ``TIMED_OUT`` means the bound was reached and the tree
+    was killed - a failed verification, not a wait.
+
+    Why a tree and not just the process (d-0254): the re-run is pytest, whose browser child inherits
+    the pipes. Killing pytest alone can leave ``communicate()`` waiting on a pipe the browser still
+    holds, which is how the 2026-12-11 run never returned. The run therefore starts in its own
+    process group (POSIX) or process group id (Windows) and the group is killed.
+    """
+    bound = VERIFY_TIMEOUT_S if timeout is None else timeout
+    kwargs: dict[str, Any] = {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE, "text": True}
+    if os.name == "nt":
+        kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    else:
+        kwargs["start_new_session"] = True
+
+    proc = subprocess.Popen(cmd, **kwargs)
+    try:
+        stdout, stderr = proc.communicate(timeout=bound)
+    except subprocess.TimeoutExpired:
+        _kill_tree(proc)
+        try:
+            stdout, stderr = proc.communicate(timeout=30)
+        except subprocess.TimeoutExpired:
+            # Something still holds the pipes. Close them rather than wait on a process that
+            # ignored a kill.
+            for stream in (proc.stdout, proc.stderr):
+                try:
+                    if stream is not None:
+                        stream.close()
+                except OSError:
+                    pass
+            stdout, stderr = "", ""
+        tail = (stdout or "").strip().splitlines()[-8:]
+        note = (
+            f"re-run killed at the {bound}s bound (per-test bound {VERIFY_TEST_TIMEOUT_S}s): "
+            "the repaired test did not finish, so the patch is not proved"
+        )
+        return TIMED_OUT, "\n".join([*tail[-_RERUN_OUTPUT_TAIL:], note])
+    tail = (stdout or "").strip().splitlines()
+    tail = tail[-8:] + ((stderr or "").strip().splitlines()[-4:] if stderr else [])
     return proc.returncode, "\n".join(tail)
+
+
+def run_single_test(package: Path, test_name: str, repo_root: Path) -> tuple[int, str]:
+    """Run one test via pytest under the wall bound; see :func:`run_bounded`."""
+    return run_bounded(pytest_command(package, test_name, repo_root))
 
 
 def _package_url(package: Path, url: str) -> str:
@@ -498,17 +696,30 @@ def repair_candidates(package: Path, junit: Path) -> list[dict[str, str]]:
 # ---------------------------------------------------------------------------
 
 
+def write_receipt(report: AdaptationReport, path: Path) -> None:
+    """Write ``adaptation.json``. Called after every candidate, not once at the end.
+
+    t-1763: the run that found this bug wrote nothing at all, so the only evidence of the patch was
+    the patched file. A receipt written after each candidate means the account exists even if the
+    process is killed outright.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(report.to_dict(), indent=2), encoding="utf-8")
+
+
 def adapt_package(
     package: Path,
     junit: Path,
     url: str = "",
     only_test: str = "",
     repo_root: Path | None = None,
+    receipt_path: Path | None = None,
 ) -> AdaptationReport:
     """Run verified adaptation over a package's repair candidates.
 
     Returns a full report; the *only_test* filter lets a slash-command
-    adapt a single named test.
+    adapt a single named test. When *receipt_path* is given, the receipt is
+    rewritten after every candidate, so an interrupted run still leaves one.
     """
     repo_root = repo_root or Path(__file__).resolve().parent.parent
     report = AdaptationReport(
@@ -516,6 +727,10 @@ def adapt_package(
         package=str(package),
         url=_package_url(package, url),
     )
+    report.bounds = {
+        "wall_seconds": VERIFY_TIMEOUT_S,
+        "per_test_seconds": VERIFY_TEST_TIMEOUT_S,
+    }
     candidates = repair_candidates(package, junit)
     if only_test:
         base = only_test.split("[", 1)[0]
@@ -544,6 +759,8 @@ def adapt_package(
             "old_locator": old_locator,
             "label": description,
             "action": action,
+            # The failure the repair worked from, as the runner reported it.
+            "failure": cand["message"][:1000],
         }
         if cand.get("reason"):
             entry["reason"] = cand["reason"]
@@ -552,51 +769,98 @@ def adapt_package(
             entry["status"] = "no-url"
             entry["message"] = "no target URL (input or package manifest)"
             report.candidates.append(entry)
+            if receipt_path is not None:
+                write_receipt(report, receipt_path)
             continue
 
+        why: dict[str, Any] = {}
         try:
-            new_locator = find_replacement_locator(report.url, action, description, old_locator)
+            new_locator = find_replacement_locator(report.url, action, description, old_locator, why=why)
         except Exception as exc:  # scrape/resolve failure — never crash the run
             entry["status"] = "resolve-error"
             entry["message"] = str(exc)[:300]
             report.candidates.append(entry)
+            if receipt_path is not None:
+                write_receipt(report, receipt_path)
             continue
 
         if new_locator is None:
             entry["status"] = "no-candidate"
             entry["message"] = f"no better locator found for {description!r} on {report.url}"
             report.candidates.append(entry)
+            if receipt_path is not None:
+                write_receipt(report, receipt_path)
             continue
 
         entry["new_locator"] = new_locator
-        changed = patch_locator(step.path, old_locator, new_locator)
+        entry["why"] = why
+
+        original = Path(step.path).read_bytes()
+        original_sha = hashlib.sha256(original).hexdigest()
+        entry["patch"] = {
+            "file": step.path,
+            "line": step.lineno,
+            "before": step.old_locator,
+            "after": new_locator,
+            "scope": "the classified line only",
+        }
+        entry["original_sha256"] = original_sha
+
+        changed = patch_source_step(step, new_locator)
         if changed == 0:
             entry["status"] = "patch-failed"
             entry["message"] = "locator present but patch did not apply (quote mismatch?)"
             report.candidates.append(entry)
+            if receipt_path is not None:
+                write_receipt(report, receipt_path)
             continue
 
+        entry["patched_sha256"] = _sha256(Path(step.path))
         rc, tail = run_single_test(package, test, repo_root)
+        entry["re_run"] = {
+            "exit_code": rc,
+            "tail": tail[-800:],
+        }
+
         if rc == 0:
             entry["status"] = "adapted"
-            entry["message"] = "re-run passed — patch kept (assertion gate green)"
+            entry["verification"] = "kept"
+            entry["message"] = "re-run passed - patch kept (assertion gate green)"
             report.kept.append(entry)
         else:
-            # Revert — the patch did not satisfy the test's own assertions.
-            patch_locator(step.path, new_locator, old_locator)
-            entry["status"] = "reverted"
-            entry["message"] = f"re-run failed after patch — reverted (assertion gate). tail: {tail[-300:]}"
-            report.reverted.append(entry)
+            # Revert - the patch did not satisfy the test's own assertions, or it never got the
+            # chance to. The file goes back exactly as it was found.
+            restored = restore_bytes(step.path, original)
+            entry["restored_sha256"] = restored
+            entry["restored_matches_original"] = restored == original_sha
+            if rc == TIMED_OUT:
+                entry["status"] = "timed-out"
+                entry["verification"] = "timed out"
+                entry["message"] = (
+                    f"re-run did not finish within the bound, so the patch is not proved - "
+                    f"reverted (file restored, sha256 {restored[:12]}). tail: {tail[-300:]}"
+                )
+                report.timed_out.append(entry)
+            else:
+                entry["status"] = "reverted"
+                entry["verification"] = "reverted"
+                entry["message"] = f"re-run failed after patch - reverted (assertion gate). tail: {tail[-300:]}"
+                report.reverted.append(entry)
         report.candidates.append(entry)
+        if receipt_path is not None:
+            write_receipt(report, receipt_path)
 
     report.summary = {
         "candidates": len(report.candidates),
         "adapted": len(report.kept),
         "reverted": len(report.reverted),
+        "timed_out": len(report.timed_out),
         "not_repair_or_no_source": sum(
             1 for c in report.candidates if c.get("status") in {"not-repair", "no-source", "no-url"}
         ),
     }
+    if receipt_path is not None:
+        write_receipt(report, receipt_path)
     return report
 
 
@@ -626,26 +890,44 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: junit not found: {junit}", file=sys.stderr)
         return 2
 
-    report = adapt_package(
-        package,
-        junit,
-        url=args.url,
-        only_test=args.test,
-        repo_root=Path(args.repo_root) if args.repo_root else None,
-    )
     out_dir = Path(args.output) if args.output else package
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "adaptation.json").write_text(json.dumps(report.to_dict(), indent=2), encoding="utf-8")
+    receipt = out_dir / "adaptation.json"
+    try:
+        report = adapt_package(
+            package,
+            junit,
+            url=args.url,
+            only_test=args.test,
+            repo_root=Path(args.repo_root) if args.repo_root else None,
+            receipt_path=receipt,
+        )
+    finally:
+        # Even an unexpected failure leaves the account of what was attempted. The engine reverts
+        # its own patches before raising, so the tree is as it was found.
+        if not receipt.exists():
+            write_receipt(
+                AdaptationReport(
+                    generated_at=datetime.now(UTC).isoformat(timespec="seconds"),
+                    package=str(package),
+                    url=_package_url(package, args.url),
+                    summary={"error": "the run ended before any candidate was recorded"},
+                ),
+                receipt,
+            )
 
     print(
         f"adaptation: {report.summary['candidates']} candidate(s), "
-        f"{report.summary['adapted']} kept, {report.summary['reverted']} reverted"
+        f"{report.summary['adapted']} kept, {report.summary['reverted']} reverted, "
+        f"{report.summary['timed_out']} timed out"
     )
     if report.summary["adapted"]:
         print(f"  kept: {[c['test'] for c in report.kept]}")
     if report.summary["reverted"]:
         print(f"  reverted: {[c['test'] for c in report.reverted]}")
-    return 0 if report.summary["reverted"] == 0 else 1
+    if report.summary["timed_out"]:
+        print(f"  timed out: {[c['test'] for c in report.timed_out]}")
+    return 0 if report.summary["reverted"] == 0 and report.summary["timed_out"] == 0 else 1
 
 
 if __name__ == "__main__":
