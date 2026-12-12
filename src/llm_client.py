@@ -176,6 +176,9 @@ class LLMClient:
     def _get_default_model(self) -> str:
         """Return the default model name for the configured provider."""
         # 1. Check for provider-specific environment variables first
+        if self._provider.provider_name == "opencode-go":
+            # t-1793: its own variable, like every other provider's.
+            return os.environ.get("OPENCODE_GO_MODEL") or ""
         if self._provider.provider_name == "ollama":
             env_model = os.environ.get("OLLAMA_MODEL")
             if env_model:

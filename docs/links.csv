@@ -2204,6 +2204,10 @@ source,target,type
 ./tests/test_ocr_backends.py,./src/settings_store.py,import
 ./tests/test_ocr_models_vendored.py,./scripts/maintenance/vendor_ocr_models.py,import
 ./tests/test_ocr_models_vendored.py,./src/ocr_backends.py,import
+./tests/test_opencode_go_env.py,./src/cli/headless.py,import
+./tests/test_opencode_go_env.py,./src/cli/main.py,import
+./tests/test_opencode_go_env.py,./src/cli/session.py,import
+./tests/test_opencode_go_env.py,./src/settings_store.py,import
 ./tests/test_orchestrator.py,./src/journey_models.py,import
 ./tests/test_orchestrator.py,./src/journey_scraper.py,import
 ./tests/test_orchestrator.py,./src/orchestrator.py,import
