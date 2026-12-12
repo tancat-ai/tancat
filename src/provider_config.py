@@ -9,6 +9,8 @@ LOCAL_OPENAI_PROVIDER = "openai-local"
 AZURE_OPENAI_PROVIDER = "azure-openai"
 OPENAI_COMPATIBLE_PROVIDER = "openai-compatible"
 OPENROUTER_PROVIDER = "openrouter"
+#: A gateway that wants the two attribution headers Pi sends (t-1790 addendum).
+OPENCODE_GO_PROVIDER = "opencode-go"
 
 SUPPORTED_PROVIDERS: tuple[str, ...] = (
     "ollama",
@@ -18,6 +20,7 @@ SUPPORTED_PROVIDERS: tuple[str, ...] = (
     AZURE_OPENAI_PROVIDER,
     OPENAI_COMPATIBLE_PROVIDER,
     OPENROUTER_PROVIDER,
+    OPENCODE_GO_PROVIDER,
 )
 
 # The documented default (AGENTS.md §5, README): llama.cpp on :8080.
@@ -31,6 +34,7 @@ _PROVIDER_KEY_ENV: dict[str, str] = {
     AZURE_OPENAI_PROVIDER: "AZURE_OPENAI_API_KEY",
     OPENAI_COMPATIBLE_PROVIDER: "OPENAI_COMPATIBLE_API_KEY",
     OPENROUTER_PROVIDER: "OPENAI_COMPATIBLE_API_KEY",
+    OPENCODE_GO_PROVIDER: "OPENCODE_GO_API_KEY",
 }
 
 PROVIDER_LABELS: dict[str, str] = {
@@ -41,6 +45,7 @@ PROVIDER_LABELS: dict[str, str] = {
     AZURE_OPENAI_PROVIDER: "Azure OpenAI (cloud)",
     OPENAI_COMPATIBLE_PROVIDER: "OpenAI-Compatible (cloud)",
     OPENROUTER_PROVIDER: "OpenRouter (cloud)",
+    OPENCODE_GO_PROVIDER: "OpenCode Go (cloud gateway)",
 }
 
 # Model-list timeout (seconds) for a local OpenAI-compatible server.
@@ -120,6 +125,13 @@ def get_provider_defaults(provider: str) -> tuple[str, str]:
         ValueError: when *provider* is not in ``SUPPORTED_PROVIDERS``.
     """
     validate_provider(provider)
+    if provider == OPENCODE_GO_PROVIDER:
+        # The gateway's endpoint and model ids are the account's; nothing is invented. The two
+        # attribution headers are added by the provider itself (src.llm_headers.opencode_headers).
+        return (
+            os.environ.get("OPENCODE_GO_BASE_URL", "").strip(),
+            os.environ.get("OPENCODE_GO_MODEL", "").strip(),
+        )
     if provider == "lm-studio":
         return "http://localhost:1234", "lmstudio-community/Qwen2.5-7B-Instruct-GGUF"
     if provider == LOCAL_OPENAI_PROVIDER:

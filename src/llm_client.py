@@ -105,6 +105,7 @@ class LLMClient:
     # Session-level provider state set by CLI/Streamlit so all fallback clients
     # use the user-selected provider instead of falling back to .env.
     _session_provider: str | None = None
+    _session_extra_headers: dict[str, str] | None = None
     _session_base_url: str | None = None
     _session_model: str | None = None
 
@@ -124,6 +125,16 @@ class LLMClient:
         cls._session_base_url = base_url
         cls._session_model = model
 
+    @classmethod
+    def set_session_extra_headers(cls, headers: dict[str, str] | None) -> None:
+        """Header set for every provider this process builds (t-1790).
+
+        The CLI resolves the precedence once (``--header``, then the saved setting, then
+        ``$AITEST_LLM_HEADERS``) and sets it here, so the pipeline's own ``LLMClient()`` calls -
+        which take no arguments - send the same headers the command was given.
+        """
+        cls._session_extra_headers = dict(headers or {}) or None
+
     def __init__(
         self,
         provider: str | None = None,
@@ -131,8 +142,10 @@ class LLMClient:
         model: str | None = None,
         base_url: str | None = None,
         api_key: str | None = None,
+        extra_headers: dict[str, str] | None = None,
     ) -> None:
         selected_provider = provider_name or provider
+        resolved_headers = extra_headers if extra_headers is not None else self._session_extra_headers
 
         # If no explicit provider, use session-level selection (CLI/Streamlit UI choice)
         if selected_provider is None and self._session_provider is not None:
@@ -141,13 +154,16 @@ class LLMClient:
                 base_url = self._session_base_url
 
         if selected_provider is not None:
-            self._provider = get_provider(selected_provider, base_url=base_url, api_key=api_key)
+            provider_kwargs: dict[str, object] = {"base_url": base_url, "api_key": api_key}
+            if resolved_headers is not None:
+                provider_kwargs["extra_headers"] = resolved_headers
+            self._provider = get_provider(selected_provider, **provider_kwargs)
         else:
             try:
                 self._provider = auto_detect_provider()
             except ConnectionError:
                 # Fallback to env if auto-detect fails
-                self._provider = create_provider_from_env()
+                self._provider = create_provider_from_env(extra_headers=resolved_headers)
 
         selected_model = model
         if selected_model is None and self._session_model is not None:

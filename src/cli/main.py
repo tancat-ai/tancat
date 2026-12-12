@@ -651,6 +651,7 @@ Usage:
   tancat licence status      Show the licence and its update window.
   tancat licence release     Release this machine from the key.
   tancat config set update_check on|off   Turn the daily version check on or off.
+  tancat config set llm_headers "K:V;K2:V2"  Extra LLM headers (gateways that need one).
   tancat update [--check]   Check for a newer version, or print the upgrade command.
   tancat --help              Show this message.
   tancat --version, -V       Version, commit, Python, platform and provider/model.
@@ -676,7 +677,10 @@ Docs: https://github.com/tancat-ai/tancat (README.md, docs/ci.md)
 """
 
 
-_PROVIDER_DEFAULTS_NOTE = "saved setting, then $LLM_PROVIDER, else the provider's default"
+_PROVIDER_DEFAULTS_NOTE = (
+    "the saved setting - no run recorded yet; the precedence is --provider, then the saved "
+    "setting, then $LLM_PROVIDER, else the provider's default"
+)
 
 
 def _version() -> str:
@@ -714,17 +718,40 @@ def _commit() -> str:
     return out.stdout.strip() if out.returncode == 0 and out.stdout.strip() else "unknown"
 
 
+def _last_run_provider_model() -> tuple[str, str] | None:
+    """The provider and model of the newest generated package, or None when there is none.
+
+    t-1790: ``tancat --version`` named openai-local while a run had used openai, because it only
+    ever reported the saved setting. The package manifest records what the run actually used, so
+    the version line reports that when it exists.
+    """
+    try:
+        from src.pipeline_artifact_manager import find_existing_packages
+        from src.storage import get_storage
+
+        packages = find_existing_packages(get_storage().generated_tests_dir())
+    except Exception:  # a version line must never fail to print
+        return None
+    for manifest in packages:
+        provider = (manifest.provider or "").strip()
+        model = (manifest.model or "").strip()
+        if provider and provider.lower() != "unknown":
+            return provider, model
+    return None
+
+
 def _version_info() -> str:
     """Return the multi-line version block printed by ``tancat --version``.
 
-    d-0132: a bug report needs the commit and the Python build, not only a
-    version number, and the provider/model says which LLM the CLI is talking
-    about. The provider uses the SAME precedence the CLI uses (the saved
-    setting, then ``$LLM_PROVIDER``, then the default); ``--version`` still
-    succeeds on an unknown name, and says so rather than inventing one.
+    d-0132: a bug report needs the commit and the Python build, not only a version number.
+
+    t-1790: the provider and model are **the last run's** when a generated package records them -
+    a bug report is about the run that failed, not about a setting. With no run to report, the line
+    says plainly that it is showing the saved setting, and names the precedence that produced it.
     """
     from .session import resolve_session_provider
 
+    last_run = _last_run_provider_model()
     model = os.environ.get("LLM_MODEL", "").strip()
     try:
         provider = resolve_session_provider()
@@ -733,10 +760,15 @@ def _version_info() -> str:
         provider_model = "(not set)"
     else:
         provider_model = get_provider_defaults(provider)[1] or "(not set)"
+    if last_run is not None:
+        run_provider, run_model = last_run
+        provider_line = f"Provider {run_provider}, model {run_model or '(not recorded)'} (the last run)"
+    else:
+        provider_line = f"Provider {provider}, model {model or provider_model} ({_PROVIDER_DEFAULTS_NOTE})"
     lines = [
         f"tancat {_version()} (commit {_commit()})",
         f"Python {platform.python_version()} on {platform.platform()}",
-        f"Provider {provider}, model {model or provider_model} ({_PROVIDER_DEFAULTS_NOTE})",
+        provider_line,
     ]
     return "\n".join(lines)
 
@@ -1021,10 +1053,33 @@ def _config_command(argv: list[str]) -> int:
     terminal, for an image or a script that never opens the UI (t-1482).
     """
     from src import version_check
+    from src.llm_headers import HEADERS_ENV, HeaderError, parse_env_value
     from src.settings_store import load_setting, save_setting
 
+    if len(argv) >= 2 and argv[1] == "llm_headers":
+        # t-1790: the saved setting is the middle rank of the extra-header precedence
+        # (flag, then this, then the environment). Pairs separated by ';'.
+        current = str(load_setting("llm_headers", "") or "")
+        if argv[0] == "get":
+            print(f'llm_headers = "{current}" (pairs: KEY:VALUE, separated by ";"; empty = none)')
+            return 0
+        value = " ".join(argv[2:]).strip()
+        try:
+            parse_env_value(value)
+        except HeaderError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 2
+        save_setting("llm_headers", value)
+        saved = str(load_setting("llm_headers", "") or "")
+        print(f'llm_headers = "{saved}" (used unless --header or ${HEADERS_ENV} is set)')
+        return 0
+
     if len(argv) < 2 or argv[0] not in ("set", "get") or argv[1] != version_check.UPDATE_CHECK_SETTING:
-        print("Usage: tancat config set update_check on|off | tancat config get update_check", file=sys.stderr)
+        print(
+            "Usage: tancat config set update_check on|off | tancat config get update_check\n"
+            '       tancat config set llm_headers "KEY:VALUE;KEY2:VALUE2" | tancat config get llm_headers',
+            file=sys.stderr,
+        )
         return 2
     saved = load_setting(version_check.UPDATE_CHECK_SETTING, version_check.DEFAULT_UPDATE_CHECK)
     if argv[0] == "get":

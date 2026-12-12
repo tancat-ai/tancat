@@ -34,6 +34,7 @@ from urllib.parse import urlparse
 
 from src.ci_ignore import load_ignore_spec
 from src.journey_models import CredentialProfile
+from src.llm_headers import HEADERS_ENV, reset_session
 from src.provider_config import SUPPORTED_PROVIDERS, get_provider_defaults
 from src.storage import init_storage
 from src.ui_pipeline import PipelineSessionState, run_pipeline
@@ -250,6 +251,18 @@ def _add_run_arguments(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument("--llm-api-key", default="", help="API key for cloud providers (use a CI secret)")
     parser.add_argument(
+        "--header",
+        action="append",
+        default=[],
+        metavar="KEY:VALUE",
+        help=(
+            "Extra HTTP header sent on every LLM request, including the model listing "
+            "(repeatable). Some gateways need one, e.g. --header x-opencode-session:VALUE. "
+            f"Precedence: --header, then the saved setting (tancat config set llm_headers), "
+            f"then ${HEADERS_ENV}; the first that is present wins as a whole set, it is not merged."
+        ),
+    )
+    parser.add_argument(
         "--credential-profile", default="", help='JSON: {"label","username","password"} for login-required sites'
     )
     parser.add_argument(
@@ -333,6 +346,36 @@ def _write_reports(saved_path: str, criteria_text: str, code: str) -> dict[str, 
     }
 
 
+def _apply_extra_headers(flag_pairs: list[str]) -> str:
+    """Resolve the extra LLM headers and give them to every provider this process builds.
+
+    Precedence (t-1790, the order the help states): ``--header``, then the saved setting
+    ``llm_headers``, then ``$AITEST_LLM_HEADERS``. The winner supplies the whole set; the ranks
+    are not merged, so a value from a lower rank cannot leak into a run that set its own.
+
+    Returns an empty string when the headers are usable, or the refusal sentence - the caller
+    prints it and exits ``EXIT_CONFIG_ERROR``, so a malformed pair is a named configuration
+    error rather than a 400 from the gateway.
+    """
+    from src.llm_client import LLMClient
+    from src.llm_headers import HeaderError, resolve
+    from src.settings_store import load_setting
+
+    try:
+        headers, _source = resolve(
+            flags=flag_pairs,
+            saved=str(load_setting("llm_headers", "") or ""),
+            env=os.environ.get("AITEST_LLM_HEADERS", ""),
+        )
+    except HeaderError as exc:
+        return str(exc)
+    # A run boundary: the opencode-go session id is fresh for this command and stable for every
+    # request it makes (t-1790 addendum).
+    reset_session()
+    LLMClient.set_session_extra_headers(headers)
+    return ""
+
+
 def run(args: argparse.Namespace) -> int:
     """Execute a parsed ``tancat run`` invocation. Returns the exit code."""
     # --- config validation -------------------------------------------------
@@ -343,6 +386,11 @@ def run(args: argparse.Namespace) -> int:
         urlparse(args.url)
     except ValueError as exc:
         print(f"ERROR: invalid --url: {exc}", file=sys.stderr)
+        return EXIT_CONFIG_ERROR
+
+    header_error = _apply_extra_headers(list(getattr(args, "header", []) or []))
+    if header_error:
+        print(f"ERROR: {header_error}", file=sys.stderr)
         return EXIT_CONFIG_ERROR
 
     allowed_domains = [d.strip() for d in args.allowed_domains.split(",") if d.strip()]
@@ -522,6 +570,18 @@ def add_check_llm_parser(subparsers: Any) -> argparse.ArgumentParser:
     parser.add_argument(
         "--llm-base-url", default="", help="Base URL (default: persisted/env setting, then the provider default)"
     )
+    parser.add_argument(
+        "--header",
+        action="append",
+        default=[],
+        metavar="KEY:VALUE",
+        help=(
+            "Extra HTTP header sent on every LLM request, including the model listing "
+            "(repeatable). Some gateways need one, e.g. --header x-opencode-session:VALUE. "
+            f"Precedence: --header, then the saved setting (tancat config set llm_headers), "
+            f"then ${HEADERS_ENV}; the first that is present wins as a whole set, it is not merged."
+        ),
+    )
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON on stdout")
     return parser
 
@@ -530,6 +590,11 @@ def check_llm_main(args: argparse.Namespace) -> int:
     """Run the health probe. Exit 0 when healthy, 1 otherwise."""
     from src.cli.session import create_session, resolve_session_provider
     from src.llm_health import build_client, check_llm, render_report
+
+    header_error = _apply_extra_headers(list(getattr(args, "header", []) or []))
+    if header_error:
+        print(f"ERROR: {header_error}", file=sys.stderr)
+        return EXIT_CONFIG_ERROR
 
     # d-0132: resolve and validate BEFORE the session is built, with the flag
     # first and the environment second. A stale $LLM_PROVIDER used to raise out

@@ -59,8 +59,11 @@ class TestProviderListIsTheCodesList:
     def test_check_llm_lists_the_same_names(self, capsys: pytest.CaptureFixture[str]) -> None:
         with pytest.raises(SystemExit):
             build_product_parser().parse_args(["check-llm", "--help"])
-        printed = " ".join(capsys.readouterr().out.split())
-        assert ", ".join(SUPPORTED_PROVIDERS) in printed
+        # argparse wraps the list at the terminal width, so "opencode-go" can be printed as
+        # "opencode-" then "go". The guard is about the names being present, not about the wrap.
+        printed = "".join(capsys.readouterr().out.split())
+        for provider in SUPPORTED_PROVIDERS:
+            assert provider in printed, f"{provider} is missing from check-llm --help"
 
 
 class TestSafeHostListIsTheAllowRule:

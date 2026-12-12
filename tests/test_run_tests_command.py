@@ -75,6 +75,19 @@ def _isolated_workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iter
     root = tmp_path / "root"
     monkeypatch.setenv("AITEST_STORAGE_ROOT", str(root))
     monkeypatch.setenv("AITEST_WORKSPACE", "default")
+    # The service spawns a real pytest; give that child its own temporary directory, so it never
+    # shares pytest-of-<user> with the run that started it (two pytest processes cleanuping the
+    # same basetemp is how a test directory disappears under a running test).
+    child_temp = root / "tmp"
+    child_temp.mkdir(parents=True, exist_ok=True)
+    for name in ("TEMP", "TMP", "TMPDIR"):
+        monkeypatch.setenv(name, str(child_temp))
+    # The run starts a real pytest. Under xdist this process carries the outer session's pytest
+    # variables; a child that inherits them behaves as part of this session instead of as a
+    # standalone run, and its temp handling then races the parent's.
+    for name in list(os.environ):
+        if name.startswith("PYTEST_"):
+            monkeypatch.delenv(name, raising=False)
     init_storage(root=root, workspace="default")
     # ``sqlite_persistence`` resolves its default file at import, so the storage change alone
     # would leave the run history in the real workspace. The repo's other persistence tests
@@ -144,8 +157,11 @@ def test_a_counted_run_adds_one_row_to_history_and_meter(
 
     code = _run(package)
 
-    assert code == 0, "a passing package must exit 0"
-    assert _history_rows(_isolated_workspace) == 1
+    assert code == 0, f"a passing package must exit 0 (code {code})"
+    assert _history_rows(_isolated_workspace) == 1, (
+        f"the run was not recorded; package={package} exists={package.exists()}\n"
+        f"rows={_history_rows(_isolated_workspace)} meter={_meter_runs()}"
+    )
     assert _meter_runs() == 1
 
 
@@ -153,10 +169,16 @@ def test_running_twice_counts_twice(_isolated_workspace: Path, tmp_path: Path, m
     _licence_free(monkeypatch, tmp_path)
     package = _package(_isolated_workspace)
 
-    assert _run(package) == 0
-    assert _run(package) == 0
+    from src.pipeline_run_service import PipelineRunService
 
-    assert _history_rows(_isolated_workspace) == 2
+    first = PipelineRunService().run_saved_test(str(package))
+    second = PipelineRunService().run_saved_test(str(package))
+
+    assert first.return_code == 0, first.display_output[-900:]
+    assert second.return_code == 0, second.display_output[-900:]
+    assert _history_rows(_isolated_workspace) == 2, (
+        f"rows={_history_rows(_isolated_workspace)} meter={_meter_runs()}\n{second.display_output[-900:]}"
+    )
     assert _meter_runs() == 2
 
 
