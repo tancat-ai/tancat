@@ -159,3 +159,49 @@ failed after 678s, so no runs were recorded), A14 (the longest row, skipped on t
   hangs too (its 300s re-run bound does not release while browser children hold the pipes),
   the patch is left in place and no `adaptation.json` is written.
   **Since this run** the engine is bounded (PR 267, t-1763): the re-run ends at a 300 s wall bound that kills the whole process tree and a 120 s per-test bound that makes a slow test fail as a verification result, a patch that cannot prove itself is restored byte for byte and checked by digest, and `adaptation.json` is always written - even from the `finally` when the run dies before a candidate - so a re-run of A20 should now finish with a receipt that says which of the three happened - kept, with the patch left in place; reverted, with the file restored byte for byte; or `timed-out`, with the file restored and the timeout recorded.
+
+## Verdicts, 2026-12-12 (t-1773, maker-2) - the model rows
+
+A second sitting, on the local model (qwen3.8-27b, stopped as soon as each generation ended).
+Evidence under `docs/private/v1-evidence/<row>/`, the detail in each folder's `README.md`.
+
+| row | verdict | one line of proof |
+|---|---|---|
+| A20 (re-run) | **pass** | The engine finished inside its bounds: `1 candidate(s), 0 kept, 1 reverted, 0 timed out`, `adaptation.json` with `bounds {300, 120}` and `restored_matches_original: True`; `#email-address` -> `#email-addr` was resolved correctly, and the file on disk matches the receipt. |
+| A21 | **not run** (superseded 2026-12-12, below) | There is no headless path that executes a package and records a run: three `tancat run` invocations wrote no `run_results.sqlite`, and `assert_run_allowed` has one call site, the UI/menu run (`src/pipeline_run_service.py:114`). |
+| A7 | **not run** (superseded 2026-12-12, below) | Same blocker: the run counter only moves on a product-recorded run, so the sixth-run refusal cannot be reached from a headless command. |
+
+### Runbook defects found in this sitting
+
+- **A7 and A21 are marked AGENT, and an agent cannot do them today.** `tancat run` generates
+  and does not execute (`--help`: "Exit codes: 0 generated, 1 generation error"), and
+  `evidence_cli search --rerun` runs a bare pytest with no counter and no run row. Either
+  the rows move to OWNER (the UI/menu run) or the product gains a headless "execute this
+  package" command.
+- **A20's receipt loses the reason in its tail.** The `re_run.tail` in `adaptation.json` was
+  300 characters of pytest-asyncio deprecation warnings, not the failing lines that made it
+  revert. A person reading a reverted repair gets no reason from the receipt.
+- **A20 does not say that a revert is a correct outcome.** The engine patches the first
+  source step and re-runs the whole test; a test that also asserts the old locator on its own
+  line still fails, so the patch is reverted. The row reads as if a reverted repair is a
+  failure of the engine.
+
+## Verdicts, 2026-12-12 (t-1785, maker-2) - A21 and A7, now that `run-tests` exists
+
+PR 271 added `tancat run-tests <package> [--test NAME]`, which executes a package, records the
+run on the free-tier meter and exits 3 at the limit. Both rows were run on a free install
+(`AITEST_LICENCE_FILE` at a path that does not exist), evidence under
+`docs/private/v1-evidence/<row>/`.
+
+| row | verdict | one line of proof |
+|---|---|---|
+| A21 | **pass** | One test, three times, nothing changed: **3** run rows, the meter at **3 of 5**, **1** sidecar for that test and **1** index row - every count three, not six. |
+| A7 | **pass** | The fifth run left the meter at **0 of 5 left**; the sixth was refused with **exit 3** and `Free tier run limit reached (5/5 runs in the current 30-day window). Your next free run returns on 11 January.`; the meter still read **5/5** afterwards, so a refused attempt does not count. |
+
+Two notes from the run, neither a fail:
+- the A21 package expects `id="email"` on the page, and the scratch site had been left at
+  `id="email-address"` from the A20 setup; the page was put back to `id="email"` for these
+  runs.
+- the evidence index finds these sidecars when it is pointed at the package directory, not
+  at the storage root's own evidence folder, where a build scores 0 rows. The row's "one
+  index row" is met; the row does not say which directory it means.
