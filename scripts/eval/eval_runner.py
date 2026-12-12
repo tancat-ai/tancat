@@ -1596,30 +1596,36 @@ class EvalRunner:
         self._ensure_conftest()
 
     def _ensure_conftest(self) -> None:
-        """Copy the repo ``generated_tests/conftest.py`` into the test output dir.
+        """Write the shipped conftest into the test output dir, unless one is there.
 
-        B-061 (a): every generated test needs the ``evidence_tracker`` fixture,
-        which lives in ``generated_tests/conftest.py``. With a custom
-        ``--test-output`` dir the fixture was missing, so every test errored at
-        setup and the report printed ``Tests executed: 0``. Never overwrite a
-        conftest the caller placed there deliberately.
+        B-061 (a): every generated test needs the ``evidence_tracker`` fixture.
+        With a custom ``--test-output`` dir the fixture was missing, so every test
+        errored at setup and the report printed ``Tests executed: 0``. Never
+        overwrite a conftest the caller placed there deliberately.
+
+        t-1769: the template is ``src/generated_conftest.py`` - shipped inside the
+        wheel - not ``generated_tests/conftest.py``, which exists only in a
+        repository checkout. An installed product had no file at that path, so a
+        buyer's custom output dir got no conftest at all.
         """
         if self.test_output_dir is None:
             return
-        target = self.test_output_dir / "conftest.py"
-        if target.exists():
-            return
-        source = Path(__file__).resolve().parents[2] / "generated_tests" / "conftest.py"
-        if not source.exists():
+        from src.generated_conftest import install_into
+
+        installed = install_into(self.test_output_dir)
+        if installed == "failed":
             logger.warning(
-                "No conftest.py in %s and no repo conftest at %s — generated tests "
-                "will error at setup (missing evidence_tracker fixture)",
+                "Could not write conftest.py into %s - generated tests will error at "
+                "setup (missing evidence_tracker fixture)",
                 self.test_output_dir,
-                source,
             )
-            return
-        target.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
-        logger.info("Copied conftest.py → %s (evidence_tracker fixture for generated tests)", target)
+        if installed == "written":
+            logger.info(
+                "Wrote conftest.py into %s (evidence_tracker fixture for generated tests)",
+                self.test_output_dir,
+            )
+        elif installed == "kept":
+            logger.info("Kept the conftest.py already in %s", self.test_output_dir)
 
     def _load_test_files(self) -> dict[str, Path]:
         """Map each story_id to ITS OWN generated test file (B-094).

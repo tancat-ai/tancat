@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 from src.code_validator import validate_python_syntax
 from src.file_utils import slugify
+from src.generated_conftest import install_into
 from src.pipeline_artifact_manager import PackageManifest, save_package_manifest
 from src.pipeline_models import ManifestRecord, PipelineArtifactSet
 from src.storage import get_storage
@@ -62,6 +63,14 @@ class PipelineArtifactWriter:
         validation_error = validate_python_syntax(run_result.final_code)
         if validation_error:
             raise ValueError(f"Generated code failed syntax validation: {validation_error}")
+
+        # t-1769 (d-0251, d-0256): a generated package is self-contained. The evidence fixture and
+        # the page bounds live in the wheel, so the conftest is written beside the packages in
+        # whatever storage root this run uses - not read from a repository path a buyer does not
+        # have. An existing conftest is the buyer's own and is left alone.
+        installed = install_into(self.output_dir)
+        if installed != "written":
+            logger.info("conftest.py in %s: %s", self.output_dir, installed)
 
         package_dir = self._build_package_dir(story_text)
         pages_dir = package_dir / "pages"

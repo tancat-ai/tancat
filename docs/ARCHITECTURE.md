@@ -169,6 +169,7 @@ The system is designed as an **Intelligence Pipeline** that transforms unstructu
 | Module | Role |
 |--------|------|
 | `src/pipeline_writer.py` (`PipelineWriter`) | Physical creation of `.py` files in `generated_tests/`, including package structuring, file normalization, `scrape_manifest.json`, and `package_manifest.json`. |
+| `src/generated_conftest.py` | **The generated-test conftest, shipped inside the wheel** (t-1769): the `evidence_tracker` fixture, the journey-protocol guard, the report hook, and the page bounds (5 s per action, 30 s per navigation). `install_into(directory)` writes it beside a package's tests and never overwrites an existing file. `generated_tests/conftest.py` in this repository imports it, so the file a buyer gets and the file this repo runs are one file. |
 | `src/pipeline_artifact_manager.py` (`PackageManifest`) | Package metadata persistence. Handles `package_manifest.json` save/load/discovery. Complementary to `run_result_persistence.py` (which handles pytest run outcomes). Provides `find_existing_packages()` for both CLI and Streamlit. |
 | `src/run_result_persistence.py` | Pytest run-outcome persistence: persist/load run results, flakiness detection, run comparison, and run history aggregation. |
 | `src/sqlite_persistence.py` | SQLite-backed persistence for run results. Mirrors the JSON-based `run_result_persistence.py` API — wrapper layer delegates transparently. Database at `evidence/run_results.sqlite`. AI-012 Phase 1. |

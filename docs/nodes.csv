@@ -960,6 +960,7 @@ label,group,color
 ./src/form_detector.py,context,#96CEB4
 ./src/form_login_utils.py,context,#96CEB4
 ./src/gantt_utils.py,utility,#98D8C8
+./src/generated_conftest.py,Other,#AEB6BF
 ./src/heatmap_alignment.py,output,#DDA0DD
 ./src/heatmap_utils.py,utility,#98D8C8
 ./src/hover_click_utils.py,context,#96CEB4
@@ -1280,6 +1281,7 @@ label,group,color
 ./tests/test_orchestrator_pom_injection.py,Other,#AEB6BF
 ./tests/test_orchestrator_pom_mode.py,Other,#AEB6BF
 ./tests/test_orchestrator_trail_plumbing.py,Other,#AEB6BF
+./tests/test_package_conftest.py,Other,#AEB6BF
 ./tests/test_packaging_ui.py,Other,#AEB6BF
 ./tests/test_page_identity.py,Other,#AEB6BF
 ./tests/test_page_object_builder.py,Other,#AEB6BF
