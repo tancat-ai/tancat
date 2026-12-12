@@ -745,6 +745,7 @@ def get_provider(provider_name: str, **kwargs: Any) -> LLMProvider:
         "azure-openai": AzureOpenAIProvider,
         "openai-compatible": OpenAIProvider,
         "openrouter": OpenAIProvider,
+        "opencode-go": OpenAIProvider,
     }
 
     if provider_name not in providers:
@@ -756,11 +757,16 @@ def get_provider(provider_name: str, **kwargs: Any) -> LLMProvider:
     if kwargs.get("extra_headers") is None:
         from src.llm_headers import default_headers
 
-        kwargs["extra_headers"] = default_headers()
+        kwargs["extra_headers"] = default_headers(provider_name)
 
     # openai-local needs is_local=True
     if provider_name == "openai-local":
         kwargs.setdefault("is_local", True)
+
+    # opencode-go is an OpenAI-compatible gateway that wants the two attribution headers Pi sends
+    # (t-1790 addendum). They live on the client, so every request carries them.
+    if provider_name == "opencode-go":
+        kwargs.setdefault("is_openai_compatible", True)
 
     # openai-compatible needs is_openai_compatible=True
     if provider_name == "openai-compatible":
@@ -804,7 +810,7 @@ def create_provider_from_env(extra_headers: dict[str, str] | None = None) -> LLM
     from src.llm_headers import default_headers
 
     if extra_headers is None:
-        extra_headers = default_headers()
+        extra_headers = default_headers(os.environ.get("LLM_PROVIDER", "").lower())
 
     # AGENTS.md §5: the default provider is openai-local (llama.cpp :8080),
     # never ollama — an unset LLM_PROVIDER used to target :11434 silently and
@@ -838,6 +844,13 @@ def create_provider_from_env(extra_headers: dict[str, str] | None = None) -> LLM
         return OpenAIProvider(
             api_key=os.environ.get("OPENAI_COMPATIBLE_API_KEY"),
             base_url=os.environ.get("OPENAI_COMPATIBLE_BASE_URL"),
+            is_openai_compatible=True,
+            extra_headers=extra_headers,
+        )
+    elif provider_name == "opencode-go":
+        return OpenAIProvider(
+            api_key=os.environ.get("OPENCODE_GO_API_KEY") or os.environ.get("OPENAI_COMPATIBLE_API_KEY"),
+            base_url=os.environ.get("OPENCODE_GO_BASE_URL") or os.environ.get("OPENAI_COMPATIBLE_BASE_URL"),
             is_openai_compatible=True,
             extra_headers=extra_headers,
         )

@@ -146,7 +146,14 @@ and the repair-candidate block with the `/adapt` + `/ignore` one-liners.
 ## 4c. A gateway that needs its own header
 
 Some cloud gateways refuse every call without a header of their own (`400 MissingSessionID` and the
-like). Send it with `--header KEY:VALUE` on `tancat run` and `tancat check-llm` (repeatable), the
+like). **For an opencode-go gateway there is nothing to configure**: `--provider opencode-go` (or
+`LLM_PROVIDER=opencode-go` with `OPENCODE_GO_API_KEY`, `OPENCODE_GO_BASE_URL` and
+`OPENCODE_GO_MODEL`) sends the two headers that gateway routes on - `x-opencode-client:
+tancat-<version>` and `x-opencode-session: <one id per run>` - on every request, the model listing
+included. Neither value is ever written to a log.
+
+For any other gateway, send its header with `--header KEY:VALUE` on `tancat run` and
+`tancat check-llm` (repeatable), the
 saved setting `tancat config set llm_headers "KEY:VALUE"`, or the environment variable
 `AITEST_LLM_HEADERS="KEY:VALUE;KEY2:VALUE2"` (t-1790). The precedence is **the flag, then the saved
 setting, then the variable**, and the first one present supplies the whole set - the ranks are not

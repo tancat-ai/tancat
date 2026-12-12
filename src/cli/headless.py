@@ -34,7 +34,7 @@ from urllib.parse import urlparse
 
 from src.ci_ignore import load_ignore_spec
 from src.journey_models import CredentialProfile
-from src.llm_headers import HEADERS_ENV
+from src.llm_headers import HEADERS_ENV, reset_session
 from src.provider_config import SUPPORTED_PROVIDERS, get_provider_defaults
 from src.storage import init_storage
 from src.ui_pipeline import PipelineSessionState, run_pipeline
@@ -369,6 +369,9 @@ def _apply_extra_headers(flag_pairs: list[str]) -> str:
         )
     except HeaderError as exc:
         return str(exc)
+    # A run boundary: the opencode-go session id is fresh for this command and stable for every
+    # request it makes (t-1790 addendum).
+    reset_session()
     LLMClient.set_session_extra_headers(headers)
     return ""
 

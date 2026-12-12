@@ -41,7 +41,14 @@ REQUIRED = "x-opencode-session"
 
 
 class _Gateway(BaseHTTPRequestHandler):
-    """A gateway that refuses every call without its own header, and says so the way it did."""
+    """A gateway that refuses every call without its own header, and says so the way it did.
+
+    It also demands the two attribution headers Pi sends when that mode is on, so the
+    ``opencode-go`` provider can be held to it.
+    """
+
+    require_attribution = False
+    seen_headers: list[dict[str, str]] = []
 
     def _answer(self, ok: bool, body: dict[str, object]) -> None:
         payload = json.dumps(body).encode("utf-8")
@@ -52,6 +59,12 @@ class _Gateway(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
     def _guarded(self) -> bool:
+        _Gateway.seen_headers.append(dict(self.headers))
+        if _Gateway.require_attribution:
+            if self.headers.get("x-opencode-client") and self.headers.get("x-opencode-session"):
+                return True
+            self._answer(False, {"error": {"message": "MissingSessionID", "type": "invalid_request_error"}})
+            return False
         if self.headers.get(REQUIRED) == "abc123":
             return True
         self._answer(False, {"error": {"message": "MissingSessionID", "type": "invalid_request_error"}})
@@ -293,6 +306,95 @@ def test_the_version_line_says_when_it_is_showing_the_saved_setting(
     assert "saved setting" in text, text
     assert "the last run" not in text
     assert "$LLM_PROVIDER" in text, "the line must name the precedence it followed"
+
+
+# ---------------------------------------------------------------------------
+# The opencode-go provider (t-1790 addendum)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def attribution_gateway() -> Iterator[str]:
+    """The same gateway, but it wants Pi's two headers instead of one configured header."""
+    _Gateway.require_attribution = True
+    _Gateway.seen_headers = []
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _Gateway)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}/v1"
+    finally:
+        _Gateway.require_attribution = False
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def test_the_opencode_go_provider_sends_both_headers_on_every_call(attribution_gateway: str) -> None:
+    """No configuration: the provider is the configuration."""
+    from src.llm_providers import ChatMessage, get_provider
+
+    provider = get_provider("opencode-go", base_url=attribution_gateway, api_key="k")
+
+    assert provider.list_models(timeout=5) == ["gateway-model"]
+    answer = provider.complete([ChatMessage(role="user", content="hi")], model="gateway-model", timeout=5)
+    assert answer.content == "hello from the gateway"
+
+    seen = _Gateway.seen_headers
+    assert len(seen) >= 2, "the listing and the chat call are both recorded"
+    for headers in seen:
+        assert headers.get("x-opencode-client", "").startswith("tancat-"), headers.get("x-opencode-client")
+        assert len(headers.get("x-opencode-session", "")) == 32
+
+
+def _session_of(provider: object) -> str:
+    """The session header a provider's HTTP client carries (the client is the provider's own)."""
+    from typing import Any, cast
+
+    client = cast("Any", provider)._client
+    return str(client.headers["x-opencode-session"])
+
+
+def test_the_session_is_one_per_run_and_a_new_one_after_reset(attribution_gateway: str) -> None:
+    """Stable for the duration of a run, fresh for the next one - the contract Pi relies on."""
+    from src.llm_headers import reset_session, session_id
+    from src.llm_providers import get_provider
+
+    first = reset_session()
+    a = get_provider("opencode-go", base_url=attribution_gateway, api_key="k")
+    b = get_provider("opencode-go", base_url=attribution_gateway, api_key="k")
+    assert _session_of(a) == _session_of(b) == first
+    assert session_id() == first
+
+    second = reset_session()
+    c = get_provider("opencode-go", base_url=attribution_gateway, api_key="k")
+    assert second != first
+    assert _session_of(c) == second
+
+
+def test_the_client_header_names_the_product_and_its_version() -> None:
+    from src.llm_headers import product_name
+
+    assert product_name().startswith("tancat-")
+    assert product_name() != "tancat-", "the version must be in the name"
+
+
+def test_neither_attribution_header_value_is_logged(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The owner asked for this by name: both values stay out of every log line."""
+    from src.llm_headers import opencode_headers
+    from src.llm_providers import get_provider
+
+    monkeypatch.setenv(HEADERS_ENV, "x-team:core")
+    headers = opencode_headers()
+    with caplog.at_level("DEBUG"):
+        get_provider("opencode-go", base_url="http://127.0.0.1:9", api_key="k")
+
+    for value in headers.values():
+        assert value not in caplog.text, f"a header value reached the log: {value}\n{caplog.text}"
+    assert "x-opencode-client" in caplog.text, "the names are loggable"
+    assert "x-team" in caplog.text
 
 
 # ---------------------------------------------------------------------------

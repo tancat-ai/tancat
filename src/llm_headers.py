@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import logging
 import os
+import uuid
 from collections.abc import Iterable, Mapping
 
 logger = logging.getLogger(__name__)
@@ -40,6 +41,59 @@ SECRET_MARKERS = ("authorization", "api-key", "apikey", "x-api-key", "token", "s
 
 #: Used in ``describe`` for a value that must not be shown.
 REDACTED = "***"
+
+# ---------------------------------------------------------------------------
+# The opencode-go gateway (t-1790 addendum)
+#
+# Pi, talking to the same gateway, sends two attribution headers on every request:
+# ``x-opencode-client`` (who is calling) and ``x-opencode-session`` (a session to route on). The
+# gateway is therefore not asking for a secret - it wants identity and a session - so
+# ``--provider opencode-go`` sends both by default and no configuration is needed for it.
+#
+# The session id is one per run: ``reset_session()`` at the start of a command, then the same id for
+# every request that command makes, so the gateway can group them and the next run is a new session.
+# ---------------------------------------------------------------------------
+OPENCODE_CLIENT_HEADER = "x-opencode-client"
+OPENCODE_SESSION_HEADER = "x-opencode-session"
+
+#: Values that are never written to a log, whatever a caller's ``describe`` wants: the client names
+#: the buyer's machine and version, and the session id is the gateway's routing key.
+ALWAYS_REDACT = frozenset({OPENCODE_CLIENT_HEADER, OPENCODE_SESSION_HEADER})
+
+_session_id: str = ""
+
+
+def product_name() -> str:
+    """The name this product gives a gateway: ``tancat-<version>``."""
+    try:
+        from importlib.metadata import version
+
+        return f"tancat-{version('tancat')}"
+    except Exception:  # not installed (a source checkout with no metadata)
+        return "tancat"
+
+
+def session_id() -> str:
+    """The current run's session id, made once and kept until the next run resets it."""
+    global _session_id
+    if not _session_id:
+        _session_id = uuid.uuid4().hex
+    return _session_id
+
+
+def reset_session() -> str:
+    """Start a new session (a new run), and return its id."""
+    global _session_id
+    _session_id = uuid.uuid4().hex
+    return _session_id
+
+
+def opencode_headers() -> dict[str, str]:
+    """The two headers the opencode-go gateway routes on."""
+    return {
+        OPENCODE_CLIENT_HEADER: product_name(),
+        OPENCODE_SESSION_HEADER: session_id(),
+    }
 
 
 class HeaderError(ValueError):
@@ -122,7 +176,7 @@ def resolve(
     return {}, "none"
 
 
-def default_headers() -> dict[str, str]:
+def default_headers(provider: str = "") -> dict[str, str]:
     """The headers this process should send: the saved setting, then the environment.
 
     The provider factories call this, so every path (UI, CLI, menu, a library caller) gets the
@@ -142,6 +196,11 @@ def default_headers() -> dict[str, str]:
     except HeaderError as exc:
         logger.warning("ignoring the %s (%s): %s", HEADERS_ENV, "saved setting" if saved else "environment", exc)
         return {}
+    if provider == "opencode-go":
+        # Identity and routing first, then whatever the buyer configured, so a deliberate extra
+        # header of the same name can still win.
+        headers = {**opencode_headers(), **headers}
+        source = f"{source}, plus the opencode-go gateway headers"
     if headers:
         logger.debug("extra LLM headers from the %s: %s", source, describe(headers))
     return headers
@@ -153,7 +212,8 @@ def describe(headers: Mapping[str, str]) -> str:
         return "(none)"
     parts = []
     for name, value in headers.items():
-        parts.append(f"{name}: {REDACTED if is_secret(name) else value}")
+        hidden = is_secret(name) or name.strip().lower() in ALWAYS_REDACT
+        parts.append(f"{name}: {REDACTED if hidden else value}")
     return ", ".join(parts)
 
 
