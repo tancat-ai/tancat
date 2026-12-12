@@ -103,19 +103,33 @@ class PipelineRunService:
         rerun_failed_only: bool = False,
         previous_run: RunResult | None = None,
         cwd: str | None = None,
-        persist: bool = False,
+        persist: bool = True,
+        match: str = "",
     ) -> PipelineExecutionResult:
-        """Run a saved generated test file and return parsed results."""
-        # Phase 6e — free-tier run gate: a free deployment is capped at
-        # AITEST_FREE_TIER_RUNS runs per 30 days; paid tiers are unlimited.
-        try:
-            from src.usage_meter import FreeTierLimitError, UsageMeter
+        """Run a saved generated test file and return parsed results.
 
-            UsageMeter().assert_run_allowed()
-        except FreeTierLimitError as exc:
-            raise FreeTierLimitError(f"{exc}\nInstall a paid license to lift the cap.") from exc
+        **This is the one place a run is decided and counted** (t-1783). Every surface
+        goes through it - the UI's Run button, the saved-package page, the interactive
+        menu, the eval harness's package runs and the headless ``tancat run-tests`` - so
+        the free-tier acceptance rule and the counter cannot drift apart, and a run is
+        recorded exactly once however it was started.
+
+        The gate speaks for itself: ``assert_run_allowed`` raises the meter's own
+        sentence, and it is re-raised unchanged so both surfaces show the buyer the same
+        words (a wrapper here would have made the CLI's refusal a different message from
+        the UI's).
+        """
+        # Phase 6e - free-tier run gate: a free deployment is capped at
+        # AITEST_FREE_TIER_RUNS runs per 30 days; paid tiers are unlimited.
+        from src.usage_meter import UsageMeter
+
+        UsageMeter().assert_run_allowed()
         failed_nodeids = get_failed_nodeids(previous_run.results) if rerun_failed_only and previous_run else []
-        pytest_command = build_pytest_run_command(saved_path, failed_nodeids=failed_nodeids or None)
+        pytest_command = build_pytest_run_command(
+            saved_path,
+            failed_nodeids=failed_nodeids or None,
+            match=match,
+        )
         command = [sys.executable, "-m", *pytest_command]
 
         project_root = str(Path(__file__).resolve().parent.parent)
@@ -157,9 +171,11 @@ class PipelineRunService:
         raw_output = "\n".join(part for part in [completed.stdout, completed.stderr] if part).strip()
         run_result = parse_pytest_output(raw_output)
 
-        # Persist run result to disk for historical comparison
+        # Persist run result to disk: this row is BOTH the run history and what the usage
+        # meter counts (``count_runs_this_month`` reads this table), which is why the
+        # recording happens here and nowhere else (t-1783).
         if persist:
-            persist_run_result(run_result, test_package=saved_path)
+            persist_run_result(run_result, test_package=package_dir)
             # AI-042-F3: suite-level flow chaining — after a real run, chain
             # the package's fully-passing tests into GOTO transitions (terminal
             # of test N → entry of test N+1). Within-test flows are learned per

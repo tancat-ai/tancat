@@ -47,6 +47,7 @@ Every command must serve one of these two without making the other pay for it.
 ```
 tancat                     Interactive menu (default when no args).
 tancat run [flags]         Headless generation. CI/script friendly.
+tancat run-tests <DIR>     Run a generated package's tests; counts the run (t-1783).
 tancat check-llm [flags]   Probe the configured LLM endpoint.
 tancat licence activate KEY | status | release
 tancat config set|get update_check on|off
