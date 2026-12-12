@@ -1132,6 +1132,7 @@ label,group,color
 ./tests/test_browser_utils.py,Other,#AEB6BF
 ./tests/test_bug_evidence_generator.py,Other,#AEB6BF
 ./tests/test_ci_adapt.py,Other,#AEB6BF
+./tests/test_ci_adapt_bounds.py,Other,#AEB6BF
 ./tests/test_ci_adapt_cart_regression.py,Other,#AEB6BF
 ./tests/test_ci_cache_key.py,Other,#AEB6BF
 ./tests/test_ci_export_junit.py,Other,#AEB6BF
