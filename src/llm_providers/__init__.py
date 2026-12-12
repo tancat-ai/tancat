@@ -65,6 +65,15 @@ def generation_max_tokens() -> int:
 LOCAL_DETECT_TIMEOUT = 2.0
 
 
+class ProviderConfigError(ValueError):
+    """A provider cannot be built because a setting it needs is missing.
+
+    One sentence, naming the variable to set - the same voice as the other refusals ("Could not
+    reach the licence service..."). Every CLI entry point catches this and prints it: a missing
+    key is a configuration answer, never a traceback (t-1793).
+    """
+
+
 class LLMProvider(ABC):
     """Abstract base class for all LLM providers.
 
@@ -522,6 +531,58 @@ class OpenAIProvider(LLMProvider):
         return []
 
 
+class OpenCodeGoProvider(OpenAIProvider):
+    """opencode-go: the OpenAI-compatible gateway that wants the two attribution headers.
+
+    t-1793: the documented ``OPENCODE_GO_*`` variables are read **here**, before anything is
+    constructed, so a buyer who exports them and names the provider needs nothing else. The
+    OpenAI-compatible parent raises "API key is required for OpenAI-compatible providers" from its
+    own constructor; this class answers first, in words that name the variable to set.
+    """
+
+    PROVIDER_NAME = "opencode-go"
+
+    #: The variables a buyer sets. Named in the refusal, so the sentence is also the instruction.
+    KEY_ENV = "OPENCODE_GO_API_KEY"
+    BASE_URL_ENV = "OPENCODE_GO_BASE_URL"
+    MODEL_ENV = "OPENCODE_GO_MODEL"
+
+    def __init__(
+        self,
+        api_key: str | None = None,
+        base_url: str | None = None,
+        extra_headers: dict[str, str] | None = None,
+        **kwargs: Any,
+    ) -> None:
+        import os
+
+        key = (api_key or os.environ.get(self.KEY_ENV) or os.environ.get("OPENAI_COMPATIBLE_API_KEY") or "").strip()
+        if not key:
+            raise ProviderConfigError(
+                f"The opencode-go gateway needs an API key. Set {self.KEY_ENV} "
+                f"(with {self.BASE_URL_ENV} and {self.MODEL_ENV}) and run the command again."
+            )
+        url = (
+            base_url or os.environ.get(self.BASE_URL_ENV) or os.environ.get("OPENAI_COMPATIBLE_BASE_URL") or ""
+        ).strip()
+        if not url:
+            raise ProviderConfigError(
+                f"The opencode-go gateway needs its endpoint. Set {self.BASE_URL_ENV} "
+                "(for example https://opencode.ai/inference/go/openai/v1) and run the command again."
+            )
+        super().__init__(
+            api_key=key,
+            base_url=url,
+            is_openai_compatible=True,
+            extra_headers=extra_headers,
+        )
+
+    @property
+    def provider_name(self) -> str:
+        """Its own name: the parent reports "openai-compatible" for every compatible endpoint."""
+        return self.PROVIDER_NAME
+
+
 AZURE_OPENAI_API_VERSION_DEFAULT = "2024-10-21"
 
 
@@ -668,6 +729,8 @@ __all__ = [
     "OllamaProvider",
     "LMStudioProvider",
     "OpenAIProvider",
+    "OpenCodeGoProvider",
+    "ProviderConfigError",
     "AzureOpenAIProvider",
     "AZURE_OPENAI_API_VERSION_DEFAULT",
     "get_provider",
@@ -745,7 +808,7 @@ def get_provider(provider_name: str, **kwargs: Any) -> LLMProvider:
         "azure-openai": AzureOpenAIProvider,
         "openai-compatible": OpenAIProvider,
         "openrouter": OpenAIProvider,
-        "opencode-go": OpenAIProvider,
+        "opencode-go": OpenCodeGoProvider,
     }
 
     if provider_name not in providers:
@@ -762,11 +825,6 @@ def get_provider(provider_name: str, **kwargs: Any) -> LLMProvider:
     # openai-local needs is_local=True
     if provider_name == "openai-local":
         kwargs.setdefault("is_local", True)
-
-    # opencode-go is an OpenAI-compatible gateway that wants the two attribution headers Pi sends
-    # (t-1790 addendum). They live on the client, so every request carries them.
-    if provider_name == "opencode-go":
-        kwargs.setdefault("is_openai_compatible", True)
 
     # openai-compatible needs is_openai_compatible=True
     if provider_name == "openai-compatible":
@@ -848,12 +906,8 @@ def create_provider_from_env(extra_headers: dict[str, str] | None = None) -> LLM
             extra_headers=extra_headers,
         )
     elif provider_name == "opencode-go":
-        return OpenAIProvider(
-            api_key=os.environ.get("OPENCODE_GO_API_KEY") or os.environ.get("OPENAI_COMPATIBLE_API_KEY"),
-            base_url=os.environ.get("OPENCODE_GO_BASE_URL") or os.environ.get("OPENAI_COMPATIBLE_BASE_URL"),
-            is_openai_compatible=True,
-            extra_headers=extra_headers,
-        )
+        # The class resolves OPENCODE_GO_API_KEY and OPENCODE_GO_BASE_URL itself (t-1793).
+        return OpenCodeGoProvider(extra_headers=extra_headers)
     elif provider_name == "openrouter":
         return OpenAIProvider(
             api_key=os.environ.get("OPENAI_COMPATIBLE_API_KEY"),

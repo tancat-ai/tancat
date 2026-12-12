@@ -241,8 +241,9 @@ def _add_run_arguments(parser: argparse.ArgumentParser) -> None:
         "--provider",
         default="openai-local",
         help=(
-            f"LLM provider ({', '.join(SUPPORTED_PROVIDERS)}); default: openai-local. "
-            "An unknown name is refused (exit code 2), not defaulted."
+            f"LLM provider ({', '.join(SUPPORTED_PROVIDERS)}); default: openai-local. Precedence: "
+            "--provider, then the SAVED setting, then $LLM_PROVIDER - an exported variable does "
+            "not beat a saved setting. An unknown name is refused (exit code 2), not defaulted."
         ),
     )
     parser.add_argument("--model", default="", help="Model name (defaults to the provider's default)")
@@ -378,6 +379,8 @@ def _apply_extra_headers(flag_pairs: list[str]) -> str:
 
 def run(args: argparse.Namespace) -> int:
     """Execute a parsed ``tancat run`` invocation. Returns the exit code."""
+    from src.llm_providers import ProviderConfigError
+
     # --- config validation -------------------------------------------------
     if not args.url:
         print("ERROR: --url is required", file=sys.stderr)
@@ -464,6 +467,14 @@ def run(args: argparse.Namespace) -> int:
                 session=session,
             )
         )
+    except ProviderConfigError as exc:
+        # t-1793: a provider that cannot be built (no key, no endpoint) is a configuration answer -
+        # one sentence naming the variable, exit 2, no traceback and no half-run pipeline.
+        if args.json:
+            print(json.dumps({"ok": False, "exit_code": EXIT_CONFIG_ERROR, "error": str(exc)}))
+        else:
+            print(f"ERROR: {exc}", file=sys.stderr)
+        return EXIT_CONFIG_ERROR
     except Exception as exc:  # generation failures are exit 1, not a crash
         duration_s = round(time.monotonic() - start, 2)
         if args.json:
@@ -560,8 +571,10 @@ def add_check_llm_parser(subparsers: Any) -> argparse.ArgumentParser:
         "--provider",
         default="",
         help=(
-            f"Provider ({', '.join(SUPPORTED_PROVIDERS)}); default: --provider, then "
-            "the saved setting, then $LLM_PROVIDER, then openai-local"
+            f"Provider ({', '.join(SUPPORTED_PROVIDERS)}). Precedence, which is not the obvious "
+            "one: --provider, then the SAVED setting (tancat config / the UI), then "
+            "$LLM_PROVIDER, then openai-local. A saved setting therefore beats an exported "
+            "variable - name the provider with --provider to be sure which endpoint is tested."
         ),
     )
     parser.add_argument(
@@ -607,9 +620,15 @@ def check_llm_main(args: argparse.Namespace) -> int:
     session = create_session(provider=provider)
     base_url = args.llm_base_url or session.provider_base_url
     model = args.model or session.model_name
-    result = check_llm(
-        build_client(provider, base_url=base_url or None, model=model or None), requested_model=model or None
-    )
+    from src.llm_providers import ProviderConfigError
+
+    try:
+        client = build_client(provider, base_url=base_url or None, model=model or None)
+    except ProviderConfigError as exc:
+        # t-1793: a missing key or endpoint is one sentence naming the variable, not a traceback.
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return EXIT_CONFIG_ERROR
+    result = check_llm(client, requested_model=model or None)
 
     if args.json:
         print(
