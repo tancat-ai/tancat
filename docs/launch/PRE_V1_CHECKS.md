@@ -168,8 +168,8 @@ Evidence under `docs/private/v1-evidence/<row>/`, the detail in each folder's `R
 | row | verdict | one line of proof |
 |---|---|---|
 | A20 (re-run) | **pass** | The engine finished inside its bounds: `1 candidate(s), 0 kept, 1 reverted, 0 timed out`, `adaptation.json` with `bounds {300, 120}` and `restored_matches_original: True`; `#email-address` -> `#email-addr` was resolved correctly, and the file on disk matches the receipt. |
-| A21 | **not run** | There is no headless path that executes a package and records a run: three `tancat run` invocations wrote no `run_results.sqlite`, and `assert_run_allowed` has one call site, the UI/menu run (`src/pipeline_run_service.py:114`). |
-| A7 | **not run** | Same blocker: the run counter only moves on a product-recorded run, so the sixth-run refusal cannot be reached from a headless command. |
+| A21 | **not run** (superseded 2026-12-12, below) | There is no headless path that executes a package and records a run: three `tancat run` invocations wrote no `run_results.sqlite`, and `assert_run_allowed` has one call site, the UI/menu run (`src/pipeline_run_service.py:114`). |
+| A7 | **not run** (superseded 2026-12-12, below) | Same blocker: the run counter only moves on a product-recorded run, so the sixth-run refusal cannot be reached from a headless command. |
 
 ### Runbook defects found in this sitting
 
@@ -185,3 +185,23 @@ Evidence under `docs/private/v1-evidence/<row>/`, the detail in each folder's `R
   source step and re-runs the whole test; a test that also asserts the old locator on its own
   line still fails, so the patch is reverted. The row reads as if a reverted repair is a
   failure of the engine.
+
+## Verdicts, 2026-12-12 (t-1785, maker-2) - A21 and A7, now that `run-tests` exists
+
+PR 271 added `tancat run-tests <package> [--test NAME]`, which executes a package, records the
+run on the free-tier meter and exits 3 at the limit. Both rows were run on a free install
+(`AITEST_LICENCE_FILE` at a path that does not exist), evidence under
+`docs/private/v1-evidence/<row>/`.
+
+| row | verdict | one line of proof |
+|---|---|---|
+| A21 | **pass** | One test, three times, nothing changed: **3** run rows, the meter at **3 of 5**, **1** sidecar for that test and **1** index row - every count three, not six. |
+| A7 | **pass** | The fifth run left the meter at **0 of 5 left**; the sixth was refused with **exit 3** and `Free tier run limit reached (5/5 runs in the current 30-day window). Your next free run returns on 11 January.`; the meter still read **5/5** afterwards, so a refused attempt does not count. |
+
+Two notes from the run, neither a fail:
+- the A21 package expects `id="email"` on the page, and the scratch site had been left at
+  `id="email-address"` from the A20 setup; the page was put back to `id="email"` for these
+  runs.
+- the evidence index finds these sidecars when it is pointed at the package directory, not
+  at the storage root's own evidence folder, where a build scores 0 rows. The row's "one
+  index row" is met; the row does not say which directory it means.
