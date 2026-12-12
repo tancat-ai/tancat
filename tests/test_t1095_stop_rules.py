@@ -60,7 +60,7 @@ class _Locator:
     def wait_for(self, **_: Any) -> None:
         self._action()
 
-    def fill(self, _value: str) -> None:
+    def fill(self, _value: str, **_kwargs: Any) -> None:  # **_kwargs: t-1764's bound
         self._action()
 
     def click(self, **_kwargs: Any) -> None:
@@ -74,7 +74,7 @@ class _Locator:
     def text_content(self) -> str:
         return "text"
 
-    def get_attribute(self, _name: str) -> str | None:
+    def get_attribute(self, _name: str, **_kwargs: Any) -> str | None:
         return None
 
     def is_visible(self) -> bool:
@@ -122,7 +122,7 @@ class _Page:
     def screenshot(self, **_kwargs: Any) -> None:
         return None
 
-    def goto(self, url: str) -> Any:
+    def goto(self, url: str, **_kwargs: Any) -> Any:  # **_kwargs: t-1764's bound
         if self.goto_moves:
             self.url = url
         from unittest.mock import MagicMock
@@ -204,7 +204,7 @@ def test_an_assertion_failure_continues(tmp_path: Path) -> None:
 def test_a_404_page_with_a_document_continues(tmp_path: Path) -> None:
     page = _Page("https://shop.example.com/missing.html")
     tracker = _tracker(page, tmp_path)
-    page.goto = lambda url: _not_found(page, url)  # type: ignore[method-assign]
+    page.goto = lambda url, **_kwargs: _not_found(page, url)  # type: ignore[method-assign]
 
     tracker.navigate("https://shop.example.com/missing.html")
     tracker.assert_visible("#header")
@@ -295,7 +295,7 @@ def test_a_closed_page_stops_with_reason_one(tmp_path: Path) -> None:
     tracker = _tracker(page, tmp_path)
 
     with pytest.raises(Exception, match="has been closed"):
-        page.goto = lambda url: (_ for _ in ()).throw(  # type: ignore[method-assign]
+        page.goto = lambda url, **_kwargs: (_ for _ in ()).throw(  # type: ignore[method-assign]
             RuntimeError("Target page, context or browser has been closed")
         )
         tracker.navigate("https://shop.example.com/cart.html")

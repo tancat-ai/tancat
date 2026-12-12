@@ -145,7 +145,7 @@ def _page(url: str, status: int = 200, *, redirect_from: str = "") -> MagicMock:
         hop.redirected_from = None
         response.request.redirected_from = hop
 
-    def _goto(target: str) -> Any:
+    def _goto(target: str, **_kwargs: Any) -> Any:  # **_kwargs: t-1764's bound
         page.url = url  # WHERE this double lands (its configured final address)
         return response
 
