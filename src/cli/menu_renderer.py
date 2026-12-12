@@ -429,11 +429,15 @@ def _get_available_models(provider_name: str, provider_url: str) -> list[str]:
             response.raise_for_status()
             return [m["name"] for m in response.json().get("models", [])]
         elif provider_name == "lm-studio":
-            response = httpx.get(f"{provider_url}/v1/models", timeout=LOCAL_MODEL_LIST_TIMEOUT)
+            response = httpx.get(
+                f"{provider_url}/v1/models", timeout=LOCAL_MODEL_LIST_TIMEOUT, headers=_extra_headers()
+            )
             response.raise_for_status()
             return [m["id"] for m in response.json().get("data", [])]
         elif provider_name == "openai-local":
-            response = httpx.get(f"{provider_url}/v1/models", timeout=LOCAL_MODEL_LIST_TIMEOUT)
+            response = httpx.get(
+                f"{provider_url}/v1/models", timeout=LOCAL_MODEL_LIST_TIMEOUT, headers=_extra_headers()
+            )
             if response.status_code in (200, 401):
                 return [m["id"] for m in response.json().get("data", [])]
             return []
@@ -455,7 +459,7 @@ def _get_available_models(provider_name: str, provider_url: str) -> list[str]:
             from src.llm_providers import BROWSER_USER_AGENT
 
             key = os.environ.get("OPENAI_COMPATIBLE_API_KEY", "").strip()
-            headers = {"User-Agent": BROWSER_USER_AGENT}
+            headers = {"User-Agent": BROWSER_USER_AGENT, **_extra_headers()}
             if key:
                 headers["Authorization"] = f"Bearer {key}"
             # The compatible base URL already carries its version path
@@ -473,6 +477,21 @@ def _get_available_models(provider_name: str, provider_url: str) -> list[str]:
     except Exception as e:
         print(yellow(f"  ⚠ Failed to list models: {e} — run 'Check LLM' for the full report."))
     return []
+
+
+def _extra_headers() -> dict[str, str]:
+    """The configured extra LLM headers (t-1790), for a listing request made outside a provider.
+
+    The menu's model list is a plain ``httpx.get``, not the provider's client, so a gateway that
+    demands a header would answer it with a 400 and the menu would show no models while
+    ``tancat check-llm`` worked. It sends the same set.
+    """
+    try:
+        from src.llm_headers import default_headers
+
+        return default_headers()
+    except Exception:  # a listing must never fail because a header setting is odd
+        return {}
 
 
 def _prompt_openai_api_key(provider: str = "openai") -> str:

@@ -34,6 +34,7 @@ from urllib.parse import urlparse
 
 from src.ci_ignore import load_ignore_spec
 from src.journey_models import CredentialProfile
+from src.llm_headers import HEADERS_ENV, reset_session
 from src.provider_config import SUPPORTED_PROVIDERS, get_provider_defaults
 from src.storage import init_storage
 from src.ui_pipeline import PipelineSessionState, run_pipeline
@@ -240,8 +241,9 @@ def _add_run_arguments(parser: argparse.ArgumentParser) -> None:
         "--provider",
         default="openai-local",
         help=(
-            f"LLM provider ({', '.join(SUPPORTED_PROVIDERS)}); default: openai-local. "
-            "An unknown name is refused (exit code 2), not defaulted."
+            f"LLM provider ({', '.join(SUPPORTED_PROVIDERS)}); default: openai-local. Precedence: "
+            "--provider, then the SAVED setting, then $LLM_PROVIDER - an exported variable does "
+            "not beat a saved setting. An unknown name is refused (exit code 2), not defaulted."
         ),
     )
     parser.add_argument("--model", default="", help="Model name (defaults to the provider's default)")
@@ -249,6 +251,18 @@ def _add_run_arguments(parser: argparse.ArgumentParser) -> None:
         "--llm-base-url", default="", help="OpenAI-compatible base URL (defaults to the provider's default)"
     )
     parser.add_argument("--llm-api-key", default="", help="API key for cloud providers (use a CI secret)")
+    parser.add_argument(
+        "--header",
+        action="append",
+        default=[],
+        metavar="KEY:VALUE",
+        help=(
+            "Extra HTTP header sent on every LLM request, including the model listing "
+            "(repeatable). Some gateways need one, e.g. --header x-opencode-session:VALUE. "
+            f"Precedence: --header, then the saved setting (tancat config set llm_headers), "
+            f"then ${HEADERS_ENV}; the first that is present wins as a whole set, it is not merged."
+        ),
+    )
     parser.add_argument(
         "--credential-profile", default="", help='JSON: {"label","username","password"} for login-required sites'
     )
@@ -333,8 +347,40 @@ def _write_reports(saved_path: str, criteria_text: str, code: str) -> dict[str, 
     }
 
 
+def _apply_extra_headers(flag_pairs: list[str]) -> str:
+    """Resolve the extra LLM headers and give them to every provider this process builds.
+
+    Precedence (t-1790, the order the help states): ``--header``, then the saved setting
+    ``llm_headers``, then ``$AITEST_LLM_HEADERS``. The winner supplies the whole set; the ranks
+    are not merged, so a value from a lower rank cannot leak into a run that set its own.
+
+    Returns an empty string when the headers are usable, or the refusal sentence - the caller
+    prints it and exits ``EXIT_CONFIG_ERROR``, so a malformed pair is a named configuration
+    error rather than a 400 from the gateway.
+    """
+    from src.llm_client import LLMClient
+    from src.llm_headers import HeaderError, resolve
+    from src.settings_store import load_setting
+
+    try:
+        headers, _source = resolve(
+            flags=flag_pairs,
+            saved=str(load_setting("llm_headers", "") or ""),
+            env=os.environ.get("AITEST_LLM_HEADERS", ""),
+        )
+    except HeaderError as exc:
+        return str(exc)
+    # A run boundary: the opencode-go session id is fresh for this command and stable for every
+    # request it makes (t-1790 addendum).
+    reset_session()
+    LLMClient.set_session_extra_headers(headers)
+    return ""
+
+
 def run(args: argparse.Namespace) -> int:
     """Execute a parsed ``tancat run`` invocation. Returns the exit code."""
+    from src.llm_providers import ProviderConfigError
+
     # --- config validation -------------------------------------------------
     if not args.url:
         print("ERROR: --url is required", file=sys.stderr)
@@ -343,6 +389,11 @@ def run(args: argparse.Namespace) -> int:
         urlparse(args.url)
     except ValueError as exc:
         print(f"ERROR: invalid --url: {exc}", file=sys.stderr)
+        return EXIT_CONFIG_ERROR
+
+    header_error = _apply_extra_headers(list(getattr(args, "header", []) or []))
+    if header_error:
+        print(f"ERROR: {header_error}", file=sys.stderr)
         return EXIT_CONFIG_ERROR
 
     allowed_domains = [d.strip() for d in args.allowed_domains.split(",") if d.strip()]
@@ -416,6 +467,14 @@ def run(args: argparse.Namespace) -> int:
                 session=session,
             )
         )
+    except ProviderConfigError as exc:
+        # t-1793: a provider that cannot be built (no key, no endpoint) is a configuration answer -
+        # one sentence naming the variable, exit 2, no traceback and no half-run pipeline.
+        if args.json:
+            print(json.dumps({"ok": False, "exit_code": EXIT_CONFIG_ERROR, "error": str(exc)}))
+        else:
+            print(f"ERROR: {exc}", file=sys.stderr)
+        return EXIT_CONFIG_ERROR
     except Exception as exc:  # generation failures are exit 1, not a crash
         duration_s = round(time.monotonic() - start, 2)
         if args.json:
@@ -512,8 +571,10 @@ def add_check_llm_parser(subparsers: Any) -> argparse.ArgumentParser:
         "--provider",
         default="",
         help=(
-            f"Provider ({', '.join(SUPPORTED_PROVIDERS)}); default: --provider, then "
-            "the saved setting, then $LLM_PROVIDER, then openai-local"
+            f"Provider ({', '.join(SUPPORTED_PROVIDERS)}). Precedence, which is not the obvious "
+            "one: --provider, then the SAVED setting (tancat config / the UI), then "
+            "$LLM_PROVIDER, then openai-local. A saved setting therefore beats an exported "
+            "variable - name the provider with --provider to be sure which endpoint is tested."
         ),
     )
     parser.add_argument(
@@ -521,6 +582,18 @@ def add_check_llm_parser(subparsers: Any) -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--llm-base-url", default="", help="Base URL (default: persisted/env setting, then the provider default)"
+    )
+    parser.add_argument(
+        "--header",
+        action="append",
+        default=[],
+        metavar="KEY:VALUE",
+        help=(
+            "Extra HTTP header sent on every LLM request, including the model listing "
+            "(repeatable). Some gateways need one, e.g. --header x-opencode-session:VALUE. "
+            f"Precedence: --header, then the saved setting (tancat config set llm_headers), "
+            f"then ${HEADERS_ENV}; the first that is present wins as a whole set, it is not merged."
+        ),
     )
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON on stdout")
     return parser
@@ -530,6 +603,11 @@ def check_llm_main(args: argparse.Namespace) -> int:
     """Run the health probe. Exit 0 when healthy, 1 otherwise."""
     from src.cli.session import create_session, resolve_session_provider
     from src.llm_health import build_client, check_llm, render_report
+
+    header_error = _apply_extra_headers(list(getattr(args, "header", []) or []))
+    if header_error:
+        print(f"ERROR: {header_error}", file=sys.stderr)
+        return EXIT_CONFIG_ERROR
 
     # d-0132: resolve and validate BEFORE the session is built, with the flag
     # first and the environment second. A stale $LLM_PROVIDER used to raise out
@@ -542,9 +620,15 @@ def check_llm_main(args: argparse.Namespace) -> int:
     session = create_session(provider=provider)
     base_url = args.llm_base_url or session.provider_base_url
     model = args.model or session.model_name
-    result = check_llm(
-        build_client(provider, base_url=base_url or None, model=model or None), requested_model=model or None
-    )
+    from src.llm_providers import ProviderConfigError
+
+    try:
+        client = build_client(provider, base_url=base_url or None, model=model or None)
+    except ProviderConfigError as exc:
+        # t-1793: a missing key or endpoint is one sentence naming the variable, not a traceback.
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return EXIT_CONFIG_ERROR
+    result = check_llm(client, requested_model=model or None)
 
     if args.json:
         print(

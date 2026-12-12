@@ -65,6 +65,15 @@ def generation_max_tokens() -> int:
 LOCAL_DETECT_TIMEOUT = 2.0
 
 
+class ProviderConfigError(ValueError):
+    """A provider cannot be built because a setting it needs is missing.
+
+    One sentence, naming the variable to set - the same voice as the other refusals ("Could not
+    reach the licence service..."). Every CLI entry point catches this and prints it: a missing
+    key is a configuration answer, never a traceback (t-1793).
+    """
+
+
 class LLMProvider(ABC):
     """Abstract base class for all LLM providers.
 
@@ -83,6 +92,22 @@ class LLMProvider(ABC):
     def base_url(self) -> str:
         """Returns the configured provider base URL."""
         pass
+
+    def _extra(self) -> dict[str, str]:
+        """The extra headers this provider was built with (t-1790)."""
+        value = getattr(self, "_extra_headers", None)
+        return dict(value) if value else {}
+
+    def merged_headers(self, base: dict[str, str]) -> dict[str, str]:
+        """*base* plus the configured extra headers.
+
+        They are sent on every request the provider makes - the chat call, the model listing and
+        the probe - because they sit on the client, not on one call. A name the caller sets for
+        identity (``Authorization``, ``api-key``) stays the caller's: the configured set is
+        applied on top, so an extra header of the same name would win, which is why a provider
+        with both is a configuration the caller should see rather than a silent override.
+        """
+        return {**base, **self._extra()}
 
     @abstractmethod
     def complete(
@@ -139,17 +164,24 @@ class OllamaProvider(LLMProvider):
     DEFAULT_BASE_URL = "http://localhost:11434"
     PROVIDER_NAME = "ollama"
 
-    def __init__(self, base_url: str | None = None, **kwargs: Any) -> None:
+    def __init__(
+        self,
+        base_url: str | None = None,
+        extra_headers: dict[str, str] | None = None,
+        **kwargs: Any,
+    ) -> None:
         import os
 
         import httpx
 
         self._base_url = base_url or self.DEFAULT_BASE_URL.rstrip("/")
+        self._extra_headers = dict(extra_headers or {})
         timeout_value = int(os.environ.get("OLLAMA_TIMEOUT", "300"))
 
         self._client = httpx.Client(
             base_url=self._base_url,
             timeout=timeout_value if timeout_value else 300,
+            headers=self._extra(),
         )
 
     @property
@@ -212,11 +244,17 @@ class LMStudioProvider(LLMProvider):
     DEFAULT_BASE_URL = "http://localhost:1234"
     PROVIDER_NAME = "lm-studio"
 
-    def __init__(self, base_url: str | None = None, **kwargs: Any) -> None:
+    def __init__(
+        self,
+        base_url: str | None = None,
+        extra_headers: dict[str, str] | None = None,
+        **kwargs: Any,
+    ) -> None:
         self._base_url = base_url or self.DEFAULT_BASE_URL.rstrip("/")
+        self._extra_headers = dict(extra_headers or {})
         import httpx
 
-        self._client = httpx.Client(base_url=f"{self._base_url}/v1", timeout=300)
+        self._client = httpx.Client(base_url=f"{self._base_url}/v1", timeout=300, headers=self._extra())
 
     @property
     def provider_name(self) -> str:
@@ -322,9 +360,11 @@ class OpenAIProvider(LLMProvider):
         base_url: str | None = None,
         is_local: bool = False,
         is_openai_compatible: bool = False,
+        extra_headers: dict[str, str] | None = None,
     ):
         import os
 
+        self._extra_headers = dict(extra_headers or {})
         self._is_local = is_local
         self._is_openai_compatible = is_openai_compatible
 
@@ -360,7 +400,7 @@ class OpenAIProvider(LLMProvider):
         self._client = httpx.Client(
             base_url=self._base_url,
             timeout=300,
-            headers={"Authorization": f"Bearer {self._api_key}", "User-Agent": BROWSER_USER_AGENT},
+            headers=self.merged_headers({"Authorization": f"Bearer {self._api_key}", "User-Agent": BROWSER_USER_AGENT}),
         )
 
     def _detect_local_url(self, timeout: float = LOCAL_DETECT_TIMEOUT) -> str:
@@ -477,7 +517,7 @@ class OpenAIProvider(LLMProvider):
         with httpx.Client(
             base_url=self._base_url,
             timeout=timeout,
-            headers={"Authorization": f"Bearer {self._api_key}", "User-Agent": BROWSER_USER_AGENT},
+            headers=self.merged_headers({"Authorization": f"Bearer {self._api_key}", "User-Agent": BROWSER_USER_AGENT}),
         ) as client:
             response = client.get("/models")
             # In local mode, 401 means the server is up but the dummy key is not recognized — still OK
@@ -489,6 +529,58 @@ class OpenAIProvider(LLMProvider):
                     m["id"] for m in response.json().get("data", []) if not m.get("owned_by", "").startswith("system")
                 ]
         return []
+
+
+class OpenCodeGoProvider(OpenAIProvider):
+    """opencode-go: the OpenAI-compatible gateway that wants the two attribution headers.
+
+    t-1793: the documented ``OPENCODE_GO_*`` variables are read **here**, before anything is
+    constructed, so a buyer who exports them and names the provider needs nothing else. The
+    OpenAI-compatible parent raises "API key is required for OpenAI-compatible providers" from its
+    own constructor; this class answers first, in words that name the variable to set.
+    """
+
+    PROVIDER_NAME = "opencode-go"
+
+    #: The variables a buyer sets. Named in the refusal, so the sentence is also the instruction.
+    KEY_ENV = "OPENCODE_GO_API_KEY"
+    BASE_URL_ENV = "OPENCODE_GO_BASE_URL"
+    MODEL_ENV = "OPENCODE_GO_MODEL"
+
+    def __init__(
+        self,
+        api_key: str | None = None,
+        base_url: str | None = None,
+        extra_headers: dict[str, str] | None = None,
+        **kwargs: Any,
+    ) -> None:
+        import os
+
+        key = (api_key or os.environ.get(self.KEY_ENV) or os.environ.get("OPENAI_COMPATIBLE_API_KEY") or "").strip()
+        if not key:
+            raise ProviderConfigError(
+                f"The opencode-go gateway needs an API key. Set {self.KEY_ENV} "
+                f"(with {self.BASE_URL_ENV} and {self.MODEL_ENV}) and run the command again."
+            )
+        url = (
+            base_url or os.environ.get(self.BASE_URL_ENV) or os.environ.get("OPENAI_COMPATIBLE_BASE_URL") or ""
+        ).strip()
+        if not url:
+            raise ProviderConfigError(
+                f"The opencode-go gateway needs its endpoint. Set {self.BASE_URL_ENV} "
+                "(for example https://opencode.ai/inference/go/openai/v1) and run the command again."
+            )
+        super().__init__(
+            api_key=key,
+            base_url=url,
+            is_openai_compatible=True,
+            extra_headers=extra_headers,
+        )
+
+    @property
+    def provider_name(self) -> str:
+        """Its own name: the parent reports "openai-compatible" for every compatible endpoint."""
+        return self.PROVIDER_NAME
 
 
 AZURE_OPENAI_API_VERSION_DEFAULT = "2024-10-21"
@@ -518,10 +610,12 @@ class AzureOpenAIProvider(LLMProvider):
         api_key: str | None = None,
         base_url: str | None = None,
         api_version: str | None = None,
+        extra_headers: dict[str, str] | None = None,
         **kwargs: Any,
     ) -> None:
         import os
 
+        self._extra_headers = dict(extra_headers or {})
         resolved_key = api_key or os.environ.get("AZURE_OPENAI_API_KEY", "").strip()
         if not resolved_key:
             raise ValueError("API key is required for Azure OpenAI. Set AZURE_OPENAI_API_KEY in your .env file.")
@@ -544,7 +638,7 @@ class AzureOpenAIProvider(LLMProvider):
             base_url=self._base_url,
             timeout=300,
             # Azure authenticates with the api-key header, NOT Bearer.
-            headers={"api-key": self._api_key, "User-Agent": BROWSER_USER_AGENT},
+            headers=self.merged_headers({"api-key": self._api_key, "User-Agent": BROWSER_USER_AGENT}),
         )
 
     @property
@@ -619,7 +713,7 @@ class AzureOpenAIProvider(LLMProvider):
         with httpx.Client(
             base_url=self._base_url,
             timeout=timeout,
-            headers={"api-key": self._api_key, "User-Agent": BROWSER_USER_AGENT},
+            headers=self.merged_headers({"api-key": self._api_key, "User-Agent": BROWSER_USER_AGENT}),
         ) as client:
             response = client.get(f"/openai/deployments?api-version={self._api_version}")
             response.raise_for_status()
@@ -635,6 +729,8 @@ __all__ = [
     "OllamaProvider",
     "LMStudioProvider",
     "OpenAIProvider",
+    "OpenCodeGoProvider",
+    "ProviderConfigError",
     "AzureOpenAIProvider",
     "AZURE_OPENAI_API_VERSION_DEFAULT",
     "get_provider",
@@ -712,10 +808,19 @@ def get_provider(provider_name: str, **kwargs: Any) -> LLMProvider:
         "azure-openai": AzureOpenAIProvider,
         "openai-compatible": OpenAIProvider,
         "openrouter": OpenAIProvider,
+        "opencode-go": OpenCodeGoProvider,
     }
 
     if provider_name not in providers:
         raise ValueError(f"Unknown provider '{provider_name}'. Available providers: {list(providers.keys())}")
+
+    # t-1790: one set of extra headers for whichever provider is built. The CLI resolves the
+    # precedence (flag, then saved setting, then environment) and exports the winner, so a
+    # provider built here sends exactly what was configured.
+    if kwargs.get("extra_headers") is None:
+        from src.llm_headers import default_headers
+
+        kwargs["extra_headers"] = default_headers(provider_name)
 
     # openai-local needs is_local=True
     if provider_name == "openai-local":
@@ -732,7 +837,7 @@ def get_provider(provider_name: str, **kwargs: Any) -> LLMProvider:
     return providers[provider_name](**kwargs)
 
 
-def create_provider_from_env() -> LLMProvider:
+def create_provider_from_env(extra_headers: dict[str, str] | None = None) -> LLMProvider:
     """Create an LLM provider instance from environment variables.
 
     This function reads the following env vars to determine which provider to use:
@@ -760,39 +865,55 @@ def create_provider_from_env() -> LLMProvider:
     """
     import os
 
+    from src.llm_headers import default_headers
+
+    if extra_headers is None:
+        extra_headers = default_headers(os.environ.get("LLM_PROVIDER", "").lower())
+
     # AGENTS.md §5: the default provider is openai-local (llama.cpp :8080),
     # never ollama — an unset LLM_PROVIDER used to target :11434 silently and
     # only failed at the first LLM call.
     provider_name = os.environ.get("LLM_PROVIDER", "openai-local").lower()
 
     if provider_name == "ollama":
-        return OllamaProvider(base_url=os.environ.get("OLLAMA_BASE_URL"))
+        return OllamaProvider(base_url=os.environ.get("OLLAMA_BASE_URL"), extra_headers=extra_headers)
     elif provider_name == "lm-studio":
-        return LMStudioProvider(base_url=os.environ.get("LM_STUDIO_BASE_URL"))
+        return LMStudioProvider(base_url=os.environ.get("LM_STUDIO_BASE_URL"), extra_headers=extra_headers)
     elif provider_name == "openai-local":
         return OpenAIProvider(
             base_url=os.environ.get("OPENAI_BASE_URL"),
             is_local=True,
+            extra_headers=extra_headers,
         )
     elif provider_name == "openai":
-        return OpenAIProvider(api_key=os.environ.get("OPENAI_API_KEY"), base_url=os.environ.get("OPENAI_BASE_URL"))
+        return OpenAIProvider(
+            api_key=os.environ.get("OPENAI_API_KEY"),
+            base_url=os.environ.get("OPENAI_BASE_URL"),
+            extra_headers=extra_headers,
+        )
     elif provider_name == "azure-openai":
         return AzureOpenAIProvider(
             api_key=os.environ.get("AZURE_OPENAI_API_KEY"),
             base_url=os.environ.get("AZURE_OPENAI_ENDPOINT"),
             api_version=os.environ.get("AZURE_OPENAI_API_VERSION"),
+            extra_headers=extra_headers,
         )
     elif provider_name == "openai-compatible":
         return OpenAIProvider(
             api_key=os.environ.get("OPENAI_COMPATIBLE_API_KEY"),
             base_url=os.environ.get("OPENAI_COMPATIBLE_BASE_URL"),
             is_openai_compatible=True,
+            extra_headers=extra_headers,
         )
+    elif provider_name == "opencode-go":
+        # The class resolves OPENCODE_GO_API_KEY and OPENCODE_GO_BASE_URL itself (t-1793).
+        return OpenCodeGoProvider(extra_headers=extra_headers)
     elif provider_name == "openrouter":
         return OpenAIProvider(
             api_key=os.environ.get("OPENAI_COMPATIBLE_API_KEY"),
             base_url=os.environ.get("OPENAI_COMPATIBLE_BASE_URL") or "https://openrouter.ai/api/v1",
             is_openai_compatible=True,
+            extra_headers=extra_headers,
         )
     else:
         raise ValueError(

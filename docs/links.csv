@@ -1401,10 +1401,13 @@ source,target,type
 ./src/cli/headless.py,./src/cli/session.py,import
 ./src/cli/headless.py,./src/journey_models.py,import
 ./src/cli/headless.py,./src/licensing/entitlement.py,import
+./src/cli/headless.py,./src/llm_client.py,import
+./src/cli/headless.py,./src/llm_headers.py,import
 ./src/cli/headless.py,./src/llm_health.py,import
 ./src/cli/headless.py,./src/pipeline_report_service.py,import
 ./src/cli/headless.py,./src/provider_config.py,import
 ./src/cli/headless.py,./src/pytest_output_parser.py,import
+./src/cli/headless.py,./src/settings_store.py,import
 ./src/cli/headless.py,./src/storage.py,import
 ./src/cli/headless.py,./src/ui_pipeline.py,import
 ./src/cli/headless.py,./src/url_guard.py,import
@@ -1414,6 +1417,7 @@ source,target,type
 ./src/cli/main.py,./src/licensing/entitlement.py,import
 ./src/cli/main.py,./src/llm_client.py,import
 ./src/cli/main.py,./src/llm_discovery.py,import
+./src/cli/main.py,./src/llm_headers.py,import
 ./src/cli/main.py,./src/llm_health.py,import
 ./src/cli/main.py,./src/pipeline_artifact_manager.py,import
 ./src/cli/main.py,./src/project.py,import
@@ -1423,6 +1427,7 @@ source,target,type
 ./src/cli/main.py,./src/storage.py,import
 ./src/cli/main.py,./src/usage_meter.py,import
 ./src/cli/main.py,./src/version_info.py,import
+./src/cli/menu_renderer.py,./src/llm_headers.py,import
 ./src/cli/menu_renderer.py,./src/pipeline_artifact_manager.py,import
 ./src/cli/menu_renderer.py,./src/provider_config.py,import
 ./src/cli/menu_renderer.py,./src/secure_config.py,import
@@ -1568,8 +1573,10 @@ source,target,type
 ./src/llm_cache.py,./src/storage.py,import
 ./src/llm_discovery.py,./src/llm_health.py,import
 ./src/llm_discovery.py,./src/provider_config.py,import
+./src/llm_headers.py,./src/settings_store.py,import
 ./src/llm_health.py,./src/llm_client.py,import
 ./src/llm_health.py,./src/provider_config.py,import
+./src/llm_providers/__init__.py,./src/llm_headers.py,import
 ./src/locator_fallback.py,./src/locator_scorer.py,import
 ./src/locator_repair.py,./src/gantt_utils.py,import
 ./src/locator_repair.py,./src/rag_learn.py,import
@@ -2161,6 +2168,13 @@ source,target,type
 ./tests/test_llm_client.py,./src/llm_client.py,import
 ./tests/test_llm_discovery.py,./src/llm_discovery.py,import
 ./tests/test_llm_errors.py,./src/llm_errors.py,import
+./tests/test_llm_extra_headers.py,./src/cli/headless.py,import
+./tests/test_llm_extra_headers.py,./src/cli/main.py,import
+./tests/test_llm_extra_headers.py,./src/llm_client.py,import
+./tests/test_llm_extra_headers.py,./src/llm_headers.py,import
+./tests/test_llm_extra_headers.py,./src/pipeline_artifact_manager.py,import
+./tests/test_llm_extra_headers.py,./src/settings_store.py,import
+./tests/test_llm_extra_headers.py,./src/storage.py,import
 ./tests/test_llm_health.py,./src/llm_client.py,import
 ./tests/test_llm_health.py,./src/llm_health.py,import
 ./tests/test_llm_health.py,./src/provider_config.py,import
@@ -2190,6 +2204,10 @@ source,target,type
 ./tests/test_ocr_backends.py,./src/settings_store.py,import
 ./tests/test_ocr_models_vendored.py,./scripts/maintenance/vendor_ocr_models.py,import
 ./tests/test_ocr_models_vendored.py,./src/ocr_backends.py,import
+./tests/test_opencode_go_env.py,./src/cli/headless.py,import
+./tests/test_opencode_go_env.py,./src/cli/main.py,import
+./tests/test_opencode_go_env.py,./src/cli/session.py,import
+./tests/test_opencode_go_env.py,./src/settings_store.py,import
 ./tests/test_orchestrator.py,./src/journey_models.py,import
 ./tests/test_orchestrator.py,./src/journey_scraper.py,import
 ./tests/test_orchestrator.py,./src/orchestrator.py,import
