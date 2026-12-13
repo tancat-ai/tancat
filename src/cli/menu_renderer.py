@@ -455,11 +455,16 @@ def _get_available_models(provider_name: str, provider_url: str) -> list[str]:
                 api_key=os.environ.get("AZURE_OPENAI_API_KEY") or None,
             )
             return provider.list_models(timeout=8)
-        elif provider_name in ("openai-compatible", "openrouter"):
+        elif provider_name in ("openai-compatible", "openrouter", "opencode-go"):
             from src.llm_providers import BROWSER_USER_AGENT
 
-            key = os.environ.get("OPENAI_COMPATIBLE_API_KEY", "").strip()
-            headers = {"User-Agent": BROWSER_USER_AGENT, **_extra_headers()}
+            # t-1800: the winning provider's OWN variable, the same mapping the driver uses.
+            # Reading OPENAI_COMPATIBLE_API_KEY here sent the listing to the gateway with the
+            # wrong (or no) key, so a real gateway answered 401 and the menu showed no models.
+            from src.provider_config import api_key_env_var
+
+            key = os.environ.get(api_key_env_var(provider_name), "").strip()
+            headers = {"User-Agent": BROWSER_USER_AGENT, **_extra_headers(provider_name)}
             if key:
                 headers["Authorization"] = f"Bearer {key}"
             # The compatible base URL already carries its version path
@@ -479,17 +484,18 @@ def _get_available_models(provider_name: str, provider_url: str) -> list[str]:
     return []
 
 
-def _extra_headers() -> dict[str, str]:
+def _extra_headers(provider: str = "") -> dict[str, str]:
     """The configured extra LLM headers (t-1790), for a listing request made outside a provider.
 
     The menu's model list is a plain ``httpx.get``, not the provider's client, so a gateway that
     demands a header would answer it with a 400 and the menu would show no models while
-    ``tancat check-llm`` worked. It sends the same set.
+    ``tancat check-llm`` worked. It sends the same set - including the two attribution headers a
+    gateway provider adds for itself, which is why *provider* is passed (t-1796).
     """
     try:
         from src.llm_headers import default_headers
 
-        return default_headers()
+        return default_headers(provider)
     except Exception:  # a listing must never fail because a header setting is odd
         return {}
 

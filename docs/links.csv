@@ -2119,6 +2119,11 @@ source,target,type
 ./tests/test_free_tier_visibility.py,./src/ui/ui_sidebar.py,import
 ./tests/test_free_tier_visibility.py,./src/usage_meter.py,import
 ./tests/test_gantt_utils.py,./src/gantt_utils.py,import
+./tests/test_gateway_surfaces.py,./src/cli/headless.py,import
+./tests/test_gateway_surfaces.py,./src/llm_client.py,import
+./tests/test_gateway_surfaces.py,./src/provider_config.py,import
+./tests/test_gateway_surfaces.py,./src/settings_store.py,import
+./tests/test_gateway_surfaces.py,./tests/streamlit_app_test_helpers.py,import
 ./tests/test_generated_bounds.py,./src/code_validator.py,import
 ./tests/test_global_best_resolution.py,./src/placeholder_orchestrator.py,import
 ./tests/test_heatmap_alignment.py,./src/heatmap_alignment.py,import

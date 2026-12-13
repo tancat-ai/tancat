@@ -424,8 +424,6 @@ def run(args: argparse.Namespace) -> int:
         # link-local/metadata/private address. Private networks are opt-in.
         UrlGuard(allow_private_networks=args.allow_private_networks).validate(args.url)
         ignore_spec = load_ignore_spec(args.ignore_file or None)
-        if args.llm_api_key:
-            os.environ["OPENAI_API_KEY"] = args.llm_api_key
         credential_profile = _parse_credential_profile(args.credential_profile) if args.credential_profile else None
     except ValueError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
@@ -448,6 +446,14 @@ def run(args: argparse.Namespace) -> int:
     provider = connection.provider
     base_url = connection.base_url
     model_name = connection.model
+    if args.llm_api_key:
+        # t-1796 (PR 276): the key goes in the provider's OWN variable, not OPENAI_API_KEY for
+        # every provider - that is how the CI action configures azure-openai,
+        # openai-compatible, openrouter or opencode-go. t-1797: it uses the RESOLVED provider,
+        # so a key passed with no --provider lands in the variable of the provider that won.
+        from src.provider_config import api_key_env_var
+
+        os.environ[api_key_env_var(provider)] = args.llm_api_key
 
     # --- licence gate (j-0309, t-1470) --------------------------------------
     # Report-only by default: the free tier is a legitimate way to run, so a

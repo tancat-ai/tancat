@@ -1220,6 +1220,7 @@ label,group,color
 ./tests/test_free_tier_visibility.py,Other,#AEB6BF
 ./tests/test_fresh_install_page.py,Other,#AEB6BF
 ./tests/test_gantt_utils.py,Other,#AEB6BF
+./tests/test_gateway_surfaces.py,Other,#AEB6BF
 ./tests/test_generated_bounds.py,Other,#AEB6BF
 ./tests/test_gitleaks_scan.py,Other,#AEB6BF
 ./tests/test_global_best_resolution.py,Other,#AEB6BF
