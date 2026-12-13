@@ -1361,6 +1361,7 @@ label,group,color
 ./tests/test_secret_scan.py,Other,#AEB6BF
 ./tests/test_section_scoper.py,Other,#AEB6BF
 ./tests/test_secure_config.py,Other,#AEB6BF
+./tests/test_secure_config_acl.py,Other,#AEB6BF
 ./tests/test_selector_reuse_report.py,Other,#AEB6BF
 ./tests/test_self_healing.py,Other,#AEB6BF
 ./tests/test_self_healing_timeout.py,Other,#AEB6BF
