@@ -7,10 +7,25 @@ from pathlib import Path
 from subprocess import CompletedProcess
 from unittest.mock import patch
 
+import pytest
+
 from src.orchestrator import PipelineRunResult
 from src.pipeline_models import GeneratedPageObject, PageRequirement, ScrapedPage, TestJourney, TestStep
 from src.pipeline_run_service import PipelineRunService
 from src.pipeline_writer import PipelineArtifactWriter
+
+
+@pytest.fixture(autouse=True)
+def _no_free_tier_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests are about the run service, not the tier.
+
+    The suite's licence now comes from its isolated data folder, which holds none - so the
+    product is Free and the five-run cap bites a test that runs the service a few times. Before
+    the isolation that cap was hidden by this machine's own Pro licence, which is exactly the
+    kind of dependence the isolation was meant to remove. Enforcement is off here; the cap has
+    its own tests in tests/test_usage_meter.py.
+    """
+    monkeypatch.setenv("AITEST_ENFORCE_FREE_TIER", "0")
 
 
 def test_write_run_artifacts_creates_package_with_manifest_and_pages(tmp_path: Path) -> None:
@@ -201,6 +216,7 @@ def test_checkout(page: Page) -> None:
                 methods=["goto"],
                 module_source="""
 from playwright.sync_api import Page
+
 
 class HomePage:
     URL = "https://example.com/"
