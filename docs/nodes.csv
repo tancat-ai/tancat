@@ -946,6 +946,7 @@ label,group,color
 ./src/doctor.py,Other,#AEB6BF
 ./src/element_enricher.py,intelligence,#45B7D1
 ./src/element_matcher.py,refinement,#FFEAA7
+./src/evidence_bundle.py,Other,#AEB6BF
 ./src/evidence_export.py,output,#DDA0DD
 ./src/evidence_image.py,Other,#AEB6BF
 ./src/evidence_index.py,output,#DDA0DD
@@ -1202,6 +1203,7 @@ label,group,color
 ./tests/test_eval_runs_store.py,Other,#AEB6BF
 ./tests/test_eval_url_assertion_no_fallthrough.py,Other,#AEB6BF
 ./tests/test_eval_verification_persistence.py,Other,#AEB6BF
+./tests/test_evidence_bundle.py,Other,#AEB6BF
 ./tests/test_evidence_export.py,Other,#AEB6BF
 ./tests/test_evidence_export_cli_cap.py,Other,#AEB6BF
 ./tests/test_evidence_image_format.py,Other,#AEB6BF
