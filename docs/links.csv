@@ -1424,6 +1424,7 @@ source,target,type
 ./src/cli/main.py,./src/project.py,import
 ./src/cli/main.py,./src/provider_config.py,import
 ./src/cli/main.py,./src/run_result_persistence.py,import
+./src/cli/main.py,./src/secure_config.py,import
 ./src/cli/main.py,./src/settings_store.py,import
 ./src/cli/main.py,./src/storage.py,import
 ./src/cli/main.py,./src/usage_meter.py,import
@@ -1756,6 +1757,7 @@ source,target,type
 ./src/ui/streamlit_app.py,./src/project.py,import
 ./src/ui/streamlit_app.py,./src/provider_config.py,import
 ./src/ui/streamlit_app.py,./src/pytest_output_parser.py,import
+./src/ui/streamlit_app.py,./src/secure_config.py,import
 ./src/ui/streamlit_app.py,./src/settings_store.py,import
 ./src/ui/streamlit_app.py,./src/spec_analyzer.py,import
 ./src/ui/streamlit_app.py,./src/storage.py,import

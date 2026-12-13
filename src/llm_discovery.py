@@ -27,7 +27,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from src.provider_config import LOCAL_OPENAI_PROVIDER
+from src.provider_config import LOCAL_OPENAI_PROVIDER, get_provider_defaults
 
 #: The page a tester is pointed at when nothing answers.
 CONFIGURE_URL = "https://tancat.dev/docs/getting-started/configure-llm/"
@@ -78,10 +78,16 @@ def _probe_models(endpoint: LocalEndpoint, timeout: float) -> Sequence[str]:
 
     Imports lazily: ``llm_health`` builds an ``LLMClient``, and this module is imported
     by the sidebar before any model call is made.
+
+    The client is built with the provider's default model name, so it does not run its
+    own model auto-detect first. That detect is a second list call with a 5s timeout
+    (and a stderr warning when the port is closed), which is what made this probe take
+    3-6s per endpoint against the documented one (d-0205).
     """
     from src.llm_health import build_client
 
-    client = build_client(endpoint.provider, base_url=endpoint.base_url, model=None)
+    _, default_model = get_provider_defaults(endpoint.provider)
+    client = build_client(endpoint.provider, base_url=endpoint.base_url, model=default_model or "local")
     return client.list_models(timeout=max(1, round(timeout)))
 
 

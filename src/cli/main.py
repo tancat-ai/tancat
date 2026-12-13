@@ -1019,11 +1019,15 @@ def _doctor_command(argv: list[str]) -> int:
         print("Usage: tancat doctor [--json]", file=sys.stderr)
         return 2
 
-    results = doctor.run_checks()
     if "--json" in argv:
+        results = doctor.run_checks()
         print(doctor.results_as_json(results))
     else:
-        print(doctor.render(results, log_path=doctor.default_log_path()))
+        print("tancat doctor - checking this machine")
+        print("The model check tries 8080, 11434 and 1234, up to one second each.")
+        print()
+        results = doctor.run_checks()
+        print(doctor.render(results, log_path=doctor.default_log_path(), header=False))
     return 0 if all(result.ok for result in results) else 1
 
 

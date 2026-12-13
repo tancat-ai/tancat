@@ -182,3 +182,29 @@ def test_the_module_sends_nothing_but_loopback() -> None:
 
     source = llm_discovery.__file__ or ""
     assert source, "the module has no file, so the import check below would be vacuous"
+
+
+def test_the_probe_builds_the_client_with_a_model_so_no_auto_detect_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    """d-0205: ``model=None`` made the client list models again with a 5s timeout.
+
+    Inside a one-second probe, that is the 3-6s per endpoint the doctor measured. The
+    probe must pass a name, and must ask for the documented one-second budget.
+    """
+    seen: list[dict[str, object]] = []
+
+    class _Client:
+        def list_models(self, timeout: float) -> Sequence[str]:
+            seen.append({"timeout": timeout})
+            return []
+
+    def _build(provider: str, base_url: str, model: str, api_key: str | None = None, **kwargs: object) -> _Client:
+        seen.append({"provider": provider, "base_url": base_url, "model": model})
+        return _Client()
+
+    from src import llm_health
+
+    monkeypatch.setattr(llm_health, "build_client", _build)
+    llm_discovery._probe_models(LOCAL_ENDPOINTS[0], PROBE_TIMEOUT_SECONDS)
+
+    assert seen[0]["model"], "the probe left the model empty, so the client's 5s auto-detect ran instead"
+    assert seen[1]["timeout"] == 1
