@@ -116,6 +116,132 @@ def _env_or_default(key: str, default: str) -> str:
     return os.environ.get(key, "").strip() or default
 
 
+#: Each provider's own base-URL and model variables, first on that provider's own path.
+#: Precedence everywhere: the flag, then the saved setting (only when no provider is named),
+#: then these variables, then the provider's documented default.
+_URL_ENV_KEYS: dict[str, str] = {
+    "ollama": "OLLAMA_BASE_URL",
+    "lm-studio": "LM_STUDIO_BASE_URL",
+    "openai": "OPENAI_BASE_URL",
+    "openai-local": "OPENAI_BASE_URL",
+    "azure-openai": "AZURE_OPENAI_ENDPOINT",
+    "openai-compatible": "OPENAI_COMPATIBLE_BASE_URL",
+    "openrouter": "OPENAI_COMPATIBLE_BASE_URL",
+    "opencode-go": "OPENCODE_GO_BASE_URL",
+}
+
+_MODEL_ENV_KEYS: dict[str, str] = {
+    "ollama": "OLLAMA_MODEL",
+    "lm-studio": "LM_STUDIO_MODEL",
+    "openai": "OPENAI_MODEL",
+    "openai-local": "OPENAI_MODEL",
+    "azure-openai": "AZURE_OPENAI_DEPLOYMENT",
+    "openai-compatible": "OPENAI_COMPATIBLE_MODEL",
+    "openrouter": "OPENAI_COMPATIBLE_MODEL",
+    "opencode-go": "OPENCODE_GO_MODEL",
+}
+
+#: The word that says where a value came from. "flag" is the caller's own choice.
+SOURCE_FLAG = "flag"
+SOURCE_SAVED = "saved setting"
+SOURCE_ENV = "environment"
+SOURCE_DEFAULT = "default"
+
+
+@dataclass(frozen=True)
+class ProviderResolution:
+    """One provider's own base URL and model, and where each came from."""
+
+    base_url: str
+    base_url_source: str
+    model: str
+    model_source: str
+
+
+@dataclass(frozen=True)
+class Connection:
+    """The provider, base URL and model one command will use, with each value's origin."""
+
+    provider: str
+    base_url: str
+    model: str
+    base_url_source: str
+    model_source: str
+
+
+def _provider_resolution(provider: str) -> ProviderResolution:
+    """That provider's base URL and model: its own environment, then its documented default."""
+    base_url, model = get_provider_defaults(provider)
+    url_key = _URL_ENV_KEYS.get(provider, "")
+    model_key = _MODEL_ENV_KEYS.get(provider, "")
+    has_url_env = bool(url_key and os.environ.get(url_key, "").strip())
+    has_model_env = bool(model_key and os.environ.get(model_key, "").strip())
+    return ProviderResolution(
+        base_url=_env_or_default(url_key, base_url),
+        base_url_source=SOURCE_ENV if has_url_env else SOURCE_DEFAULT,
+        model=_env_or_default(model_key, model),
+        model_source=SOURCE_ENV if has_model_env else SOURCE_DEFAULT,
+    )
+
+
+def resolve_connection(
+    *,
+    provider_flag: str = "",
+    base_url_flag: str = "",
+    model_flag: str = "",
+) -> Connection:
+    """Resolve the provider, base URL and model one command will use (t-1797).
+
+    Naming *provider* is a statement about the whole connection, not just its name. A saved
+    ``openai-local`` base URL used to survive ``--provider opencode-go``, so the client was
+    built as opencode-go against ``http://localhost:8080`` with the model ``llama`` - a hybrid
+    that cannot work. So:
+
+    - **an explicit provider** takes that provider's own resolution for the base URL and the
+      model: its own environment variables first, then its documented default. The saved
+      setting is not consulted, because it belongs to the provider it was saved for. An
+      explicit ``--llm-base-url`` or ``--model`` still wins over both - the caller said so.
+    - **no provider named** keeps the documented precedence unchanged: the flag, then the saved
+      setting, then the provider's environment, then its default. Somebody who names nothing
+      gets exactly what they got before.
+    """
+    provider = resolve_session_provider(provider_flag)
+    own = _provider_resolution(provider)
+    explicit = bool(provider_flag.strip())
+
+    def pick(flag_value: str, saved_key: str, own_value: str, own_source: str) -> tuple[str, str]:
+        if flag_value.strip():
+            return flag_value.strip(), SOURCE_FLAG
+        if not explicit:
+            saved = str(load_setting(saved_key, "") or "").strip()
+            if saved:
+                return saved, SOURCE_SAVED
+        return own_value, own_source
+
+    base_url, base_source = pick(base_url_flag, "provider_base_url", own.base_url, own.base_url_source)
+    model, model_source = pick(model_flag, "model_name", own.model, own.model_source)
+    return Connection(
+        provider=provider,
+        base_url=base_url,
+        model=model,
+        base_url_source=base_source,
+        model_source=model_source,
+    )
+
+
+def describe_connection(connection: Connection) -> list[str]:
+    """The three lines ``check-llm`` prints, each value's origin named when it is not the flag."""
+    lines = [f"Provider:  {connection.provider}"]
+    for label, value, source in (
+        ("Base URL", connection.base_url, connection.base_url_source),
+        ("Model", connection.model, connection.model_source),
+    ):
+        shown = value or "(not set)"
+        suffix = "" if source == SOURCE_FLAG else f"  ({source})"
+        lines.append(f"{label}:  {shown}{suffix}")
+    return lines
+
+
 def _session_defaults(provider: str | None = None) -> dict[str, str]:
     """Compute Session defaults for *provider* from environment variables.
 
@@ -128,31 +254,11 @@ def _session_defaults(provider: str | None = None) -> dict[str, str]:
     # the settings store and create_provider_from_env.
     provider = provider or _env_or_default("LLM_PROVIDER", DEFAULT_PROVIDER)
     validate_provider(provider)
-    base_url, model = get_provider_defaults(provider)
-
-    url_env_keys: dict[str, str] = {
-        "ollama": "OLLAMA_BASE_URL",
-        "lm-studio": "LM_STUDIO_BASE_URL",
-        "openai": "OPENAI_BASE_URL",
-        "openai-local": "OPENAI_BASE_URL",
-        "azure-openai": "AZURE_OPENAI_ENDPOINT",
-        "openai-compatible": "OPENAI_COMPATIBLE_BASE_URL",
-        "openrouter": "OPENAI_COMPATIBLE_BASE_URL",
-    }
-    model_env_keys: dict[str, str] = {
-        "ollama": "OLLAMA_MODEL",
-        "lm-studio": "LM_STUDIO_MODEL",
-        "openai": "OPENAI_MODEL",
-        "openai-local": "OPENAI_MODEL",
-        "azure-openai": "AZURE_OPENAI_DEPLOYMENT",
-        "openai-compatible": "OPENAI_COMPATIBLE_MODEL",
-        "openrouter": "OPENAI_COMPATIBLE_MODEL",
-    }
-
+    own = _provider_resolution(provider)
     return {
         "provider": provider,
-        "provider_base_url": _env_or_default(url_env_keys.get(provider, ""), base_url),
-        "model_name": _env_or_default(model_env_keys.get(provider, ""), model),
+        "provider_base_url": own.base_url,
+        "model_name": own.model,
     }
 
 
