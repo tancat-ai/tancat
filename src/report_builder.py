@@ -181,10 +181,20 @@ def build_report_dicts(
 
         tc_id_display = str(tc_id)
         icon = _status_icon(status)
+        # t-1804 (A15): a report row must name the TEST that produced its evidence, not
+        # only the criterion. The heading stays the criterion - a reader who does not read
+        # code is not asked to start with a node id - and the test is the reference under it.
+        # The run's own node name and file win; without a run, the first linked test name.
+        linked_list = linked_tests if isinstance(linked_tests, list) else [linked_tests]
+        test_id = run.name if run is not None else (str(linked_list[0]) if linked_list and linked_list[0] else "")
+        test_file = run.file_path if run is not None else ""
 
         results.append(
             {
                 "test_name": description,
+                # t-1804: the generated test itself - a stable pytest node name and its file.
+                "test_id": test_id,
+                "test_file": test_file,
                 "status": status,
                 "icon": icon,
                 "tc_id": tc_id_display,

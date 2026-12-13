@@ -1412,10 +1412,10 @@ def generate_evidence_html(session: Any) -> None:
 
 
 def bundle_evidence_zip(session: Any) -> None:
-    """Create a zip archive of all evidence files for the current session."""
+    """Zip the package's evidence folder - the same bundle the CLI writes (t-1804)."""
     from pathlib import Path
 
-    from src.cli.evidence_generator import EvidenceGenerator
+    from src.evidence_bundle import EvidenceBundleError, create_evidence_bundle
 
     print_header("Bundle Evidence (Zip)")
 
@@ -1425,20 +1425,13 @@ def bundle_evidence_zip(session: Any) -> None:
         return
 
     pkg_dir = Path(session.pipeline_saved_path)
-    evidence_dir = pkg_dir / "evidence"
-    if not evidence_dir.exists():
-        print(yellow("  No evidence directory found. Run generated tests first to produce evidence."))
-        pause_nav()
-        return
-
-    output_path = str(pkg_dir / f"{pkg_dir.name}_evidence.zip")
 
     try:
-        gen = EvidenceGenerator()
-        zip_path = gen.create_evidence_zip(output_path)
-        print(green(f"  ✓ Evidence bundle created: {zip_path}"))
-    except Exception as exc:
-        print(red(f"  Failed to create evidence zip: {exc}"))
+        zip_path, files = create_evidence_bundle(pkg_dir)
+        print(green(f"  ✓ Evidence bundle created: {zip_path} ({files} file(s))"))
+    except EvidenceBundleError as exc:
+        # One sentence naming the missing piece, never a traceback (A15, t-1804).
+        print(yellow(f"  {exc}"))
 
     pause_nav()
 
