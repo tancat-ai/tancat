@@ -58,7 +58,10 @@ def _isolated_data_folder(tmp_path_factory: pytest.TempPathFactory) -> Iterator[
     from src import secure_config
 
     base = tmp_path_factory.mktemp("datafolder")
-    previous = {name: os.environ.get(name) for name in ("LOCALAPPDATA", "XDG_DATA_HOME", "PLAYWRIGHT_BROWSERS_PATH")}
+    previous = {
+        name: os.environ.get(name)
+        for name in ("LOCALAPPDATA", "XDG_DATA_HOME", "PLAYWRIGHT_BROWSERS_PATH", "HOME", "USERPROFILE")
+    }
     # Playwright finds its browsers through the real profile; point it there before the data
     # folder moves, or every browser test errors at setup (and so does a subprocess pytest a
     # test runs).
@@ -69,6 +72,13 @@ def _isolated_data_folder(tmp_path_factory: pytest.TempPathFactory) -> Iterator[
         os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(browsers)
     os.environ["LOCALAPPDATA"] = str(base / "localappdata")
     os.environ["XDG_DATA_HOME"] = str(base / "xdg")
+    # The HOME too, not just the data folder: a CHILD process (a test that runs `python -m
+    # cli.main`, or a pytest a test starts) inherits the environment but NOT a monkeypatched
+    # function, so its `Path.home() / ".ai-test-gen"` was the real one. That is how the owner's
+    # folder was moved a third time on 2026-12-13, into this very fixture's temp folder.
+    os.environ["HOME"] = str(base / "home")
+    os.environ["USERPROFILE"] = str(base / "home")
+    (base / "home").mkdir(exist_ok=True)
     original_legacy = secure_config.legacy_dir
     secure_config.legacy_dir = lambda: base / "legacy-data"
 
