@@ -48,8 +48,12 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 UninstallDisplayName={#AppName}
 UninstallDisplayIcon={app}\{#LauncherName}
-; Per-user data lives outside {app}; the uninstaller asks before removing the licence and
-; never removes a workspace. See [Code].
+; Per-user data lives outside {app}, and the uninstaller never deletes it. j-0411: Inno's own
+; confirmation is re-worded to state that consequence ([Messages] below), so there is one
+; decision before the removal and nothing else to ask.
+ConfirmUninstall=Remove %1? Your licence and your saved settings will be kept.
+
+[Code].
 MinVersion=10.0
 
 [Languages]
@@ -212,40 +216,18 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Answer: Integer;
-  Folder: string;
 begin
-  Folder := LicenceFolder();
-
-  if CurUninstallStep = usUninstall then
-  begin
-    { After Inno's own "are you sure you want to completely remove TanCat?" - so Enter twice
-      continues the uninstall, and this question only decides whether the buyer's own files go
-      with it. Default is No: keeping a licence costs nothing, deleting it cannot be undone. }
-    Answer := MsgBox(
-      'TanCat keeps your licence and your saved settings on this machine.' + #13#10 + #13#10 +
-      'They are in this folder:' + #13#10 +
-      Folder + #13#10 + #13#10 +
-      'Delete that folder too?' + #13#10 +
-      'Choose No to keep your licence and your saved settings.',
-      mbConfirmation, MB_YESNO or MB_DEFBUTTON2);
-    if (Answer = IDYES) and DirExists(Folder) then
-      DelTree(Folder, True, True, True);
-  end
-  else if CurUninstallStep = usPostUninstall then
+  if CurUninstallStep = usPostUninstall then
   begin
     RemoveFromUserPath();
 
-    { TanCat does not record where the buyer ran it, so it cannot open their tests and evidence.
-      Say that plainly, and offer the one folder it can open: its own. }
+    { ONE ENDING. The removal is done; this states it, says what was kept, and puts the folder on
+      its own line. Inno's MsgBox cannot label its buttons, so it is a plain OK: the sentence
+      names the folder rather than promising to open it. }
     Answer := MsgBox(
-      'TanCat is removed.' + #13#10 + #13#10 +
-      'Your tests and evidence are in the folder you ran TanCat in. TanCat does not record where that is, so it cannot open it for you.' + #13#10 + #13#10 +
-      'Open TanCat''s own folder instead? It holds your licence and settings if you kept them.',
-      mbInformation, MB_YESNO or MB_DEFBUTTON2);
-    if Answer = IDYES then
-      if DirExists(Folder) then
-        ShellExec('open', Folder, '', '', SW_SHOWNORMAL, ewNoWait, Answer)
-      else
-        MsgBox('That folder has been deleted, so there is nothing to open.', mbInformation, MB_OK);
+      'TanCat was removed.' + #13#10 + #13#10 +
+      'Your licence and your saved settings are still on this machine, in this folder:' + #13#10 +
+      LicenceFolder(),
+      mbInformation, MB_OK);
   end;
 end;

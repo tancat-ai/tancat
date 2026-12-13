@@ -29,6 +29,11 @@ PDF_SOURCE = REPO_ROOT / "docs" / "implementation" / "tancat-pro-install-and-lic
 LATEST_RELEASE_URL = "https://github.com/tancat-ai/tancat/releases/latest/download/TanCat-Setup.exe"
 
 
+def _said(text: str) -> str:
+    """The installer's own words: the [Messages] values and the MsgBox strings, no comments."""
+    return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith(";"))
+
+
 def _read(path: Path) -> str:
     assert path.is_file(), f"{path} is missing"
     return path.read_text(encoding="utf-8")
@@ -94,12 +99,12 @@ def test_the_installer_stops_and_restarts_only_our_process() -> None:
 
 
 def test_the_uninstaller_asks_before_removing_the_licence() -> None:
+    """j-0411: one decision, and it says the licence and settings are kept."""
     text = _read(INNO)
+
     assert "InitializeUninstall" in text
-    assert "MB_YESNO or MB_DEFBUTTON2" in text, "the question about the licence folder must default to keep"
-    # j-0411: the question moved after Inno's own confirmation, and the words are the buyer's.
-    assert "CurUninstallStep = usUninstall" in text, "the licence question is asked before Inno's own"
-    assert "your licence and your saved settings" in text, "the question should use the buyer's words"
+    assert "ConfirmUninstall=Remove %1? Your licence and your saved settings will be kept." in text
+    assert "MsgBox(" not in text[text.index("function InitializeUninstall") : text.index("function StripPathEntry")]
 
 
 def test_the_build_reports_a_hash_and_refuses_without_inno() -> None:
@@ -272,14 +277,16 @@ def test_one_launch_path_only() -> None:
 
 
 def test_the_uninstall_names_the_whole_folder_and_defaults_to_keep() -> None:
-    """d-0210 asked about 'the licence'; j-0411 says it in the buyer's words, path on its own line."""
+    """d-0210 asked about 'the licence'; j-0411 keeps it always and says so, folder on its own line."""
     text = _read(INNO)
-    assert "Delete that folder too?" in text
-    assert "your licence and your saved settings" in text, "the question should use the buyer's words"
-    for jargon in ("local config key", "last-run record", "doctor log"):
-        assert jargon not in text, f"the question still uses the internal word {jargon!r}"
-    assert text.count("Folder + #13#10") >= 1, "the path should be on a line of its own"
-    assert "MB_YESNO or MB_DEFBUTTON2" in text, "the default is no longer Keep"
+
+    assert "Your licence and your saved settings will be kept." in text, "the decision must state what is kept"
+    # Only the words a buyer reads are checked: comments may name internals.
+    said = _said(text)
+    for jargon in ("local config key", "last-run record", "doctor log", "all of its components"):
+        assert jargon not in said, f"the uninstall flow still uses the internal word {jargon!r}"
+    assert "LicenceFolder()" in text, "the ending does not name the folder"
+    assert "DelTree" not in text, "the uninstaller deletes the folder again"
 
 
 def test_the_uninstall_removes_the_path_entry_it_added() -> None:

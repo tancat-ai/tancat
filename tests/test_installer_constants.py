@@ -26,6 +26,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+
+def _said(text: str) -> str:
+    """The installer's own words: the [Messages] values and the MsgBox strings, no comments."""
+    return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith(";"))
+
+
 ROOT = Path(__file__).resolve().parent.parent
 INSTALLER = ROOT / "scripts" / "installer"
 ISS = INSTALLER / "tancat.iss"
@@ -133,15 +139,38 @@ def test_a_comment_is_not_read_as_a_constant() -> None:
     assert inno_constants.scan_text(text) == []
 
 
-def test_the_prompt_prints_the_folder_the_uninstaller_deletes() -> None:
-    """One answer, two uses: the sentence shows `Folder`, and the DelTree deletes `Folder`."""
-    text = ISS.read_text(encoding="utf-8")
-    ask = text[text.index("CurUninstallStep = usUninstall") :]
-    ask = ask[: ask.index("DelTree")]
+def test_one_decision_before_the_removal_says_what_is_kept() -> None:
+    """j-0411: one screen, one decision. Inno's own confirmation, in our words.
 
-    assert "Folder := LicenceFolder();" in text, "the uninstaller no longer resolves the folder once"
-    assert "Folder + #13#10" in ask, "the prompt no longer prints the resolved folder on its own line"
-    assert "DelTree(Folder," in text, "the delete no longer uses the folder the prompt printed"
+    Inno's uninstaller cannot host a checkbox (CreateCustomForm does not exist in uninstall
+    code - a probe fails to compile with "Invalid number of parameters"), so the smallest shape
+    that keeps one decision is Inno's confirmation re-worded to state the consequence, and no
+    second question anywhere.
+    """
+    text = ISS.read_text(encoding="utf-8")
+    initialize = text[text.index("function InitializeUninstall(): Boolean;") :]
+    initialize = initialize[: initialize.index("function StripPathEntry")]
+    uninstall_step = (
+        text[text.index("CurUninstallStep = usUninstall") :] if "CurUninstallStep = usUninstall" in text else ""
+    )
+
+    assert "ConfirmUninstall=Remove %1? Your licence and your saved settings will be kept." in text
+    assert "all of its components" not in _said(text), "Inno's stock phrase is back"
+    assert "MsgBox(" not in initialize, "there is a question before the removal again"
+    assert uninstall_step == "", "a separate question is asked at usUninstall again"
+
+
+def test_one_ending_states_the_fact_and_names_the_kept_folder() -> None:
+    """j-0411: one ending. No second OK box, no open-folder question, and nothing deleted."""
+    text = ISS.read_text(encoding="utf-8")
+    post = text[text.index("CurUninstallStep = usPostUninstall") :]
+
+    assert text.count("MsgBox(") == 1, "the flow ends more than once"
+    assert "TanCat was removed." in post
+    assert "still on this machine, in this folder:" in post
+    assert "LicenceFolder()" in post, "the ending does not name the folder on its own line"
+    assert "DelTree" not in text, "the uninstaller deletes the licence folder again"
+    assert "ShellExec('open'" not in text, "it promises to open something again"
 
 
 def test_the_installer_names_the_folder_the_product_actually_uses() -> None:
@@ -152,26 +181,6 @@ def test_the_installer_names_the_folder_the_product_actually_uses() -> None:
     assert rendered == expected, (
         f"the uninstaller names {rendered!r}, but the product keeps its licence and settings in {expected!r}"
     )
-
-
-def test_the_licence_question_comes_after_inno_own_confirmation() -> None:
-    """j-0411: asking first put two No-default questions in a row, so Enter twice aborted."""
-    text = ISS.read_text(encoding="utf-8")
-    initialize = text[text.index("function InitializeUninstall(): Boolean;") :]
-    initialize = initialize[: initialize.index("function StripPathEntry")]
-
-    assert "MsgBox(" not in initialize, "the licence question is back before Inno's own confirmation"
-    assert "CurUninstallStep = usUninstall" in text, "the licence question is not asked at usUninstall"
-
-
-def test_the_last_box_says_what_it_opens() -> None:
-    """It used to offer the workspace and open the user profile (d-0264, d-0271)."""
-    text = ISS.read_text(encoding="utf-8")
-    post = text[text.index("CurUninstallStep = usPostUninstall") :]
-
-    assert "TanCat does not record where that is" in post, "the box claims to open a folder it cannot know"
-    assert "Open TanCat''s own folder instead?" in post
-    assert "ShellExec('open', Folder," in post, "the box must open the folder it names"
 
 
 def test_the_build_runs_the_guard_before_it_compiles() -> None:
