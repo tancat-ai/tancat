@@ -615,6 +615,18 @@ def generate_html_report(
             ]
         )
 
+        # t-1804 (A15): name the generated test behind this item, so a buyer can open it and
+        # see why it passed. A reference under the criterion heading, not a new headline: the
+        # criterion stays the first thing a reader sees, and the node id is in code type.
+        test_id = str(test.get("test_id", "") or "")
+        if test_id:
+            test_file = str(test.get("test_file", "") or "")
+            where = f" in {escape_html(test_file)}" if test_file else ""
+            lines.append(
+                "                <div class='detail-row'><span class='detail-label'>Test:</span><span>"
+                f"<code>{escape_html(test_id)}</code>{where}</span></div>"
+            )
+
         verification = verification_line(test)
         if verification:
             # On a failed test the emit-time verdict reads like a pass

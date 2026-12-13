@@ -579,3 +579,68 @@ def test_html_report_partial_pass_badge() -> None:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+# ---------------------------------------------------------------------------
+# A15 (t-1804): a reported item names the generated test that produced it
+# ---------------------------------------------------------------------------
+
+
+def _coverage_and_run() -> tuple[dict[str, Any], RunResult]:
+    """One criterion, linked to one generated test that ran."""
+    coverage = {
+        "requirements": [
+            RequirementCoverage(
+                id="TC01.01",
+                description="1. the newsletter frequency note is visible",
+                status="covered",
+                linked_tests=["test_tc01_01_newsletter_frequency_note"],
+            )
+        ]
+    }
+    run = RunResult(
+        results=[
+            TestResult(
+                name="test_tc01_01_newsletter_frequency_note[chromium]",
+                status="passed",
+                duration=1.5,
+                error_message="",
+                file_path="generated_tests/pkg_alpha/test_newsletter.py",
+            )
+        ],
+        total=1,
+        passed=1,
+    )
+    return coverage, run
+
+
+def test_a_report_row_names_the_test_that_produced_it() -> None:
+    """The criterion stays the headline; the generated test is the reference under it."""
+    coverage, run = _coverage_and_run()
+
+    rows = build_report_dicts(coverage, run)
+
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["test_name"] == "the newsletter frequency note is visible", "the criterion is the headline"
+    assert row["test_id"] == "test_tc01_01_newsletter_frequency_note[chromium]"
+    assert row["test_file"] == "generated_tests/pkg_alpha/test_newsletter.py"
+
+
+def test_the_html_report_prints_the_test_name_and_its_file() -> None:
+    coverage, run = _coverage_and_run()
+
+    html = generate_html_report(build_report_dicts(coverage, run))
+
+    assert "test_tc01_01_newsletter_frequency_note[chromium]" in html
+    assert "generated_tests/pkg_alpha/test_newsletter.py" in html
+    assert "Test:" in html
+
+
+def test_a_row_without_a_run_falls_back_to_the_linked_test_name() -> None:
+    coverage, _run = _coverage_and_run()
+
+    row = build_report_dicts(coverage, None)[0]
+
+    assert row["test_id"] == "test_tc01_01_newsletter_frequency_note"
+    assert row["test_file"] == ""

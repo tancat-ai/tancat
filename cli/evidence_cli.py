@@ -329,6 +329,32 @@ def _cmd_export(args: argparse.Namespace) -> int:
 
 
 # ---------------------------------------------------------------------------
+# bundle
+# ---------------------------------------------------------------------------
+
+
+def _cmd_bundle(args: argparse.Namespace) -> int:
+    """Zip a package's evidence folder - the bundle the menu writes (t-1804, A15).
+
+    No terminal is needed: the package is named on the command line, nothing
+    prompts, and the command says where it wrote. A failure is one sentence on
+    stderr and exit 1, so a script or a CI step can tell a refused bundle from a
+    made one.
+    """
+    from src.evidence_bundle import EvidenceBundleError, create_evidence_bundle
+
+    try:
+        path, files = create_evidence_bundle(args.package, output=args.output or None)
+    except EvidenceBundleError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+
+    size_kb = path.stat().st_size / 1024 if path.exists() else 0.0
+    print(f"Bundled {files} evidence file(s) into {path} ({size_kb:.1f} KB)")
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # CLI entry point
 # ---------------------------------------------------------------------------
 
@@ -395,6 +421,21 @@ def main(argv: list[str] | None = None) -> int:
     p_export.add_argument("--story-ref", help="Story reference")
     p_export.add_argument("--step-type", choices=["navigate", "click", "fill", "assertion", "select"])
     p_export.set_defaults(func=_cmd_export)
+
+    # ── bundle ────────────────────────────────────────────────────────────
+    p_bundle = sub.add_parser("bundle", help="Zip a package's evidence folder (no terminal needed)")
+    p_bundle.add_argument(
+        "--package",
+        required=True,
+        help="The generated test package folder - the one holding evidence/",
+    )
+    p_bundle.add_argument(
+        "-o",
+        "--output",
+        default="",
+        help="Where to write the zip (default: <package>/<name>_evidence.zip)",
+    )
+    p_bundle.set_defaults(func=_cmd_bundle)
 
     args = parser.parse_args(argv)
     return int(args.func(args))

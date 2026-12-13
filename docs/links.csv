@@ -58,6 +58,7 @@ source,target,type
 ./action/export_evidence_junit.py,./src/sqlite_persistence.py,import
 ./action/flow_memory_stats.py,./src/flow_memory.py,import
 ./action/report.py,./src/report_formatters.py,import
+./cli/evidence_cli.py,./src/evidence_bundle.py,import
 ./cli/evidence_cli.py,./src/evidence_export.py,import
 ./cli/evidence_cli.py,./src/evidence_index.py,import
 ./cli/evidence_cli.py,./src/storage.py,import
@@ -1433,6 +1434,7 @@ source,target,type
 ./src/cli/menu_renderer.py,./src/secure_config.py,import
 ./src/cli/menu_renderer.py,./src/storage.py,import
 ./src/cli/pipeline_runner.py,./src/cli/evidence_generator.py,import
+./src/cli/pipeline_runner.py,./src/evidence_bundle.py,import
 ./src/cli/pipeline_runner.py,./src/evidence_export.py,import
 ./src/cli/pipeline_runner.py,./src/evidence_index.py,import
 ./src/cli/pipeline_runner.py,./src/evidence_loader.py,import
@@ -2083,6 +2085,8 @@ source,target,type
 ./tests/test_element_matcher_role_gate.py,./src/placeholder_resolver.py,import
 ./tests/test_eval_goto_flow.py,./src/flow_memory.py,import
 ./tests/test_eval_rescore.py,./src/llm_client.py,import
+./tests/test_evidence_bundle.py,./cli/evidence_cli.py,import
+./tests/test_evidence_bundle.py,./src/evidence_bundle.py,import
 ./tests/test_evidence_export.py,./src/evidence_export.py,import
 ./tests/test_evidence_export.py,./src/evidence_index.py,import
 ./tests/test_evidence_export.py,./src/sqlite_persistence.py,import
