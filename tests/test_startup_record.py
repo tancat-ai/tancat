@@ -41,7 +41,7 @@ LICENCE_TEXT = json.dumps(
 def licence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     path = tmp_path / "licence.json"
     path.write_text(LICENCE_TEXT, encoding="utf-8")
-    monkeypatch.setenv("AITEST_LICENCE_FILE", str(path))
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(path))
     monkeypatch.setattr(entitlement, "default_last_run_path", lambda: tmp_path / "last_run.json")
     return path
 
@@ -67,7 +67,7 @@ def test_record_this_start_writes_the_version_when_a_licence_is_activated(licenc
 def test_record_this_start_writes_nothing_without_a_licence(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, record: Path
 ) -> None:
-    monkeypatch.setenv("AITEST_LICENCE_FILE", str(tmp_path / "absent.json"))
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(tmp_path / "absent.json"))
 
     assert entitlement.record_this_start() == ""
     assert not record.exists(), "a free install has nothing to remember"

@@ -36,7 +36,7 @@ def test_ui_starts_streamlit_on_the_default_port(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     calls = _record_call(monkeypatch)
-    monkeypatch.delenv("AITEST_UI_PORT", raising=False)
+    monkeypatch.delenv("TANCAT_UI_PORT", raising=False)
 
     assert cli_main.main(["ui"]) == 0
     assert len(calls) == 1
@@ -51,7 +51,7 @@ def test_ui_starts_streamlit_on_the_default_port(
 
 def test_ui_respects_aitest_ui_port(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = _record_call(monkeypatch)
-    monkeypatch.setenv("AITEST_UI_PORT", "8600")
+    monkeypatch.setenv("TANCAT_UI_PORT", "8600")
 
     assert cli_main.main(["ui"]) == 0
     assert calls[0][calls[0].index("--server.port") + 1] == "8600"
@@ -59,7 +59,7 @@ def test_ui_respects_aitest_ui_port(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_ui_explicit_port_wins_over_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = _record_call(monkeypatch)
-    monkeypatch.setenv("AITEST_UI_PORT", "8600")
+    monkeypatch.setenv("TANCAT_UI_PORT", "8600")
 
     assert cli_main.main(["ui", "--port", "8700"]) == 0
     assert calls[0][calls[0].index("--server.port") + 1] == "8700"
@@ -67,10 +67,10 @@ def test_ui_explicit_port_wins_over_the_environment(monkeypatch: pytest.MonkeyPa
 
 def test_ui_refuses_a_non_numeric_port(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     _record_call(monkeypatch)
-    monkeypatch.setenv("AITEST_UI_PORT", "not-a-port")
+    monkeypatch.setenv("TANCAT_UI_PORT", "not-a-port")
 
     assert cli_main.main(["ui"]) == 2
-    assert "AITEST_UI_PORT is not a number" in capsys.readouterr().err
+    assert "TANCAT_UI_PORT is not a number" in capsys.readouterr().err
 
 
 def test_install_browser_runs_the_playwright_installer(

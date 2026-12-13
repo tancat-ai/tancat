@@ -132,8 +132,8 @@ def _clean_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("AITEST_STORAGE_ROOT", str(tmp_path / "root"))
-    monkeypatch.setenv("AITEST_WORKSPACE", "default")
-    monkeypatch.setenv("AITEST_LICENCE_FILE", str(tmp_path / "no-licence.json"))
+    monkeypatch.setenv("TANCAT_WORKSPACE", "default")
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(tmp_path / "no-licence.json"))
 
 
 # ---------------------------------------------------------------------------

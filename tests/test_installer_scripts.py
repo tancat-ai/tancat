@@ -96,8 +96,10 @@ def test_the_installer_stops_and_restarts_only_our_process() -> None:
 def test_the_uninstaller_asks_before_removing_the_licence() -> None:
     text = _read(INNO)
     assert "InitializeUninstall" in text
-    assert "MB_YESNO or MB_DEFBUTTON2" in text, "the uninstall agrees to delete unless the buyer opts out"
-    assert "NOT touched" in text, "the uninstall does not say the workspace is left alone"
+    assert "MB_YESNO or MB_DEFBUTTON2" in text, "the question about the licence folder must default to keep"
+    # j-0411: the question moved after Inno's own confirmation, and the words are the buyer's.
+    assert "CurUninstallStep = usUninstall" in text, "the licence question is asked before Inno's own"
+    assert "your licence and your saved settings" in text, "the question should use the buyer's words"
 
 
 def test_the_build_reports_a_hash_and_refuses_without_inno() -> None:
@@ -270,10 +272,13 @@ def test_one_launch_path_only() -> None:
 
 
 def test_the_uninstall_names_the_whole_folder_and_defaults_to_keep() -> None:
-    """d-0210: it asked about 'the licence' and deleted settings, key and logs with it."""
+    """d-0210 asked about 'the licence'; j-0411 says it in the buyer's words, path on its own line."""
     text = _read(INNO)
-    assert "Delete that whole folder as well" in text
-    assert "settings" in text and "doctor log" in text, "the question does not say what is in the folder"
+    assert "Delete that folder too?" in text
+    assert "your licence and your saved settings" in text, "the question should use the buyer's words"
+    for jargon in ("local config key", "last-run record", "doctor log"):
+        assert jargon not in text, f"the question still uses the internal word {jargon!r}"
+    assert text.count("Folder + #13#10") >= 1, "the path should be on a line of its own"
     assert "MB_YESNO or MB_DEFBUTTON2" in text, "the default is no longer Keep"
 
 

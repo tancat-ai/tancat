@@ -73,15 +73,28 @@ class TestKeyDerivation:
 class TestConfigPaths:
     """Tests for config file paths."""
 
-    def test_config_dir_is_in_home(self) -> None:
+    def test_config_dir_is_the_app_folder(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        """j-0411: the product's own folder is %LOCALAPPDATA%\\TanCat on Windows."""
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+        monkeypatch.setattr(secure_config, "migrate_legacy_dir", lambda *_a, **_k: False)
         d = _config_dir()
-        assert d.name == ".ai-test-gen"
-        assert d.parent == Path.home()
+        assert d == tmp_path / "TanCat"
+
+    def test_off_windows_it_is_the_xdg_data_location(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv("LOCALAPPDATA", raising=False)
+        monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
+        assert secure_config.data_dir() == tmp_path / "share" / "TanCat"
+
+    def test_with_neither_it_is_under_the_home_folder(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv("LOCALAPPDATA", raising=False)
+        monkeypatch.delenv("XDG_DATA_HOME", raising=False)
+        monkeypatch.setattr(Path, "home", lambda: tmp_path)
+        assert secure_config.data_dir() == tmp_path / ".local" / "share" / "TanCat"
 
     def test_config_path_ends_with_config_enc(self) -> None:
         p = _config_path()
         assert p.name == "config.enc"
-        assert p.parent.name == ".ai-test-gen"
+        assert p.parent.name == "TanCat"
 
     def test_key_path_ends_with_config_key(self) -> None:
         assert secure_config._key_path().name == "config.key"
@@ -98,16 +111,20 @@ class TestConfigDirCreation:
 
     def test_creates_a_fresh_config_dir(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+        monkeypatch.setattr(secure_config, "migrate_legacy_dir", lambda *_a, **_k: False)
         monkeypatch.setattr(secure_config, "_restrict_to_owner", lambda _path: None)
 
         created = secure_config._config_dir()
 
-        assert created == tmp_path / ".ai-test-gen"
+        assert created == tmp_path / "TanCat"
         assert created.is_dir()
 
     def test_two_concurrent_creators_do_not_raise(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        target = tmp_path / ".ai-test-gen"
+        target = tmp_path / "TanCat"
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+        monkeypatch.setattr(secure_config, "migrate_legacy_dir", lambda *_a, **_k: False)
         monkeypatch.setattr(secure_config, "_restrict_to_owner", lambda _path: None)
 
         original_exists = Path.exists
@@ -139,9 +156,10 @@ class TestConfigDirCreation:
         assert errors == []
 
     def test_tolerates_a_creator_between_check_and_mkdir(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        target = tmp_path / ".ai-test-gen"
+        target = tmp_path / "TanCat"
         target.mkdir()  # a racing worker already created it
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
         monkeypatch.setattr(secure_config, "_restrict_to_owner", lambda _path: None)
 
         original_exists = Path.exists
@@ -320,7 +338,7 @@ class TestLoadSaveConfigInternals:
 class TestWeOnlyLockWhatWeCreated:
     """t-1472: locking somebody else's folder locked a buyer out of their licence.
 
-    A buyer who makes ``~/.ai-test-gen`` and saves their signed licence there before
+    A buyer who makes the data folder themselves and saves their signed licence there before
     the first run had the first run replace the folder's inherited ACLs - after which
     the account could neither read nor replace the licence, and the product fell back
     to Free. The rule is now: the ACL change applies only to a directory this process
@@ -328,9 +346,10 @@ class TestWeOnlyLockWhatWeCreated:
     """
 
     def test_a_pre_existing_config_dir_is_left_alone(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        target = tmp_path / ".ai-test-gen"
+        target = tmp_path / "TanCat"
         target.mkdir()  # the buyer's folder, created outside our process
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
         locked: list[Path] = []
         monkeypatch.setattr(secure_config, "_restrict_to_owner", lambda path: locked.append(path))
 
@@ -339,6 +358,7 @@ class TestWeOnlyLockWhatWeCreated:
 
     def test_a_directory_we_create_is_still_locked(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
         locked: list[Path] = []
         monkeypatch.setattr(secure_config, "_restrict_to_owner", lambda path: locked.append(path))
 
@@ -354,11 +374,12 @@ class TestWeOnlyLockWhatWeCreated:
         from src.licensing import entitlement
 
         home = tmp_path / "home"
-        config = home / ".ai-test-gen"
+        config = home / "TanCat"
         config.mkdir(parents=True)  # pre-created by the buyer, not by us
 
         monkeypatch.setattr(Path, "home", lambda: home)
-        monkeypatch.delenv("AITEST_LICENCE_FILE", raising=False)
+        monkeypatch.setenv("LOCALAPPDATA", str(home))
+        monkeypatch.delenv("TANCAT_LICENCE_FILE", raising=False)
 
         licence = config / "licence.json"
         licence.write_text(
@@ -395,7 +416,7 @@ class TestAPermissionFailureIsExplained:
 
         licence = tmp_path / "licence.json"
         licence.write_text("{}", encoding="utf-8")
-        monkeypatch.setenv("AITEST_LICENCE_FILE", str(licence))
+        monkeypatch.setenv("TANCAT_LICENCE_FILE", str(licence))
 
         original = Path.read_text
 

@@ -2141,6 +2141,7 @@ source,target,type
 ./tests/test_heldout_split.py,./src/rag_store.py,import
 ./tests/test_ingestion_document_mode.py,./src/agents/ingestion.py,import
 ./tests/test_ingestion_document_mode.py,./src/agents/pipeline_state.py,import
+./tests/test_installer_constants.py,./src/secure_config.py,import
 ./tests/test_is_run_result.py,./src/pytest_output_parser.py,import
 ./tests/test_journey_observed_trail.py,./src/journey_models.py,import
 ./tests/test_journey_observed_trail.py,./src/journey_scraper.py,import
@@ -2496,6 +2497,8 @@ source,target,type
 ./tests/test_t1251_dialog_vs_banner.py,./src/journey_enrichment.py,import
 ./tests/test_t1251_dialog_vs_banner.py,./src/placeholder_orchestrator.py,import
 ./tests/test_t1251_dialog_vs_banner.py,./src/placeholder_resolver.py,import
+./tests/test_tancat_name.py,./src/licensing/license.py,import
+./tests/test_tancat_name.py,./tests/licence_signing.py,import
 ./tests/test_terms_and_dpa.py,./src/licensing/pricing.py,import
 ./tests/test_test_plan.py,./src/spec_analyzer.py,import
 ./tests/test_test_plan.py,./src/test_plan.py,import

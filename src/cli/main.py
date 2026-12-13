@@ -644,7 +644,7 @@ Usage:
   tancat run [options]       Generate tests headlessly (CI/script friendly).
   tancat run-tests <DIR>     Run a generated package's tests; counts against the free limit.
   tancat check-llm [options] Probe the configured LLM endpoint.
-  tancat ui [--port N]       Start the Streamlit UI (default port 8501, or AITEST_UI_PORT).
+  tancat ui [--port N]       Start the Streamlit UI (default port 8501, or TANCAT_UI_PORT).
   tancat install-browser     Install the Chromium browser the generated tests drive.
   tancat doctor              Check this machine, one line per check; --json for the installer.
   tancat licence activate K  Activate your licence key on this machine (once).
@@ -784,7 +784,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_run_parser(subparsers)
     add_check_llm_parser(subparsers)
     ui = subparsers.add_parser("ui", help="Start the Streamlit UI")
-    ui.add_argument("--port", type=int, default=None, help="Port to serve on (default 8501, or AITEST_UI_PORT)")
+    ui.add_argument("--port", type=int, default=None, help="Port to serve on (default 8501, or TANCAT_UI_PORT)")
     subparsers.add_parser("install-browser", help="Install the Chromium browser for generated tests")
     # t-1783: running a saved package headlessly. Before this, the CLI could generate tests
     # but not execute them, so the run limit only ever met the UI.
@@ -813,11 +813,11 @@ def build_parser() -> argparse.ArgumentParser:
 def _ui_command(parsed: argparse.Namespace) -> int:
     """Start the Streamlit app that lives in the installed package."""
     default_port = 8501
-    raw_port = os.environ.get("AITEST_UI_PORT", "").strip()
+    raw_port = os.environ.get("TANCAT_UI_PORT", "").strip()
     try:
         port = parsed.port if parsed.port is not None else int(raw_port or default_port)
     except ValueError:
-        print(f"ERROR: AITEST_UI_PORT is not a number: {raw_port!r}", file=sys.stderr)
+        print(f"ERROR: TANCAT_UI_PORT is not a number: {raw_port!r}", file=sys.stderr)
         return 2
     app = Path(__file__).resolve().parents[1] / "ui" / "streamlit_app.py"
     if not app.exists():

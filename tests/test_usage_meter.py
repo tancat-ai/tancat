@@ -29,7 +29,7 @@ from src.usage_meter import (
 @pytest.fixture(autouse=True)
 def _no_real_licence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A developer machine may hold a real Pro licence; these tests need free."""
-    monkeypatch.setenv("AITEST_LICENCE_FILE", str(tmp_path / "no-licence.json"))
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(tmp_path / "no-licence.json"))
 
 
 def _now() -> datetime:
@@ -175,7 +175,7 @@ def _paid_license(monkeypatch: pytest.MonkeyPatch, tier: str = "pro") -> None:
         ),
         encoding="utf-8",
     )
-    monkeypatch.setenv("AITEST_LICENCE_FILE", str(path))
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(path))
     for legacy in ("AITEST_LICENSE_KEY", "AITEST_LICENSE_FILE"):
         monkeypatch.delenv(legacy, raising=False)
 

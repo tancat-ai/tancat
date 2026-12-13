@@ -50,13 +50,13 @@ _LEARNED_STATUS = "passed"
 #: site identity so two distinct projects served on the same host:port stay
 #: isolated instead of bleeding learned/golden bonuses into each other. Unset
 #: preserves the legacy host[:port] scoping (B-047 port-keeping).
-RAG_SCOPE_ENV = "AITEST_RAG_SCOPE"
+RAG_SCOPE_ENV = "TANCAT_RAG_SCOPE"
 
 
 def effective_site_identity(base_url: str = "") -> str:
     """Resolve the RAG site identity for scoping, honoring an opt-in scope key.
 
-    AI-061: when ``AITEST_RAG_SCOPE`` is set, the identity is ``scope:<value>``
+    AI-061: when ``TANCAT_RAG_SCOPE`` is set, the identity is ``scope:<value>``
     so two projects on the same ``host:port`` (e.g. two different localhost
     projects, or ``lv_insurance`` vs a solo ``ecommerce`` run both on
     ``localhost:8781``) stay isolated. When unset, falls back to the legacy

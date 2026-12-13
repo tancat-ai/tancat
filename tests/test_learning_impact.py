@@ -17,7 +17,11 @@ from src.learning_impact import (
     rebuild_warm_store_from_evidence,
     restore_store_snapshot,
 )
-from src.rag_store import RAGStore, VectorStoreBackend
+from src.rag_store import (
+    MergeReport,  # noqa: F401  (the protocol's return type)
+    RAGStore,
+    VectorStoreBackend,
+)
 
 
 def test_rag_diagnostics_are_opt_in_and_jsonl(tmp_path: Path, monkeypatch: Any) -> None:
@@ -75,15 +79,15 @@ def test_rag_usage_diagnostic_records_decisive_and_counterfactual(tmp_path: Path
 
 
 def test_effective_site_identity_honors_opt_in_scope(monkeypatch: Any) -> None:
-    # AI-061: an opt-in AITEST_RAG_SCOPE key must participate in the RAG site
+    # AI-061: an opt-in TANCAT_RAG_SCOPE key must participate in the RAG site
     # identity so two projects on the same host:port stay isolated, while an
     # unset scope preserves the legacy host[:port] behavior (B-047).
     from src.rag_learn import effective_site_identity, site_hash
 
-    monkeypatch.delenv("AITEST_RAG_SCOPE", raising=False)
+    monkeypatch.delenv("TANCAT_RAG_SCOPE", raising=False)
     assert effective_site_identity("http://localhost:8781/x.html") == "localhost:8781"
 
-    monkeypatch.setenv("AITEST_RAG_SCOPE", "proj-a")
+    monkeypatch.setenv("TANCAT_RAG_SCOPE", "proj-a")
     # Scope overrides host:port and is namespaced so it can't collide with a
     # real domain string that happens to equal the scope value.
     assert effective_site_identity("http://localhost:8781/x.html") == "scope:proj-a"
@@ -103,12 +107,12 @@ def test_learn_scopes_by_opt_in_scope_not_host_port(monkeypatch: Any) -> None:
         "url": "http://localhost:8781/generated_tests/mock.html",
         "result": {"status": "passed"},
     }
-    monkeypatch.delenv("AITEST_RAG_SCOPE", raising=False)
+    monkeypatch.delenv("TANCAT_RAG_SCOPE", raising=False)
     base = _step_to_pattern(step)
     assert base is not None
     assert base.site_hash == site_hash("localhost:8781")
 
-    monkeypatch.setenv("AITEST_RAG_SCOPE", "proj-a")
+    monkeypatch.setenv("TANCAT_RAG_SCOPE", "proj-a")
     scoped = _step_to_pattern(step)
     assert scoped is not None
     assert scoped.site_hash == site_hash("scope:proj-a")
@@ -123,7 +127,7 @@ def test_scope_key_isolates_learned_patterns_between_projects(monkeypatch: Any) 
     from src.rag_store import RetrievedPattern
 
     url = "http://localhost:8781/generated_tests/mock.html"
-    monkeypatch.setenv("AITEST_RAG_SCOPE", "proj-a")
+    monkeypatch.setenv("TANCAT_RAG_SCOPE", "proj-a")
     site_a = site_hash(effective_site_identity(url))
     learned_a = RetrievedPattern("Email", "#email", "FILL", 1.0, source="learned", site_hash=site_a)
 
@@ -134,7 +138,7 @@ def test_scope_key_isolates_learned_patterns_between_projects(monkeypatch: Any) 
     assert usage[0]["bonus"] == 5
 
     # A different scope → different site identity → the pattern is NOT eligible.
-    monkeypatch.setenv("AITEST_RAG_SCOPE", "proj-b")
+    monkeypatch.setenv("TANCAT_RAG_SCOPE", "proj-b")
     site_b = site_hash(effective_site_identity(url))
     assert site_b != site_a
     usage_b = retriever.pattern_usage([learned_a], site_b, "#email")
@@ -804,6 +808,17 @@ class _FakeBackend(VectorStoreBackend):
     def upsert(self, entries: list) -> int:
         self.entries.extend(entries)
         return len(entries)
+
+    # The protocol grew dump/load/merge with the RAG export work (PR 279). This fake models the
+    # learning paths only, so those three say so rather than pretending; mypy needs them present.
+    def dump(self, path: str | Path) -> int:
+        raise NotImplementedError("the export path is not what this fake models")
+
+    def load(self, path: str | Path) -> int:
+        raise NotImplementedError("the export path is not what this fake models")
+
+    def merge(self, path: str | Path) -> MergeReport:
+        raise NotImplementedError("the export path is not what this fake models")
 
     def find_learned(self, action_type: str, description: str, site_hash: str) -> dict[str, Any] | None:
         for entry in self.entries:

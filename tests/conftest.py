@@ -42,6 +42,46 @@ def _licence_certificate_is_tested_where_it_lives() -> Iterator[None]:
     monkeypatch.undo()
 
 
+@pytest.fixture(autouse=True, scope="session")
+def _isolated_data_folder(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+    """j-0411: no test may read, move or write the machine's real data folder.
+
+    The product's folder is ``%LOCALAPPDATA%\\TanCat``, and the one-time migration reads
+    ``~/.ai-test-gen``: on a developer machine those hold a live licence. Pointing both at the
+    suite's own temp folder lets a test create, migrate and delete as it likes, and the real
+    folder is never touched - it was, once, on 2026-12-13, because one test called
+    ``_config_dir()`` with the machine's own environment.
+
+    **Session scope on purpose.** A module-scoped fixture runs before a function-scoped autouse
+    one, so a module fixture that starts Streamlit would read the real folder first.
+    """
+    from src import secure_config
+
+    base = tmp_path_factory.mktemp("datafolder")
+    previous = {name: os.environ.get(name) for name in ("LOCALAPPDATA", "XDG_DATA_HOME", "PLAYWRIGHT_BROWSERS_PATH")}
+    # Playwright finds its browsers through the real profile; point it there before the data
+    # folder moves, or every browser test errors at setup (and so does a subprocess pytest a
+    # test runs).
+    if not previous["PLAYWRIGHT_BROWSERS_PATH"]:
+        local = previous["LOCALAPPDATA"] or ""
+        real_home = os.environ.get("USERPROFILE") or os.environ.get("HOME") or ""
+        browsers = Path(local) / "ms-playwright" if local else Path(real_home) / ".cache" / "ms-playwright"
+        os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(browsers)
+    os.environ["LOCALAPPDATA"] = str(base / "localappdata")
+    os.environ["XDG_DATA_HOME"] = str(base / "xdg")
+    original_legacy = secure_config.legacy_dir
+    secure_config.legacy_dir = lambda: base / "legacy-data"
+
+    yield
+
+    secure_config.legacy_dir = original_legacy
+    for name, value in previous.items():
+        if value is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = value
+
+
 @pytest.fixture(autouse=True)
 def _isolated_usage_ledger(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """j-0311: the Free export cap is enforced, so no test may spend the real ledger.

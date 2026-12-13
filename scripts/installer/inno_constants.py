@@ -36,7 +36,14 @@ import re
 import sys
 from pathlib import Path
 
-__all__ = ["KNOWN_CONSTANTS", "CALL_PREFIXES", "scan_text", "scan_paths", "main"]
+__all__ = [
+    "CONSTANT_MEANINGS",
+    "KNOWN_CONSTANTS",
+    "CALL_PREFIXES",
+    "scan_text",
+    "scan_paths",
+    "main",
+]
 
 INSTALLER_DIR = Path(__file__).resolve().parent
 SOURCES = ("*.iss", "*.isl")
@@ -130,6 +137,21 @@ KNOWN_CONSTANTS: frozenset[str] = frozenset(
         "compiler",
     }
 )
+
+#: What the constants most likely to be confused for "the user's home" actually mean, in Inno
+#: Setup 6. This list exists because two of them look interchangeable and are not: `{userpf}` is
+#: User Program Files, not the profile, and a prompt built on it named
+#: `C:\Users\<name>\AppData\Local\Programs\.ai-test-gen` while the product kept its licence in
+#: `C:\Users\<name>\.ai-test-gen` (d-0269). Read this before reaching for one.
+CONSTANT_MEANINGS: dict[str, str] = {
+    "userpf": "{localappdata}\\Programs - User Program Files. NOT the user's profile folder.",
+    "userappdata": "%APPDATA% (Roaming) - where an app keeps settings, not the profile root.",
+    "localappdata": "%LOCALAPPDATA% (Local) - machine-local app data, where TanCat keeps its own folder.",
+    "userdocs": "The user's Documents folder - a document location, not the profile root.",
+    "pf": "Program Files for the machine. Not per-user, and never the data folder.",
+    "app": "Where this installer installs. It is not where the product keeps its licence.",
+    "userprofile": "NOT an Inno constant: the profile is `{%USERPROFILE}` (the environment form).",
+}
 
 #: Forms that carry an argument after a colon and are defined by prefix, not by name.
 CALL_PREFIXES: tuple[str, ...] = ("code:", "param:", "reg:", "cm:", "drive:")

@@ -21,7 +21,7 @@ relay), `src/licensing/tiers.py` (the tier table).
   to validate the stored key and instance. A revoked or expired key refuses the upgrade;
   an unreachable relay lets it proceed on the cached licence.
 - **Nothing in between.** Startup, runs and premium features read
-  `~/.ai-test-gen/licence.json` (or `AITEST_LICENCE_FILE`). There is no periodic check.
+  `%LOCALAPPDATA%\TanCat/licence.json` (or `TANCAT_LICENCE_FILE`). There is no periodic check.
 - **No signed file, no vendored key, no signer.** The Ed25519 mechanism was deleted on
   2026-11-26; `scripts/maintenance/issue_licence.py` and `signed_file.py` are gone.
 

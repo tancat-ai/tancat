@@ -554,7 +554,9 @@ def _prompt_openai_api_key(provider: str = "openai") -> str:
             if save_for_future == 0:
                 try:
                     save_key(provider, key.strip())
-                    print(green("  ✓ Key saved (encrypted) to ~/.ai-test-gen/config.enc"))
+                    from src.secure_config import _config_dir
+
+                    print(green(f"  ✓ Key saved (encrypted) to {_config_dir() / 'config.enc'}"))
                 except ImportError:
                     print(yellow("  ⚠ cryptography package not installed — key not saved."))
                     print(yellow("    Install with: uv add cryptography"))

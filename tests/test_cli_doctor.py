@@ -247,7 +247,7 @@ def test_workspace_not_writable_names_the_environment_variable(tmp_path: Path) -
     assert result.ok is False
     assert "not writable" in result.detail
     assert "Permission denied" in result.detail
-    assert "AITEST_WORKSPACE" in result.fix
+    assert "TANCAT_WORKSPACE" in result.fix
 
 
 def test_port_free_passes() -> None:

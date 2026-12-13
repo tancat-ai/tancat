@@ -120,7 +120,7 @@ mkdir -p "$RESULT_DIR"
 # junit-evidence.xml assert fails.  AITEST_* is the documented lazy override
 # (src/storage.py).
 export AITEST_STORAGE_ROOT="$WORKSPACE_ROOT"
-export AITEST_WORKSPACE="$WS_NAME"
+export TANCAT_WORKSPACE="$WS_NAME"
 
 # --- hermetic self-test: boot mock site + fake LLM inside the container -----
 MOCK_PORT="${INPUT_SELF_TEST_MOCK_PORT:-8781}"

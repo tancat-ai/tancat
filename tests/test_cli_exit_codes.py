@@ -73,7 +73,7 @@ def test_rag_ingest_process_exits_non_zero_on_a_refused_load(tmp_path: Path) -> 
     env = {
         **os.environ,
         "AITEST_STORAGE_ROOT": str(tmp_path),
-        "AITEST_WORKSPACE": "exit-codes",
+        "TANCAT_WORKSPACE": "exit-codes",
     }
     completed = subprocess.run(
         [sys.executable, "scripts/rag_ingest.py", "--load", str(tmp_path / "missing.ndjson")],

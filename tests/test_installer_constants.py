@@ -1,22 +1,26 @@
-"""The uninstaller's prompt must name the folder it deletes, with a constant Inno defines.
+"""The uninstaller's words: a constant Inno defines, naming the folder the product really uses.
 
-The buyer's report, twice on 2026-12-12: `Runtime error (at 16:782): internal error: Unknown
-constant "userprofile"`, then no window, and the product stayed installed. Inno Setup has no
-`{userprofile}`; the user profile is `{userpf}`, and `{%USERPROFILE}` is the environment
-variable. `ISCC` compiles the bad source without complaint - the constant is resolved when the
-installer runs - so the compiler cannot be the check and these tests are.
+Two failures, both met by a buyer, both pinned here:
 
-Three things are pinned here:
+- 2026-12-12: `Runtime error (at 16:782): internal error: Unknown constant "userprofile"` - no
+  window, and the product stayed installed. Inno has no `{userprofile}`, and `ISCC` accepts an
+  unknown constant until the installer runs, so the compiler cannot be the check.
+- 2026-12-13: the replacement, `{userpf}`, *exists* and means User Program Files, so the guard
+  passed and the prompt named `...\\AppData\\Local\\Programs\\.ai-test-gen` while the product kept
+  its licence in the user's home. Existence is not meaning, and a test that only compares the
+  prompt with the delete passes when both are wrong (d-0269).
 
-1. no installer source uses a constant Inno does not define, checked against a known-good list
-   rather than a search for the one bad word;
-2. the text the prompt prints is the folder the uninstaller deletes, both derived from the one
-   value the script holds (`.ai-test-gen` under the profile);
-3. the build refuses before it compiles, so a rebuild cannot quietly ship the old mistake.
+What is pinned now:
+
+1. no installer source uses a constant Inno does not define (a known-good list, not one bad word);
+2. the rendered path **is** `src.secure_config._config_dir()`, read from the product, not assumed;
+3. the licence question comes after Inno's own confirmation, and the last box says what it opens;
+4. the build refuses before it compiles.
 """
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
@@ -29,7 +33,48 @@ GUARD = INSTALLER / "inno_constants.py"
 BUILD = INSTALLER / "build.ps1"
 
 sys.path.insert(0, str(INSTALLER))
+sys.path.insert(0, str(ROOT))
 import inno_constants  # noqa: E402
+
+from src.secure_config import _config_dir  # noqa: E402
+
+#: `{%NAME}` is Inno's environment-variable form, expanded when the installer runs. Rendering it
+#: here the same way is what lets a test compare the installer's text with the product's path.
+_ENV_FORM = re.compile(r"\{%([A-Za-z_][A-Za-z0-9_]*)\}")
+
+#: The Inno constants a path might reach for, rendered from the environment so a failure prints
+#: the folder a buyer would have seen - seeing `...\\AppData\\Local\\Programs\\TanCat` in the
+#: message is the whole point of d-0269.
+_RISKY = {
+    "userpf": r"%LOCALAPPDATA%\Programs",
+    "localappdata": r"%LOCALAPPDATA%",
+    "userappdata": r"%APPDATA%",
+    "userdocs": r"%USERPROFILE%\Documents",
+    "pf": r"%ProgramFiles%",
+}
+
+
+def _render(text: str) -> str:
+    """Inno's expansion for the forms this repo uses: `{%NAME}` from the environment, and the
+    directory constants the guard's meaning list warns about."""
+    rendered = _ENV_FORM.sub(lambda m: os.environ.get(m.group(1), ""), text)
+    for name, value in _RISKY.items():
+        rendered = rendered.replace("{" + name + "}", os.path.expandvars(value))
+    return rendered
+
+
+def _uninstall_folder() -> str:
+    """The folder the uninstaller names and deletes, rendered the way Inno renders it.
+
+    Both the sentence and the `DelTree` go through one function, `LicenceFolder()`, so this reads
+    that one answer - it cannot pass by comparing two copies of a wrong value.
+    """
+    text = ISS.read_text(encoding="utf-8")
+    start = text.index("function LicenceFolder(): string;")
+    function = text[start : text.index("end;", start)]
+    match = re.search(r"Result := ExpandConstant\('([^']*)'\)", function)
+    assert match, "LicenceFolder() no longer builds its path with ExpandConstant"
+    return _render(match.group(1))
 
 
 def test_no_installer_source_uses_an_unknown_constant() -> None:
@@ -42,7 +87,7 @@ def test_no_installer_source_uses_an_unknown_constant() -> None:
 
 def test_the_guard_names_the_constant_the_file_and_the_line() -> None:
     """The buyer's exact failure, in a copy of the real file: reported where it sits."""
-    text = ISS.read_text(encoding="utf-8").replace("{userpf}", "{userprofile}", 1)
+    text = ISS.read_text(encoding="utf-8").replace("{%LOCALAPPDATA}", "{userprofile}", 1)
     found = inno_constants.scan_text(text, name="tancat.iss")
 
     assert found, "the guard missed {userprofile}, the constant that broke the uninstaller"
@@ -51,10 +96,21 @@ def test_the_guard_names_the_constant_the_file_and_the_line() -> None:
     assert text.splitlines()[line - 1].count("{userprofile}") == 1, "the line number must point at the token"
 
 
+def test_the_guard_names_what_the_risky_constants_mean() -> None:
+    """Existence is not meaning: the list a reader checks before reaching for one (d-0269)."""
+    meanings = inno_constants.CONSTANT_MEANINGS
+
+    assert "Program Files" in meanings["userpf"]
+    assert "NOT the user's profile" in meanings["userpf"]
+    assert "NOT an Inno constant" in meanings["userprofile"]
+    for name in ("userappdata", "localappdata", "userdocs", "app"):
+        assert name in meanings, f"{name} has no meaning recorded"
+
+
 def test_the_environment_variable_and_preprocessor_forms_are_allowed() -> None:
     """`{%NAME}` and `{#NAME}` are not fixed names, and neither is a `{code:...}` call."""
     text = (
-        'Name: "{%USERPROFILE}"\n'
+        'Name: "{%LOCALAPPDATA}"\n'
         'Value: "{#AppName}"\n'
         'Path: "{code:GetPath|Default}" and "{param:Port|8501}" and "{reg:HKCU\\\\Software,Value}"\n'
         'Msg: "{cm:SomeMessage}"\n'
@@ -63,7 +119,7 @@ def test_the_environment_variable_and_preprocessor_forms_are_allowed() -> None:
     assert inno_constants.scan_text(text) == []
 
 
-def test_a_comment_is_not_read_as_a_constant(tmp_path: Path) -> None:
+def test_a_comment_is_not_read_as_a_constant() -> None:
     """Pascal comments in [Code] are brace groups; only quoted strings hold constants."""
     text = (
         "[Code]\n"
@@ -71,24 +127,51 @@ def test_a_comment_is_not_read_as_a_constant(tmp_path: Path) -> None:
         "// {userprofile} in a line comment is prose too\n"
         "procedure X;\n"
         "begin\n"
-        "  MsgBox(ExpandConstant('{userpf}'), mbInformation, MB_OK);\n"
+        "  MsgBox(ExpandConstant('{%LOCALAPPDATA}'), mbInformation, MB_OK);\n"
         "end;\n"
     )
     assert inno_constants.scan_text(text) == []
 
 
 def test_the_prompt_prints_the_folder_the_uninstaller_deletes() -> None:
-    """One value, two uses: the sentence and the DelTree must name the same folder."""
+    """One answer, two uses: the sentence shows `Folder`, and the DelTree deletes `Folder`."""
     text = ISS.read_text(encoding="utf-8")
+    ask = text[text.index("CurUninstallStep = usUninstall") :]
+    ask = ask[: ask.index("DelTree")]
 
-    shown = re.search(r"ExpandConstant\('\{userpf\}\\?\\?([^']*)'\)", text)
-    deleted = re.search(r"LicenceDir := ExpandConstant\('\{userpf\}\\?' \+ LicenceDirName\)", text)
-    folder = re.search(r"LicenceDirName = '([^']+)'", text)
+    assert "Folder := LicenceFolder();" in text, "the uninstaller no longer resolves the folder once"
+    assert "Folder + #13#10" in ask, "the prompt no longer prints the resolved folder on its own line"
+    assert "DelTree(Folder," in text, "the delete no longer uses the folder the prompt printed"
 
-    assert shown and deleted and folder, "the prompt or the delete no longer uses {userpf} and LicenceDirName"
-    assert shown.group(1).strip("\\") == folder.group(1), (
-        f"the prompt prints a different folder than the one the script names: {shown.group(1)!r} vs {folder.group(1)!r}"
+
+def test_the_installer_names_the_folder_the_product_actually_uses() -> None:
+    """The rendered path equals the product's own data folder - read, not assumed (d-0269, j-0411)."""
+    expected = os.path.normcase(str(_config_dir()))
+    rendered = os.path.normcase(_uninstall_folder())
+
+    assert rendered == expected, (
+        f"the uninstaller names {rendered!r}, but the product keeps its licence and settings in {expected!r}"
     )
+
+
+def test_the_licence_question_comes_after_inno_own_confirmation() -> None:
+    """j-0411: asking first put two No-default questions in a row, so Enter twice aborted."""
+    text = ISS.read_text(encoding="utf-8")
+    initialize = text[text.index("function InitializeUninstall(): Boolean;") :]
+    initialize = initialize[: initialize.index("function StripPathEntry")]
+
+    assert "MsgBox(" not in initialize, "the licence question is back before Inno's own confirmation"
+    assert "CurUninstallStep = usUninstall" in text, "the licence question is not asked at usUninstall"
+
+
+def test_the_last_box_says_what_it_opens() -> None:
+    """It used to offer the workspace and open the user profile (d-0264, d-0271)."""
+    text = ISS.read_text(encoding="utf-8")
+    post = text[text.index("CurUninstallStep = usPostUninstall") :]
+
+    assert "TanCat does not record where that is" in post, "the box claims to open a folder it cannot know"
+    assert "Open TanCat''s own folder instead?" in post
+    assert "ShellExec('open', Folder," in post, "the box must open the folder it names"
 
 
 def test_the_build_runs_the_guard_before_it_compiles() -> None:
@@ -110,7 +193,7 @@ def test_the_guard_runs_as_a_command_and_says_what_to_do() -> None:
 
     bad_file = ROOT / "tancat-bad-probe.iss"
     try:
-        bad_file.write_text('Name: "{userprofile}\\.ai-test-gen"\n', encoding="utf-8")
+        bad_file.write_text('Name: "{userprofile}\\"\n', encoding="utf-8")
         bad = subprocess.run([sys.executable, str(GUARD), str(bad_file)], capture_output=True, text=True, cwd=ROOT)
         assert bad.returncode == 1
         assert "{userprofile}" in bad.stdout

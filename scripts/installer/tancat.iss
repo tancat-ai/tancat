@@ -87,8 +87,14 @@ Type: files; Name: "{app}\{#LauncherName}"
 
 [Code]
 const
-  LicenceDirName = '.ai-test-gen';
   AppDataDirName = 'TanCat';
+
+function LicenceFolder(): string;
+begin
+  { j-0411: the product's own folder, beside the installer's logs. One answer, so the words and
+    the delete cannot name different places. }
+  Result := ExpandConstant('{%LOCALAPPDATA}\TanCat');
+end;
 
 function NeedsAddPath(Param: string): boolean;
 var
@@ -147,32 +153,16 @@ begin
 end;
 
 function InitializeUninstall(): Boolean;
-var
-  Answer: Integer;
-  LicenceDir: string;
 begin
   Result := True;
 
   { Stop the app, but only the one bootstrap started. }
   StopRunningApp();
 
-  { Ask before touching anything the buyer made. Default is Keep.
-    The question names the whole folder and what is in it, because deleting "the licence"
-    used to delete the settings, the local key and the run history with it (d-0210). }
-  Answer := MsgBox(
-    'TanCat will be removed from this user account.' + #13#10 + #13#10 +
-    'Your generated tests, evidence and workspace folder are NOT touched - they stay where they are.' + #13#10 + #13#10 +
-    'TanCat also keeps a folder on this machine with your licence key, your settings, your local config key, the last-run record and the doctor log:' + #13#10 +
-    '  ' + ExpandConstant('{userpf}\.ai-test-gen') + #13#10 + #13#10 +
-    'Delete that whole folder as well? Choose No to keep all of it.',
-    mbConfirmation, MB_YESNO or MB_DEFBUTTON2);
-
-  if Answer = IDYES then
-  begin
-    LicenceDir := ExpandConstant('{userpf}\' + LicenceDirName);
-    if DirExists(LicenceDir) then
-      DelTree(LicenceDir, True, True, True);
-  end;
+  { The licence-folder question is NOT asked here. Inno asks "are you sure you want to
+    completely remove TanCat?" AFTER InitializeUninstall, and asking ours first put two
+    No-default questions in a row: Enter twice aborted the uninstall (j-0411). Ours is asked
+    from CurUninstallStepChanged(usUninstall), below. }
 end;
 
 function StripPathEntry(const PathValue, Entry: string): string;
@@ -222,18 +212,40 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Answer: Integer;
+  Folder: string;
 begin
-  if CurUninstallStep = usPostUninstall then
+  Folder := LicenceFolder();
+
+  if CurUninstallStep = usUninstall then
+  begin
+    { After Inno's own "are you sure you want to completely remove TanCat?" - so Enter twice
+      continues the uninstall, and this question only decides whether the buyer's own files go
+      with it. Default is No: keeping a licence costs nothing, deleting it cannot be undone. }
+    Answer := MsgBox(
+      'TanCat keeps your licence and your saved settings on this machine.' + #13#10 + #13#10 +
+      'They are in this folder:' + #13#10 +
+      Folder + #13#10 + #13#10 +
+      'Delete that folder too?' + #13#10 +
+      'Choose No to keep your licence and your saved settings.',
+      mbConfirmation, MB_YESNO or MB_DEFBUTTON2);
+    if (Answer = IDYES) and DirExists(Folder) then
+      DelTree(Folder, True, True, True);
+  end
+  else if CurUninstallStep = usPostUninstall then
   begin
     RemoveFromUserPath();
 
-    { The workspace is the buyer's folder, so the last word is theirs. Ask, and only open
-      it when they say yes: the uninstaller never deletes it. }
+    { TanCat does not record where the buyer ran it, so it cannot open their tests and evidence.
+      Say that plainly, and offer the one folder it can open: its own. }
     Answer := MsgBox(
-      'TanCat is removed. Your workspace (generated tests and evidence) is still on this machine.' + #13#10 + #13#10 +
-      'Open its folder now so you can keep or delete it yourself?',
-      mbInformation, MB_YESNO or MB_DEFBUTTON1);
+      'TanCat is removed.' + #13#10 + #13#10 +
+      'Your tests and evidence are in the folder you ran TanCat in. TanCat does not record where that is, so it cannot open it for you.' + #13#10 + #13#10 +
+      'Open TanCat''s own folder instead? It holds your licence and settings if you kept them.',
+      mbInformation, MB_YESNO or MB_DEFBUTTON2);
     if Answer = IDYES then
-      ShellExec('open', ExpandConstant('{userpf}'), '', '', SW_SHOWNORMAL, ewNoWait, Answer);
+      if DirExists(Folder) then
+        ShellExec('open', Folder, '', '', SW_SHOWNORMAL, ewNoWait, Answer)
+      else
+        MsgBox('That folder has been deleted, so there is nothing to open.', mbInformation, MB_OK);
   end;
 end;

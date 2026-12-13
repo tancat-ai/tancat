@@ -263,7 +263,7 @@ def main() -> int:
         cold_root = base / "cold"
         cold_root.mkdir(parents=True, exist_ok=True)
         os.environ["AITEST_STORAGE_ROOT"] = str(cold_root)
-        os.environ["AITEST_WORKSPACE"] = "default"
+        os.environ["TANCAT_WORKSPACE"] = "default"
         cold_ev = base / "evidence_cold"
         cold_ev.mkdir(parents=True, exist_ok=True)
         print("\n[COLD] generating (empty store)...")
@@ -297,7 +297,7 @@ def main() -> int:
         # ---- WARM leg ----
         print("\n[WARM] generating (positives store)...")
         os.environ["AITEST_STORAGE_ROOT"] = str(warm_root)
-        os.environ["AITEST_WORKSPACE"] = "default"
+        os.environ["TANCAT_WORKSPACE"] = "default"
         t0 = time.time()
         code_w, pages_w = run_pipeline_once(story, warm_root)
         print(f"  generated in {time.time() - t0:.1f}s ({len(code_w)} chars), {len(pages_w)} pages")
@@ -308,7 +308,7 @@ def main() -> int:
         # ---- WARM+NEGATIVES leg ----
         print("\n[WARM+NEG] generating (positives + negatives store)...")
         os.environ["AITEST_STORAGE_ROOT"] = str(warmneg_root)
-        os.environ["AITEST_WORKSPACE"] = "default"
+        os.environ["TANCAT_WORKSPACE"] = "default"
         t0 = time.time()
         code_wn, pages_wn = run_pipeline_once(story, warmneg_root)
         print(f"  generated in {time.time() - t0:.1f}s ({len(code_wn)} chars), {len(pages_wn)} pages")

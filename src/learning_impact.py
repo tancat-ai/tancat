@@ -201,7 +201,7 @@ def _storage_environment(store_target: Path) -> dict[str, str]:
         return {}
     return {
         "AITEST_STORAGE_ROOT": str(target.parent.parent),
-        "AITEST_WORKSPACE": "default",
+        "TANCAT_WORKSPACE": "default",
     }
 
 

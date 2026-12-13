@@ -245,7 +245,7 @@ def test_default_storage_root_is_none(monkeypatch: pytest.MonkeyPatch, capsys: p
 
 
 # ---------------------------------------------------------------------------
-# --workspace / $AITEST_WORKSPACE (t-0591: the documented UI/CLI share route)
+# --workspace / $TANCAT_WORKSPACE (t-0591: the documented UI/CLI share route)
 # ---------------------------------------------------------------------------
 
 
@@ -265,14 +265,14 @@ def _capture_workspace(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
 
 
 def test_aitest_workspace_env_is_honoured(monkeypatch: pytest.MonkeyPatch) -> None:
-    """t-0591: without --workspace the driver honours $AITEST_WORKSPACE.
+    """t-0591: without --workspace the driver honours $TANCAT_WORKSPACE.
 
     The install/first-run docs route the UI/CLI share through
-    ``AITEST_WORKSPACE``; the old "ci-workspace" default overrode it, so the
+    ``TANCAT_WORKSPACE``; the old "ci-workspace" default overrode it, so the
     documented line did nothing for the store half of ``tancat run``.
     """
     captured = _capture_workspace(monkeypatch)
-    monkeypatch.setenv("AITEST_WORKSPACE", "landing")
+    monkeypatch.setenv("TANCAT_WORKSPACE", "landing")
 
     ci_generate.main(["--story", "s", "--url", "http://localhost:8781/"])
 
@@ -281,7 +281,7 @@ def test_aitest_workspace_env_is_honoured(monkeypatch: pytest.MonkeyPatch) -> No
 
 def test_explicit_workspace_beats_the_env(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = _capture_workspace(monkeypatch)
-    monkeypatch.setenv("AITEST_WORKSPACE", "landing")
+    monkeypatch.setenv("TANCAT_WORKSPACE", "landing")
 
     ci_generate.main(["--story", "s", "--url", "http://localhost:8781/", "--workspace", "ws-name"])
 
@@ -290,7 +290,7 @@ def test_explicit_workspace_beats_the_env(monkeypatch: pytest.MonkeyPatch) -> No
 
 def test_default_workspace_is_ci_workspace_without_env(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = _capture_workspace(monkeypatch)
-    monkeypatch.delenv("AITEST_WORKSPACE", raising=False)
+    monkeypatch.delenv("TANCAT_WORKSPACE", raising=False)
 
     ci_generate.main(["--story", "s", "--url", "http://localhost:8781/"])
 
