@@ -101,6 +101,19 @@ def migrate_legacy_dir(target: Path | None = None) -> bool:
     return moved
 
 
+def migrate_on_start() -> bool:
+    """Move an earlier build's data folder into this one, once, at product start-up.
+
+    Called by the CLI and the Streamlit app - the two entry points a buyer runs - and never by
+    :func:`_config_dir`, so importing the product from a script or a test cannot move a buyer's
+    licence folder. Idempotent: a second call finds the files already moved and does nothing.
+    """
+    try:
+        return migrate_legacy_dir(data_dir())
+    except OSError:  # a read-only install still starts; the licence simply stays where it is
+        return False
+
+
 def _config_dir() -> Path:
     """Return the config directory, creating it owner-only if WE created it.
 
@@ -117,10 +130,10 @@ def _config_dir() -> Path:
     never re-permissioned.
     """
     config_dir = data_dir()
-    # j-0411: an earlier build kept this folder under the old name. Move it once, so the licence
-    # a buyer already activated is the one this build reads. The rule tests the FILES, because
-    # the destination folder usually exists already (the installer's logs live in it).
-    migrate_legacy_dir(config_dir)
+    # The migration is NOT called here. This resolver is read by every module, by scripts and by
+    # tests, and a folder move is a buyer-facing event that only a real start should cause
+    # (j-0411: two non-product runs on the owner's machine moved his folder twice). It lives in
+    # ``migrate_on_start()``, which the CLI and the Streamlit app call once, at start-up.
     created_here = not config_dir.exists()
     config_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     if created_here:

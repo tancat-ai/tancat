@@ -59,7 +59,7 @@ class TestTheMigrationFromTheOldFolder:
         monkeypatch.delenv("TANCAT_LICENCE_FILE", raising=False)
         record = self._plant(home)
 
-        assert secure_config.migrate_legacy_dir() is True
+        assert secure_config.migrate_on_start() is True
 
         new = secure_config.data_dir()
         assert (new / "licence.json").is_file(), "the licence did not move"
@@ -77,8 +77,8 @@ class TestTheMigrationFromTheOldFolder:
         home = Path.home()
         monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "localappdata"))
         self._plant(home)
-        secure_config.migrate_legacy_dir()
-        assert secure_config.migrate_legacy_dir() is False, "the migration must be once, not every start"
+        secure_config.migrate_on_start()
+        assert secure_config.migrate_on_start() is False, "the migration must be once, not every start"
 
     def test_a_file_the_new_folder_already_has_is_never_overwritten(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -92,10 +92,41 @@ class TestTheMigrationFromTheOldFolder:
         self._plant(home)
         (secure_config.legacy_dir() / "app.pid").write_text("9999", encoding="utf-8")
 
-        secure_config.migrate_legacy_dir()
+        secure_config.migrate_on_start()
 
         assert (new / "app.pid").read_text(encoding="utf-8") == "1234"
         assert (secure_config.legacy_dir() / "app.pid").is_file(), "the file it kept must stay where it was"
+
+
+def test_reading_the_path_never_moves_the_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """j-0411: the move is a start-up action, so a script or a test that reads the path cannot
+    take a buyer's licence folder with it. This is the leak that moved the owner's folder twice
+    on 2026-12-13: every caller of `_config_dir()` ran the migration."""
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "localappdata"))
+    legacy = secure_config.legacy_dir()
+    legacy.mkdir(parents=True, exist_ok=True)
+    (legacy / "licence.json").write_text("{}", encoding="utf-8")
+
+    secure_config._config_dir()
+    secure_config._config_path()
+    secure_config.data_dir()
+
+    assert (legacy / "licence.json").is_file(), "reading the path moved the buyer's folder"
+    assert not (secure_config.data_dir() / "licence.json").exists()
+
+
+def test_the_cli_entry_point_is_where_the_move_happens() -> None:
+    """The two front ends call it, and they are the only callers in the product."""
+    import subprocess
+
+    root = Path(__file__).resolve().parent.parent
+    hits = subprocess.run(
+        ["git", "grep", "-l", "migrate_on_start", "--", "src", "cli"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+    ).stdout.split()
+    assert sorted(hits) == ["src/cli/main.py", "src/secure_config.py", "src/ui/streamlit_app.py"], hits
 
 
 class TestTheFourDocumentedSettings:
@@ -175,6 +206,9 @@ class TestTheFourDocumentedSettings:
                 "tests",
                 ".github",
                 "docs",
+                # This file is the one place allowed to name the old variables: the tests above
+                # set them to prove they do nothing.
+                ":!tests/test_tancat_name.py",
             ],
             cwd=root,
             capture_output=True,

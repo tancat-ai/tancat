@@ -1,5 +1,5 @@
 """
-AI Playwright Test Generator - Interactive CLI Entry Point
+TanCat - interactive CLI entry point
 
 An interactive, menu-driven CLI that guides users through the full
 pipeline: requirements input, LLM config, URL setup, test generation,
@@ -1146,6 +1146,11 @@ def main(argv: list[str] | None = None) -> int:
     - an unknown flag or command: error and exit 2
     """
     args = list(sys.argv[1:] if argv is None else argv)
+    # j-0411: move an earlier build's data folder once, here and in the Streamlit app - the two
+    # entry points a buyer runs. Never from the path resolver, which scripts and tests read.
+    from src.secure_config import migrate_on_start
+
+    migrate_on_start()
     if args and args[0] == "licence":
         return _licence_command(args[1:])
     if args and args[0] == "config":
