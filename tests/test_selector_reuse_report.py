@@ -28,9 +28,9 @@ from src.selector_reuse import REUSE_ADVICE, SelectorReuse, find_selector_reuses
 from src.ui.shared import PIPELINE_KEYS
 
 
-def _use(action: str, description: str, resolved: str) -> tuple[Any, ...]:
+def _use(action: str, description: str, resolved: str, page: str = "https://example.com/") -> tuple[Any, ...]:
     """One resolved use, in the shape ``line_resolutions`` already keeps."""
-    return (f"{{{{{action}:{description}}}}}", action, resolved, description, "", "https://example.com/", None)
+    return (f"{{{{{action}:{description}}}}}", action, resolved, description, "", page, None)
 
 
 def _reuses(*by_line: list[tuple[Any, ...]]) -> list[SelectorReuse]:
@@ -58,8 +58,33 @@ def test_one_selector_serving_three_criteria_reports_the_count_and_the_selector(
     assert reuse.criteria == ("postcode", "address line 1", "scheme name")
     assert reuse.tests == ("test_2", "test_3", "test_4")
     assert reuse.line() == (
-        "Reused field: '#addressLine1' answers 3 different criteria (postcode; address line 1; scheme name)."
+        "Reused field: '#addressLine1' on https://example.com/ answers 3 different criteria "
+        "(postcode; address line 1; scheme name)."
     )
+
+
+def test_one_selector_on_two_pages_is_two_reuses_not_one() -> None:
+    """d-0207: ``#email`` on two pages is two ordinary fields, not one reused one."""
+    reuses = _reuses(
+        [_use("FILL", "the customer email", "'#email'", "https://example.com/checkout")],
+        [_use("FILL", "the email to send the invoice to", "'#email'", "https://example.com/invoice")],
+    )
+
+    assert reuses == []
+
+
+def test_a_reuse_on_each_of_two_pages_names_its_own_page() -> None:
+    reuses = _reuses(
+        [_use("FILL", "the customer email", "'#email'", "https://example.com/checkout")],
+        [_use("FILL", "confirm the email", "'#email'", "https://example.com/checkout")],
+        [_use("FILL", "the email to send the invoice to", "'#email'", "https://example.com/invoice")],
+        [_use("FILL", "confirm the invoice email", "'#email'", "https://example.com/invoice")],
+    )
+
+    assert [reuse.page for reuse in reuses] == ["https://example.com/checkout", "https://example.com/invoice"]
+    assert [reuse.count for reuse in reuses] == [2, 2]
+    assert "on https://example.com/checkout" in reuses[0].line()
+    assert "on https://example.com/invoice" in reuses[1].line()
 
 
 def test_identical_text_on_one_selector_does_not_report() -> None:
@@ -120,7 +145,7 @@ def test_report_lines_ends_with_the_one_sentence_that_offers_both_continuations(
     lines = report_lines(reuses)
 
     assert len(lines) == 2
-    assert lines[0].startswith("Reused field: '#addressLine1' answers 2 different criteria")
+    assert lines[0].startswith("Reused field: '#addressLine1' on https://example.com/ answers 2 different criteria")
     assert lines[1] == REUSE_ADVICE
     assert "add the missing fields as steps at the plan gate" in REUSE_ADVICE
     assert "split this into its own requirement" in REUSE_ADVICE
@@ -201,6 +226,7 @@ def test_a_fixture_with_reuse_changes_nothing_but_the_report(monkeypatch: Any) -
             selector="#addressLine1",
             criteria=("postcode", "address line 1"),
             tests=("test_01_postcode", "test_02_address_line_one"),
+            page="https://example.com/",
         ).to_dict()
     ]
 
@@ -238,6 +264,7 @@ def test_the_coverage_summary_and_manifest_carry_it_beside_the_resolution_counts
         assert payload["selector_reuses"] == [
             {
                 "selector": "#addressLine1",
+                "page": "",
                 "count": 2,
                 "criteria": ["postcode", "address line 1"],
                 "tests": ["test_01"],
