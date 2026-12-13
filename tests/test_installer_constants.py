@@ -139,38 +139,46 @@ def test_a_comment_is_not_read_as_a_constant() -> None:
     assert inno_constants.scan_text(text) == []
 
 
-def test_one_decision_before_the_removal_says_what_is_kept() -> None:
-    """j-0411: one screen, one decision. Inno's own confirmation, in our words.
+def test_one_screen_asks_the_one_question_with_an_unchecked_box() -> None:
+    """j-0411: our own form, because Inno cannot put a checkbox on its confirmation.
 
-    Inno's uninstaller cannot host a checkbox (CreateCustomForm does not exist in uninstall
-    code - a probe fails to compile with "Invalid number of parameters"), so the smallest shape
-    that keeps one decision is Inno's confirmation re-worded to state the consequence, and no
-    second question anywhere.
+    CreateCustomForm does not exist in uninstall code (a probe fails to compile), but a
+    TSetupForm can be created there, so the decision is a form we build: what happens, the
+    licence checkbox - unchecked - and Remove / Cancel, with Cancel as the default.
     """
     text = ISS.read_text(encoding="utf-8")
-    initialize = text[text.index("function InitializeUninstall(): Boolean;") :]
-    initialize = initialize[: initialize.index("function StripPathEntry")]
-    uninstall_step = (
-        text[text.index("CurUninstallStep = usUninstall") :] if "CurUninstallStep = usUninstall" in text else ""
-    )
+    form = text[text.index("function AskRemove(): Boolean;") : text.index("procedure ShowDone();")]
 
-    assert "ConfirmUninstall=Remove %1? Your licence and your saved settings will be kept." in text
-    assert "all of its components" not in _said(text), "Inno's stock phrase is back"
-    assert "MsgBox(" not in initialize, "there is a question before the removal again"
-    assert uninstall_step == "", "a separate question is asked at usUninstall again"
+    assert "Check.Checked := False" in form, "the licence checkbox must default to unchecked"
+    assert "Also delete my licence and my saved settings." in form
+    assert "Remove.Caption := 'Remove'" in form and "CancelBtn.Caption := 'Cancel'" in form
+    assert "CancelBtn.Cancel := True" in form and "CancelBtn.Default := True" in form, "Cancel must be the default"
+    assert "Result := False;" in form and "if Form.ShowModal() = mrOk then" in form
+    messages = text[text.index("[Messages]") : text.index("[Code]\nconst")]
+    assert "ConfirmUninstall=" in messages, "Inno's own confirmation is not switched off"
 
 
-def test_one_ending_states_the_fact_and_names_the_kept_folder() -> None:
-    """j-0411: one ending. No second OK box, no open-folder question, and nothing deleted."""
+def test_the_box_and_the_delete_are_the_same_value() -> None:
+    """One decision drives the action: the tick, not a second question."""
     text = ISS.read_text(encoding="utf-8")
-    post = text[text.index("CurUninstallStep = usPostUninstall") :]
 
-    assert text.count("MsgBox(") == 1, "the flow ends more than once"
-    assert "TanCat was removed." in post
-    assert "still on this machine, in this folder:" in post
-    assert "LicenceFolder()" in post, "the ending does not name the folder on its own line"
-    assert "DelTree" not in text, "the uninstaller deletes the licence folder again"
-    assert "ShellExec('open'" not in text, "it promises to open something again"
+    assert "DeleteLicenceWanted := Check.Checked;" in text
+    assert "if Result and DeleteLicenceWanted then" in text
+    assert "DelTree(LicenceFolder(), True, True, True);" in text
+
+
+def test_the_flow_has_exactly_one_completion_box() -> None:
+    """One ending: the fact, the folder if it was kept, and Open folder / Done - no OK box."""
+    text = ISS.read_text(encoding="utf-8")
+    done = text[text.index("procedure ShowDone();") :]
+
+    assert text.count("ShowDone();") == 2, "the ending must be declared once and called once"
+    assert text.count("    ShowDone();") == 1, "the ending is shown more than once"
+    assert "TanCat was removed." in done
+    assert "Your licence and your saved settings are still here:" in done
+    assert "LicenceFolder()" in done, "the ending does not name the folder on its own line"
+    assert "OpenBtn.Caption := 'Open folder'" in done and "DoneBtn.Caption := 'Done'" in done
+    assert "MsgBox(" not in text, "a message box is back in the flow"
 
 
 def test_the_installer_names_the_folder_the_product_actually_uses() -> None:

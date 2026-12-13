@@ -103,8 +103,9 @@ def test_the_uninstaller_asks_before_removing_the_licence() -> None:
     text = _read(INNO)
 
     assert "InitializeUninstall" in text
-    assert "ConfirmUninstall=Remove %1? Your licence and your saved settings will be kept." in text
-    assert "MsgBox(" not in text[text.index("function InitializeUninstall") : text.index("function StripPathEntry")]
+    assert "ConfirmUninstall=" in text, "Inno's own confirmation is not switched off"
+    assert "Result := AskRemove();" in text, "the one decision is not the form"
+    assert "MsgBox(" not in text, "a message box is back in the flow"
 
 
 def test_the_build_reports_a_hash_and_refuses_without_inno() -> None:
@@ -277,16 +278,18 @@ def test_one_launch_path_only() -> None:
 
 
 def test_the_uninstall_names_the_whole_folder_and_defaults_to_keep() -> None:
-    """d-0210 asked about 'the licence'; j-0411 keeps it always and says so, folder on its own line."""
+    """d-0210 asked about 'the licence'; j-0411 offers the tick, unchecked, and names the folder."""
     text = _read(INNO)
 
-    assert "Your licence and your saved settings will be kept." in text, "the decision must state what is kept"
+    assert "Check.Checked := False" in text, "the licence box must default to unchecked"
+    assert "Also delete my licence and my saved settings." in text, "the decision must state what can go"
     # Only the words a buyer reads are checked: comments may name internals.
     said = _said(text)
     for jargon in ("local config key", "last-run record", "doctor log", "all of its components"):
         assert jargon not in said, f"the uninstall flow still uses the internal word {jargon!r}"
     assert "LicenceFolder()" in text, "the ending does not name the folder"
-    assert "DelTree" not in text, "the uninstaller deletes the folder again"
+    assert "if Result and DeleteLicenceWanted then" in text, "the delete is not driven by the tick"
+    assert "if DirExists(LicenceFolder()) and DeleteLicenceWanted" not in text
 
 
 def test_the_uninstall_removes_the_path_entry_it_added() -> None:
