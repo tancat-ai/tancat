@@ -26,10 +26,13 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import logging
 import os
 import subprocess
 from pathlib import Path
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 #: The folder the product keeps its own files in, under the name it ships under. On Windows it
 #: is the folder the installer already writes its logs to (``%LOCALAPPDATA%\TanCat``); elsewhere
@@ -151,34 +154,67 @@ def _key_path() -> Path:
     return _config_dir() / "config.key"
 
 
-def _restrict_to_owner(path: Path) -> None:
-    """Restrict *path* to the current user, best effort.
-
-    POSIX: mode 0600 for a file, 0700 for a directory.
-    Windows: replace inherited ACLs with a single grant to the current
-    user (``os.chmod`` on Windows only changes the read-only flag, so it
-    cannot express owner-only). A permission failure is ignored: it must
-    never break the save.
-    """
+def _is_readable(path: Path) -> bool:
+    """True when this process can actually read *path* - a probe, not a claim."""
     try:
-        if os.name == "nt":
-            user = os.environ.get("USERNAME", "").strip()
-            if not user:
-                return
-            subprocess.run(
-                [
-                    "icacls",
-                    str(path),
-                    "/inheritance:r",
-                    "/grant:r",
-                    f"{user}:F",
-                    "SYSTEM:F",
-                ],
-                check=False,
-                capture_output=True,
-            )
+        if path.is_dir():
+            next(iter(path.iterdir()), None)
         else:
+            with path.open("rb") as handle:
+                handle.read(1)
+        return True
+    except OSError:
+        return False
+
+
+def _restrict_to_owner(path: Path) -> None:
+    r"""Make *path* owner-only where that means something, and never remove access doing it.
+
+    **POSIX** keeps 0600/0700. It is cheap, it is the thing that decides access there, and it
+    cannot lock the owner out.
+
+    **Windows** no longer writes a restrictive ACL. The old version ran
+    ``icacls <path> /inheritance:r /grant:r "<USERNAME>:F" SYSTEM:F`` - stripping inheritance
+    FIRST and then granting to ``%USERNAME%``, an environment variable any process may have set
+    to anything. The strip removes the ACE the owner inherited from the profile; the grant then
+    applies to whatever account that name resolves to - under the test harness, a sandbox name,
+    as reproduced in a temp folder on 2026-12-13: the ACL came out as
+    ``SYSTEM:(F) lacattano\CodexSandboxUsers:(F)``, and the owner's own ``cat`` answered
+    "Permission denied". So the folder, and the files created in it, were left with no access for
+    him; twice that day, the second time leaving his product on Free Community (d-0276, d-0285,
+    j-0418). ``check=False`` and the ``OSError`` catch meant nothing was logged and the save
+    still reported success.
+
+    **What tightening bought, and why it is gone:** nothing once the folder is
+    ``%LOCALAPPDATA%\TanCat``. That folder inherits the user profile's own ACL - the user,
+    SYSTEM and Administrators - so it is already reachable by this account and no other ordinary
+    account. The restriction changed no one's reach; it only added a way to lose access to the
+    files the product needs.
+
+    What is left on Windows is a **repair**: if this process cannot read the folder - someone's
+    earlier damage - restoring inheritance is the fix, and it is the only ACL write made here.
+    The repair does not run under a test or CI run, so the suite cannot change an ACL anywhere.
+
+    The POSIX chmod *does* still run there. The test/CI gate belongs to the Windows branch
+    alone: a mode cannot lock an owner out, and the suite asserts the resulting 0600 on a
+    POSIX run - an early return that skipped it left the key at 0644 on Linux CI (t-1841).
+    """
+    if os.name != "nt":
+        try:
             os.chmod(path, 0o600 if path.is_file() else 0o700)
+        except OSError:
+            pass
+        return
+    if os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("CI"):
+        return
+    try:
+        if _is_readable(path):
+            return
+        # Unreadable before we touched it: give the inherited permissions back. No strip, no
+        # grant to a name, and the result is checked rather than assumed.
+        subprocess.run(["icacls", str(path), "/reset"], check=False, capture_output=True)
+        if not _is_readable(path):
+            logger.warning("could not restore access to %s; the licence may not be readable", path)
     except OSError:
         return
 

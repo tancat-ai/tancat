@@ -2386,6 +2386,8 @@ source,target,type
 ./tests/test_scraper_ssrf.py,./src/scraper.py,import
 ./tests/test_section_scoper.py,./src/section_scoper.py,import
 ./tests/test_secure_config.py,./src/secure_config.py,import
+./tests/test_secure_config_acl.py,./src/licensing/license.py,import
+./tests/test_secure_config_acl.py,./tests/licence_signing.py,import
 ./tests/test_selector_reuse_report.py,./src/cli/session.py,import
 ./tests/test_selector_reuse_report.py,./src/evidence_loader.py,import
 ./tests/test_selector_reuse_report.py,./src/evidence_serializer.py,import
