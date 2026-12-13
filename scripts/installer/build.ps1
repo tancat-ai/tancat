@@ -68,6 +68,29 @@ if (-not (Test-Path -LiteralPath $OutputDir)) {
     New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
 }
 
+# Refuse a constant Inno Setup does not define (j-0406, d-0260). ISCC accepts an unknown
+# one and the installer dies when it runs - 'internal error: Unknown constant "userprofile"'
+# is how the uninstaller stopped before it could ask its own question. So this runs before
+# the compile, and the compile is not the check.
+$script:ConstantsGuard = Join-Path $script:InstallerDir 'inno_constants.py'
+if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
+    Write-Host ''
+    Write-Host 'Cannot check the installer sources: python is not on PATH.' -ForegroundColor Red
+    Write-Host '  What failed: the constant guard (scripts/installer/inno_constants.py) could not run.'
+    Write-Host '  Why: python runs the guard, and this shell cannot find it.'
+    Write-Host '  Fix: install Python, or run the guard yourself: python scripts\installer\inno_constants.py'
+    exit 2
+}
+& python $script:ConstantsGuard
+if ($LASTEXITCODE -ne 0) {
+    Write-Host ''
+    Write-Host 'The installer did not build: it uses a constant Inno Setup does not define.' -ForegroundColor Red
+    Write-Host '  What failed: the line the guard named above.'
+    Write-Host '  Why: Inno compiles an unknown constant and fails when the installer runs, so a buyer would meet it.'
+    Write-Host '  Fix: use the Inno name ({userpf} is the user profile folder, {%USERPROFILE} the variable).'
+    exit 2
+}
+
 $iscc = Find-Iscc
 if (-not $iscc) {
     Write-Host ''
