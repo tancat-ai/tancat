@@ -34,7 +34,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 def _licence_free(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """A machine with no licence, and enforcement on: the free tier."""
-    monkeypatch.setenv("AITEST_LICENCE_FILE", str(tmp_path / "no-licence.json"))
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(tmp_path / "no-licence.json"))
     monkeypatch.setenv("AITEST_ENFORCE_FREE_TIER", "1")
     monkeypatch.delenv("AITEST_FREE_TIER_RUNS", raising=False)
     for legacy in ("AITEST_LICENSE_KEY", "AITEST_LICENSE_FILE"):
@@ -61,7 +61,7 @@ def _paid_licence(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         tier="pro",
     )
     path.write_text(json.dumps(record), encoding="utf-8")
-    monkeypatch.setenv("AITEST_LICENCE_FILE", str(path))
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(path))
     for legacy in ("AITEST_LICENSE_KEY", "AITEST_LICENSE_FILE"):
         monkeypatch.delenv(legacy, raising=False)
 
@@ -74,7 +74,7 @@ def _isolated_workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iter
 
     root = tmp_path / "root"
     monkeypatch.setenv("AITEST_STORAGE_ROOT", str(root))
-    monkeypatch.setenv("AITEST_WORKSPACE", "default")
+    monkeypatch.setenv("TANCAT_WORKSPACE", "default")
     # The service spawns a real pytest; give that child its own temporary directory, so it never
     # shares pytest-of-<user> with the run that started it (two pytest processes cleanuping the
     # same basetemp is how a test directory disappears under a running test).

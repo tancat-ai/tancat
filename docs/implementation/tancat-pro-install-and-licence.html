@@ -56,7 +56,7 @@ tancat
 tancat ui</pre>
 <p><code>uv tool install</code> puts <code>tancat</code> on your PATH. <code>tancat install-browser</code>
 downloads the Chromium build that matches the installed Playwright version, so the generated tests can drive it.
-<code>tancat ui</code> serves the app at <code>http://localhost:8501</code> (set <code>AITEST_UI_PORT</code> for another port);
+<code>tancat ui</code> serves the app at <code>http://localhost:8501</code> (set <code>TANCAT_UI_PORT</code> for another port);
 plain <code>tancat</code> opens the interactive CLI.</p>
 <p><strong>Working on the code.</strong> Clone it and use the project environment instead:</p>
 <pre>git clone https://github.com/tancat-ai/tancat
@@ -104,7 +104,7 @@ it is activated against your purchase, and it is stored on the machine you insta
     <code>tancat licence release</code> on the old machine, then activate here. If you no longer have that machine, write to
     hello@tancat.dev and we will release it for you.</li>
   <li><strong>Where it is stored:</strong> <code>tancat licence status</code> prints the path and what is stored. For CI,
-    keep that file and point at it: <code>AITEST_LICENCE_FILE=/etc/tancat/licence.json</code></li>
+    keep that file and point at it: <code>TANCAT_LICENCE_FILE=/etc/tancat/licence.json</code></li>
   <li><strong>Confirm it:</strong> <code>tancat licence status</code> reports the instance, the activation date, the tier and
     when the update window ends.</li>
 </ul>

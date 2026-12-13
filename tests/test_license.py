@@ -52,12 +52,12 @@ def licence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """An activated key in force, on a path this test owns."""
     path = tmp_path / "licence.json"
     _write_licence(path)
-    monkeypatch.setenv("AITEST_LICENCE_FILE", str(path))
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(path))
     return path
 
 
 def test_no_stored_licence_is_the_free_tier(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("AITEST_LICENCE_FILE", str(tmp_path / "absent.json"))
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(tmp_path / "absent.json"))
     result = license_status()
     assert result.status == LicenseStatus.UNLICENSED
     assert result.tier == "free"
@@ -76,9 +76,9 @@ def test_an_activated_key_reports_its_tier(licence: Path) -> None:
 
 
 def test_a_damaged_cache_is_invalid_and_names_the_reason(licence: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("AITEST_LICENCE_FILE", raising=False)
+    monkeypatch.delenv("TANCAT_LICENCE_FILE", raising=False)
     licence.write_text("{not json", encoding="utf-8")
-    monkeypatch.setenv("AITEST_LICENCE_FILE", str(licence))
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(licence))
 
     result = license_status()
     assert result.status == LicenseStatus.INVALID
@@ -90,7 +90,7 @@ def test_a_damaged_cache_is_invalid_and_names_the_reason(licence: Path, monkeypa
 def test_an_incomplete_cache_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path = tmp_path / "licence.json"
     path.write_text(json.dumps({"key": "00000-00000-00000-00000-00000"}), encoding="utf-8")
-    monkeypatch.setenv("AITEST_LICENCE_FILE", str(path))
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(path))
     assert license_status().status == LicenseStatus.INVALID
 
 
@@ -118,7 +118,7 @@ def test_feature_enabled_follows_the_tier(licence: Path) -> None:
 
 
 def test_feature_enabled_free_tier(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("AITEST_LICENCE_FILE", str(tmp_path / "absent.json"))
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(tmp_path / "absent.json"))
     # The OSS core claims are free; the paid ones are not.
     assert feature_enabled("evidence_export")
     assert not feature_enabled("jira_export")

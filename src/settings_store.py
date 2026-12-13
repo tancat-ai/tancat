@@ -7,7 +7,7 @@ corruption-tolerant) but for *non-secret* application settings such as
 POM mode, consent mode, LLM provider/model, workspace, OCR backend and
 the Jira project key used at export time.
 
-Settings live in their own file (``~/.ai-test-gen/settings.enc``) rather
+Settings live in their own file (``%LOCALAPPDATA%\\TanCat\\settings.enc``) rather
 than inside ``config.enc`` so API-key storage and settings storage never
 clobber each other's writes (both modules persist the whole dict they
 loaded; sharing one file would drop whichever was written second).

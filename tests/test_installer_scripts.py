@@ -29,6 +29,11 @@ PDF_SOURCE = REPO_ROOT / "docs" / "implementation" / "tancat-pro-install-and-lic
 LATEST_RELEASE_URL = "https://github.com/tancat-ai/tancat/releases/latest/download/TanCat-Setup.exe"
 
 
+def _said(text: str) -> str:
+    """The installer's own words: the [Messages] values and the MsgBox strings, no comments."""
+    return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith(";"))
+
+
 def _read(path: Path) -> str:
     assert path.is_file(), f"{path} is missing"
     return path.read_text(encoding="utf-8")
@@ -94,10 +99,13 @@ def test_the_installer_stops_and_restarts_only_our_process() -> None:
 
 
 def test_the_uninstaller_asks_before_removing_the_licence() -> None:
+    """j-0411: one decision, and it says the licence and settings are kept."""
     text = _read(INNO)
+
     assert "InitializeUninstall" in text
-    assert "MB_YESNO or MB_DEFBUTTON2" in text, "the uninstall agrees to delete unless the buyer opts out"
-    assert "NOT touched" in text, "the uninstall does not say the workspace is left alone"
+    assert "ConfirmUninstall=" in text, "Inno's own confirmation is not switched off"
+    assert "Result := AskRemove();" in text, "the one decision is not the form"
+    assert "MsgBox(" not in text, "a message box is back in the flow"
 
 
 def test_the_build_reports_a_hash_and_refuses_without_inno() -> None:
@@ -270,11 +278,18 @@ def test_one_launch_path_only() -> None:
 
 
 def test_the_uninstall_names_the_whole_folder_and_defaults_to_keep() -> None:
-    """d-0210: it asked about 'the licence' and deleted settings, key and logs with it."""
+    """d-0210 asked about 'the licence'; j-0411 offers the tick, unchecked, and names the folder."""
     text = _read(INNO)
-    assert "Delete that whole folder as well" in text
-    assert "settings" in text and "doctor log" in text, "the question does not say what is in the folder"
-    assert "MB_YESNO or MB_DEFBUTTON2" in text, "the default is no longer Keep"
+
+    assert "Check.Checked := False" in text, "the licence box must default to unchecked"
+    assert "Also delete my licence and my saved settings." in text, "the decision must state what can go"
+    # Only the words a buyer reads are checked: comments may name internals.
+    said = _said(text)
+    for jargon in ("local config key", "last-run record", "doctor log", "all of its components"):
+        assert jargon not in said, f"the uninstall flow still uses the internal word {jargon!r}"
+    assert "LicenceFolder()" in text, "the ending does not name the folder"
+    assert "if Result and DeleteLicenceWanted then" in text, "the delete is not driven by the tick"
+    assert "if DirExists(LicenceFolder()) and DeleteLicenceWanted" not in text
 
 
 def test_the_uninstall_removes_the_path_entry_it_added() -> None:

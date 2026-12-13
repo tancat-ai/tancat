@@ -64,7 +64,7 @@ The learned store was positive-only and ingested ONLY passed steps → it can on
 - Pre-commit hooks are the full gate: ruff, format, mypy (incl. tests), eval-accuracy (97.9%), kanban-freshness. Each failure `git commit` exits 1 with the failing hook in the log.
 - `classify_failure` regexes are literal: the timeout path needs `timeouterror` (case-insensitive) AND `waiting for`; "locator not found" is regex'd separately. Test fixture errors must match realistically (e.g. `"TimeoutError: Timeout 5000ms exceeded.\nwaiting for locator('…')"`).
 - Dedup invariant is **one row per `(action, description, site_hash)` per polarity** — the same physical selector in both stores is the "conflict" case the recency rule handles.
-- The `AITEST_RAG_SCOPE` (AI-061) and `AITEST_STORAGE_ROOT` env vars control scope/static store — mocks run on `localhost:8785` (ecommerce) / `8786` (banking) locally, `:8781` inside the eval harness.
+- The `TANCAT_RAG_SCOPE` (AI-061) and `AITEST_STORAGE_ROOT` env vars control scope/static store — mocks run on `localhost:8785` (ecommerce) / `8786` (banking) locally, `:8781` inside the eval harness.
 
 ## 7. Commit trail (this session, all pushed to main)
 

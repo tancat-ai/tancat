@@ -14,7 +14,7 @@ from tests.test_usage_meter import _meter, _paid_license
 @pytest.fixture(autouse=True)
 def _no_real_licence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A developer machine may hold a real Pro licence; start each case free."""
-    monkeypatch.setenv("AITEST_LICENCE_FILE", str(tmp_path / "no-licence.json"))
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(tmp_path / "no-licence.json"))
 
 
 def test_build_reports_returns_strings_and_saved_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -82,7 +82,7 @@ download until the release exists.
 
 - stops the app (by the pid `bootstrap.ps1` wrote), removes `{app}`, the Start-menu and desktop
   shortcuts, the Add/Remove Programs entry, and the one PATH segment it added;
-- asks about `%USERPROFILE%\.ai-test-gen` by name, listing what is in it (licence key, settings,
+- asks about `%LOCALAPPDATA%\TanCat` by name, listing what is in it (licence key, settings,
   local config key, last-run record, doctor log). **Default is keep.**
 - never deletes a workspace: it offers to open the folder instead.
 

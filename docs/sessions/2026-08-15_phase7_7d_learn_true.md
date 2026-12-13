@@ -18,7 +18,7 @@ This session implemented it exactly as sketched.
      CI. The RAG leg (locator learning) needs an ~80 MB embedder download
      per runner; flow memory (navigation shape) needs no model download.
      Documented in `docs/ci.md` §8b.
-   - `AITEST_STORAGE_ROOT` + `AITEST_WORKSPACE` are exported so the
+   - `AITEST_STORAGE_ROOT` + `TANCAT_WORKSPACE` are exported so the
      generated package's conftest teardown writes
      `<workspace>/evidence/flow_memory.json` **into the runner mount** —
      exactly where the caller's `actions/cache` step persists it branch-
@@ -29,7 +29,7 @@ This session implemented it exactly as sketched.
      count). A red run reports the failure, not learning bookkeeping.
 
 2. **`src/storage.py`** — `get_storage()`'s lazy default now honours the
-   `AITEST_STORAGE_ROOT` / `AITEST_WORKSPACE` env overrides. Backwards
+   `AITEST_STORAGE_ROOT` / `TANCAT_WORKSPACE` env overrides. Backwards
    compatible (unset = repo-root discovery + default workspace); the UI/CLI
    call `init_storage()` explicitly and are unaffected. This is the seam
    that lets a bare pytest subprocess (the conftest) resolve storage to the

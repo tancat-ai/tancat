@@ -94,7 +94,7 @@ PORT_WALK = 10
 #: The instructions a fix line may name. A command, not a link.
 FIX_UV_WINDOWS = 'powershell -c "irm https://astral.sh/uv/install.ps1 | iex"'
 FIX_UV_POSIX = "curl -LsSf https://astral.sh/uv/install.sh | sh"
-FIX_WORKSPACE = "set AITEST_WORKSPACE to a folder you can write to, then run 'tancat doctor' again"
+FIX_WORKSPACE = "set TANCAT_WORKSPACE to a folder you can write to, then run 'tancat doctor' again"
 
 
 @dataclass(frozen=True)
@@ -472,7 +472,7 @@ def _workspace_path() -> Path:
 
     root_env = os.environ.get("AITEST_STORAGE_ROOT", "").strip()
     root = Path(root_env) if root_env else _find_repo_root()
-    workspace = os.environ.get("AITEST_WORKSPACE", "").strip() or "default"
+    workspace = os.environ.get("TANCAT_WORKSPACE", "").strip() or "default"
     return root if workspace == "default" else root / workspace
 
 
@@ -491,8 +491,8 @@ def _write_probe(directory: Path) -> str:
 
 
 def _ui_port() -> int:
-    """The port the UI would take: ``AITEST_UI_PORT``, else 8501."""
-    raw = os.environ.get("AITEST_UI_PORT", "").strip()
+    """The port the UI would take: ``TANCAT_UI_PORT``, else 8501."""
+    raw = os.environ.get("TANCAT_UI_PORT", "").strip()
     if not raw:
         return DEFAULT_UI_PORT
     try:

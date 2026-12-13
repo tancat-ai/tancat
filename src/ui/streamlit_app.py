@@ -133,8 +133,13 @@ def main() -> None:
     global _PAGE_GENERATOR, _PAGE_RUN_FIX, _PAGE_EVIDENCE
     global base_url, consent_mode, model_name, pom_mode, provider, provider_base_url, urls_input
 
+    # The same one-time folder move the CLI does (j-0411). The app is the other way a buyer
+    # starts the product, so it is one of the two places this is allowed to run.
+    from src.secure_config import migrate_on_start
+
+    migrate_on_start()
     st.set_page_config(
-        page_title="TanCat - AI Playwright Test Generator",
+        page_title="TanCat",
         page_icon=str(_LOGO),
         layout="wide",
     )

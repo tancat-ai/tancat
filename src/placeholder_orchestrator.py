@@ -2098,7 +2098,7 @@ class PlaceholderOrchestrator:
         # and reruns of the same cell are comparable. Prefer the identity
         # string (AI059_LAB_SITE_IDENTITY); a raw AI059_LAB_SITE_HASH is also
         # accepted for back-compat.
-        # AI-061: an opt-in production scope (AITEST_RAG_SCOPE) is honored as a
+        # AI-061: an opt-in production scope (TANCAT_RAG_SCOPE) is honored as a
         # fallback before the host:port hash, so two projects on the same port
         # stay isolated. Production runs with neither set preserve the existing
         # host:port scoping (B-047).

@@ -53,7 +53,7 @@ class _Response:
 @pytest.fixture
 def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     target = tmp_path / "licence.json"
-    monkeypatch.setenv("AITEST_LICENCE_FILE", str(target))
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(target))
     monkeypatch.delenv(keys.RELAY_URL_ENV, raising=False)
     return target
 
@@ -263,7 +263,7 @@ def test_the_whole_cli_licence_round_trip(
 def test_a_copied_licence_file_works_for_ci_without_network(
     home: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """CI: activate once, copy the file, point AITEST_LICENCE_FILE at it."""
+    """CI: activate once, copy the file, point TANCAT_LICENCE_FILE at it."""
     _write_licence(home)
 
     def _explode(*args: Any, **kwargs: Any) -> Any:
@@ -281,7 +281,7 @@ def test_a_copied_licence_file_works_for_ci_without_network(
 def test_a_missing_ci_licence_file_stays_free_and_says_what_to_do(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setenv("AITEST_LICENCE_FILE", str(tmp_path / "absent.json"))
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(tmp_path / "absent.json"))
 
     def _explode(*args: Any, **kwargs: Any) -> Any:
         raise AssertionError("a missing licence file must not call the relay")

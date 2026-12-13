@@ -109,7 +109,7 @@ def test_a_licence_with_a_retired_tier_key_still_reports_its_claims(
         ),
         encoding="utf-8",
     )
-    monkeypatch.setenv("AITEST_LICENCE_FILE", str(path))
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(path))
 
     result = license_status()
     assert result.status == LicenseStatus.VALID

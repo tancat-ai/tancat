@@ -82,7 +82,7 @@ def test_eval_uses_its_own_store_and_leaves_production_untouched(
 
     # Empty == unset, but tracked by monkeypatch so the env is restored after.
     monkeypatch.setenv("AITEST_STORAGE_ROOT", "")
-    monkeypatch.setenv("AITEST_WORKSPACE", "")
+    monkeypatch.setenv("TANCAT_WORKSPACE", "")
     storage_mod.reset_storage()
 
     eval_rag = eval_resolver.isolate_eval_store(root=tmp_path / "eval_store")

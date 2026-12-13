@@ -359,7 +359,7 @@ The RAG pipeline augments placeholder resolution with retrieval from a vector st
 
 `settings_store.py` → `secure_config.py` (pattern) → `ui_sidebar.py` / `src/cli/session.py`
 
-**`src/settings_store.py`** persists app settings on the `secure_config` pattern — Fernet-encrypted, machine-keyed `~/.ai-test-gen/settings.enc` (separate file from `config.enc` so API-key storage and settings storage never clobber each other). API: `SettingsStore` class + module-level `load_setting/save_setting/save_settings/get_all_settings/reset_settings`; corruption-tolerant (missing/undecryptable file ⇒ defaults, never crashes).
+**`src/settings_store.py`** persists app settings on the `secure_config` pattern — Fernet-encrypted, machine-keyed `%LOCALAPPDATA%\TanCat/settings.enc` (separate file from `config.enc` so API-key storage and settings storage never clobber each other). API: `SettingsStore` class + module-level `load_setting/save_setting/save_settings/get_all_settings/reset_settings`; corruption-tolerant (missing/undecryptable file ⇒ defaults, never crashes).
 
 - **Migrated sidebar state** (consumers set these): `pom_mode`, `consent_mode`, `provider`/`model_name`, `workspace` — Streamlit sidebar (`SidebarConfig.render()`, `render_settings()`) and CLI `Session` (`create_session()` seeds from the store; settings win over env, env is the fallback).
 - **`JIRA_PROJECT_KEY`**: env read removed from `src/config.py` (constant default `TEST`) — export-time field in the Streamlit export panel + CLI menu (`Session.jira_project_key`), feeding `JiraReportGenerator` test-case IDs and a `Project:` header line in the Jira report (`PipelineReportService.build_reports(jira_project_key=...)`).

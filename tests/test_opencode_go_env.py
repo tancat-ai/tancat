@@ -98,7 +98,7 @@ def _isolated_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         "OPENAI_COMPATIBLE_MODEL",
     ):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("AITEST_LICENCE_FILE", str(tmp_path / "no-licence.json"))
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(tmp_path / "no-licence.json"))
 
 
 def _env_only(monkeypatch: pytest.MonkeyPatch, gateway: str) -> None:

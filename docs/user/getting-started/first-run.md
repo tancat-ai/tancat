@@ -105,7 +105,7 @@ Each passing test also writes an evidence sidecar - see
     project, so a second run of the same project resolves faster. The
     interactive CLI reads the project you named in the UI automatically; for any
     other command, set
-    `AITEST_WORKSPACE=<project> AITEST_RAG_SCOPE=<project>` - see
+    `TANCAT_WORKSPACE=<project> TANCAT_RAG_SCOPE=<project>` - see
     [Install](install.md#share-a-project-between-the-ui-and-the-cli).
 
 ## The CLI

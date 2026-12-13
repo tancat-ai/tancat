@@ -60,7 +60,7 @@ def rag_scope_for(stored: str) -> str | None:
 
 
 def apply_rag_scope(stored: str) -> str | None:
-    """Set (or clear) ``AITEST_RAG_SCOPE`` from the project name.
+    """Set (or clear) ``TANCAT_RAG_SCOPE`` from the project name.
 
     Returns the applied scope, or ``None`` when the variable was cleared so the
     host[:port] fallback applies.

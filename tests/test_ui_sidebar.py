@@ -229,7 +229,7 @@ def test_sidebar_activation_valid_key_sets_pro_and_shows_dates(tmp_path: Path, m
     from src.licensing.license import LicenseResult, LicenseStatus, license_status
 
     cache = tmp_path / "licence.json"
-    monkeypatch.setenv("AITEST_LICENCE_FILE", str(cache))
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(cache))
     _relay(monkeypatch, 200, _activation_body())
     fake = _sidebar_with_key(monkeypatch)
 
@@ -252,7 +252,7 @@ def test_sidebar_activation_valid_key_sets_pro_and_shows_dates(tmp_path: Path, m
 def test_sidebar_activation_invalid_key_stays_free_with_own_wording(tmp_path: Path, monkeypatch: Any) -> None:
     from src.licensing.license import LicenseResult, LicenseStatus, license_status
 
-    monkeypatch.setenv("AITEST_LICENCE_FILE", str(tmp_path / "licence.json"))
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(tmp_path / "licence.json"))
     _relay(monkeypatch, 404, {})
     fake = _sidebar_with_key(monkeypatch, token="WRONG-KEY")
 
@@ -267,7 +267,7 @@ def test_sidebar_activation_limit_says_maximum_machines(tmp_path: Path, monkeypa
     from src.licensing import activation as keys
     from src.licensing.license import LicenseResult, LicenseStatus, license_status
 
-    monkeypatch.setenv("AITEST_LICENCE_FILE", str(tmp_path / "licence.json"))
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(tmp_path / "licence.json"))
     _relay(monkeypatch, 403, {"error": keys.ACTIVATION_LIMIT})
     fake = _sidebar_with_key(monkeypatch)
 
@@ -536,14 +536,14 @@ def _licence_cache(tmp_path: Any, monkeypatch: Any, *, status: str = "active", c
         ),
         encoding="utf-8",
     )
-    monkeypatch.setenv("AITEST_LICENCE_FILE", str(path))
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(path))
     return path
 
 
 def test_the_level_is_no_licence_without_a_cache(tmp_path: Any, monkeypatch: Any) -> None:
     from src.licensing.license import LicenseResult, LicenseStatus
 
-    monkeypatch.setenv("AITEST_LICENCE_FILE", str(tmp_path / "absent.json"))
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(tmp_path / "absent.json"))
     assert SidebarConfig.licence_level(LicenseResult(LicenseStatus.UNLICENSED)) == "none"
 
 
@@ -554,7 +554,7 @@ def test_the_level_is_invalid_when_the_cache_cannot_be_read(tmp_path: Any, monke
 
     path = Path(tmp_path) / "licence.json"
     path.write_text("{not json", encoding="utf-8")
-    monkeypatch.setenv("AITEST_LICENCE_FILE", str(path))
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(path))
 
     assert SidebarConfig.licence_level(license_status()) == "invalid"
 
@@ -593,13 +593,13 @@ def test_the_panel_names_the_environment_variable_when_it_sets_the_path(tmp_path
     SidebarConfig._render_license_entry(LicenseResult(LicenseStatus.VALID))
 
     captions = [t for kind, t in fake.sidebar.calls if kind == "caption"]
-    assert any(str(target) in c and "AITEST_LICENCE_FILE" in c for c in captions), captions
+    assert any(str(target) in c and "TANCAT_LICENCE_FILE" in c for c in captions), captions
 
 
 def test_each_bad_state_prints_its_own_sentence(tmp_path: Any, monkeypatch: Any) -> None:
     from src.licensing.license import LicenseResult, LicenseStatus
 
-    monkeypatch.setenv("AITEST_LICENCE_FILE", str(tmp_path / "absent.json"))
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(tmp_path / "absent.json"))
     assert "No licence key" in SidebarConfig.licence_headline(LicenseResult(LicenseStatus.UNLICENSED))
     invalid = SidebarConfig.licence_headline(LicenseResult(LicenseStatus.INVALID, reason="the cache is not valid JSON"))
     assert "could not be used" in invalid.lower()
@@ -638,12 +638,12 @@ def _status_for(tmp_path: Any, monkeypatch: Any, kind: str) -> Any:
     from src.licensing.license import license_status
 
     if kind == "none":
-        monkeypatch.setenv("AITEST_LICENCE_FILE", str(Path(tmp_path) / "absent.json"))
+        monkeypatch.setenv("TANCAT_LICENCE_FILE", str(Path(tmp_path) / "absent.json"))
         return license_status()
     if kind == "invalid":
         path = Path(tmp_path) / "licence.json"
         path.write_text("{not json", encoding="utf-8")
-        monkeypatch.setenv("AITEST_LICENCE_FILE", str(path))
+        monkeypatch.setenv("TANCAT_LICENCE_FILE", str(path))
         return license_status()
     mismatch = tmp_path / f"{kind}.json"
     mismatch.write_text(
@@ -661,7 +661,7 @@ def _status_for(tmp_path: Any, monkeypatch: Any, kind: str) -> Any:
         ),
         encoding="utf-8",
     )
-    monkeypatch.setenv("AITEST_LICENCE_FILE", str(mismatch))
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(mismatch))
     return license_status()
 
 
