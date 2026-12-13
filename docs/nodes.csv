@@ -848,6 +848,7 @@ label,group,color
 ./scripts/installer/artifact.json,Other,#AEB6BF
 ./scripts/installer/bootstrap.ps1,Other,#AEB6BF
 ./scripts/installer/build.ps1,Other,#AEB6BF
+./scripts/installer/inno_constants.py,Other,#AEB6BF
 ./scripts/installer/tancat.iss,Other,#AEB6BF
 ./scripts/installer/write_fingerprint.py,Other,#AEB6BF
 ./scripts/maintenance/check_landing_placeholders.py,Other,#AEB6BF
@@ -1231,6 +1232,7 @@ label,group,color
 ./tests/test_heatmap_utils.py,Other,#AEB6BF
 ./tests/test_heldout_split.py,Other,#AEB6BF
 ./tests/test_ingestion_document_mode.py,Other,#AEB6BF
+./tests/test_installer_constants.py,Other,#AEB6BF
 ./tests/test_installer_fingerprint.py,Other,#AEB6BF
 ./tests/test_installer_scripts.py,Other,#AEB6BF
 ./tests/test_is_run_result.py,Other,#AEB6BF

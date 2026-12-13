@@ -163,13 +163,13 @@ begin
     'TanCat will be removed from this user account.' + #13#10 + #13#10 +
     'Your generated tests, evidence and workspace folder are NOT touched - they stay where they are.' + #13#10 + #13#10 +
     'TanCat also keeps a folder on this machine with your licence key, your settings, your local config key, the last-run record and the doctor log:' + #13#10 +
-    '  ' + ExpandConstant('{userprofile}\.ai-test-gen') + #13#10 + #13#10 +
+    '  ' + ExpandConstant('{userpf}\.ai-test-gen') + #13#10 + #13#10 +
     'Delete that whole folder as well? Choose No to keep all of it.',
     mbConfirmation, MB_YESNO or MB_DEFBUTTON2);
 
   if Answer = IDYES then
   begin
-    LicenceDir := ExpandConstant('{userprofile}\' + LicenceDirName);
+    LicenceDir := ExpandConstant('{userpf}\' + LicenceDirName);
     if DirExists(LicenceDir) then
       DelTree(LicenceDir, True, True, True);
   end;
@@ -234,6 +234,6 @@ begin
       'Open its folder now so you can keep or delete it yourself?',
       mbInformation, MB_YESNO or MB_DEFBUTTON1);
     if Answer = IDYES then
-      ShellExec('open', ExpandConstant('{userprofile}'), '', '', SW_SHOWNORMAL, ewNoWait, Answer);
+      ShellExec('open', ExpandConstant('{userpf}'), '', '', SW_SHOWNORMAL, ewNoWait, Answer);
   end;
 end;
