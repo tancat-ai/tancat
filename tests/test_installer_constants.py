@@ -182,9 +182,14 @@ def test_the_flow_has_exactly_one_completion_box() -> None:
 
 
 def test_the_installer_names_the_folder_the_product_actually_uses() -> None:
-    """The rendered path equals the product's own data folder - read, not assumed (d-0269, j-0411)."""
-    expected = os.path.normcase(str(_config_dir()))
-    rendered = os.path.normcase(_uninstall_folder())
+    r"""The rendered path equals the product's own data folder - read, not assumed (d-0269, j-0411).
+
+    The separator is normalised before comparing: the .iss is Windows-only, so it joins with a
+    backslash, while `Path` joins with the host's separator - on the Linux runner that made the
+    two strings differ by `\` and `/` alone (found by CI on the first pull request).
+    """
+    expected = os.path.normcase(os.path.normpath(str(_config_dir()))).replace("\\", "/")
+    rendered = os.path.normcase(os.path.normpath(_uninstall_folder())).replace("\\", "/")
 
     assert rendered == expected, (
         f"the uninstaller names {rendered!r}, but the product keeps its licence and settings in {expected!r}"
