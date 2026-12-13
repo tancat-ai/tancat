@@ -193,15 +193,21 @@ def _restrict_to_owner(path: Path) -> None:
 
     What is left on Windows is a **repair**: if this process cannot read the folder - someone's
     earlier damage - restoring inheritance is the fix, and it is the only ACL write made here.
-    Nothing runs at all under a test or CI run, so the suite cannot change the permissions of
-    anything anywhere.
+    The repair does not run under a test or CI run, so the suite cannot change an ACL anywhere.
+
+    The POSIX chmod *does* still run there. The test/CI gate belongs to the Windows branch
+    alone: a mode cannot lock an owner out, and the suite asserts the resulting 0600 on a
+    POSIX run - an early return that skipped it left the key at 0644 on Linux CI (t-1841).
     """
+    if os.name != "nt":
+        try:
+            os.chmod(path, 0o600 if path.is_file() else 0o700)
+        except OSError:
+            pass
+        return
     if os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("CI"):
         return
     try:
-        if os.name != "nt":
-            os.chmod(path, 0o600 if path.is_file() else 0o700)
-            return
         if _is_readable(path):
             return
         # Unreadable before we touched it: give the inherited permissions back. No strip, no

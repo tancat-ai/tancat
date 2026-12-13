@@ -70,8 +70,13 @@ def test_a_hostile_username_cannot_remove_access(tmp_path: Path, monkeypatch: py
         assert licence.stat().st_mode & 0o777 == 0o600, "POSIX keeps the file owner-only"
 
 
-def test_the_harness_never_changes_permissions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Under pytest the function returns before it touches anything - no icacls, no chmod."""
+def test_the_harness_never_writes_an_acl(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Under pytest the Windows repair never runs - no icacls, and no mode change there.
+
+    The POSIX chmod is the exception, and must be: t-1841 showed that an early return
+    above it left the key at 0644 on Linux CI, where the mode cannot lock anyone out
+    and the suite asserts it. On this Windows machine no mode changes either.
+    """
     folder = _temp_data(tmp_path, monkeypatch)
     calls: list[list[str]] = []
 
@@ -87,7 +92,58 @@ def test_the_harness_never_changes_permissions(tmp_path: Path, monkeypatch: pyte
     secure_config._restrict_to_owner(folder)
 
     assert calls == [], f"the suite ran an ACL command: {calls}"
-    assert changed == [], f"the suite changed a mode: {changed}"
+    if WINDOWS:
+        assert changed == [], f"the suite changed a mode: {changed}"
+
+
+def test_the_posix_branch_still_chmods_under_a_test_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """t-1841: the test/CI gate belongs to the Windows branch, so this one still runs.
+
+    Tested on Windows by pretending to be POSIX: the branch is what is under test, not
+    this machine's mode bits. The real POSIX assertion is
+    ``test_key_file_is_created_owner_only`` on Linux CI, which this machine cannot run.
+    """
+    key_file = tmp_path / "config.key"
+    key_file.write_bytes(b"k")
+    calls: list[tuple[str, int]] = []
+
+    monkeypatch.setenv("PYTEST_CURRENT_TEST", "tests/test_secure_config_acl.py::x (call)")
+    monkeypatch.setattr(secure_config.os, "name", "posix")
+    monkeypatch.setattr(secure_config.os, "chmod", lambda path, mode: calls.append((str(path), mode)))
+
+    secure_config._restrict_to_owner(key_file)
+
+    assert calls == [(str(key_file), 0o600)]
+
+
+def test_a_posix_folder_gets_0700_the_same_way(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    folder = tmp_path / "AI-Test-Gen"
+    folder.mkdir()
+    calls: list[tuple[str, int]] = []
+
+    monkeypatch.setenv("PYTEST_CURRENT_TEST", "tests/test_secure_config_acl.py::x (call)")
+    monkeypatch.setattr(secure_config.os, "name", "posix")
+    monkeypatch.setattr(secure_config.os, "chmod", lambda path, mode: calls.append((str(path), mode)))
+
+    secure_config._restrict_to_owner(folder)
+
+    assert calls == [(str(folder), 0o700)]
+
+
+def test_a_windows_repair_makes_no_acl_write_under_ci(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The gate still covers the Windows repair: CI never runs icacls."""
+    folder = tmp_path / "AI-Test-Gen"
+    folder.mkdir()
+    calls: list[object] = []
+
+    monkeypatch.setenv("CI", "true")
+    monkeypatch.setattr(secure_config.os, "name", "nt")
+    monkeypatch.setattr(secure_config, "_is_readable", lambda _path: False)
+    monkeypatch.setattr(secure_config.subprocess, "run", lambda *args, **kwargs: calls.append(args))
+
+    secure_config._restrict_to_owner(folder)
+
+    assert calls == []
 
 
 def test_the_licence_reads_back_after_the_folder_is_created(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
