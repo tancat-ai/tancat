@@ -73,6 +73,21 @@ def _find_repo_root() -> Path:
 # ---------------------------------------------------------------------------
 
 
+#: The folder in this checkout that is published as the website. A workspace inside it would put
+#: generated tests and evidence beside the pages - and the deploy used to copy the folder whole, so
+#: such a run published them (q-0434, q-0438, t-1821). The workspace is refused there now, so
+#: nothing is written into the published folder in the first place.
+PUBLISHED_DIR_NAME = "landing"
+
+
+def published_dir(root: Path | None = None) -> Path | None:
+    """The checkout's published folder, when this really is a checkout with a site in it."""
+    candidate = (root or _find_repo_root()) / PUBLISHED_DIR_NAME
+    if (candidate / "index.html").is_file():
+        return candidate.resolve()
+    return None
+
+
 class LocalStorageBackend:
     """Local filesystem storage with workspace isolation.
 
@@ -96,7 +111,31 @@ class LocalStorageBackend:
     ) -> None:
         self._root = root or _find_repo_root()
         self._workspace = workspace
+        self._refuse_published_workspace()
         self.ensure_dirs()
+
+    def _refuse_published_workspace(self) -> None:
+        """Refuse a workspace inside the published folder (t-1821, q-0434, q-0438).
+
+        The cause of the leak, not its symptom: a run aimed at ``landing/`` used to write
+        ``evidence/`` and ``generated_tests/`` beside the pages, and a folder-copy deploy published
+        them. Nothing can be written there now, so there is nothing to exclude afterwards. The
+        manifest in part 1 remains a second, independent boundary.
+        """
+        published = published_dir(self._root)
+        if published is None:
+            return
+        target = self.workspace_dir().resolve()
+        try:
+            target.relative_to(published)
+        except ValueError:
+            return
+        raise ValueError(
+            f"The workspace cannot live inside {PUBLISHED_DIR_NAME}/ - that folder is published as "
+            "the website, so a run there would put its evidence and generated tests on the public "
+            f"site. Choose another workspace name (AITEST_WORKSPACE) or another storage root "
+            f"(AITEST_STORAGE_ROOT); {target} is inside {published}."
+        )
 
     # -- properties ----------------------------------------------------------
 

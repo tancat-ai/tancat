@@ -368,6 +368,9 @@ SITE_NAMELESS = {"CNAME"}
 #: not served is internal and belongs in docs/implementation/.
 SITE_EXCEPTIONS = {
     "fonts/OFL-1.1.md": "the OFL requires the licence to sit beside the fonts, and a reader may want to see it",
+    # t-1821: the publish list itself. It is the control file the deploy reads, and the deploy
+    # never copies it; tests/test_site_publish_manifest.py holds it to the tracked files.
+    "site.manifest.json": "the manifest the deploy copies from - it is the list, not content",
 }
 
 
@@ -383,12 +386,19 @@ def landing_files() -> list[Path]:
     return sorted(PROJECT_ROOT / name for name in result.stdout.split() if name.strip())
 
 
-def test_the_deploy_publishes_landing_wholesale() -> None:
-    """The check below is only meaningful while the deploy copies the directory."""
+def test_the_deploy_publishes_landing_from_its_manifest() -> None:
+    """The check below is only meaningful while the deploy copies exactly what the manifest names.
+
+    t-1821 replaced the folder copy (`cp -r landing/. _site/`) with
+    `scripts/maintenance/publish_site.py`, which refuses - by name - any file the manifest does not
+    list. This is the same guard as before, pointed at the new mechanism: if the deploy stops using
+    the manifest, re-read this test's premise.
+    """
     workflow = DEPLOY_WORKFLOW.read_text(encoding="utf-8")
-    assert "cp -r landing/. _site/" in workflow, (
-        "pages-deploy no longer copies landing/ wholesale - re-read this test's premise"
+    assert "scripts/maintenance/publish_site.py" in workflow, (
+        "pages-deploy no longer stages landing/ from its manifest - re-read this test's premise"
     )
+    assert "cp -r landing/." not in workflow, "the blind folder copy is back"
 
 
 def test_only_site_files_live_in_landing() -> None:
