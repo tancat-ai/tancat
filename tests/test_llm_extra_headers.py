@@ -255,7 +255,7 @@ def _version(monkeypatch: pytest.MonkeyPatch, root: Path) -> str:
     from src.pipeline_artifact_manager import PackageManifest, save_package_manifest
 
     monkeypatch.setenv("AITEST_STORAGE_ROOT", str(root))
-    monkeypatch.setenv("AITEST_WORKSPACE", "default")
+    monkeypatch.setenv("TANCAT_WORKSPACE", "default")
     from src.storage import init_storage, reset_storage
 
     reset_storage()
@@ -293,7 +293,7 @@ def test_the_version_line_says_when_it_is_showing_the_saved_setting(
     from src.storage import init_storage, reset_storage
 
     monkeypatch.setenv("AITEST_STORAGE_ROOT", str(tmp_path / "empty"))
-    monkeypatch.setenv("AITEST_WORKSPACE", "default")
+    monkeypatch.setenv("TANCAT_WORKSPACE", "default")
     reset_storage()
     init_storage(root=tmp_path / "empty", workspace="default")
     from src.cli.main import _version_info
@@ -407,7 +407,7 @@ def test_the_cli_refuses_a_malformed_pair_before_any_request(
 ) -> None:
     from src.cli.headless import build_parser, run
 
-    monkeypatch.setenv("AITEST_LICENCE_FILE", "")
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", "")
     args = build_parser().parse_args(["--story", "s", "--url", "http://localhost:9", "--header", "broken"])
 
     assert run(args) == 2

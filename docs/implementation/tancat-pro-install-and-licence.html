@@ -56,7 +56,7 @@ tancat
 tancat ui</pre>
 <p><code>uv tool install</code> puts <code>tancat</code> on your PATH. <code>tancat install-browser</code>
 downloads the Chromium build that matches the installed Playwright version, so the generated tests can drive it.
-<code>tancat ui</code> serves the app at <code>http://localhost:8501</code> (set <code>AITEST_UI_PORT</code> for another port);
+<code>tancat ui</code> serves the app at <code>http://localhost:8501</code> (set <code>TANCAT_UI_PORT</code> for another port);
 plain <code>tancat</code> opens the interactive CLI.</p>
 <p><strong>Working on the code.</strong> Clone it and use the project environment instead:</p>
 <pre>git clone https://github.com/tancat-ai/tancat
@@ -82,7 +82,7 @@ through <code>uv run</code>.</p>
 Programs, then does the same four steps: uv, TanCat, the Chromium browser and the app. Nothing is
 asked of you and nothing is sent anywhere.</p>
 <!-- fingerprint:start -->
-<p><strong>Download.</strong> <a class=" hover:underline" href="https://github.com/tancat-ai/tancat/releases/latest/download/TanCat-Setup.exe" rel="noopener noreferrer">TanCat-Setup.exe</a> - version 0.1.2, published 2026-12-10, 2.0 MB. Its SHA-256 is <code class="fingerprint">d030bb33ca8ac2f595180f0500523a2b01999aab04bdb86ff0db58c668868896</code>. That is the hash of the file the download above serves.</p>
+<p><strong>Download.</strong> <a class=" hover:underline" href="https://github.com/tancat-ai/tancat/releases/latest/download/TanCat-Setup.exe" rel="noopener noreferrer">TanCat-Setup.exe</a> - version 0.1.2, published 2026-12-13, 2.0 MB. Its SHA-256 is <code class="fingerprint">489259476ccc403799a9f3ae6940186471ddf589a0cf0fc7da6a2d515a9dc843</code>. That is the hash of the file the download above serves.</p>
 <!-- fingerprint:end -->
 <p><strong>Check the file.</strong> That fingerprint belongs to <code>TanCat-Setup.exe</code> and to no other file. Compare it with the copy you have:</p>
 <pre>Get-FileHash .\TanCat-Setup.exe -Algorithm SHA256</pre>
@@ -104,7 +104,7 @@ it is activated against your purchase, and it is stored on the machine you insta
     <code>tancat licence release</code> on the old machine, then activate here. If you no longer have that machine, write to
     hello@tancat.dev and we will release it for you.</li>
   <li><strong>Where it is stored:</strong> <code>tancat licence status</code> prints the path and what is stored. For CI,
-    keep that file and point at it: <code>AITEST_LICENCE_FILE=/etc/tancat/licence.json</code></li>
+    keep that file and point at it: <code>TANCAT_LICENCE_FILE=/etc/tancat/licence.json</code></li>
   <li><strong>Confirm it:</strong> <code>tancat licence status</code> reports the instance, the activation date, the tier and
     when the update window ends.</li>
 </ul>

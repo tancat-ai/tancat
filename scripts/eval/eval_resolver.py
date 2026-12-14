@@ -79,7 +79,7 @@ def isolate_eval_store(root: Path | None = None) -> Path:
 
     The resolver eval read the production store (``<root>/evidence/rag_store.db``)
     and generated-test learning wrote to it too. Setting
-    ``AITEST_STORAGE_ROOT``/``AITEST_WORKSPACE`` before any store is built keeps
+    ``AITEST_STORAGE_ROOT``/``TANCAT_WORKSPACE`` before any store is built keeps
     every eval read and write inside its own workspace; a child pytest process
     (the generated-test conftest) inherits the env and lands there as well. An
     operator who already set those variables keeps their choice.
@@ -93,8 +93,8 @@ def isolate_eval_store(root: Path | None = None) -> Path:
 
     if not os.environ.get("AITEST_STORAGE_ROOT", "").strip():
         os.environ["AITEST_STORAGE_ROOT"] = str(root or EVAL_STORE_ROOT)
-    if not os.environ.get("AITEST_WORKSPACE", "").strip():
-        os.environ["AITEST_WORKSPACE"] = "default"
+    if not os.environ.get("TANCAT_WORKSPACE", "").strip():
+        os.environ["TANCAT_WORKSPACE"] = "default"
     storage_mod.reset_storage()
     return storage_mod.get_storage().rag_path()
 

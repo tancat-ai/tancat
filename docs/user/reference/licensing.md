@@ -123,7 +123,7 @@ Activate once, then reuse the stored licence:
 
 1. Run `tancat licence activate <KEY>` on a machine you control.
 2. Copy the licence file. `tancat licence status` prints its path.
-3. Set `AITEST_LICENCE_FILE` to that path in CI. Every run and `tancat run` reads it, with no relay call.
+3. Set `TANCAT_LICENCE_FILE` to that path in CI. Every run and `tancat run` reads it, with no relay call.
 
 Do not activate the same key in each build: activation is once per machine, and a build is a new machine. If the file is missing, the product runs on the Free tier, and `tancat licence status` says how to activate it.
 

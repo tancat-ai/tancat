@@ -2,7 +2,7 @@
 
 An unset project keeps today's behaviour - the ``default`` workspace and the
 host[:port] RAG scope - so the new surface is ignorable. A named project sets
-``AITEST_RAG_SCOPE`` (per-project learned patterns) and "Run Project" runs every
+``TANCAT_RAG_SCOPE`` (per-project learned patterns) and "Run Project" runs every
 package in the workspace.
 """
 
@@ -47,20 +47,20 @@ class TestProjectName:
 
 class TestProjectRagScope:
     def test_named_project_sets_the_rag_scope(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("AITEST_RAG_SCOPE", raising=False)
+        monkeypatch.delenv("TANCAT_RAG_SCOPE", raising=False)
         assert rag_scope_for("acme") == "acme"
         assert apply_rag_scope("acme") == "acme"
-        assert os.environ["AITEST_RAG_SCOPE"] == "acme"
+        assert os.environ["TANCAT_RAG_SCOPE"] == "acme"
 
         from src.rag_learn import effective_site_identity
 
         assert effective_site_identity(URL) == "scope:acme"
 
     def test_unset_project_uses_the_host_scope(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("AITEST_RAG_SCOPE", "stale")
+        monkeypatch.setenv("TANCAT_RAG_SCOPE", "stale")
         assert rag_scope_for("") is None
         assert apply_rag_scope("") is None
-        assert "AITEST_RAG_SCOPE" not in os.environ
+        assert "TANCAT_RAG_SCOPE" not in os.environ
 
         from src.rag_learn import effective_site_identity
 
@@ -89,13 +89,13 @@ class TestCliAppliesTheProject:
         # t-1821: not "landing" - that folder in this checkout is the published website, and
         # the storage layer now refuses a workspace aimed at it. The name here is arbitrary.
         settings_store.save_setting("workspace", "client-site")
-        monkeypatch.delenv("AITEST_RAG_SCOPE", raising=False)
+        monkeypatch.delenv("TANCAT_RAG_SCOPE", raising=False)
         monkeypatch.delenv("WORKSPACE", raising=False)
         storage_mod.reset_storage()
 
         cli_main._apply_project_storage()
 
-        assert os.environ["AITEST_RAG_SCOPE"] == "client-site"
+        assert os.environ["TANCAT_RAG_SCOPE"] == "client-site"
         assert storage_mod.get_storage().workspace == "client-site"
         storage_mod.reset_storage()
 
@@ -107,13 +107,13 @@ class TestCliAppliesTheProject:
         from src.cli import main as cli_main
 
         monkeypatch.setattr(settings_store, "_settings_path", lambda: tmp_path / "settings.enc")
-        monkeypatch.setenv("AITEST_RAG_SCOPE", "stale")
+        monkeypatch.setenv("TANCAT_RAG_SCOPE", "stale")
         monkeypatch.delenv("WORKSPACE", raising=False)
         storage_mod.reset_storage()
 
         cli_main._apply_project_storage()
 
-        assert "AITEST_RAG_SCOPE" not in os.environ
+        assert "TANCAT_RAG_SCOPE" not in os.environ
         assert storage_mod.get_storage().workspace == "default"
         storage_mod.reset_storage()
 

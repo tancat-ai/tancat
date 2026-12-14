@@ -19,6 +19,19 @@ from src.pipeline_run_service import (
 from src.pytest_output_parser import RunResult, TestResult
 
 
+@pytest.fixture(autouse=True)
+def _no_free_tier_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests are about the run service, not the tier.
+
+    The suite's licence now comes from its isolated data folder, which holds none - so the
+    product is Free and the five-run cap bites a test that runs the service a few times. Before
+    the isolation that cap was hidden by this machine's own Pro licence, which is exactly the
+    kind of dependence the isolation was meant to remove. Enforcement is off here; the cap has
+    its own tests in tests/test_usage_meter.py.
+    """
+    monkeypatch.setenv("AITEST_ENFORCE_FREE_TIER", "0")
+
+
 def test_run_saved_test_executes_pytest_module_and_parses_output() -> None:
     service = PipelineRunService()
     stdout = """

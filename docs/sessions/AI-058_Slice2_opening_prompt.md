@@ -4,7 +4,7 @@
 
 ---
 
-You are continuing **AI-058 Slice 2** in the `AI-Playwright-Test-Generator` repo (working dir: the project folder). The repo is clean on top of commit **`281e1bb`**, which already shipped: AI-059 (isolation harness + usage trace + effect trace), AI-061 (project-scoped RAG identity, `AITEST_RAG_SCOPE`), AI-062 (fastpath rebalance — RAG bonus now applied on the haystack fast path), and **AI-058 Slice 1** (contrastive learned store: `learned_negative` entries + net scoring). Read `docs/sessions/2026-08-28_ai058_slice1_handoff.md` FIRST — it carries the full Slice-1 design, decisions, and gotchas.
+You are continuing **AI-058 Slice 2** in the `AI-Playwright-Test-Generator` repo (working dir: the project folder). The repo is clean on top of commit **`281e1bb`**, which already shipped: AI-059 (isolation harness + usage trace + effect trace), AI-061 (project-scoped RAG identity, `TANCAT_RAG_SCOPE`), AI-062 (fastpath rebalance — RAG bonus now applied on the haystack fast path), and **AI-058 Slice 1** (contrastive learned store: `learned_negative` entries + net scoring). Read `docs/sessions/2026-08-28_ai058_slice1_handoff.md` FIRST — it carries the full Slice-1 design, decisions, and gotchas.
 
 ## Task (AI-058 Slice 2 — wire negatives in, then measure the metric-first gate)
 
@@ -22,7 +22,7 @@ Slice 1 built the mechanism but nothing is wired end-to-end. Slice 2 makes the c
 - Negatives are per `(description, selector, site_hash)` — one row per description-key per polarity (selector NOT in the dedup key). Same locator in both stores → majority by `hit_count`; tie → recency (`last_seen` wins) with a conservative bias.
 - "Description" = the placeholder/step intent label (e.g. "Add to cart"), the durable cross-test key.
 - The usage trace (Deliverable 2) still reports positive-only bonuses; negatives appear as `source="learned_negative"` with `bonus:0`.
-- Mocks: `mock_sites/ecommerce` / `mock_sites/banking` serve on `:8785` / `:8786` locally; the eval harness serves them on `:8781`. `AITEST_STORAGE_ROOT` points a run at a temp store; `AITEST_RAG_SCOPE` scopes identity; `AI059_RAG_DIAGNOSTICS_PATH` enables the opt-in diagnostic trace.
+- Mocks: `mock_sites/ecommerce` / `mock_sites/banking` serve on `:8785` / `:8786` locally; the eval harness serves them on `:8781`. `AITEST_STORAGE_ROOT` points a run at a temp store; `TANCAT_RAG_SCOPE` scopes identity; `AI059_RAG_DIAGNOSTICS_PATH` enables the opt-in diagnostic trace.
 
 ## Gotchas (hard-learned)
 

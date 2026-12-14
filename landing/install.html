@@ -73,7 +73,7 @@
       <pre class="mt-3 bg-midnight border border-slate-800 rounded-lg p-3 font-mono text-xs text-emerald-300 overflow-x-auto"><code>uv tool install tancat
 tancat install-browser
 tancat ui</code></pre>
-      <p class="text-slate-300 text-xs mt-2"><code class="text-amber-300 font-mono">uv tool install</code> puts <code class="text-amber-300 font-mono">tancat</code> on your PATH. <code class="text-amber-300 font-mono">tancat install-browser</code> downloads the Chromium build the generated tests drive. <code class="text-amber-300 font-mono">tancat ui</code> serves the app at <code class="text-amber-300 font-mono">http://localhost:8501</code> (set <code class="text-amber-300 font-mono">AITEST_UI_PORT</code> for another port). Run plain <code class="text-amber-300 font-mono">tancat</code> for the CLI menu.</p>
+      <p class="text-slate-300 text-xs mt-2"><code class="text-amber-300 font-mono">uv tool install</code> puts <code class="text-amber-300 font-mono">tancat</code> on your PATH. <code class="text-amber-300 font-mono">tancat install-browser</code> downloads the Chromium build the generated tests drive. <code class="text-amber-300 font-mono">tancat ui</code> serves the app at <code class="text-amber-300 font-mono">http://localhost:8501</code> (set <code class="text-amber-300 font-mono">TANCAT_UI_PORT</code> for another port). Run plain <code class="text-amber-300 font-mono">tancat</code> for the CLI menu.</p>
     </div>
 
     <p class="text-slate-300 text-xs mt-6"><strong class="text-slate-200">Working on the code.</strong> Clone it and use the project environment instead.</p>
@@ -106,7 +106,7 @@ uv run streamlit run streamlit_app.py</code></pre>
     <h2 class="text-lg font-bold text-white">Windows: the setup program</h2>
     <p class="text-slate-400 text-xs mt-1">On Windows, TanCat comes as one setup program. It installs for your user only, under <code class="text-amber-300 font-mono">%LOCALAPPDATA%\Programs\TanCat</code>, adds a Start-menu shortcut and an entry in Add or Remove Programs, then does the four steps above for you: uv, TanCat, the Chromium browser and the app. Nothing is asked of you and nothing is sent anywhere.</p>
     <!-- fingerprint:start -->
-<p class="text-slate-400 text-xs mt-2"><strong>Download.</strong> <a class="text-amber-300 font-mono hover:underline" href="https://github.com/tancat-ai/tancat/releases/latest/download/TanCat-Setup.exe" rel="noopener noreferrer">TanCat-Setup.exe</a> - version 0.1.2, published 2026-12-10, 2.0 MB. Its SHA-256 is <code class="text-amber-300 font-mono fingerprint">d030bb33ca8ac2f595180f0500523a2b01999aab04bdb86ff0db58c668868896</code>. That is the hash of the file the download above serves.</p>
+<p class="text-slate-400 text-xs mt-2"><strong>Download.</strong> <a class="text-amber-300 font-mono hover:underline" href="https://github.com/tancat-ai/tancat/releases/latest/download/TanCat-Setup.exe" rel="noopener noreferrer">TanCat-Setup.exe</a> - version 0.1.2, published 2026-12-13, 2.0 MB. Its SHA-256 is <code class="text-amber-300 font-mono fingerprint">489259476ccc403799a9f3ae6940186471ddf589a0cf0fc7da6a2d515a9dc843</code>. That is the hash of the file the download above serves.</p>
 <!-- fingerprint:end -->
     <p class="text-slate-400 text-xs mt-2"><strong class="text-slate-200">Check the file.</strong> That fingerprint belongs to <code class="text-amber-300 font-mono">TanCat-Setup.exe</code> and to no other file. To compare it with the copy you have, run <code class="text-amber-300 font-mono">Get-FileHash .\TanCat-Setup.exe -Algorithm SHA256</code> and read the hash it prints.</p>
     <p class="text-slate-400 text-xs mt-2"><strong class="text-slate-200">Windows will warn you the first time.</strong> It says &ldquo;Windows protected your PC&rdquo; because the file is new and unknown to Microsoft; choose <strong class="text-slate-200">More info</strong>, then <strong class="text-slate-200">Run anyway</strong>. A code-signing certificate does not remove that warning: reputation, built from clean downloads over time, does.</p>
@@ -133,7 +133,7 @@ uv run streamlit run streamlit_app.py</code></pre>
       <div class="text-xs font-mono uppercase tracking-wider text-amber-400">Where it is stored</div>
       <p class="text-slate-300 text-xs mt-2">The key and its activation are kept on your machine. Run this to see the exact path and what is stored:</p>
 <pre class="mt-3 bg-midnight border border-slate-800 rounded-lg p-3 font-mono text-xs text-emerald-300 overflow-x-auto"><code>tancat licence status</code></pre>
-      <p class="text-slate-300 text-xs mt-2">For CI and containerised runs, keep that file and point at it: <code class="text-amber-300 font-mono">AITEST_LICENCE_FILE=/etc/tancat/licence.json</code>.</p>
+      <p class="text-slate-300 text-xs mt-2">For CI and containerised runs, keep that file and point at it: <code class="text-amber-300 font-mono">TANCAT_LICENCE_FILE=/etc/tancat/licence.json</code>.</p>
     </div>
   </section>
 
@@ -164,7 +164,7 @@ Updates to:   2027-11-26</code></pre>
 
   <section class="mt-10">
     <h2 class="text-lg font-bold text-white">In CI</h2>
-    <p class="text-slate-400 text-xs mt-1">Activate the key once on a machine, keep the licence file it writes private on your runner (a GitHub Actions secret, for example), write it to a path on the runner, and point the product at it with <code class="text-amber-300 font-mono">AITEST_LICENCE_FILE</code>. The job then needs no network for licensing: it reads the stored licence, and the next check happens only when you install a new version.</p>
+    <p class="text-slate-400 text-xs mt-1">Activate the key once on a machine, keep the licence file it writes private on your runner (a GitHub Actions secret, for example), write it to a path on the runner, and point the product at it with <code class="text-amber-300 font-mono">TANCAT_LICENCE_FILE</code>. The job then needs no network for licensing: it reads the stored licence, and the next check happens only when you install a new version.</p>
   </section>
 
   <section class="mt-10">

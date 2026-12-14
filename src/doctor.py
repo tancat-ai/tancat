@@ -10,7 +10,8 @@ The seven checks, one line each:
 
 - ``uv`` - present, and which version;
 - ``python`` - the interpreter running TanCat, and whether it is the uv tool install;
-- ``browser`` - the Chromium build Playwright drives (reported, never downloaded);
+- ``browser`` - whether Playwright can start the Chromium it installs: the paths come
+  from Playwright's own dry-run, never from a folder name (reported, never downloaded);
 - ``model`` - the local model endpoint, through :mod:`src.llm_discovery` rather than a
   second probe of the same three ports;
 - ``licence`` - the key in force and the end of its update window; running on the free
@@ -38,9 +39,12 @@ failure: that is the free tier, and most installs start there.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import platform
+import re
 import shutil
 import socket
 import subprocess
@@ -90,7 +94,7 @@ PORT_WALK = 10
 #: The instructions a fix line may name. A command, not a link.
 FIX_UV_WINDOWS = 'powershell -c "irm https://astral.sh/uv/install.ps1 | iex"'
 FIX_UV_POSIX = "curl -LsSf https://astral.sh/uv/install.sh | sh"
-FIX_WORKSPACE = "set AITEST_WORKSPACE to a folder you can write to, then run 'tancat doctor' again"
+FIX_WORKSPACE = "set TANCAT_WORKSPACE to a folder you can write to, then run 'tancat doctor' again"
 
 
 @dataclass(frozen=True)
@@ -151,23 +155,50 @@ def check_python(facts: PythonFacts) -> CheckResult:
     )
 
 
-def check_browser(directories: Sequence[Path]) -> CheckResult:
-    """The Chromium build Playwright drives. Reported only; nothing is downloaded."""
-    for directory in directories:
-        build = _chromium_build(directory)
-        if build is not None:
-            return CheckResult(
-                "browser",
-                True,
-                f"Chromium is installed for Playwright ({build.name} in {directory}).",
+def check_browser(locations: Sequence[Path]) -> CheckResult:
+    """Whether Playwright can start the Chromium it installs. Reported only; nothing is downloaded.
+
+    *locations* are Playwright's own install locations, from its ``install --dry-run``.
+    A folder that merely begins with ``chromium-`` is not enough: a headless test
+    launches a second build (the headless shell) and fails on the first test when that
+    one is absent, while the folder scan said OK (d-0204).
+    """
+    if not locations:
+        return CheckResult(
+            "browser",
+            False,
+            "Playwright did not say where its Chromium belongs, so the browser step cannot be checked.",
+            "tancat install-browser",
+        )
+    missing = [location for location in locations if not _has_files(location)]
+    if missing:
+        # Name the headless shell first when it is the one missing: a headless test
+        # launches that build, so that is the file the buyer is about to trip over.
+        missing.sort(key=lambda location: not location.name.startswith("chromium_headless_shell"))
+        names = ", ".join(location.name for location in missing)
+        parent = missing[0].parent
+        if len(missing) == 1:
+            detail = f"Playwright cannot start Chromium: {names} is missing from {parent}."
+        else:
+            detail = (
+                f"Playwright cannot start Chromium: {len(missing)} of its browser files are missing "
+                f"from {parent} ({names})."
             )
-    where = ", ".join(str(directory) for directory in directories) or "the Playwright browser folder"
+        return CheckResult("browser", False, detail, "tancat install-browser")
+    build = next((location.name for location in locations if location.name.startswith("chromium-")), locations[0].name)
     return CheckResult(
         "browser",
-        False,
-        f"No Chromium build for Playwright was found in {where}.",
-        "tancat install-browser",
+        True,
+        f"Playwright can start Chromium ({build}; every file it installs is in {locations[0].parent}).",
     )
+
+
+def _has_files(directory: Path) -> bool:
+    """True when the path is a folder with something in it - a launch needs a payload."""
+    try:
+        return directory.is_dir() and any(directory.iterdir())
+    except OSError:
+        return False
 
 
 def check_model(suggestion: Suggestion | None, provider: str = "") -> CheckResult:
@@ -371,41 +402,51 @@ def _is_under(prefix: Path, parent: Path | None) -> bool:
         return False
 
 
-def _browser_dirs() -> Sequence[Path]:
-    """Where Playwright keeps the browsers, for this platform."""
-    override = os.environ.get("PLAYWRIGHT_BROWSERS_PATH", "").strip()
-    if override and override != "0":
-        return [Path(override).expanduser()]
-    if sys.platform == "win32":
-        local = os.environ.get("LOCALAPPDATA", "").strip()
-        return [Path(local) / "ms-playwright"] if local else [Path.home() / "AppData" / "Local" / "ms-playwright"]
-    if sys.platform == "darwin":
-        return [Path.home() / "Library" / "Caches" / "ms-playwright"]
-    cache = os.environ.get("XDG_CACHE_HOME", "").strip()
-    base = Path(cache) if cache else Path.home() / ".cache"
-    return [base / "ms-playwright"]
+#: The line Playwright's dry-run prints for every path a launch needs.
+_INSTALL_LOCATION = re.compile(r"^\s*Install location:\s*(?P<path>.+?)\s*$", re.MULTILINE)
 
 
-def _chromium_build(directory: Path) -> Path | None:
-    """The first ``chromium-*`` build folder with something in it, if any."""
+def install_locations_from(output: str) -> tuple[Path, ...]:
+    """The install paths in Playwright's own dry-run output, in the order it names them."""
+    return tuple(Path(match.group("path")) for match in _INSTALL_LOCATION.finditer(output or ""))
+
+
+def _playwright_browser_locations() -> tuple[Path, ...]:
+    """Ask Playwright where its Chromium belongs - its own answer, and no download.
+
+    ``playwright install --dry-run chromium`` names every path a launch needs (the
+    browser, the headless shell, FFmpeg and, on Windows, winldd) and installs nothing.
+    An empty answer means the question could not be asked; the check says so.
+    """
     try:
-        entries = sorted(directory.iterdir())
-    except OSError:
-        return None
-    for entry in entries:
-        if not entry.is_dir() or not entry.name.startswith("chromium-"):
-            continue
-        try:
-            if any(entry.iterdir()):
-                return entry
-        except OSError:
-            continue
-    return None
+        completed = subprocess.run(
+            [sys.executable, "-m", "playwright", "install", "--dry-run", "chromium"],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+    except OSError, subprocess.SubprocessError:
+        return ()
+    if completed.returncode != 0:
+        _append_log(f"[browser] playwright install --dry-run failed:\n{completed.stderr}")
+        return ()
+    return install_locations_from(completed.stdout)
 
 
 def _find_local_model() -> Suggestion | None:
-    """The local model server that answered, through the app's own discovery."""
-    return discover_local_endpoint()
+    """The local model server that answered, through the app's own discovery.
+
+    The client writes diagnostics to stderr; doctor owns the screen, so they go to the
+    log instead of appearing above doctor's own lines (d-0205).
+    """
+    noise = io.StringIO()
+    with contextlib.redirect_stderr(noise):
+        suggestion = discover_local_endpoint()
+    captured = noise.getvalue().strip()
+    if captured:
+        _append_log(captured)
+    return suggestion
 
 
 def _configured_provider() -> str:
@@ -431,7 +472,7 @@ def _workspace_path() -> Path:
 
     root_env = os.environ.get("AITEST_STORAGE_ROOT", "").strip()
     root = Path(root_env) if root_env else _find_repo_root()
-    workspace = os.environ.get("AITEST_WORKSPACE", "").strip() or "default"
+    workspace = os.environ.get("TANCAT_WORKSPACE", "").strip() or "default"
     return root if workspace == "default" else root / workspace
 
 
@@ -450,8 +491,8 @@ def _write_probe(directory: Path) -> str:
 
 
 def _ui_port() -> int:
-    """The port the UI would take: ``AITEST_UI_PORT``, else 8501."""
-    raw = os.environ.get("AITEST_UI_PORT", "").strip()
+    """The port the UI would take: ``TANCAT_UI_PORT``, else 8501."""
+    raw = os.environ.get("TANCAT_UI_PORT", "").strip()
     if not raw:
         return DEFAULT_UI_PORT
     try:
@@ -529,7 +570,7 @@ def run_checks(
     *,
     uv_version: Callable[[], str | None] = _uv_version,
     python_facts: Callable[[], PythonFacts] = _python_facts,
-    browser_dirs: Callable[[], Sequence[Path]] = _browser_dirs,
+    browser_locations: Callable[[], Sequence[Path]] = _playwright_browser_locations,
     find_model: Callable[[], Suggestion | None] = _find_local_model,
     configured_provider: Callable[[], str] = _configured_provider,
     licence_state: Callable[[], LicenceState] = _licence_state,
@@ -555,7 +596,7 @@ def run_checks(
     runners: list[tuple[str, Callable[[], CheckResult]]] = [
         ("uv", lambda: check_uv(uv_version())),
         ("python", lambda: check_python(python_facts())),
-        ("browser", lambda: check_browser(browser_dirs())),
+        ("browser", lambda: check_browser(browser_locations())),
         ("model", _model),
         ("licence", lambda: check_licence(licence_state(), build=build_date())),
         ("workspace", lambda: check_workspace(workspace(), write_probe)),
@@ -590,9 +631,13 @@ def _failed_by_exception(name: str, exc: BaseException, log: Callable[[str], Non
 # ---------------------------------------------------------------------------
 
 
-def render(results: Sequence[CheckResult], *, log_path: Path | None = None) -> str:
-    """The human output: OK or FAIL, one sentence, and the fix under each failure."""
-    lines = ["tancat doctor - checking this machine", ""]
+def render(results: Sequence[CheckResult], *, log_path: Path | None = None, header: bool = True) -> str:
+    """The human output: OK or FAIL, one sentence, and the fix under each failure.
+
+    ``header=False`` is for a caller that printed the title itself before the checks
+    ran, so the wait has a line on screen while it happens.
+    """
+    lines = ["tancat doctor - checking this machine", ""] if header else []
     for result in results:
         status = "OK" if result.ok else "FAIL"
         lines.append(f"{status:<4}  {result.check:<9}  {result.detail}")

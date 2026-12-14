@@ -10,6 +10,7 @@ are all states a test can hand over.
 from __future__ import annotations
 
 import json
+import sys
 from datetime import date
 from pathlib import Path
 
@@ -90,28 +91,80 @@ def test_python_from_a_checkout_fails_and_names_the_install_command(tmp_path: Pa
 
 
 def test_browser_present_reports_the_build(tmp_path: Path) -> None:
-    build = tmp_path / "chromium-1255" / "chrome-win"
-    build.mkdir(parents=True)
-    (build / "chrome.exe").write_text("", encoding="utf-8")
+    build = tmp_path / "chromium-1255"
+    (build / "chrome-win").mkdir(parents=True)
+    (build / "chrome-win" / "chrome.exe").write_text("", encoding="utf-8")
 
-    result = doctor.check_browser([tmp_path])
+    result = doctor.check_browser([build])
     assert result.ok is True
     assert "chromium-1255" in result.detail
     assert str(tmp_path) in result.detail
 
 
 def test_browser_missing_names_the_install_command(tmp_path: Path) -> None:
-    result = doctor.check_browser([tmp_path / "nothing-here"])
+    result = doctor.check_browser([tmp_path / "chromium-1255"])
     assert result.ok is False
-    assert "No Chromium build" in result.detail
+    assert "Playwright cannot start Chromium" in result.detail
+    assert "chromium-1255" in result.detail
     assert result.fix == "tancat install-browser"
 
 
-def test_browser_ignores_an_empty_build_folder(tmp_path: Path) -> None:
+def test_browser_reports_an_empty_location_as_broken(tmp_path: Path) -> None:
+    """A folder that exists but holds nothing cannot launch either."""
     (tmp_path / "chromium-1255").mkdir()
-    result = doctor.check_browser([tmp_path])
+    result = doctor.check_browser([tmp_path / "chromium-1255"])
     assert result.ok is False
     assert result.fix == "tancat install-browser"
+
+
+def test_browser_without_playwrights_answer_says_it_cannot_tell(tmp_path: Path) -> None:
+    result = doctor.check_browser([])
+    assert result.ok is False
+    assert "cannot be checked" in result.detail
+    assert result.fix == "tancat install-browser"
+
+
+def test_playwright_install_locations_reads_playwrights_own_answer() -> None:
+    """d-0204: the expected paths come from Playwright, never from a folder name."""
+    output = "\n".join(
+        [
+            "Chrome for Testing 159.0.8154.6 (playwright chromium v1255)",
+            "  Install location:    C:\\ms-playwright\\chromium-1255",
+            "  Download url:        https://cdn.invalid/chrome-win64.zip",
+            "Chrome Headless Shell 159.0.8154.6 (playwright chromium-headless-shell v1255)",
+            "  Install location:    C:\\ms-playwright\\chromium_headless_shell-1255",
+            "",
+        ]
+    )
+
+    assert doctor.install_locations_from(output) == (
+        Path("C:\\ms-playwright\\chromium-1255"),
+        Path("C:\\ms-playwright\\chromium_headless_shell-1255"),
+    )
+    assert doctor.install_locations_from("") == ()
+
+
+def test_a_browser_that_cannot_start_is_a_failure_not_an_ok(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """d-0204, the false green: a chromium-* folder is not a browser that starts.
+
+    The tree holds the older ``chromium-1255`` build only. Playwright's own dry-run
+    still names ``chromium_headless_shell-1255`` (a headless test launches that
+    one), which is absent - so the same interpreter fails on the first test.
+    Doctor must report that, not the folder it happened to find.
+    """
+    browser_dir = tmp_path / "ms-playwright"
+    (browser_dir / "chromium-1255" / "chrome-win").mkdir(parents=True)
+    (browser_dir / "chromium-1255" / "chrome-win" / "chrome.exe").write_text("", encoding="utf-8")
+    monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", str(browser_dir))
+
+    deps = _all_good(tmp_path)
+    del deps["browser_locations"]
+    results = doctor.run_checks(**deps)  # type: ignore[arg-type]
+    browser = next(result for result in results if result.check == "browser")
+
+    assert browser.ok is False, f"doctor called a browser that cannot start OK: {browser.detail}"
+    assert "headless_shell" in browser.detail
+    assert browser.fix == "tancat install-browser"
 
 
 def test_model_endpoint_answering_names_what_was_found() -> None:
@@ -247,7 +300,7 @@ def test_workspace_not_writable_names_the_environment_variable(tmp_path: Path) -
     assert result.ok is False
     assert "not writable" in result.detail
     assert "Permission denied" in result.detail
-    assert "AITEST_WORKSPACE" in result.fix
+    assert "TANCAT_WORKSPACE" in result.fix
 
 
 def test_port_free_passes() -> None:
@@ -282,7 +335,7 @@ def _all_good(tmp_path: Path) -> dict[str, object]:
     return {
         "uv_version": lambda: "0.11.28",
         "python_facts": lambda: doctor.PythonFacts("3.14.5", tmp_path / "tools" / "tancat", tmp_path / "tools", True),
-        "browser_dirs": lambda: [tmp_path],
+        "browser_locations": lambda: [tmp_path / "chromium-1255"],
         "find_model": lambda: Suggestion(endpoint=LOCAL, model="qwen3-27b"),
         "configured_provider": lambda: LOCAL.provider,
         "licence_state": lambda: _activated("2026-06-01"),
@@ -368,6 +421,37 @@ def test_doctor_prints_one_line_per_check_and_a_fix(
     assert "FAIL  browser" in out
     assert "fix        tancat install-browser" in out
     assert "1 passed, 1 failed" in out
+
+
+def test_the_model_probes_chatter_goes_to_the_log_not_the_buyers_screen(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """d-0205: the client's stderr lines used to appear above doctor's own output."""
+    logged: list[str] = []
+
+    def _probe() -> None:
+        print("[llm_client] Failed to auto-detect model: [WinError 10061]", file=sys.stderr)
+        return None
+
+    monkeypatch.setattr(doctor, "discover_local_endpoint", _probe)
+    monkeypatch.setattr(doctor, "_append_log", logged.append)
+
+    assert doctor._find_local_model() is None
+    assert logged == ["[llm_client] Failed to auto-detect model: [WinError 10061]"]
+
+
+def test_the_human_run_explains_the_wait_before_it_starts(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """d-0205: the model check is the slow one, so the screen says so up front."""
+    monkeypatch.setattr(doctor, "run_checks", lambda **_: _results(browser_ok=True))
+
+    assert cli_main.main(["doctor"]) == 0
+
+    lines = capsys.readouterr().out.strip().splitlines()
+    assert lines[0] == "tancat doctor - checking this machine"
+    assert lines[1] == "The model check tries 8080, 11434 and 1234, up to one second each."
+    assert "tancat doctor - checking this machine" not in "\n".join(lines[2:])
 
 
 def test_doctor_exits_zero_when_every_check_passes(

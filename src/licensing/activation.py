@@ -73,7 +73,7 @@ DEFAULT_RELAY_URL = "https://tancat-licence-relay.licence-relay.workers.dev"
 RELAY_URL_ENV = "AITEST_LICENCE_RELAY_URL"
 
 #: The environment variable that points at the stored licence.
-CACHE_ENV = "AITEST_LICENCE_FILE"
+CACHE_ENV = "TANCAT_LICENCE_FILE"
 
 #: The stored licence's file name, inside the settings directory.
 CACHE_FILENAME = "licence.json"
@@ -288,7 +288,7 @@ def _now_iso() -> str:
 
 
 def default_path() -> Path:
-    """Where the stored licence lives: ``AITEST_LICENCE_FILE``, or the settings dir."""
+    """Where the stored licence lives: ``TANCAT_LICENCE_FILE``, or the settings dir."""
     env_path = os.environ.get(CACHE_ENV, "").strip()
     if env_path:
         return Path(env_path)

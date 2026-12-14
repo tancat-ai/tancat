@@ -148,7 +148,7 @@ def test_guard_rejects_the_pre_fix_entrypoint_shape() -> None:
         "run_generate_and_run() {\n"
         '  if [ "$LEARN" = "true" ]; then\n'
         '    export AITEST_STORAGE_ROOT="$WORKSPACE_ROOT"\n'
-        '    export AITEST_WORKSPACE="$WS_NAME"\n'
+        '    export TANCAT_WORKSPACE="$WS_NAME"\n'
         "  fi\n"
         '  run_pytest "$PKG_PATH"\n'
         "}\n"

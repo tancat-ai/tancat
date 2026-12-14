@@ -43,7 +43,7 @@ def _write_licence(path: Path, *, created_at: str = "2026-11-26T00:04:47.460Z") 
 @pytest.fixture
 def licence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     path = tmp_path / "licence.json"
-    monkeypatch.setenv("AITEST_LICENCE_FILE", str(path))
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(path))
     monkeypatch.setattr(entitlement, "default_last_run_path", lambda: tmp_path / "last_run.json")
     return path
 

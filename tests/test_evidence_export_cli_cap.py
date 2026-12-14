@@ -22,7 +22,7 @@ CSV_HEADER = "test_name\nx\n"
 @pytest.fixture(autouse=True)
 def _no_real_licence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A developer machine may hold a real Pro licence; the cap needs free."""
-    monkeypatch.setenv("AITEST_LICENCE_FILE", str(tmp_path / "no-licence.json"))
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(tmp_path / "no-licence.json"))
 
 
 def _entries(count: int) -> list[dict[str, str]]:

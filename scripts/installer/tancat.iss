@@ -48,8 +48,9 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 UninstallDisplayName={#AppName}
 UninstallDisplayIcon={app}\{#LauncherName}
-; Per-user data lives outside {app}; the uninstaller asks before removing the licence and
-; never removes a workspace. See [Code].
+; Per-user data lives outside {app}, and the uninstaller never deletes it. j-0411: Inno's own
+; confirmation is re-worded to state that consequence ([Messages] below), so there is one
+; decision before the removal and nothing else to ask.
 MinVersion=10.0
 
 [Languages]
@@ -85,10 +86,159 @@ Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; \
 Type: files; Name: "{app}\{#BootstrapName}"
 Type: files; Name: "{app}\{#LauncherName}"
 
+[Messages]
+; j-0411: ONE DECISION, and it is the form in [Code]. Inno's own confirmation is switched off by
+; leaving this empty - otherwise the buyer meets two dialogs before anything happens.
+ConfirmUninstall=
+
 [Code]
 const
-  LicenceDirName = '.ai-test-gen';
   AppDataDirName = 'TanCat';
+
+function LicenceFolder(): string;
+begin
+  { j-0411: the product's own folder, beside the installer's logs. One answer, so the words and
+    the delete cannot name different places. }
+  Result := ExpandConstant('{%LOCALAPPDATA}\TanCat');
+end;
+
+var
+  DeleteLicenceWanted: Boolean;
+
+function AskRemove(): Boolean;
+{ ONE DECISION. Inno's uninstaller has no custom forms through CreateCustomForm (it does not
+  exist there), but a TSetupForm can be created directly, so this builds the one screen the
+  owner asked for: what will happen, the licence checkbox (unchecked), Remove and Cancel.
+  Cancel is the default, and it is the Cancel button, so Escape works too. Returns True only
+  when the buyer chose Remove. }
+var
+  Form: TSetupForm;
+  Head, Line1, Line2, Where: TNewStaticText;
+  Check: TNewCheckBox;
+  Remove, CancelBtn: TNewButton;
+begin
+  Result := False;
+  DeleteLicenceWanted := False;
+
+  Form := TSetupForm.Create(nil);
+  try
+    Form.Caption := 'Remove TanCat';
+    Form.BorderStyle := bsDialog;
+    Form.Position := poScreenCenter;
+    Form.ClientWidth := ScaleX(430);
+    Form.ClientHeight := ScaleY(230);
+
+    Head := TNewStaticText.Create(Form);
+    Head.Parent := Form;
+    Head.Left := ScaleX(16); Head.Top := ScaleY(16); Head.Width := ScaleX(398);
+    Head.Caption := 'TanCat will be removed from this user account.';
+
+    Line1 := TNewStaticText.Create(Form);
+    Line1.Parent := Form;
+    Line1.Left := ScaleX(16); Line1.Top := ScaleY(48); Line1.Width := ScaleX(398);
+    Line1.Caption := 'Your tests and evidence stay where they are.';
+
+    Line2 := TNewStaticText.Create(Form);
+    Line2.Parent := Form;
+    Line2.Left := ScaleX(16); Line2.Top := ScaleY(72); Line2.Width := ScaleX(398);
+    Line2.Caption := 'Your licence and your saved settings are kept unless you tick the box.';
+
+    Check := TNewCheckBox.Create(Form);
+    Check.Parent := Form;
+    Check.Left := ScaleX(16); Check.Top := ScaleY(110); Check.Width := ScaleX(398);
+    Check.Caption := 'Also delete my licence and my saved settings.';
+    Check.Checked := False;
+
+    Where := TNewStaticText.Create(Form);
+    Where.Parent := Form;
+    Where.Left := ScaleX(16); Where.Top := ScaleY(140); Where.Width := ScaleX(398);
+    Where.Caption := LicenceFolder();
+
+    Remove := TNewButton.Create(Form);
+    Remove.Parent := Form;
+    Remove.Caption := 'Remove';
+    Remove.ModalResult := mrOk;
+    Remove.Left := Form.ClientWidth - ScaleX(196); Remove.Top := Form.ClientHeight - ScaleY(44);
+    Remove.Width := ScaleX(86);
+
+    CancelBtn := TNewButton.Create(Form);
+    CancelBtn.Parent := Form;
+    CancelBtn.Caption := 'Cancel';
+    CancelBtn.ModalResult := mrCancel;
+    CancelBtn.Cancel := True;
+    CancelBtn.Default := True;
+    CancelBtn.Left := Form.ClientWidth - ScaleX(102); CancelBtn.Top := Remove.Top;
+    CancelBtn.Width := ScaleX(86);
+
+    if Form.ShowModal() = mrOk then
+    begin
+      Result := True;
+      DeleteLicenceWanted := Check.Checked;
+    end;
+  finally
+    Form.Free;
+  end;
+end;
+
+
+procedure ShowDone();
+{ ONE ENDING. States the fact, names the folder if it was kept, and offers Open folder or Done -
+  no second question, no final OK. }
+var
+  Form: TSetupForm;
+  Answer: Integer;
+  Head, Kept, Where: TNewStaticText;
+  OpenBtn, DoneBtn: TNewButton;
+begin
+  Form := TSetupForm.Create(nil);
+  try
+    Form.Caption := 'TanCat removed';
+    Form.BorderStyle := bsDialog;
+    Form.Position := poScreenCenter;
+    Form.ClientWidth := ScaleX(430);
+    Form.ClientHeight := ScaleY(180);
+
+    Head := TNewStaticText.Create(Form);
+    Head.Parent := Form;
+    Head.Left := ScaleX(16); Head.Top := ScaleY(16); Head.Width := ScaleX(398);
+    Head.Caption := 'TanCat was removed.';
+
+    if not DeleteLicenceWanted then
+    begin
+      Kept := TNewStaticText.Create(Form);
+      Kept.Parent := Form;
+      Kept.Left := ScaleX(16); Kept.Top := ScaleY(48); Kept.Width := ScaleX(398);
+      Kept.Caption := 'Your licence and your saved settings are still here:';
+
+      Where := TNewStaticText.Create(Form);
+      Where.Parent := Form;
+      Where.Left := ScaleX(16); Where.Top := ScaleY(72); Where.Width := ScaleX(398);
+      Where.Caption := LicenceFolder();
+    end;
+
+    OpenBtn := TNewButton.Create(Form);
+    OpenBtn.Parent := Form;
+    OpenBtn.Caption := 'Open folder';
+    OpenBtn.ModalResult := mrYes;
+    OpenBtn.Left := Form.ClientWidth - ScaleX(196); OpenBtn.Top := Form.ClientHeight - ScaleY(44);
+    OpenBtn.Width := ScaleX(86);
+
+    DoneBtn := TNewButton.Create(Form);
+    DoneBtn.Parent := Form;
+    DoneBtn.Caption := 'Done';
+    DoneBtn.ModalResult := mrOk;
+    DoneBtn.Default := True;
+    DoneBtn.Cancel := True;
+    DoneBtn.Left := Form.ClientWidth - ScaleX(102); DoneBtn.Top := OpenBtn.Top;
+    DoneBtn.Width := ScaleX(86);
+
+    if Form.ShowModal() = mrYes then
+      ShellExec('open', LicenceFolder(), '', '', SW_SHOWNORMAL, ewNoWait, Answer);
+  finally
+    Form.Free;
+  end;
+end;
+
 
 function NeedsAddPath(Param: string): boolean;
 var
@@ -147,31 +297,17 @@ begin
 end;
 
 function InitializeUninstall(): Boolean;
-var
-  Answer: Integer;
-  LicenceDir: string;
 begin
-  Result := True;
-
   { Stop the app, but only the one bootstrap started. }
   StopRunningApp();
 
-  { Ask before touching anything the buyer made. Default is Keep.
-    The question names the whole folder and what is in it, because deleting "the licence"
-    used to delete the settings, the local key and the run history with it (d-0210). }
-  Answer := MsgBox(
-    'TanCat will be removed from this user account.' + #13#10 + #13#10 +
-    'Your generated tests, evidence and workspace folder are NOT touched - they stay where they are.' + #13#10 + #13#10 +
-    'TanCat also keeps a folder on this machine with your licence key, your settings, your local config key, the last-run record and the doctor log:' + #13#10 +
-    '  ' + ExpandConstant('{userpf}\.ai-test-gen') + #13#10 + #13#10 +
-    'Delete that whole folder as well? Choose No to keep all of it.',
-    mbConfirmation, MB_YESNO or MB_DEFBUTTON2);
-
-  if Answer = IDYES then
+  { ONE DECISION, here, because it is the only place an uninstall can still be stopped. Inno's
+    own confirmation is empty in [Messages], so this is the only screen before the removal. }
+  Result := AskRemove();
+  if Result and DeleteLicenceWanted then
   begin
-    LicenceDir := ExpandConstant('{userpf}\' + LicenceDirName);
-    if DirExists(LicenceDir) then
-      DelTree(LicenceDir, True, True, True);
+    if DirExists(LicenceFolder()) then
+      DelTree(LicenceFolder(), True, True, True);
   end;
 end;
 
@@ -220,20 +356,10 @@ begin
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
-var
-  Answer: Integer;
 begin
   if CurUninstallStep = usPostUninstall then
   begin
     RemoveFromUserPath();
-
-    { The workspace is the buyer's folder, so the last word is theirs. Ask, and only open
-      it when they say yes: the uninstaller never deletes it. }
-    Answer := MsgBox(
-      'TanCat is removed. Your workspace (generated tests and evidence) is still on this machine.' + #13#10 + #13#10 +
-      'Open its folder now so you can keep or delete it yourself?',
-      mbInformation, MB_YESNO or MB_DEFBUTTON1);
-    if Answer = IDYES then
-      ShellExec('open', ExpandConstant('{userpf}'), '', '', SW_SHOWNORMAL, ewNoWait, Answer);
+    ShowDone();
   end;
 end;

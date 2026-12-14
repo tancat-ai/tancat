@@ -27,7 +27,7 @@ deploy, not a release.
 
 ## The cache
 
-`~/.ai-test-gen/licence.json`, or `AITEST_LICENCE_FILE`:
+`~/.ai-test-gen/licence.json`, or `TANCAT_LICENCE_FILE`:
 
 `key`, `instance_id`, `instance_name`, `status`, `created_at`, `expires_at`,
 `activation_limit`, `last_checked`, `tier`.

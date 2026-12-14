@@ -27,7 +27,7 @@ tancat ui
 `uv tool install` puts `tancat` on your PATH. `tancat install-browser` downloads
 the Chromium build that matches the installed Playwright version.
 `tancat ui` serves the app at <http://localhost:8501>; set
-`AITEST_UI_PORT=8600` to use another port. Run `tancat` on its own for the
+`TANCAT_UI_PORT=8600` to use another port. Run `tancat` on its own for the
 interactive CLI menu.
 
 ## Install from a clone (working on the code)
@@ -113,11 +113,11 @@ automatically. To point a headless `tancat run` or any other command at the
 same project, set the same two variables:
 
 ```bash
-AITEST_WORKSPACE=<project> AITEST_RAG_SCOPE=<project> tancat run --story story.md --url https://staging.example.com
+TANCAT_WORKSPACE=<project> TANCAT_RAG_SCOPE=<project> tancat run --story story.md --url https://staging.example.com
 ```
 
-`AITEST_WORKSPACE` chooses the store (`<root>/<project>/evidence/rag_store.db`);
-`AITEST_RAG_SCOPE` tags each learned pattern `scope:<project>` so it follows the
+`TANCAT_WORKSPACE` chooses the store (`<root>/<project>/evidence/rag_store.db`);
+`TANCAT_RAG_SCOPE` tags each learned pattern `scope:<project>` so it follows the
 project across a new port or host. `tancat run --workspace <project>` sets the
 store half too, but not the scope. Leave both unset and the CLI keeps the legacy
 `default` workspace and the host[:port] identity.
@@ -134,10 +134,10 @@ A licence is activated once, not once per build. For CI:
 
 2. Copy the licence file. `tancat licence status` prints its path.
 
-3. In CI, set `AITEST_LICENCE_FILE` to that file's path:
+3. In CI, set `TANCAT_LICENCE_FILE` to that file's path:
 
    ```bash
-   AITEST_LICENCE_FILE=/path/to/licence.json tancat run --story story.md --url https://staging.example.com
+   TANCAT_LICENCE_FILE=/path/to/licence.json tancat run --story story.md --url https://staging.example.com
    ```
 
 Every run reads the stored licence with no relay call. Do not activate the same key in each build. If the file is missing, TanCat runs on the Free tier; `tancat licence status` says how to activate.

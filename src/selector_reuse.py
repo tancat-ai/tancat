@@ -10,8 +10,9 @@ address meanings is not wrong, it is incomplete.
 This module is that telling, and nothing else:
 
 - after resolution, every use already carries its **final selector**. Group the
-  field uses (``FILL``) by that selector; when one selector serves two or more uses
-  whose criterion text differs materially, it is a reuse;
+  field uses (``FILL``) by that selector **and the page it resolved on**; when one
+  field on one page serves two or more uses whose criterion text differs materially,
+  it is a reuse. ``#email`` on two pages is two ordinary fields, not one reused one;
 - the criterion is the **text**, not the placeholder id. Two steps that say the same
   thing on the same field are a repeat, not a reuse;
 - a repeated ``CLICK`` or two ``ASSERT``\\ s on one element are not reported: a button
@@ -57,11 +58,12 @@ _NAMED_CRITERIA = 3
 
 @dataclass(frozen=True)
 class SelectorReuse:
-    """One selector that answers more than one criterion."""
+    """One field, on one page, that answers more than one criterion."""
 
     selector: str
     criteria: tuple[str, ...]
     tests: tuple[str, ...] = ()
+    page: str = ""
 
     @property
     def count(self) -> int:
@@ -69,16 +71,18 @@ class SelectorReuse:
         return len(self.criteria)
 
     def line(self) -> str:
-        """The one line a tester reads: the count, the selector, the criteria."""
+        """The one line a tester reads: the count, the field, the page, the criteria."""
         named = "; ".join(self.criteria[:_NAMED_CRITERIA])
         if self.count > _NAMED_CRITERIA:
             named += f"; and {self.count - _NAMED_CRITERIA} more"
-        return f"Reused field: '{self.selector}' answers {self.count} different criteria ({named})."
+        where = f" on {self.page}" if self.page else ""
+        return f"Reused field: '{self.selector}'{where} answers {self.count} different criteria ({named})."
 
     def to_dict(self) -> dict[str, Any]:
         """Return the JSON-friendly form, sentences included, for an artifact."""
         return {
             "selector": self.selector,
+            "page": self.page,
             "count": self.count,
             "criteria": list(self.criteria),
             "tests": list(self.tests),
@@ -123,7 +127,7 @@ def find_selector_reuses(
     *,
     field_actions: frozenset[str] = FIELD_ACTIONS,
 ) -> list[SelectorReuse]:
-    """Group the resolved field uses by final selector and return the reused ones.
+    """Group the resolved field uses by (page, final selector) and return the reused ones.
 
     Args:
         line_resolutions: Line number -> the resolved uses on it. Each entry is
@@ -134,13 +138,13 @@ def find_selector_reuses(
         field_actions: Which actions count as binding a field.
 
     Returns:
-        One :class:`SelectorReuse` per selector serving two or more materially
-        different criteria, in the order each selector first appeared. Empty when
-        nothing is reused.
+        One :class:`SelectorReuse` per field on one page serving two or more
+        materially different criteria, in the order each pair first appeared. Empty
+        when nothing is reused.
     """
-    order: list[str] = []
-    criteria: dict[str, dict[str, str]] = {}
-    tests: dict[str, list[str]] = {}
+    order: list[tuple[str, str]] = []
+    criteria: dict[tuple[str, str], dict[str, str]] = {}
+    tests: dict[tuple[str, str], list[str]] = {}
 
     for line_number in sorted(line_resolutions):
         for entry in line_resolutions[line_number]:
@@ -149,27 +153,36 @@ def find_selector_reuses(
                 continue
             resolved_value = str(entry[2] if len(entry) > 2 else "")
             description = str(entry[3] if len(entry) > 3 else "")
+            page = str(entry[5] if len(entry) > 5 else "").strip()
             selector = selector_of(resolved_value)
             if selector is None:
                 continue
             key = _criterion_key(description)
             if not key:
                 continue
-            if selector not in criteria:
-                order.append(selector)
-                criteria[selector] = {}
-                tests[selector] = []
-            criteria[selector].setdefault(key, " ".join(description.split()))
+            reuse_key = (page, selector)
+            if reuse_key not in criteria:
+                order.append(reuse_key)
+                criteria[reuse_key] = {}
+                tests[reuse_key] = []
+            criteria[reuse_key].setdefault(key, " ".join(description.split()))
             owner = owner_of_line(line_number)
-            if owner and owner not in tests[selector]:
-                tests[selector].append(owner)
+            if owner and owner not in tests[reuse_key]:
+                tests[reuse_key].append(owner)
 
     reuses: list[SelectorReuse] = []
-    for selector in order:
-        named = list(criteria[selector].values())
+    for page, selector in order:
+        named = list(criteria[(page, selector)].values())
         if len(named) < 2:
             continue
-        reuses.append(SelectorReuse(selector=selector, criteria=tuple(named), tests=tuple(tests[selector])))
+        reuses.append(
+            SelectorReuse(
+                selector=selector,
+                criteria=tuple(named),
+                tests=tuple(tests[(page, selector)]),
+                page=page,
+            )
+        )
     return reuses
 
 

@@ -71,7 +71,7 @@ tancat ui
 ```
 
 `tancat install-browser` downloads the Chromium build the generated tests drive.
-Run plain `tancat` for the interactive CLI menu. Set `AITEST_UI_PORT` to use a
+Run plain `tancat` for the interactive CLI menu. Set `TANCAT_UI_PORT` to use a
 port other than 8501.
 
 ### Work on the code

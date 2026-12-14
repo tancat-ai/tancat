@@ -25,7 +25,7 @@ with no cross-step bleed.
 
 Isolation guarantees (no leaks into baseline / eval / other results):
 - Every store + evidence + generated test lives under ONE temp dir;
-  ``AITEST_STORAGE_ROOT``/``AITEST_WORKSPACE`` point there for every leg.
+  ``AITEST_STORAGE_ROOT``/``TANCAT_WORKSPACE`` point there for every leg.
 - Auto-learn is disabled (``AI059_DISABLE_AUTO_LEARN=1``, ``RAG_AUTO_LEARN=0``);
   the driver's own conftest writes evidence into the temp dir only.
 - ``scripts/eval/baseline.json`` / ``eval_results.db`` are NEVER touched.
@@ -257,7 +257,7 @@ def main() -> int:
         control_root = base / "control"
         control_root.mkdir(parents=True, exist_ok=True)
         os.environ["AITEST_STORAGE_ROOT"] = str(control_root)
-        os.environ["AITEST_WORKSPACE"] = "default"
+        os.environ["TANCAT_WORKSPACE"] = "default"
         os.environ["AI059_LAB_SITE_IDENTITY"] = LAB_IDENTITY
         print("\n[CONTROL] generating (empty store)...")
         code_c, pages_c = run_pipeline_once(control_root)
@@ -271,7 +271,7 @@ def main() -> int:
         store_path = build_store(seed_root, seed_negative=True)
         print(f"[SEED] store written: {store_path}")
         os.environ["AITEST_STORAGE_ROOT"] = str(seed_root)
-        os.environ["AITEST_WORKSPACE"] = "default"
+        os.environ["TANCAT_WORKSPACE"] = "default"
         os.environ["AI059_LAB_SITE_IDENTITY"] = LAB_IDENTITY
         print("[TREATMENT] generating (seeded negative store)...")
         code_t, pages_t = run_pipeline_once(seed_root)

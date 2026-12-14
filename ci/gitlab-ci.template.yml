@@ -78,8 +78,8 @@ variables:
                                             # RAG stays off in CI — the ~80 MB embedder per runner)
   # --- cache / artifacts -----------------------------------------------------
   AITEST_CACHE: "true"
-  AITEST_WORKSPACE: "ai-test-workspace"
-  AITEST_CACHE_DIR: "$AITEST_WORKSPACE/cache"
+  TANCAT_WORKSPACE: "ai-test-workspace"
+  AITEST_CACHE_DIR: "$TANCAT_WORKSPACE/cache"
   AITEST_RUN_KEY: ""                       # set to "$CI_PIPELINE_ID" for a deterministic cache miss (self-test)
   # --- platform / env gates --------------------------------------------------
   AITEST_ENV_SUFFIX: "staging"             # "prod" + protect the environment -> approval gate
@@ -203,7 +203,7 @@ ai-testgen:compute-key:
     INPUT_MODE: "$AITEST_MODE"
     INPUT_STORY: "$AITEST_STORY_FILE"
     INPUT_URL: "$AITEST_URL"
-    INPUT_WORKSPACE: "$AITEST_WORKSPACE"
+    INPUT_WORKSPACE: "$TANCAT_WORKSPACE"
     INPUT_POM: "$AITEST_POM"
     INPUT_PROVIDER: "$AITEST_PROVIDER"
     INPUT_MODEL: "$AITEST_MODEL"
@@ -289,7 +289,7 @@ ai-testgen:slash-command:
   variables:
     INPUT_PLATFORM: "gitlab"
     INPUT_MODE: "slash-command"
-    INPUT_WORKSPACE: "$AITEST_WORKSPACE"
+    INPUT_WORKSPACE: "$TANCAT_WORKSPACE"
     INPUT_TESTS: "$AITEST_CACHE_DIR/packages"
     INPUT_URL: "$AITEST_URL"
     INPUT_GITLAB_TOKEN: "$AITEST_GL_TOKEN"
