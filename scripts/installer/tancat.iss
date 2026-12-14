@@ -95,11 +95,15 @@ Type: files; Name: "{app}\{#LauncherName}"
 ; j-0429: the owner settled the wording. BOX 1 asks ONE thing and mentions neither the licence nor
 ; a later question; No is Inno's default, and it is the safe answer (nothing is removed).
 ConfirmUninstall=Remove TanCat from this account?
-; j-0429: Inno ends the uninstall with its own box, which repeated BOX 3 verbatim. Cut to the one
-; thing it is for - closing the window. Inno's box has an OK button, so the sentence names OK.
+; j-0425: Inno's own completion box is the tool's last box and carries ONE neutral fact, true
+; whether the licence was kept or deleted, and no token of any kind. Our own box (ShowDone) is
+; where the licence is spoken about, because a box our code draws renders the folder correctly.
+; d-0301: {code:} inside a [Messages] value prints literally at run time - the compiler accepted
+; it ("Successful compile") and the buyer would have read "{code:GetUninstallCompleteMessage}".
+; The compile was never the proof; the run was.
 ; (UninstalledMost and UninstalledAndNeedsRestart stay stock: they carry a warning about files
 ; that could not be removed, or a restart, which must not be lost.)
-UninstalledAll=Click OK to close this window.
+UninstalledAll=TanCat was removed from your computer.
 
 [Code]
 const
@@ -119,27 +123,41 @@ function AskDeleteLicence(): Boolean;
 { BOX 2, asked from CurUninstallStepChanged at usUninstall - the step that runs after Inno's own
   confirmation (BOX 1) was answered Yes, and the same step that gates the delete. It cannot be
   asked from InitializeUninstall: d-0294, the real run's log shows Inno calls that BEFORE it shows
-  BOX 1, so the buyer was asked about their licence first. One question, No is the default: Yes
-  deletes the folder that holds the licence and settings, No keeps it. }
+  BOX 1, so the buyer was asked about their licence first.
+
+  j-0425: no silent uninstall may stop on this question. Inno's docs: a box drawn with MsgBox is
+  never suppressed, while SuppressibleMsgBox returns its Default when boxes are suppressed. Both
+  exits answer NO - keep the licence and its folder: silence never deletes a buyer's licence. }
 var
   Answer: Integer;
 begin
-  Answer := MsgBox(
-    'Do you also want to delete your licence and your saved settings?' + #13#10 +
-    'They are kept in ' + LicenceFolder() + '.',
-    mbConfirmation, MB_YESNO or MB_DEFBUTTON2);
-  Result := Answer = IDYES;
+  if UninstallSilent then
+    Result := False
+  else
+  begin
+    Answer := SuppressibleMsgBox(
+      'Do you also want to delete your licence and your saved settings?' + #13#10 +
+      'They are kept in ' + LicenceFolder() + '.',
+      mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO);
+    Result := Answer = IDYES;
+  end;
 end;
 
 
 procedure ShowDone();
-{ BOX 3 - the end. No question: the fact, where they are if kept, and how to delete them. }
+{ Our closing box, drawn by our code so the folder renders (ExpandConstant). It carries only what
+  Inno's own completion box cannot: what happened to the licence, and where.
+  d-0302: both boxes said the same thing on the delete run - ours "TanCat was removed." and the
+  tool's "TanCat was removed from your computer." - so no branch here says the app was removed.
+  The tool's box (UninstalledAll in [Messages]) says that, once. }
 begin
   if DeleteLicenceWanted then
-    MsgBox('TanCat was removed.', mbInformation, MB_OK)
+    MsgBox(
+      'Your licence and your saved settings were deleted from:' + #13#10 +
+      LicenceFolder(),
+      mbInformation, MB_OK)
   else
     MsgBox(
-      'TanCat was removed.' + #13#10 + #13#10 +
       'Your licence and your saved settings are still on this machine, in this folder:' + #13#10 +
       LicenceFolder() + #13#10 + #13#10 +
       'Deleting that folder removes them.',
@@ -270,6 +288,8 @@ begin
   end
   else if CurUninstallStep = usPostUninstall then
   begin
+    { Our closing box comes before Inno's own completion box (UninstalledAll): the order the
+      owner's run showed is confirmation, licence question, progress, our box, the tool's box. }
     RemoveFromUserPath();
     ShowDone();
   end;
