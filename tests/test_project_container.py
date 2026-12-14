@@ -74,7 +74,7 @@ class TestCliAppliesTheProject:
     """t-0581: the interactive CLI applies the same project mapping as the UI.
 
     Before: the CLI called neither ``apply_rag_scope`` nor ``init_storage``, so
-    a UI project (workspace ``landing`` + scope ``scope:landing``) and a CLI
+    a UI project (workspace ``client-site`` + scope ``scope:client-site``) and a CLI
     run of the same project used the ``default`` workspace + host[:port].
     """
 
@@ -86,15 +86,17 @@ class TestCliAppliesTheProject:
         from src.cli import main as cli_main
 
         monkeypatch.setattr(settings_store, "_settings_path", lambda: tmp_path / "settings.enc")
-        settings_store.save_setting("workspace", "landing")
+        # t-1821: not "landing" - that folder in this checkout is the published website, and
+        # the storage layer now refuses a workspace aimed at it. The name here is arbitrary.
+        settings_store.save_setting("workspace", "client-site")
         monkeypatch.delenv("TANCAT_RAG_SCOPE", raising=False)
         monkeypatch.delenv("WORKSPACE", raising=False)
         storage_mod.reset_storage()
 
         cli_main._apply_project_storage()
 
-        assert os.environ["TANCAT_RAG_SCOPE"] == "landing"
-        assert storage_mod.get_storage().workspace == "landing"
+        assert os.environ["TANCAT_RAG_SCOPE"] == "client-site"
+        assert storage_mod.get_storage().workspace == "client-site"
         storage_mod.reset_storage()
 
     def test_interactive_cli_keeps_the_defaults_when_no_project(

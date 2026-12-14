@@ -2413,6 +2413,8 @@ source,target,type
 ./tests/test_settings_store.py,./src/ocr_backends.py,import
 ./tests/test_settings_store.py,./src/secure_config.py,import
 ./tests/test_settings_store.py,./src/settings_store.py,import
+./tests/test_site_publish_manifest.py,./src/cli/headless.py,import
+./tests/test_site_publish_manifest.py,./src/storage.py,import
 ./tests/test_skeleton_parser.py,./src/pipeline_models.py,import
 ./tests/test_skeleton_parser.py,./src/skeleton_parser.py,import
 ./tests/test_skeleton_prompt_template.py,./src/test_generator.py,import

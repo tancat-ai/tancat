@@ -475,6 +475,7 @@ label,group,color
 ./landing/install.html,Other,#AEB6BF
 ./landing/pricing.html,Other,#AEB6BF
 ./landing/privacy.html,Other,#AEB6BF
+./landing/site.manifest.json,Other,#AEB6BF
 ./landing/tailwind.css,Other,#AEB6BF
 ./landing/tancat-pro-install-and-licence.pdf,Other,#AEB6BF
 ./landing/terms.html,Other,#AEB6BF
@@ -860,6 +861,7 @@ label,group,color
 ./scripts/maintenance/make_landing_assets.py,Other,#AEB6BF
 ./scripts/maintenance/make_ocr_scanned_fixture.py,Other,#AEB6BF
 ./scripts/maintenance/project_sanitizer.py,Other,#AEB6BF
+./scripts/maintenance/publish_site.py,Other,#AEB6BF
 ./scripts/maintenance/sync_and_refresh.py,Other,#AEB6BF
 ./scripts/maintenance/vendor_ocr_models.py,Other,#AEB6BF
 ./scripts/maintenance/write_release_date.py,Other,#AEB6BF
@@ -1368,6 +1370,7 @@ label,group,color
 ./tests/test_semantic_candidate_ranker.py,Other,#AEB6BF
 ./tests/test_settings_store.py,Other,#AEB6BF
 ./tests/test_shipped_claims.py,Other,#AEB6BF
+./tests/test_site_publish_manifest.py,Other,#AEB6BF
 ./tests/test_skeleton_parser.py,Other,#AEB6BF
 ./tests/test_skeleton_prompt_template.py,Other,#AEB6BF
 ./tests/test_skeleton_validator.py,Other,#AEB6BF
