@@ -195,12 +195,45 @@ def test_box_1_is_inno_confirmation_asking_one_thing() -> None:
     assert "{%" not in value and "%1" not in value, f"a token would be shown literally: {value}"
 
 
-def test_inno_s_own_end_box_only_says_how_to_close_it() -> None:
-    """j-0429: Inno's completion box repeated BOX 3. It now closes the window and nothing else."""
+def test_the_one_ending_is_written_by_our_code() -> None:
+    """j-0425: Inno's completion box is the only ending, and our code writes its words."""
     value = _message("UninstalledAll")
 
-    assert value == "Click OK to close this window.", value
-    assert "removed" not in value.lower() and "licence" not in value.lower()
+    assert value == "{code:GetUninstallCompleteMessage}", value
+    code = _code()
+    assert "function GetUninstallCompleteMessage(Param: String): String;" in code
+    ending = code[code.index("function GetUninstallCompleteMessage") : code.index("function NeedsAddPath")]
+    # Two texts, one box: what happened, and the folder only when it was kept.
+    assert "TanCat and your licence were removed from your computer." in ending
+    assert "TanCat was removed from your computer." in ending
+    assert "Your licence and your saved settings were kept, in this folder:" in ending
+    assert "LicenceFolder()" in ending, "the folder is not rendered by our code"
+    assert "Deleting that folder removes them." in ending
+    assert "if DeleteLicenceWanted then" in ending, "the two texts must branch on BOX 2's answer"
+
+
+def test_no_second_closing_box_remains() -> None:
+    """j-0425: one ending. No box of ours may run after Inno's own completion message."""
+    code = _code()
+    assert "ShowDone" not in code, "the extra closing box is back"
+    post = code[code.index("CurUninstallStep = usPostUninstall") :]
+    post = post[: post.index("end;")]
+    assert not re.search(r"(?<!Suppressible)MsgBox\(", post), "a box runs after the removal"
+    # Every question/notice in the uninstaller is either BOX 1 (Inno's) or BOX 2 (the licence).
+    assert len(re.findall(r"(?<!Suppressible)MsgBox\(", code)) == 0, "a non-suppressible box remains"
+
+
+def test_the_licence_question_cannot_stop_a_silent_uninstall() -> None:
+    """j-0425: /SILENT and /VERYSILENT must not wait on a question, and silence keeps the licence."""
+    code = _code()
+    ask2 = code[
+        code.index("function AskDeleteLicence(): Boolean;") : code.index("function GetUninstallCompleteMessage")
+    ]
+
+    assert "SuppressibleMsgBox(" in ask2, "a box from MsgBox is never suppressed in a silent run"
+    assert "IDNO)" in ask2, "the suppressed answer must be NO - keep the licence"
+    assert "if UninstallSilent then" in ask2 and "Result := False" in ask2
+    assert "MB_DEFBUTTON2" in ask2, "No must stay the default for a person answering it"
 
 
 def test_the_progress_and_the_failure_boxes_are_left_to_inno() -> None:
@@ -246,8 +279,14 @@ def test_no_message_a_buyer_reads_carries_an_inno_token() -> None:
     """j-0427: a token shown literally is d-0295. No message may contain one after rendering."""
     for line in _message_lines():
         key, _, value = line.partition("=")
-        assert "{%" not in value and "}" not in value, f"{key} would show a constant literally"
+        assert "{%" not in value, f"{key} would show an environment constant literally"
         assert "%1" not in value, f"{key} would show a parameter literally"
+        # j-0425: the one brace form allowed is a call to our own code, and it must name a function
+        # this script defines - an unknown name would show the buyer a literal {code:...}.
+        for call in re.findall(r"\{([^}]*)\}", value):
+            assert call.startswith("code:"), f"{key} carries a brace token Inno will not expand: {call}"
+            name = call.split(":", 1)[1]
+            assert f"function {name}(" in _code(), f"{key} calls {name}, which the script does not define"
     # Separators are normalised first: the .iss joins with a backslash because it is Windows-only,
     # while Path joins with the host's separator - on the Linux runner the two differed by that
     # alone (the same failure 1e032a42 fixed in the sibling test).
@@ -265,7 +304,9 @@ def test_box_2_asks_about_the_licence_after_box_1_yes_and_defaults_to_no() -> No
     there came first. The order is pinned in tests/test_uninstaller_order.py; here the words.
     """
     code = _code()
-    ask2 = code[code.index("function AskDeleteLicence(): Boolean;") : code.index("procedure ShowDone();")]
+    ask2 = code[
+        code.index("function AskDeleteLicence(): Boolean;") : code.index("function GetUninstallCompleteMessage")
+    ]
     branch = code[code.index("CurUninstallStep = usUninstall") : code.index("CurUninstallStep = usPostUninstall")]
 
     assert "Do you also want to delete your licence and your saved settings?" in ask2
@@ -284,18 +325,14 @@ def test_the_delete_happens_only_on_the_yes_in_box_2() -> None:
     assert "DeleteLicenceWanted := AskDeleteLicence();" in code
 
 
-def test_box_3_states_the_fact_and_names_the_folder_when_kept() -> None:
-    """j-0424: BOX 3 - removed, and when kept the folder and how to delete it; never a question."""
+def test_the_ending_names_the_folder_on_its_own_line_when_kept() -> None:
+    """j-0424, carried to j-0425: the kept text still prints the folder on its own line."""
     code = _code()
-    done = code[code.index("procedure ShowDone();") : code.index("function NeedsAddPath")]
+    ending = code[code.index("function GetUninstallCompleteMessage") : code.index("function NeedsAddPath")]
 
-    assert done.count("MsgBox(") == 2, "BOX 3 must be the kept text or the short fact"
-    assert "TanCat was removed." in done
-    assert "Your licence and your saved settings are still on this machine, in this folder:" in done
-    assert "LicenceFolder()" in done, "the folder is not printed on its own line"
-    assert "Deleting that folder removes them." in done
-    assert "mbInformation, MB_OK" in done and "MB_YESNO" not in done, "BOX 3 must not ask a question"
-    assert code.count("MsgBox(") == 3, "three screens: 1 call in BOX 2 and 2 forms of BOX 3"
+    assert "'Your licence and your saved settings were kept, in this folder:' + #13#10 +" in ending
+    assert "LicenceFolder() + #13#10 + #13#10 +" in ending, "the folder is not on its own line"
+    assert "mbInformation, MB_OK" not in ending, "the ending must be Inno's box, not ours"
 
 
 def test_no_uninstall_code_path_builds_a_form() -> None:
