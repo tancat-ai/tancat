@@ -93,7 +93,10 @@ def test_no_installer_source_uses_an_unknown_constant() -> None:
 
 def test_the_guard_names_the_constant_the_file_and_the_line() -> None:
     """The buyer's exact failure, in a copy of the real file: reported where it sits."""
-    text = ISS.read_text(encoding="utf-8").replace("{%LOCALAPPDATA}", "{userprofile}", 1)
+    whole = ISS.read_text(encoding="utf-8")
+    cut = whole.index("\n[Code]\n")
+    # Only inside [Code] are constants quoted strings; [Messages] is plain text to the guard.
+    text = whole[:cut] + whole[cut:].replace("{%LOCALAPPDATA}", "{userprofile}", 1)
     found = inno_constants.scan_text(text, name="tancat.iss")
 
     assert found, "the guard missed {userprofile}, the constant that broke the uninstaller"
@@ -139,46 +142,169 @@ def test_a_comment_is_not_read_as_a_constant() -> None:
     assert inno_constants.scan_text(text) == []
 
 
-def test_one_screen_asks_the_one_question_with_an_unchecked_box() -> None:
-    """j-0411: our own form, because Inno cannot put a checkbox on its confirmation.
+def _code() -> str:
+    """The installer's [Code] section with ;-comment lines and { ... } comments removed."""
+    text = ISS.read_text(encoding="utf-8")
+    code = text[text.index("\n[Code]\n") :]
+    lines = [line for line in code.splitlines() if not line.lstrip().startswith(";")]
+    return re.sub(r"\{[^}]*\}", " ", "\n".join(lines))
 
-    CreateCustomForm does not exist in uninstall code (a probe fails to compile), but a
-    TSetupForm can be created there, so the decision is a form we build: what happens, the
-    licence checkbox - unchecked - and Remove / Cancel, with Cancel as the default.
+
+def _messages() -> str:
+    text = ISS.read_text(encoding="utf-8")
+    return text[text.index("[Messages]") : text.index("[Code]\nconst")]
+
+
+def _message_lines() -> list[str]:
+    """The [Messages] lines that set something - comments dropped, so a quoted token is not a hit."""
+    return [ln.strip() for ln in _messages().splitlines() if "=" in ln and not ln.lstrip().startswith(";")]
+
+
+def _message(key: str) -> str:
+    """One [Messages] value, asserted to be present."""
+    for line in _message_lines():
+        name, _, value = line.partition("=")
+        if name.strip() == key:
+            return value.strip()
+    raise AssertionError(f"{key} is not set in [Messages]")
+
+
+def _message_keys() -> list[str]:
+    return [line.partition("=")[0].strip() for line in _message_lines()]
+
+
+def test_box_1_is_inno_confirmation_asking_one_thing() -> None:
+    r"""j-0424: BOX 1 is Inno's ConfirmUninstall - NOT blank (a blank one shows an EMPTY box).
+
+    The text was blanked before and the buyer saw an empty "TanCat Uninstall" window (d-0287).
+
+    j-0427: Inno does not expand constants inside a [Messages] value. The real run showed the
+    literal {%LOCALAPPDATA}\TanCat in the box (d-0295), so BOX 1 carries no path at all.
+
+    j-0429: the owner settled the wording - one question, no licence, no hint of a second
+    question. No is Inno's default, and No removes nothing.
     """
-    text = ISS.read_text(encoding="utf-8")
-    form = text[text.index("function AskRemove(): Boolean;") : text.index("procedure ShowDone();")]
+    value = _message("ConfirmUninstall")
 
-    assert "Check.Checked := False" in form, "the licence checkbox must default to unchecked"
-    assert "Also delete my licence and my saved settings." in form
-    assert "Remove.Caption := 'Remove'" in form and "CancelBtn.Caption := 'Cancel'" in form
-    assert "CancelBtn.Cancel := True" in form and "CancelBtn.Default := True" in form, "Cancel must be the default"
-    assert "Result := False;" in form and "if Form.ShowModal() = mrOk then" in form
-    messages = text[text.index("[Messages]") : text.index("[Code]\nconst")]
-    assert "ConfirmUninstall=" in messages, "Inno's own confirmation is not switched off"
-
-
-def test_the_box_and_the_delete_are_the_same_value() -> None:
-    """One decision drives the action: the tick, not a second question."""
-    text = ISS.read_text(encoding="utf-8")
-
-    assert "DeleteLicenceWanted := Check.Checked;" in text
-    assert "if Result and DeleteLicenceWanted then" in text
-    assert "DelTree(LicenceFolder(), True, True, True);" in text
+    assert value == "Remove TanCat from this account?", value
+    assert "licence" not in value.lower(), "BOX 1 must not mention the licence"
+    for hint in ("also", "next", "then", "will be", "step"):
+        assert hint not in value.lower(), f"BOX 1 hints at a later question: {hint!r}"
+    assert "{" not in value and "}" not in value, f"a constant token would be shown literally: {value}"
+    # %n is a newline Inno does expand in a message; %1 (the app name) and {%...} are not.
+    assert "{%" not in value and "%1" not in value, f"a token would be shown literally: {value}"
 
 
-def test_the_flow_has_exactly_one_completion_box() -> None:
-    """One ending: the fact, the folder if it was kept, and Open folder / Done - no OK box."""
-    text = ISS.read_text(encoding="utf-8")
-    done = text[text.index("procedure ShowDone();") :]
+def test_inno_s_own_end_box_only_says_how_to_close_it() -> None:
+    """j-0429: Inno's completion box repeated BOX 3. It now closes the window and nothing else."""
+    value = _message("UninstalledAll")
 
-    assert text.count("ShowDone();") == 2, "the ending must be declared once and called once"
-    assert text.count("    ShowDone();") == 1, "the ending is shown more than once"
+    assert value == "Click OK to close this window.", value
+    assert "removed" not in value.lower() and "licence" not in value.lower()
+
+
+def test_the_progress_and_the_failure_boxes_are_left_to_inno() -> None:
+    """Only the completion text is cut: the warnings Inno shows carry facts we must not drop."""
+    for key in ("UninstalledMost", "UninstalledAndNeedsRestart"):
+        assert key not in _message_keys(), f"{key} is overridden - its warning would be lost"
+
+
+def _rendered_code_messages() -> list[str]:
+    """Every MsgBox in [Code], as Inno would show it: literals joined, folder rendered."""
+    import sys
+
+    sys.path.insert(0, str(ROOT))
+    from src.secure_config import _config_dir
+
+    code = _code()
+    folder = str(_config_dir())
+    out: list[str] = []
+    for match in re.finditer(r"MsgBox\(\s*", code):
+        span = code[match.end() :]
+        cut = len(span)
+        deep = 0
+        quoted = False
+        for k, ch in enumerate(span):
+            if ch == "'":
+                quoted = not quoted
+            elif not quoted:
+                if ch == "(":
+                    deep += 1
+                elif ch == ")":
+                    deep -= 1
+                elif ch == "," and deep == 0:
+                    cut = k
+                    break
+        expr = span[:cut]
+        expr = expr.replace("LicenceFolder()", "'__FOLDER__'").replace("#13#10", "'\n'")
+        text = "".join(re.findall(r"'((?:[^']|'')*)'", expr))
+        out.append(text.replace("__FOLDER__", folder))
+    return out
+
+
+def test_no_message_a_buyer_reads_carries_an_inno_token() -> None:
+    """j-0427: a token shown literally is d-0295. No message may contain one after rendering."""
+    for line in _message_lines():
+        key, _, value = line.partition("=")
+        assert "{%" not in value and "}" not in value, f"{key} would show a constant literally"
+        assert "%1" not in value, f"{key} would show a parameter literally"
+    # Separators are normalised first: the .iss joins with a backslash because it is Windows-only,
+    # while Path joins with the host's separator - on the Linux runner the two differed by that
+    # alone (the same failure 1e032a42 fixed in the sibling test).
+    expected = os.path.normcase(os.path.normpath(str(_config_dir()))).replace("\\", "/")
+    rendered = os.path.normcase(os.path.normpath(_render("{%LOCALAPPDATA}\\TanCat"))).replace("\\", "/")
+    assert rendered == expected, f"the folder our code names is {rendered!r}, but the product uses {expected!r}"
+    for text in _rendered_code_messages():
+        assert "{%" not in text and "}" not in text, f"a box would show a constant literally: {text}"
+
+
+def test_box_2_asks_about_the_licence_after_box_1_yes_and_defaults_to_no() -> None:
+    """j-0424: BOX 2 asks after Inno's own Yes - from usUninstall, not from InitializeUninstall.
+
+    d-0294: Inno calls InitializeUninstall BEFORE it shows its confirmation, so a question put
+    there came first. The order is pinned in tests/test_uninstaller_order.py; here the words.
+    """
+    code = _code()
+    ask2 = code[code.index("function AskDeleteLicence(): Boolean;") : code.index("procedure ShowDone();")]
+    branch = code[code.index("CurUninstallStep = usUninstall") : code.index("CurUninstallStep = usPostUninstall")]
+
+    assert "Do you also want to delete your licence and your saved settings?" in ask2
+    assert "'They are kept in ' + LicenceFolder() + '.'" in ask2, "the folder is not named in BOX 2"
+    assert "mbConfirmation, MB_YESNO or MB_DEFBUTTON2" in ask2, "No must be the default in BOX 2"
+    assert "DeleteLicenceWanted := AskDeleteLicence();" in branch
+    assert "AskRemove" not in code, "the old extra box is back in [Code]"
+
+
+def test_the_delete_happens_only_on_the_yes_in_box_2() -> None:
+    """The one DelTree is guarded by the flag BOX 2 alone sets."""
+    code = _code()
+
+    assert code.count("DelTree(") == 1
+    assert "if DeleteLicenceWanted then" in code[code.index("CurUninstallStep = usUninstall") :]
+    assert "DeleteLicenceWanted := AskDeleteLicence();" in code
+
+
+def test_box_3_states_the_fact_and_names_the_folder_when_kept() -> None:
+    """j-0424: BOX 3 - removed, and when kept the folder and how to delete it; never a question."""
+    code = _code()
+    done = code[code.index("procedure ShowDone();") : code.index("function NeedsAddPath")]
+
+    assert done.count("MsgBox(") == 2, "BOX 3 must be the kept text or the short fact"
     assert "TanCat was removed." in done
-    assert "Your licence and your saved settings are still here:" in done
-    assert "LicenceFolder()" in done, "the ending does not name the folder on its own line"
-    assert "OpenBtn.Caption := 'Open folder'" in done and "DoneBtn.Caption := 'Done'" in done
-    assert "MsgBox(" not in text, "a message box is back in the flow"
+    assert "Your licence and your saved settings are still on this machine, in this folder:" in done
+    assert "LicenceFolder()" in done, "the folder is not printed on its own line"
+    assert "Deleting that folder removes them." in done
+    assert "mbInformation, MB_OK" in done and "MB_YESNO" not in done, "BOX 3 must not ask a question"
+    assert code.count("MsgBox(") == 3, "three screens: 1 call in BOX 2 and 2 forms of BOX 3"
+
+
+def test_no_uninstall_code_path_builds_a_form() -> None:
+    """The compile-versus-runtime lesson, as a test: no form, no custom form, ever again (d-0287)."""
+    code = _code()
+
+    assert "TSetupForm" not in code, "uninstall code creates a TSetupForm again - it compiles and dies at run time"
+    assert "CreateCustomForm" not in code, "CreateCustomForm does not exist in uninstall code"
+    assert "TNewCheckBox" not in code and "TNewButton" not in code
 
 
 def test_the_installer_names_the_folder_the_product_actually_uses() -> None:
