@@ -29,6 +29,14 @@ PDF_SOURCE = REPO_ROOT / "docs" / "implementation" / "tancat-pro-install-and-lic
 LATEST_RELEASE_URL = "https://github.com/tancat-ai/tancat/releases/latest/download/TanCat-Setup.exe"
 
 
+def _strip_comments(text: str) -> str:
+    """Installer text with ;-comment lines and { ... } Pascal comments removed."""
+    import re
+
+    lines = [line for line in text.splitlines() if not line.lstrip().startswith(";")]
+    return re.sub(r"\{[^}]*\}", " ", "\n".join(lines))
+
+
 def _said(text: str) -> str:
     """The installer's own words: the [Messages] values and the MsgBox strings, no comments."""
     return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith(";"))
@@ -99,13 +107,14 @@ def test_the_installer_stops_and_restarts_only_our_process() -> None:
 
 
 def test_the_uninstaller_asks_before_removing_the_licence() -> None:
-    """j-0411: one decision, and it says the licence and settings are kept."""
+    """j-0421: one message box before the removal, and it says the licence is kept (d-0287)."""
     text = _read(INNO)
 
     assert "InitializeUninstall" in text
     assert "ConfirmUninstall=" in text, "Inno's own confirmation is not switched off"
-    assert "Result := AskRemove();" in text, "the one decision is not the form"
-    assert "MsgBox(" not in text, "a message box is back in the flow"
+    assert "AskDeleteLicence" in text, "BOX 2 is not asked from [Code]"
+    assert "MB_YESNO or MB_DEFBUTTON2" in text, "the boxes must be Yes/No with No as the default"
+    assert "TSetupForm" not in _strip_comments(text), "a form is back in uninstall code - it dies at run time"
 
 
 def test_the_build_reports_a_hash_and_refuses_without_inno() -> None:
@@ -278,18 +287,16 @@ def test_one_launch_path_only() -> None:
 
 
 def test_the_uninstall_names_the_whole_folder_and_defaults_to_keep() -> None:
-    """d-0210 asked about 'the licence'; j-0411 offers the tick, unchecked, and names the folder."""
+    """d-0210 asked about 'the licence'; j-0424 offers to delete it only on a Yes in BOX 2."""
     text = _read(INNO)
+    code = _strip_comments(text)
 
-    assert "Check.Checked := False" in text, "the licence box must default to unchecked"
-    assert "Also delete my licence and my saved settings." in text, "the decision must state what can go"
-    # Only the words a buyer reads are checked: comments may name internals.
-    said = _said(text)
+    assert "Your licence and your saved settings will be KEPT on this machine" in text, "BOX 1 must say what is kept"
     for jargon in ("local config key", "last-run record", "doctor log", "all of its components"):
-        assert jargon not in said, f"the uninstall flow still uses the internal word {jargon!r}"
-    assert "LicenceFolder()" in text, "the ending does not name the folder"
-    assert "if Result and DeleteLicenceWanted then" in text, "the delete is not driven by the tick"
-    assert "if DirExists(LicenceFolder()) and DeleteLicenceWanted" not in text
+        assert jargon not in _said(text), f"the uninstall flow still uses the internal word {jargon!r}"
+    assert "LicenceFolder()" in text, "the boxes do not name the folder"
+    assert code.count("DelTree(") == 1, "there must be one delete, the one BOX 2 gates"
+    assert "if DeleteLicenceWanted then" in code
 
 
 def test_the_uninstall_removes_the_path_entry_it_added() -> None:

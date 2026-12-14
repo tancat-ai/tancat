@@ -129,10 +129,6 @@ def test_every_message_this_file_overrides_is_a_real_string() -> None:
     messages = _messages()
     assert len(messages) >= 2, messages
     for key, value in messages.items():
-        if key == "ConfirmUninstall":
-            # j-0411's switch-off of Inno's own confirmation; j-0421 replaces the empty value
-            # with the first of its three boxes on its own branch. This branch is cut before it.
-            continue
         assert value, f"{key} is blank - Inno would draw an empty control or show stock text"
         assert not value.startswith("%"), f"{key} still points at a stock message"
 

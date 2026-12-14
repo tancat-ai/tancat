@@ -92,9 +92,11 @@ Type: files; Name: "{app}\{#BootstrapName}"
 Type: files; Name: "{app}\{#LauncherName}"
 
 [Messages]
-; j-0411: ONE DECISION, and it is the form in [Code]. Inno's own confirmation is switched off by
-; leaving this empty - otherwise the buyer meets two dialogs before anything happens.
-ConfirmUninstall=
+; j-0424: BOX 1 is Inno's own uninstall confirmation, carrying OUR words. Blanking it does not
+; remove the box - it empties it (d-0287: an empty "TanCat Uninstall" box was seen on screen) - so
+; the sentence is here, and the folder uses the same {%LOCALAPPDATA} constant LicenceFolder()
+; renders, never a typed path.
+ConfirmUninstall=TanCat will be removed from this user account.%n%nYour licence and your saved settings will be KEPT on this machine, in this folder:%n%n{%LOCALAPPDATA}\TanCat%n%nChoose Yes to remove TanCat and keep them, or No to cancel.
 ; j-0422: the stock completion page disagreed with itself - "Completing the ... Wizard" over
 ; "has finished installing", "the installed shortcuts" when there is one, and a launch offer
 ; pointing at a desktop shortcut the buyer had not ticked. Our words, one tense, and the
@@ -122,138 +124,33 @@ end;
 var
   DeleteLicenceWanted: Boolean;
 
-function AskRemove(): Boolean;
-{ ONE DECISION. Inno's uninstaller has no custom forms through CreateCustomForm (it does not
-  exist there), but a TSetupForm can be created directly, so this builds the one screen the
-  owner asked for: what will happen, the licence checkbox (unchecked), Remove and Cancel.
-  Cancel is the default, and it is the Cancel button, so Escape works too. Returns True only
-  when the buyer chose Remove. }
+function AskDeleteLicence(): Boolean;
+{ BOX 2, asked from InitializeUninstall - which Inno runs only after its own confirmation (BOX 1)
+  was answered Yes. One question, No is the default: Yes deletes the folder that holds the
+  licence and settings, No keeps it. }
 var
-  Form: TSetupForm;
-  Head, Line1, Line2, Where: TNewStaticText;
-  Check: TNewCheckBox;
-  Remove, CancelBtn: TNewButton;
+  Answer: Integer;
 begin
-  Result := False;
-  DeleteLicenceWanted := False;
-
-  Form := TSetupForm.Create(nil);
-  try
-    Form.Caption := 'Remove TanCat';
-    Form.BorderStyle := bsDialog;
-    Form.Position := poScreenCenter;
-    Form.ClientWidth := ScaleX(430);
-    Form.ClientHeight := ScaleY(230);
-
-    Head := TNewStaticText.Create(Form);
-    Head.Parent := Form;
-    Head.Left := ScaleX(16); Head.Top := ScaleY(16); Head.Width := ScaleX(398);
-    Head.Caption := 'TanCat will be removed from this user account.';
-
-    Line1 := TNewStaticText.Create(Form);
-    Line1.Parent := Form;
-    Line1.Left := ScaleX(16); Line1.Top := ScaleY(48); Line1.Width := ScaleX(398);
-    Line1.Caption := 'Your tests and evidence stay where they are.';
-
-    Line2 := TNewStaticText.Create(Form);
-    Line2.Parent := Form;
-    Line2.Left := ScaleX(16); Line2.Top := ScaleY(72); Line2.Width := ScaleX(398);
-    Line2.Caption := 'Your licence and your saved settings are kept unless you tick the box.';
-
-    Check := TNewCheckBox.Create(Form);
-    Check.Parent := Form;
-    Check.Left := ScaleX(16); Check.Top := ScaleY(110); Check.Width := ScaleX(398);
-    Check.Caption := 'Also delete my licence and my saved settings.';
-    Check.Checked := False;
-
-    Where := TNewStaticText.Create(Form);
-    Where.Parent := Form;
-    Where.Left := ScaleX(16); Where.Top := ScaleY(140); Where.Width := ScaleX(398);
-    Where.Caption := LicenceFolder();
-
-    Remove := TNewButton.Create(Form);
-    Remove.Parent := Form;
-    Remove.Caption := 'Remove';
-    Remove.ModalResult := mrOk;
-    Remove.Left := Form.ClientWidth - ScaleX(196); Remove.Top := Form.ClientHeight - ScaleY(44);
-    Remove.Width := ScaleX(86);
-
-    CancelBtn := TNewButton.Create(Form);
-    CancelBtn.Parent := Form;
-    CancelBtn.Caption := 'Cancel';
-    CancelBtn.ModalResult := mrCancel;
-    CancelBtn.Cancel := True;
-    CancelBtn.Default := True;
-    CancelBtn.Left := Form.ClientWidth - ScaleX(102); CancelBtn.Top := Remove.Top;
-    CancelBtn.Width := ScaleX(86);
-
-    if Form.ShowModal() = mrOk then
-    begin
-      Result := True;
-      DeleteLicenceWanted := Check.Checked;
-    end;
-  finally
-    Form.Free;
-  end;
+  Answer := MsgBox(
+    'Do you also want to delete your licence and your saved settings?' + #13#10 +
+    'They are kept in ' + LicenceFolder() + '.',
+    mbConfirmation, MB_YESNO or MB_DEFBUTTON2);
+  Result := Answer = IDYES;
 end;
 
 
 procedure ShowDone();
-{ ONE ENDING. States the fact, names the folder if it was kept, and offers Open folder or Done -
-  no second question, no final OK. }
-var
-  Form: TSetupForm;
-  Answer: Integer;
-  Head, Kept, Where: TNewStaticText;
-  OpenBtn, DoneBtn: TNewButton;
+{ BOX 3 - the end. No question: the fact, where they are if kept, and how to delete them. }
 begin
-  Form := TSetupForm.Create(nil);
-  try
-    Form.Caption := 'TanCat removed';
-    Form.BorderStyle := bsDialog;
-    Form.Position := poScreenCenter;
-    Form.ClientWidth := ScaleX(430);
-    Form.ClientHeight := ScaleY(180);
-
-    Head := TNewStaticText.Create(Form);
-    Head.Parent := Form;
-    Head.Left := ScaleX(16); Head.Top := ScaleY(16); Head.Width := ScaleX(398);
-    Head.Caption := 'TanCat was removed.';
-
-    if not DeleteLicenceWanted then
-    begin
-      Kept := TNewStaticText.Create(Form);
-      Kept.Parent := Form;
-      Kept.Left := ScaleX(16); Kept.Top := ScaleY(48); Kept.Width := ScaleX(398);
-      Kept.Caption := 'Your licence and your saved settings are still here:';
-
-      Where := TNewStaticText.Create(Form);
-      Where.Parent := Form;
-      Where.Left := ScaleX(16); Where.Top := ScaleY(72); Where.Width := ScaleX(398);
-      Where.Caption := LicenceFolder();
-    end;
-
-    OpenBtn := TNewButton.Create(Form);
-    OpenBtn.Parent := Form;
-    OpenBtn.Caption := 'Open folder';
-    OpenBtn.ModalResult := mrYes;
-    OpenBtn.Left := Form.ClientWidth - ScaleX(196); OpenBtn.Top := Form.ClientHeight - ScaleY(44);
-    OpenBtn.Width := ScaleX(86);
-
-    DoneBtn := TNewButton.Create(Form);
-    DoneBtn.Parent := Form;
-    DoneBtn.Caption := 'Done';
-    DoneBtn.ModalResult := mrOk;
-    DoneBtn.Default := True;
-    DoneBtn.Cancel := True;
-    DoneBtn.Left := Form.ClientWidth - ScaleX(102); DoneBtn.Top := OpenBtn.Top;
-    DoneBtn.Width := ScaleX(86);
-
-    if Form.ShowModal() = mrYes then
-      ShellExec('open', LicenceFolder(), '', '', SW_SHOWNORMAL, ewNoWait, Answer);
-  finally
-    Form.Free;
-  end;
+  if DeleteLicenceWanted then
+    MsgBox('TanCat was removed.', mbInformation, MB_OK)
+  else
+    MsgBox(
+      'TanCat was removed.' + #13#10 + #13#10 +
+      'Your licence and your saved settings are still on this machine, in this folder:' + #13#10 +
+      LicenceFolder() + #13#10 + #13#10 +
+      'Deleting that folder removes them.',
+      mbInformation, MB_OK);
 end;
 
 
@@ -318,14 +215,10 @@ begin
   { Stop the app, but only the one bootstrap started. }
   StopRunningApp();
 
-  { ONE DECISION, here, because it is the only place an uninstall can still be stopped. Inno's
-    own confirmation is empty in [Messages], so this is the only screen before the removal. }
-  Result := AskRemove();
-  if Result and DeleteLicenceWanted then
-  begin
-    if DirExists(LicenceFolder()) then
-      DelTree(LicenceFolder(), True, True, True);
-  end;
+  { Inno has already shown BOX 1 (ConfirmUninstall) and this runs only after a Yes. BOX 2 is the
+    only question here; the delete is gated by its answer alone. }
+  DeleteLicenceWanted := AskDeleteLicence();
+  Result := True;
 end;
 
 function StripPathEntry(const PathValue, Entry: string): string;
@@ -374,7 +267,14 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
-  if CurUninstallStep = usPostUninstall then
+  if CurUninstallStep = usUninstall then
+  begin
+    { The delete happens only on the explicit Yes in BOX 2, and after the removal has begun. }
+    if DeleteLicenceWanted then
+      if DirExists(LicenceFolder()) then
+        DelTree(LicenceFolder(), True, True, True);
+  end
+  else if CurUninstallStep = usPostUninstall then
   begin
     RemoveFromUserPath();
     ShowDone();
