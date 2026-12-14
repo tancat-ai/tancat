@@ -32,6 +32,11 @@ AppUpdatesURL={#AppUrl}install.html
 DefaultDirName={localappdata}\Programs\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
+; j-0422: two wizard pages asked nothing. The tasks page had one checkbox and a repeated
+; sentence, and goes away with it - [Tasks] is empty, which is what removes the page (Inno 6.7.3
+; has no DisableTasks directive: the compiler answers "Unrecognized [Setup] section directive").
+; The ready page only added a click; DisableReadyPage is Inno's own switch for it.
+DisableReadyPage=yes
 ; One user, one install: no elevation, no machine-wide PATH edit.
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
@@ -56,24 +61,24 @@ MinVersion=10.0
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
-[Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked
-
 [Files]
 Source: "{#BootstrapName}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#LauncherName}"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
+; j-0422: the desktop shortcut is always created - no checkbox asks a question whose
+; two answers the buyer cannot judge beforehand.
 Name: "{group}\{#AppName}"; Filename: "{app}\{#LauncherName}"; WorkingDir: "{app}"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
-Name: "{userdesktop}\{#AppName}"; Filename: "{app}\{#LauncherName}"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{userdesktop}\{#AppName}"; Filename: "{app}\{#LauncherName}"; WorkingDir: "{app}"
 
 [Run]
 ; ONE launch path (d-0209). The wizard's postinstall entry is it: it shows the "Start
 ; TanCat" checkbox, it is skipped in a silent install, and it runs after the upgrade has
 ; replaced the files. A second start from [Code] raced this one over the same
 ; `uv tool install`, so the code-side starter was removed and this is the only one.
-Filename: "{app}\{#LauncherName}"; Description: "Start TanCat"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\{#LauncherName}"; Description: "Start TanCat"; Flags: postinstall nowait skipifsilent; \
+    Check: HasDesktopShortcut
 
 [Registry]
 ; The user PATH, added once and removed on uninstall. The app's launcher is always
@@ -90,10 +95,22 @@ Type: files; Name: "{app}\{#LauncherName}"
 ; j-0411: ONE DECISION, and it is the form in [Code]. Inno's own confirmation is switched off by
 ; leaving this empty - otherwise the buyer meets two dialogs before anything happens.
 ConfirmUninstall=
+; j-0422: the stock completion page disagreed with itself - "Completing the ... Wizard" over
+; "has finished installing", "the installed shortcuts" when there is one, and a launch offer
+; pointing at a desktop shortcut the buyer had not ticked. Our words, one tense, and the
+; shortcut named as the one thing it is.
+FinishedHeadingLabel=TanCat is installed
+FinishedLabel=TanCat is installed on this computer. Start it from the TanCat shortcut on your desktop or in the Start menu.
 
 [Code]
 const
   AppDataDirName = 'TanCat';
+
+function HasDesktopShortcut(): Boolean;
+begin
+  { j-0422: the launch offer on the last page exists only if the shortcut it names does. }
+  Result := FileExists(ExpandConstant('{userdesktop}\{#AppName}.lnk'));
+end;
 
 function LicenceFolder(): string;
 begin
