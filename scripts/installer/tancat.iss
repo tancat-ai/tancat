@@ -145,16 +145,19 @@ end;
 
 
 procedure ShowDone();
-{ Our closing box, drawn by our code so the folder renders (ExpandConstant). The tool's own
-  completion box follows it and says one neutral fact (UninstalledAll in [Messages]).
-  j-0425: this is the box that ran correctly on j-0421 - the short fact when the licence was
-  deleted, and when it was kept, the folder and what deleting it does. }
+{ Our closing box, drawn by our code so the folder renders (ExpandConstant). It carries only what
+  Inno's own completion box cannot: what happened to the licence, and where.
+  d-0302: both boxes said the same thing on the delete run - ours "TanCat was removed." and the
+  tool's "TanCat was removed from your computer." - so no branch here says the app was removed.
+  The tool's box (UninstalledAll in [Messages]) says that, once. }
 begin
   if DeleteLicenceWanted then
-    MsgBox('TanCat was removed.', mbInformation, MB_OK)
+    MsgBox(
+      'Your licence and your saved settings were deleted from:' + #13#10 +
+      LicenceFolder(),
+      mbInformation, MB_OK)
   else
     MsgBox(
-      'TanCat was removed.' + #13#10 + #13#10 +
       'Your licence and your saved settings are still on this machine, in this folder:' + #13#10 +
       LicenceFolder() + #13#10 + #13#10 +
       'Deleting that folder removes them.',

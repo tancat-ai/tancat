@@ -215,11 +215,13 @@ def test_our_closing_box_states_the_fact_and_names_the_folder_when_kept() -> Non
     assert "GetUninstallCompleteMessage" not in code, "the literal-printing code message is back"
     done = code[code.index("procedure ShowDone();") : code.index("function NeedsAddPath")]
 
-    assert done.count("MsgBox(") == 2, "our box must be the kept text or the short fact"
-    assert "TanCat was removed." in done
+    assert done.count("MsgBox(") == 2, "our box must be the kept text or the deleted text"
     assert "Your licence and your saved settings are still on this machine, in this folder:" in done
-    assert "LicenceFolder()" in done, "the folder is not rendered by our code in the kept text"
+    assert "Your licence and your saved settings were deleted from:" in done
+    assert "LicenceFolder()" in done, "the folder is not rendered by our code"
     assert "Deleting that folder removes them." in done
+    # d-0302: the tool's box already says the app was removed. Ours must not say it again.
+    assert "TanCat was removed" not in done, "our box repeats the tool's own sentence"
     assert "if DeleteLicenceWanted then" in done, "the two texts must branch on BOX 2's answer"
     assert "mbInformation, MB_OK" in done and "MB_YESNO" not in done, "our box must not ask"
 
