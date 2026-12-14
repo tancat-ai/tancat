@@ -89,9 +89,12 @@ Type: files; Name: "{app}\{#LauncherName}"
 [Messages]
 ; j-0424: BOX 1 is Inno's own uninstall confirmation, carrying OUR words. Blanking it does not
 ; remove the box - it empties it (d-0287: an empty "TanCat Uninstall" box was seen on screen) - so
-; the sentence is here, and the folder uses the same {%LOCALAPPDATA} constant LicenceFolder()
-; renders, never a typed path.
-ConfirmUninstall=TanCat will be removed from this user account.%n%nYour licence and your saved settings will be KEPT on this machine, in this folder:%n%n{%LOCALAPPDATA}\TanCat%n%nChoose Yes to remove TanCat and keep them, or No to cancel.
+; the sentence is here.
+; j-0427: and it carries NO PATH. Inno does not expand constants inside a [Messages] value
+; (d-0295: the real run showed the literal {%LOCALAPPDATA}\TanCat in the box), so a token here
+; is a token the buyer reads. The folder is named by BOX 2 and BOX 3, which our code draws with
+; ExpandConstant and which the run showed correct.
+ConfirmUninstall=TanCat will be removed from this user account.%n%nYour licence and your saved settings will be KEPT on this machine.%n%nChoose Yes to remove TanCat and keep them, or No to cancel.
 
 [Code]
 const

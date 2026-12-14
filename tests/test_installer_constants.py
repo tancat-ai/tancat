@@ -155,24 +155,72 @@ def _messages() -> str:
     return text[text.index("[Messages]") : text.index("[Code]\nconst")]
 
 
-def test_box_1_is_inno_confirmation_carrying_our_words_and_the_folder() -> None:
-    """j-0424: BOX 1 is Inno's ConfirmUninstall - NOT blank (a blank one shows an EMPTY box).
+def test_box_1_is_inno_confirmation_carrying_our_words_and_no_token() -> None:
+    r"""j-0424: BOX 1 is Inno's ConfirmUninstall - NOT blank (a blank one shows an EMPTY box).
 
     The text was blanked before and the buyer saw an empty "TanCat Uninstall" window (d-0287);
-    the sentence is rendered into the message now, and the folder uses the same
-    {%LOCALAPPDATA} constant LicenceFolder() renders - never a typed path.
+    the sentence is rendered into the message now.
+
+    j-0427: Inno does not expand constants inside a [Messages] value. The real run showed the
+    literal {%LOCALAPPDATA}\TanCat in the box (d-0295), so BOX 1 carries no path at all: every
+    brace or percent token in it is a token the buyer reads.
     """
     messages = _messages()
     value = next(line.split("=", 1)[1] for line in messages.splitlines() if line.startswith("ConfirmUninstall="))
 
     assert value.strip(), "ConfirmUninstall is blank again - Inno shows an EMPTY box for that"
     assert "TanCat will be removed from this user account." in value
-    assert "Your licence and your saved settings will be KEPT on this machine, in this folder:" in value
+    assert "Your licence and your saved settings will be KEPT on this machine." in value
     assert "Choose Yes to remove TanCat and keep them, or No to cancel." in value
-    assert "{%LOCALAPPDATA}\\TanCat" in value, "the folder is not the rendered constant"
+    assert "{" not in value and "}" not in value, f"a constant token would be shown literally: {value}"
+    # %n is a newline Inno does expand in a message; %1 (the app name) and {%...} are not.
+    assert "{%" not in value and "%1" not in value, f"a token would be shown literally: {value}"
     assert os.path.normcase(_render("{%LOCALAPPDATA}\\TanCat")) == os.path.normcase(str(_config_dir())), (
         "the folder in BOX 1 is not the product's own data folder"
     )
+
+
+def _rendered_code_messages() -> list[str]:
+    """Every MsgBox in [Code], as Inno would show it: literals joined, folder rendered."""
+    import sys
+
+    sys.path.insert(0, str(ROOT))
+    from src.secure_config import _config_dir
+
+    code = _code()
+    folder = str(_config_dir())
+    out: list[str] = []
+    for match in re.finditer(r"MsgBox\(\s*", code):
+        span = code[match.end() :]
+        cut = len(span)
+        deep = 0
+        quoted = False
+        for k, ch in enumerate(span):
+            if ch == "'":
+                quoted = not quoted
+            elif not quoted:
+                if ch == "(":
+                    deep += 1
+                elif ch == ")":
+                    deep -= 1
+                elif ch == "," and deep == 0:
+                    cut = k
+                    break
+        expr = span[:cut]
+        expr = expr.replace("LicenceFolder()", "'__FOLDER__'").replace("#13#10", "'\n'")
+        text = "".join(re.findall(r"'((?:[^']|'')*)'", expr))
+        out.append(text.replace("__FOLDER__", folder))
+    return out
+
+
+def test_no_message_a_buyer_reads_carries_an_inno_token() -> None:
+    """j-0427: a token shown literally is d-0295. No message may contain one after rendering."""
+    for line in _messages().splitlines():
+        key, _, value = line.partition("=")
+        assert "{%" not in value and "}" not in value, f"{key} would show a constant literally"
+        assert "%1" not in value, f"{key} would show a parameter literally"
+    for text in _rendered_code_messages():
+        assert "{%" not in text and "}" not in text, f"a box would show a constant literally: {text}"
 
 
 def test_box_2_asks_about_the_licence_after_box_1_yes_and_defaults_to_no() -> None:
