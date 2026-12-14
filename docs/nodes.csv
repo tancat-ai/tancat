@@ -849,6 +849,7 @@ label,group,color
 ./scripts/installer/artifact.json,Other,#AEB6BF
 ./scripts/installer/bootstrap.ps1,Other,#AEB6BF
 ./scripts/installer/build.ps1,Other,#AEB6BF
+./scripts/installer/capture_wizard_pages.ps1,Other,#AEB6BF
 ./scripts/installer/inno_constants.py,Other,#AEB6BF
 ./scripts/installer/tancat.iss,Other,#AEB6BF
 ./scripts/installer/write_fingerprint.py,Other,#AEB6BF
@@ -1237,6 +1238,7 @@ label,group,color
 ./tests/test_installer_constants.py,Other,#AEB6BF
 ./tests/test_installer_fingerprint.py,Other,#AEB6BF
 ./tests/test_installer_scripts.py,Other,#AEB6BF
+./tests/test_installer_wizard.py,Other,#AEB6BF
 ./tests/test_is_run_result.py,Other,#AEB6BF
 ./tests/test_journey_observed_trail.py,Other,#AEB6BF
 ./tests/test_journey_scraper.py,Other,#AEB6BF
