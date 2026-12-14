@@ -2157,6 +2157,7 @@ source,target,type
 ./tests/test_journey_scraper_silent_failure_fix.py,./src/locator_builder.py,import
 ./tests/test_journey_selector_propagation.py,./src/orchestrator.py,import
 ./tests/test_journey_selector_propagation.py,./src/placeholder_resolver.py,import
+./tests/test_landing_claims_register.py,./src/licensing/pricing.py,import
 ./tests/test_landing_export_cap.py,./src/licensing/tiers.py,import
 ./tests/test_landing_price.py,./src/licensing/pricing.py,import
 ./tests/test_learning_impact.py,./src/learning_impact.py,import
