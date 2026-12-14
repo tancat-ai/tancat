@@ -93,10 +93,22 @@ Type: files; Name: "{app}\{#LauncherName}"
 
 [Messages]
 ; j-0424: BOX 1 is Inno's own uninstall confirmation, carrying OUR words. Blanking it does not
-; remove the box - it empties it (d-0287: an empty "TanCat Uninstall" box was seen on screen) - so
-; the sentence is here, and the folder uses the same {%LOCALAPPDATA} constant LicenceFolder()
-; renders, never a typed path.
-ConfirmUninstall=TanCat will be removed from this user account.%n%nYour licence and your saved settings will be KEPT on this machine, in this folder:%n%n{%LOCALAPPDATA}\TanCat%n%nChoose Yes to remove TanCat and keep them, or No to cancel.
+; remove the box - it empties it (d-0287: an empty "TanCat Uninstall" box was seen on screen).
+; j-0427: and it carries no path. Inno does not expand constants inside a [Messages] value
+; (d-0295: the run showed the literal {%LOCALAPPDATA}\TanCat), so a token here is a token the
+; buyer reads. The folder is named by BOX 2 and BOX 3, which our code draws with ExpandConstant.
+; j-0429: the owner settled the wording. BOX 1 asks ONE thing and mentions neither the licence nor
+; a later question; No is Inno's default, and it is the safe answer (nothing is removed).
+ConfirmUninstall=Remove TanCat from this account?
+; j-0425: Inno's own completion box is the tool's last box and carries ONE neutral fact, true
+; whether the licence was kept or deleted, and no token of any kind. Our own box (ShowDone) is
+; where the licence is spoken about, because a box our code draws renders the folder correctly.
+; d-0301: {code:} inside a [Messages] value prints literally at run time - the compiler accepted
+; it ("Successful compile") and the buyer would have read "{code:GetUninstallCompleteMessage}".
+; The compile was never the proof; the run was.
+; (UninstalledMost and UninstalledAndNeedsRestart stay stock: they carry a warning about files
+; that could not be removed, or a restart, which must not be lost.)
+UninstalledAll=TanCat was removed from your computer.
 ; j-0422: the stock completion page disagreed with itself - "Completing the ... Wizard" over
 ; "has finished installing", "the installed shortcuts" when there is one, and a launch offer
 ; pointing at a desktop shortcut the buyer had not ticked. Our words, one tense, and the
@@ -125,28 +137,44 @@ var
   DeleteLicenceWanted: Boolean;
 
 function AskDeleteLicence(): Boolean;
-{ BOX 2, asked from InitializeUninstall - which Inno runs only after its own confirmation (BOX 1)
-  was answered Yes. One question, No is the default: Yes deletes the folder that holds the
-  licence and settings, No keeps it. }
+{ BOX 2, asked from CurUninstallStepChanged at usUninstall - the step that runs after Inno's own
+  confirmation (BOX 1) was answered Yes, and the same step that gates the delete. It cannot be
+  asked from InitializeUninstall: d-0294, the real run's log shows Inno calls that BEFORE it shows
+  BOX 1, so the buyer was asked about their licence first.
+
+  j-0425: no silent uninstall may stop on this question. Inno's docs: a box drawn with MsgBox is
+  never suppressed, while SuppressibleMsgBox returns its Default when boxes are suppressed. Both
+  exits answer NO - keep the licence and its folder: silence never deletes a buyer's licence. }
 var
   Answer: Integer;
 begin
-  Answer := MsgBox(
-    'Do you also want to delete your licence and your saved settings?' + #13#10 +
-    'They are kept in ' + LicenceFolder() + '.',
-    mbConfirmation, MB_YESNO or MB_DEFBUTTON2);
-  Result := Answer = IDYES;
+  if UninstallSilent then
+    Result := False
+  else
+  begin
+    Answer := SuppressibleMsgBox(
+      'Do you also want to delete your licence and your saved settings?' + #13#10 +
+      'They are kept in ' + LicenceFolder() + '.',
+      mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO);
+    Result := Answer = IDYES;
+  end;
 end;
 
 
 procedure ShowDone();
-{ BOX 3 - the end. No question: the fact, where they are if kept, and how to delete them. }
+{ Our closing box, drawn by our code so the folder renders (ExpandConstant). It carries only what
+  Inno's own completion box cannot: what happened to the licence, and where.
+  d-0302: both boxes said the same thing on the delete run - ours "TanCat was removed." and the
+  tool's "TanCat was removed from your computer." - so no branch here says the app was removed.
+  The tool's box (UninstalledAll in [Messages]) says that, once. }
 begin
   if DeleteLicenceWanted then
-    MsgBox('TanCat was removed.', mbInformation, MB_OK)
+    MsgBox(
+      'Your licence and your saved settings were deleted from:' + #13#10 +
+      LicenceFolder(),
+      mbInformation, MB_OK)
   else
     MsgBox(
-      'TanCat was removed.' + #13#10 + #13#10 +
       'Your licence and your saved settings are still on this machine, in this folder:' + #13#10 +
       LicenceFolder() + #13#10 + #13#10 +
       'Deleting that folder removes them.',
@@ -212,12 +240,10 @@ end;
 
 function InitializeUninstall(): Boolean;
 begin
-  { Stop the app, but only the one bootstrap started. }
+  { Stop the app, but only the one bootstrap started. Nothing is asked here: Inno runs this
+    BEFORE it shows its own confirmation (BOX 1), so a question asked here arrives first
+    (d-0294). BOX 2 belongs to usUninstall, below. }
   StopRunningApp();
-
-  { Inno has already shown BOX 1 (ConfirmUninstall) and this runs only after a Yes. BOX 2 is the
-    only question here; the delete is gated by its answer alone. }
-  DeleteLicenceWanted := AskDeleteLicence();
   Result := True;
 end;
 
@@ -269,13 +295,18 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
   begin
-    { The delete happens only on the explicit Yes in BOX 2, and after the removal has begun. }
+    { BOX 2, asked here and only here. usUninstall is reached only after Inno's own confirmation
+      (BOX 1) was answered Yes: a No never reaches this step, so the licence question never
+      appears after a cancelled confirmation. The delete happens on BOX 2's explicit Yes alone. }
+    DeleteLicenceWanted := AskDeleteLicence();
     if DeleteLicenceWanted then
       if DirExists(LicenceFolder()) then
         DelTree(LicenceFolder(), True, True, True);
   end
   else if CurUninstallStep = usPostUninstall then
   begin
+    { Our closing box comes before Inno's own completion box (UninstalledAll): the order the
+      owner's run showed is confirmation, licence question, progress, our box, the tool's box. }
     RemoveFromUserPath();
     ShowDone();
   end;

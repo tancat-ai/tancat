@@ -1,7 +1,7 @@
 {
   "metadata": {
     "generated_at": "auto",
-    "total_nodes": 1452,
+    "total_nodes": 1453,
     "total_links": 2547,
     "groups": [
       "interface",
@@ -10036,146 +10036,153 @@
     },
     {
       "id": 1431,
-      "label": "./tests/test_update_check.py",
+      "label": "./tests/test_uninstaller_order.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1432,
-      "label": "./tests/test_url_guard.py",
+      "label": "./tests/test_update_check.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1433,
-      "label": "./tests/test_url_inference.py",
+      "label": "./tests/test_url_guard.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1434,
-      "label": "./tests/test_url_resolver.py",
+      "label": "./tests/test_url_inference.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1435,
-      "label": "./tests/test_url_utils.py",
+      "label": "./tests/test_url_resolver.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1436,
-      "label": "./tests/test_usage_meter.py",
+      "label": "./tests/test_url_utils.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1437,
-      "label": "./tests/test_user_story_parser.py",
+      "label": "./tests/test_usage_meter.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1438,
-      "label": "./tests/test_verify_baseline.py",
+      "label": "./tests/test_user_story_parser.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1439,
-      "label": "./tests/test_verify_production_baseline_cli.py",
+      "label": "./tests/test_verify_baseline.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1440,
-      "label": "./tests/test_vision_enriched_scoring.py",
+      "label": "./tests/test_verify_production_baseline_cli.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1441,
-      "label": "./tests/test_vision_enricher.py",
+      "label": "./tests/test_vision_enriched_scoring.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1442,
-      "label": "./tests/test_vision_enricher_integration.py",
+      "label": "./tests/test_vision_enricher.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1443,
-      "label": "./tests/test_website_site_health.py",
+      "label": "./tests/test_vision_enricher_integration.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1444,
+      "label": "./tests/test_website_site_health.py",
+      "group": "Other",
+      "type": "test",
+      "color": "#AEB6BF"
+    },
+    {
+      "id": 1445,
       "label": "./training_data/model_baseline_modelb_qwen3.8-27b.json",
       "group": "Other",
       "type": "other",
       "color": "#AEB6BF"
     },
     {
-      "id": 1445,
+      "id": 1446,
       "label": "./training_data/model_baseline_modelb_qwen3.8-27b_q4_k_xl.json",
       "group": "Other",
       "type": "other",
       "color": "#AEB6BF"
     },
     {
-      "id": 1446,
+      "id": 1447,
       "label": "./training_data/model_baseline_qwen36_27b_ud_q4_k_xl.json",
       "group": "Other",
       "type": "other",
       "color": "#AEB6BF"
     },
     {
-      "id": 1447,
+      "id": 1448,
       "label": "./training_data/playwright_resolution_alpaca.jsonl",
       "group": "Other",
       "type": "other",
       "color": "#AEB6BF"
     },
     {
-      "id": 1448,
+      "id": 1449,
       "label": "./training_data/playwright_resolved_alpaca.jsonl",
       "group": "Other",
       "type": "other",
       "color": "#AEB6BF"
     },
     {
-      "id": 1449,
+      "id": 1450,
       "label": "./training_data/playwright_skeleton_alpaca.jsonl",
       "group": "Other",
       "type": "other",
       "color": "#AEB6BF"
     },
     {
-      "id": 1450,
+      "id": 1451,
       "label": "./training_data/synthetic_skeletons_alpaca.jsonl",
       "group": "Other",
       "type": "other",
       "color": "#AEB6BF"
     },
     {
-      "id": 1451,
+      "id": 1452,
       "label": "./training_data/synthetic_stories.jsonl",
       "group": "Other",
       "type": "other",
@@ -22060,7 +22067,7 @@
     {
       "id": 1979,
       "source": 1135,
-      "target": 1436,
+      "target": 1437,
       "type": "import"
     },
     {
@@ -23848,7 +23855,7 @@
     {
       "id": 2277,
       "source": 1313,
-      "target": 1436,
+      "target": 1437,
       "type": "import"
     },
     {
@@ -25377,91 +25384,91 @@
     },
     {
       "id": 2532,
-      "source": 1431,
+      "source": 1432,
       "target": 981,
       "type": "import"
     },
     {
       "id": 2533,
-      "source": 1431,
+      "source": 1432,
       "target": 1083,
       "type": "import"
     },
     {
       "id": 2534,
-      "source": 1432,
+      "source": 1433,
       "target": 1074,
       "type": "import"
     },
     {
       "id": 2535,
-      "source": 1433,
+      "source": 1434,
       "target": 1075,
       "type": "import"
     },
     {
       "id": 2536,
-      "source": 1434,
+      "source": 1435,
       "target": 1076,
       "type": "import"
     },
     {
       "id": 2537,
-      "source": 1435,
+      "source": 1436,
       "target": 1076,
       "type": "import"
     },
     {
       "id": 2538,
-      "source": 1435,
+      "source": 1436,
       "target": 1077,
       "type": "import"
     },
     {
       "id": 2539,
-      "source": 1436,
+      "source": 1437,
       "target": 1078,
       "type": "import"
     },
     {
       "id": 2540,
-      "source": 1437,
+      "source": 1438,
       "target": 1079,
       "type": "import"
     },
     {
       "id": 2541,
-      "source": 1438,
-      "target": 1081,
-      "type": "import"
-    },
-    {
-      "id": 2542,
       "source": 1439,
       "target": 1081,
       "type": "import"
     },
     {
-      "id": 2543,
+      "id": 2542,
       "source": 1440,
+      "target": 1081,
+      "type": "import"
+    },
+    {
+      "id": 2543,
+      "source": 1441,
       "target": 1017,
       "type": "import"
     },
     {
       "id": 2544,
-      "source": 1441,
+      "source": 1442,
       "target": 1084,
       "type": "import"
     },
     {
       "id": 2545,
-      "source": 1442,
+      "source": 1443,
       "target": 1041,
       "type": "import"
     },
     {
       "id": 2546,
-      "source": 1442,
+      "source": 1443,
       "target": 1084,
       "type": "import"
     }
