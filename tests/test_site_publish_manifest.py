@@ -9,8 +9,7 @@ internal file reached the site twice that way. The deploy now runs
 ``landing/site.manifest.json`` and refuses, by name, any file it finds that the manifest does not
 name (and any entry it names that does not exist).
 
-**A run could write into that folder.** ``AITEST_WORKSPACE=landing`` (the variable name on this
-branch; the rename to ``TANCAT_WORKSPACE`` is a separate queued item, j-0411) put ``evidence/`` and
+**A run could write into that folder.** ``TANCAT_WORKSPACE=landing`` (the variable name since j-0411) put ``evidence/`` and
 ``generated_tests/`` beside the pages, and the copy would publish both. The cause is fixed, not the
 symptom: the storage layer **refuses** a workspace that resolves inside the checkout's published
 ``landing/`` folder, so nothing is written there at all. The manifest is then a second, independent
@@ -198,7 +197,7 @@ def test_a_workspace_inside_landing_is_refused(tmp_path: Path, workspace: str) -
 
         message = str(raised.value)
         assert "inside landing/" in message
-        assert "AITEST_WORKSPACE" in message
+        assert "TANCAT_WORKSPACE" in message
         assert not (root / "landing" / "evidence").exists(), "the refusal must not create anything first"
     finally:
         reset_storage()
@@ -233,7 +232,7 @@ def test_a_folder_named_landing_without_a_site_is_allowed(tmp_path: Path) -> Non
 
 
 def test_the_cli_turns_the_refusal_into_one_sentence(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """`tancat run` with AITEST_WORKSPACE=landing: exit 2 and one line, not a traceback."""
+    """`tancat run` with TANCAT_WORKSPACE=landing: exit 2 and one line, not a traceback."""
     from src.cli.headless import EXIT_CONFIG_ERROR, build_parser, run
 
     root = _checkout_with_a_site(tmp_path)

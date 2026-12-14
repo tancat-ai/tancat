@@ -133,7 +133,7 @@ class LocalStorageBackend:
         raise ValueError(
             f"The workspace cannot live inside {PUBLISHED_DIR_NAME}/ - that folder is published as "
             "the website, so a run there would put its evidence and generated tests on the public "
-            f"site. Choose another workspace name (AITEST_WORKSPACE) or another storage root "
+            f"site. Choose another workspace name (TANCAT_WORKSPACE) or another storage root "
             f"(AITEST_STORAGE_ROOT); {target} is inside {published}."
         )
 
