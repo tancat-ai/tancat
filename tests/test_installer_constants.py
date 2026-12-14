@@ -139,46 +139,59 @@ def test_a_comment_is_not_read_as_a_constant() -> None:
     assert inno_constants.scan_text(text) == []
 
 
-def test_one_screen_asks_the_one_question_with_an_unchecked_box() -> None:
-    """j-0411: our own form, because Inno cannot put a checkbox on its confirmation.
+def test_one_message_box_before_the_removal_keeps_the_licence() -> None:
+    """j-0421: our own words in a MsgBox - Yes removes, No cancels, the licence is kept.
 
-    CreateCustomForm does not exist in uninstall code (a probe fails to compile), but a
-    TSetupForm can be created there, so the decision is a form we build: what happens, the
-    licence checkbox - unchecked - and Remove / Cancel, with Cancel as the default.
+    The custom form was clever and did not exist at run time: TSetupForm.Create(nil) compiles in
+    uninstall code but has no resource, so the uninstaller died before showing anything
+    (d-0287). A message box is the shape proven on the a0640c43 build.
     """
     text = ISS.read_text(encoding="utf-8")
-    form = text[text.index("function AskRemove(): Boolean;") : text.index("procedure ShowDone();")]
+    ask = text[text.index("function AskRemove(): Boolean;") : text.index("procedure ShowDone();")]
 
-    assert "Check.Checked := False" in form, "the licence checkbox must default to unchecked"
-    assert "Also delete my licence and my saved settings." in form
-    assert "Remove.Caption := 'Remove'" in form and "CancelBtn.Caption := 'Cancel'" in form
-    assert "CancelBtn.Cancel := True" in form and "CancelBtn.Default := True" in form, "Cancel must be the default"
-    assert "Result := False;" in form and "if Form.ShowModal() = mrOk then" in form
+    assert "mbConfirmation, MB_YESNO or MB_DEFBUTTON2" in ask, "No must be the default, and it must be Yes/No"
+    assert "TanCat will be removed from this user account." in ask
+    assert "will be KEPT on this machine, in this folder:" in ask
+    assert "LicenceFolder()" in ask, "the box does not print the folder on its own line"
+    assert "Result := Answer = IDYES;" in ask, "Yes must proceed and No must cancel"
     messages = text[text.index("[Messages]") : text.index("[Code]\nconst")]
     assert "ConfirmUninstall=" in messages, "Inno's own confirmation is not switched off"
 
 
-def test_the_box_and_the_delete_are_the_same_value() -> None:
-    """One decision drives the action: the tick, not a second question."""
+def test_the_uninstaller_never_deletes_the_licence_folder() -> None:
+    """No delete path at all: the licence is kept, and the ending says how to remove it."""
     text = ISS.read_text(encoding="utf-8")
+    code = text[text.index("\n[Code]\n") :]
 
-    assert "DeleteLicenceWanted := Check.Checked;" in text
-    assert "if Result and DeleteLicenceWanted then" in text
-    assert "DelTree(LicenceFolder(), True, True, True);" in text
+    assert "DelTree" not in code, "the uninstaller has a delete path for the licence again"
+    assert "LicenceFolder()" in code
 
 
-def test_the_flow_has_exactly_one_completion_box() -> None:
-    """One ending: the fact, the folder if it was kept, and Open folder / Done - no OK box."""
+def test_one_message_box_at_the_end_states_the_fact() -> None:
+    """One ending, a plain OK: removed, still here, the folder, and how to delete it."""
     text = ISS.read_text(encoding="utf-8")
     done = text[text.index("procedure ShowDone();") :]
 
     assert text.count("ShowDone();") == 2, "the ending must be declared once and called once"
     assert text.count("    ShowDone();") == 1, "the ending is shown more than once"
     assert "TanCat was removed." in done
-    assert "Your licence and your saved settings are still here:" in done
+    assert "Your licence and your saved settings are still on this machine, in this folder:" in done
     assert "LicenceFolder()" in done, "the ending does not name the folder on its own line"
-    assert "OpenBtn.Caption := 'Open folder'" in done and "DoneBtn.Caption := 'Done'" in done
-    assert "MsgBox(" not in text, "a message box is back in the flow"
+    assert "Deleting that folder removes them." in done
+    assert "mbInformation, MB_OK" in done, "the ending must be one OK box, not a question"
+
+
+def test_no_uninstall_code_path_builds_a_form() -> None:
+    """The compile-versus-runtime lesson, as a test: no form, no custom form, ever again (d-0287)."""
+    text = ISS.read_text(encoding="utf-8")
+    code = text[text.index("\n[Code]\n") :]
+    # Comments may name the failure; code may not call it.
+    lines = [line for line in code.splitlines() if not line.lstrip().startswith(";")]
+    stripped = re.sub(r"\{[^}]*\}", " ", "\n".join(lines))
+
+    assert "TSetupForm" not in stripped, "uninstall code creates a TSetupForm again - it compiles and dies at run time"
+    assert "CreateCustomForm" not in stripped, "CreateCustomForm does not exist in uninstall code"
+    assert "TNewCheckBox" not in stripped and "TNewButton" not in stripped
 
 
 def test_the_installer_names_the_folder_the_product_actually_uses() -> None:
