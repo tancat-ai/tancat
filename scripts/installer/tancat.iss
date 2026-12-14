@@ -108,9 +108,11 @@ var
   DeleteLicenceWanted: Boolean;
 
 function AskDeleteLicence(): Boolean;
-{ BOX 2, asked from InitializeUninstall - which Inno runs only after its own confirmation (BOX 1)
-  was answered Yes. One question, No is the default: Yes deletes the folder that holds the
-  licence and settings, No keeps it. }
+{ BOX 2, asked from CurUninstallStepChanged at usUninstall - the step that runs after Inno's own
+  confirmation (BOX 1) was answered Yes, and the same step that gates the delete. It cannot be
+  asked from InitializeUninstall: d-0294, the real run's log shows Inno calls that BEFORE it shows
+  BOX 1, so the buyer was asked about their licence first. One question, No is the default: Yes
+  deletes the folder that holds the licence and settings, No keeps it. }
 var
   Answer: Integer;
 begin
@@ -195,12 +197,10 @@ end;
 
 function InitializeUninstall(): Boolean;
 begin
-  { Stop the app, but only the one bootstrap started. }
+  { Stop the app, but only the one bootstrap started. Nothing is asked here: Inno runs this
+    BEFORE it shows its own confirmation (BOX 1), so a question asked here arrives first
+    (d-0294). BOX 2 belongs to usUninstall, below. }
   StopRunningApp();
-
-  { Inno has already shown BOX 1 (ConfirmUninstall) and this runs only after a Yes. BOX 2 is the
-    only question here; the delete is gated by its answer alone. }
-  DeleteLicenceWanted := AskDeleteLicence();
   Result := True;
 end;
 
@@ -252,7 +252,10 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
   begin
-    { The delete happens only on the explicit Yes in BOX 2, and after the removal has begun. }
+    { BOX 2, asked here and only here. usUninstall is reached only after Inno's own confirmation
+      (BOX 1) was answered Yes: a No never reaches this step, so the licence question never
+      appears after a cancelled confirmation. The delete happens on BOX 2's explicit Yes alone. }
+    DeleteLicenceWanted := AskDeleteLicence();
     if DeleteLicenceWanted then
       if DirExists(LicenceFolder()) then
         DelTree(LicenceFolder(), True, True, True);

@@ -1428,6 +1428,7 @@ label,group,color
 ./tests/test_ui_run_comparison.py,Other,#AEB6BF
 ./tests/test_ui_saved_packages.py,Other,#AEB6BF
 ./tests/test_ui_sidebar.py,Other,#AEB6BF
+./tests/test_uninstaller_order.py,Other,#AEB6BF
 ./tests/test_update_check.py,Other,#AEB6BF
 ./tests/test_url_guard.py,Other,#AEB6BF
 ./tests/test_url_inference.py,Other,#AEB6BF

@@ -176,15 +176,19 @@ def test_box_1_is_inno_confirmation_carrying_our_words_and_the_folder() -> None:
 
 
 def test_box_2_asks_about_the_licence_after_box_1_yes_and_defaults_to_no() -> None:
-    """j-0424: BOX 2 is asked from InitializeUninstall - after Inno's own Yes - with No default."""
+    """j-0424: BOX 2 asks after Inno's own Yes - from usUninstall, not from InitializeUninstall.
+
+    d-0294: Inno calls InitializeUninstall BEFORE it shows its confirmation, so a question put
+    there came first. The order is pinned in tests/test_uninstaller_order.py; here the words.
+    """
     code = _code()
     ask2 = code[code.index("function AskDeleteLicence(): Boolean;") : code.index("procedure ShowDone();")]
-    init = code[code.index("function InitializeUninstall(): Boolean;") : code.index("function StripPathEntry")]
+    branch = code[code.index("CurUninstallStep = usUninstall") : code.index("CurUninstallStep = usPostUninstall")]
 
     assert "Do you also want to delete your licence and your saved settings?" in ask2
     assert "'They are kept in ' + LicenceFolder() + '.'" in ask2, "the folder is not named in BOX 2"
     assert "mbConfirmation, MB_YESNO or MB_DEFBUTTON2" in ask2, "No must be the default in BOX 2"
-    assert "DeleteLicenceWanted := AskDeleteLicence();" in init
+    assert "DeleteLicenceWanted := AskDeleteLicence();" in branch
     assert "AskRemove" not in code, "the old extra box is back in [Code]"
 
 
