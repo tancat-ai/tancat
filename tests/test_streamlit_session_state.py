@@ -36,7 +36,10 @@ class TestSessionStatePersistence:
     def test_pipeline_error_is_empty_on_load(self, app_test: AppTest) -> None:
         """No pipeline errors on initial load."""
         app_test.run(timeout=20)
-        assert not app_test.error
+        # j-0430: CI showed only "ElementList(_list=[Error()])", which says a box appeared but not
+        # why. The element carries the message, so the assertion prints it: a red run must say
+        # what the app complained about, not that it complained.
+        assert not app_test.error, [e.value for e in app_test.error]
 
 
 class TestWidgetStatePersistence:
@@ -69,4 +72,4 @@ class TestSessionStateInit:
     def test_no_error_on_initial_load(self, app_test: AppTest) -> None:
         """No errors displayed on initial load."""
         app_test.run(timeout=20)
-        assert not app_test.error
+        assert not app_test.error, [e.value for e in app_test.error]
