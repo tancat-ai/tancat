@@ -93,7 +93,10 @@ def test_no_installer_source_uses_an_unknown_constant() -> None:
 
 def test_the_guard_names_the_constant_the_file_and_the_line() -> None:
     """The buyer's exact failure, in a copy of the real file: reported where it sits."""
-    text = ISS.read_text(encoding="utf-8").replace("{%LOCALAPPDATA}", "{userprofile}", 1)
+    whole = ISS.read_text(encoding="utf-8")
+    cut = whole.index("\n[Code]\n")
+    # Only inside [Code] are constants quoted strings; [Messages] is plain text to the guard.
+    text = whole[:cut] + whole[cut:].replace("{%LOCALAPPDATA}", "{userprofile}", 1)
     found = inno_constants.scan_text(text, name="tancat.iss")
 
     assert found, "the guard missed {userprofile}, the constant that broke the uninstaller"
@@ -147,32 +150,42 @@ def _code() -> str:
     return re.sub(r"\{[^}]*\}", " ", "\n".join(lines))
 
 
-def test_box_1_asks_to_remove_with_no_as_the_default() -> None:
-    """j-0424: BOX 1 - "Remove TanCat? Your licence and saved settings will be kept..."."""
+def _messages() -> str:
     text = ISS.read_text(encoding="utf-8")
-    ask = text[text.index("function AskRemove(): Boolean;") : text.index("function AskDeleteLicence(): Boolean;")]
-
-    assert "Remove TanCat? Your licence and saved settings will be kept on this machine." in ask
-    assert "LicenceFolder()" in ask, "the folder is not printed on its own line"
-    assert "mbConfirmation, MB_YESNO or MB_DEFBUTTON2" in ask, "No must be the default"
-    assert "Result := Answer = IDYES;" in ask, "Yes removes, No cancels"
-    messages = text[text.index("[Messages]") : text.index("[Code]\nconst")]
-    assert "ConfirmUninstall=" in messages, "Inno's own confirmation is not switched off"
+    return text[text.index("[Messages]") : text.index("[Code]\nconst")]
 
 
-def test_box_2_asks_about_the_licence_only_after_yes_and_no_is_the_default() -> None:
-    """j-0424: BOX 2 is asked only when BOX 1 was answered Yes, and its default is No."""
-    code = _code()
-    init = code[code.index("function InitializeUninstall(): Boolean;") : code.index("function StripPathEntry")]
-    ask2 = code[code.index("function AskDeleteLicence(): Boolean;") : code.index("procedure ShowDone();")]
+def test_box_1_is_inno_confirmation_carrying_our_words_and_the_folder() -> None:
+    """j-0424: BOX 1 is Inno's ConfirmUninstall - NOT blank (a blank one shows an EMPTY box).
 
-    assert "Result := AskRemove();" in init
-    assert "if Result then" in init and "DeleteLicenceWanted := AskDeleteLicence();" in init, (
-        "BOX 2 is not guarded by a Yes in BOX 1"
+    The text was blanked before and the buyer saw an empty "TanCat Uninstall" window (d-0287);
+    the sentence is rendered into the message now, and the folder uses the same
+    {%LOCALAPPDATA} constant LicenceFolder() renders - never a typed path.
+    """
+    messages = _messages()
+    value = next(line.split("=", 1)[1] for line in messages.splitlines() if line.startswith("ConfirmUninstall="))
+
+    assert value.strip(), "ConfirmUninstall is blank again - Inno shows an EMPTY box for that"
+    assert "TanCat will be removed from this user account." in value
+    assert "Your licence and your saved settings will be KEPT on this machine, in this folder:" in value
+    assert "Choose Yes to remove TanCat and keep them, or No to cancel." in value
+    assert "{%LOCALAPPDATA}\\TanCat" in value, "the folder is not the rendered constant"
+    assert os.path.normcase(_render("{%LOCALAPPDATA}\\TanCat")) == os.path.normcase(str(_config_dir())), (
+        "the folder in BOX 1 is not the product's own data folder"
     )
-    assert "Do you also want to delete your licence and saved settings?" in ask2
-    assert "They are kept in ' + LicenceFolder()" in ask2, "the folder is not named in BOX 2"
+
+
+def test_box_2_asks_about_the_licence_after_box_1_yes_and_defaults_to_no() -> None:
+    """j-0424: BOX 2 is asked from InitializeUninstall - after Inno's own Yes - with No default."""
+    code = _code()
+    ask2 = code[code.index("function AskDeleteLicence(): Boolean;") : code.index("procedure ShowDone();")]
+    init = code[code.index("function InitializeUninstall(): Boolean;") : code.index("function StripPathEntry")]
+
+    assert "Do you also want to delete your licence and your saved settings?" in ask2
+    assert "'They are kept in ' + LicenceFolder() + '.'" in ask2, "the folder is not named in BOX 2"
     assert "mbConfirmation, MB_YESNO or MB_DEFBUTTON2" in ask2, "No must be the default in BOX 2"
+    assert "DeleteLicenceWanted := AskDeleteLicence();" in init
+    assert "AskRemove" not in code, "the old extra box is back in [Code]"
 
 
 def test_the_delete_happens_only_on_the_yes_in_box_2() -> None:
@@ -185,16 +198,17 @@ def test_the_delete_happens_only_on_the_yes_in_box_2() -> None:
 
 
 def test_box_3_states_the_fact_and_names_the_folder_when_kept() -> None:
-    """j-0424: BOX 3 - removed; if kept, still here with the folder; if deleted, the short fact."""
+    """j-0424: BOX 3 - removed, and when kept the folder and how to delete it; never a question."""
     code = _code()
     done = code[code.index("procedure ShowDone();") : code.index("function NeedsAddPath")]
 
-    assert done.count("MsgBox(") == 2, "BOX 3 must be the kept sentence or the short one"
-    assert "TanCat was removed. Your licence and saved settings are still on this machine in" in done
-    assert "LicenceFolder()" in done
-    assert "MsgBox('TanCat was removed.', mbInformation, MB_OK)" in done, "the deleted case must be the short fact"
-    assert "MB_OK" in done and "MB_YESNO" not in done, "BOX 3 must not ask a question"
-    assert code.count("MsgBox(") == 4, "three boxes: 2 calls in AskRemove/AskDelete + 2 forms of BOX 3"
+    assert done.count("MsgBox(") == 2, "BOX 3 must be the kept text or the short fact"
+    assert "TanCat was removed." in done
+    assert "Your licence and your saved settings are still on this machine, in this folder:" in done
+    assert "LicenceFolder()" in done, "the folder is not printed on its own line"
+    assert "Deleting that folder removes them." in done
+    assert "mbInformation, MB_OK" in done and "MB_YESNO" not in done, "BOX 3 must not ask a question"
+    assert code.count("MsgBox(") == 3, "three screens: 1 call in BOX 2 and 2 forms of BOX 3"
 
 
 def test_no_uninstall_code_path_builds_a_form() -> None:

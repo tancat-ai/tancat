@@ -87,9 +87,11 @@ Type: files; Name: "{app}\{#BootstrapName}"
 Type: files; Name: "{app}\{#LauncherName}"
 
 [Messages]
-; j-0411: ONE DECISION, and it is the form in [Code]. Inno's own confirmation is switched off by
-; leaving this empty - otherwise the buyer meets two dialogs before anything happens.
-ConfirmUninstall=
+; j-0424: BOX 1 is Inno's own uninstall confirmation, carrying OUR words. Blanking it does not
+; remove the box - it empties it (d-0287: an empty "TanCat Uninstall" box was seen on screen) - so
+; the sentence is here, and the folder uses the same {%LOCALAPPDATA} constant LicenceFolder()
+; renders, never a typed path.
+ConfirmUninstall=TanCat will be removed from this user account.%n%nYour licence and your saved settings will be KEPT on this machine, in this folder:%n%n{%LOCALAPPDATA}\TanCat%n%nChoose Yes to remove TanCat and keep them, or No to cancel.
 
 [Code]
 const
@@ -105,46 +107,32 @@ end;
 var
   DeleteLicenceWanted: Boolean;
 
-function AskRemove(): Boolean;
-{ BOX 1 - one question, No is the default. Yes removes TanCat, No cancels.
-
-  All three screens are message boxes: CreateCustomForm does not exist in uninstall code and
-  TSetupForm.Create(nil) compiles but has no resource at run time, so the uninstaller died
-  with "Resource TSetupForm not found" before showing anything (d-0287). }
-var
-  Answer: Integer;
-begin
-  Answer := MsgBox(
-    'Remove TanCat? Your licence and saved settings will be kept on this machine.' + #13#10 +
-    LicenceFolder(),
-    mbConfirmation, MB_YESNO or MB_DEFBUTTON2);
-  Result := Answer = IDYES;
-end;
-
-
 function AskDeleteLicence(): Boolean;
-{ BOX 2 - asked only when the buyer chose Yes in BOX 1. One question, No is the default: Yes
-  deletes the folder that holds the licence and settings, No keeps it. }
+{ BOX 2, asked from InitializeUninstall - which Inno runs only after its own confirmation (BOX 1)
+  was answered Yes. One question, No is the default: Yes deletes the folder that holds the
+  licence and settings, No keeps it. }
 var
   Answer: Integer;
 begin
   Answer := MsgBox(
-    'Do you also want to delete your licence and saved settings?' + #13#10 +
-    'They are kept in ' + LicenceFolder(),
+    'Do you also want to delete your licence and your saved settings?' + #13#10 +
+    'They are kept in ' + LicenceFolder() + '.',
     mbConfirmation, MB_YESNO or MB_DEFBUTTON2);
   Result := Answer = IDYES;
 end;
 
 
 procedure ShowDone();
-{ BOX 3 - the end. No question: the fact and, if kept, where they are. }
+{ BOX 3 - the end. No question: the fact, where they are if kept, and how to delete them. }
 begin
   if DeleteLicenceWanted then
     MsgBox('TanCat was removed.', mbInformation, MB_OK)
   else
     MsgBox(
-      'TanCat was removed. Your licence and saved settings are still on this machine in' + #13#10 +
-      LicenceFolder(),
+      'TanCat was removed.' + #13#10 + #13#10 +
+      'Your licence and your saved settings are still on this machine, in this folder:' + #13#10 +
+      LicenceFolder() + #13#10 + #13#10 +
+      'Deleting that folder removes them.',
       mbInformation, MB_OK);
 end;
 
@@ -210,10 +198,10 @@ begin
   { Stop the app, but only the one bootstrap started. }
   StopRunningApp();
 
-  DeleteLicenceWanted := False;
-  Result := AskRemove();
-  if Result then
-    DeleteLicenceWanted := AskDeleteLicence();
+  { Inno has already shown BOX 1 (ConfirmUninstall) and this runs only after a Yes. BOX 2 is the
+    only question here; the delete is gated by its answer alone. }
+  DeleteLicenceWanted := AskDeleteLicence();
+  Result := True;
 end;
 
 function StripPathEntry(const PathValue, Entry: string): string;

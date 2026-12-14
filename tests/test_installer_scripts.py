@@ -112,8 +112,8 @@ def test_the_uninstaller_asks_before_removing_the_licence() -> None:
 
     assert "InitializeUninstall" in text
     assert "ConfirmUninstall=" in text, "Inno's own confirmation is not switched off"
-    assert "Result := AskRemove();" in text, "the one decision is not the message box"
-    assert "MB_YESNO or MB_DEFBUTTON2" in text, "the box must be Yes/No with No as the default"
+    assert "AskDeleteLicence" in text, "BOX 2 is not asked from [Code]"
+    assert "MB_YESNO or MB_DEFBUTTON2" in text, "the boxes must be Yes/No with No as the default"
     assert "TSetupForm" not in _strip_comments(text), "a form is back in uninstall code - it dies at run time"
 
 
@@ -291,7 +291,7 @@ def test_the_uninstall_names_the_whole_folder_and_defaults_to_keep() -> None:
     text = _read(INNO)
     code = _strip_comments(text)
 
-    assert "Your licence and saved settings will be kept on this machine." in text, "BOX 1 must say what is kept"
+    assert "Your licence and your saved settings will be KEPT on this machine" in text, "BOX 1 must say what is kept"
     for jargon in ("local config key", "last-run record", "doctor log", "all of its components"):
         assert jargon not in _said(text), f"the uninstall flow still uses the internal word {jargon!r}"
     assert "LicenceFolder()" in text, "the boxes do not name the folder"
