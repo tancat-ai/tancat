@@ -248,9 +248,12 @@ def test_no_message_a_buyer_reads_carries_an_inno_token() -> None:
         key, _, value = line.partition("=")
         assert "{%" not in value and "}" not in value, f"{key} would show a constant literally"
         assert "%1" not in value, f"{key} would show a parameter literally"
-    assert os.path.normcase(_render("{%LOCALAPPDATA}\\TanCat")) == os.path.normcase(str(_config_dir())), (
-        "the folder our code names is not the product's own data folder"
-    )
+    # Separators are normalised first: the .iss joins with a backslash because it is Windows-only,
+    # while Path joins with the host's separator - on the Linux runner the two differed by that
+    # alone (the same failure 1e032a42 fixed in the sibling test).
+    expected = os.path.normcase(os.path.normpath(str(_config_dir()))).replace("\\", "/")
+    rendered = os.path.normcase(os.path.normpath(_render("{%LOCALAPPDATA}\\TanCat"))).replace("\\", "/")
+    assert rendered == expected, f"the folder our code names is {rendered!r}, but the product uses {expected!r}"
     for text in _rendered_code_messages():
         assert "{%" not in text and "}" not in text, f"a box would show a constant literally: {text}"
 
