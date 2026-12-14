@@ -293,8 +293,8 @@ def test_the_uninstall_names_the_whole_folder_and_defaults_to_keep() -> None:
 
     # j-0429: BOX 1 asks one thing and never mentions the licence; the kept fact is BOX 3's, and
     # the folder is named by BOX 2 and BOX 3.
-    assert "Your licence and your saved settings were kept, in this folder:" in text, (
-        "the one ending must say what is kept (j-0425: it is Inno's completion box now)"
+    assert "Your licence and your saved settings are still on this machine, in this folder:" in text, (
+        "our closing box must say what is kept"
     )
     for jargon in ("local config key", "last-run record", "doctor log", "all of its components"):
         assert jargon not in _said(text), f"the uninstall flow still uses the internal word {jargon!r}"

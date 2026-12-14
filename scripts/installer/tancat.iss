@@ -95,13 +95,15 @@ Type: files; Name: "{app}\{#LauncherName}"
 ; j-0429: the owner settled the wording. BOX 1 asks ONE thing and mentions neither the licence nor
 ; a later question; No is Inno's default, and it is the safe answer (nothing is removed).
 ConfirmUninstall=Remove TanCat from this account?
-; j-0425: ONE ending, and Inno's own completion box writes it. The message is a code call, so the
-; same box says what actually happened to the licence - kept with the folder, or deleted with it.
-; The older lesson (d-0295) is about the {%NAME} environment form, which does not expand here;
-; {code:} and {localappdata} are a different mechanism, and the compiler is the test.
+; j-0425: Inno's own completion box is the tool's last box and carries ONE neutral fact, true
+; whether the licence was kept or deleted, and no token of any kind. Our own box (ShowDone) is
+; where the licence is spoken about, because a box our code draws renders the folder correctly.
+; d-0301: {code:} inside a [Messages] value prints literally at run time - the compiler accepted
+; it ("Successful compile") and the buyer would have read "{code:GetUninstallCompleteMessage}".
+; The compile was never the proof; the run was.
 ; (UninstalledMost and UninstalledAndNeedsRestart stay stock: they carry a warning about files
 ; that could not be removed, or a restart, which must not be lost.)
-UninstalledAll={code:GetUninstallCompleteMessage}
+UninstalledAll=TanCat was removed from your computer.
 
 [Code]
 const
@@ -142,17 +144,21 @@ begin
 end;
 
 
-function GetUninstallCompleteMessage(Param: String): String;
-{ j-0425: Inno's own completion box, our words. ONE ending - the old extra box is gone - and it
-  says what happened to the licence, because the flag BOX 2 sets is already known here. }
+procedure ShowDone();
+{ Our closing box, drawn by our code so the folder renders (ExpandConstant). The tool's own
+  completion box follows it and says one neutral fact (UninstalledAll in [Messages]).
+  j-0425: this is the box that ran correctly on j-0421 - the short fact when the licence was
+  deleted, and when it was kept, the folder and what deleting it does. }
 begin
   if DeleteLicenceWanted then
-    Result := 'TanCat and your licence were removed from your computer.'
+    MsgBox('TanCat was removed.', mbInformation, MB_OK)
   else
-    Result := 'TanCat was removed from your computer.' + #13#10 + #13#10 +
-      'Your licence and your saved settings were kept, in this folder:' + #13#10 +
+    MsgBox(
+      'TanCat was removed.' + #13#10 + #13#10 +
+      'Your licence and your saved settings are still on this machine, in this folder:' + #13#10 +
       LicenceFolder() + #13#10 + #13#10 +
-      'Deleting that folder removes them.';
+      'Deleting that folder removes them.',
+      mbInformation, MB_OK);
 end;
 
 
@@ -279,8 +285,9 @@ begin
   end
   else if CurUninstallStep = usPostUninstall then
   begin
-    { j-0425: no box here. Inno's completion box is the one ending, and GetUninstallCompleteMessage
-      gives it the words. }
+    { Our closing box comes before Inno's own completion box (UninstalledAll): the order the
+      owner's run showed is confirmation, licence question, progress, our box, the tool's box. }
     RemoveFromUserPath();
+    ShowDone();
   end;
 end;
