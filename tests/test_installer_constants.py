@@ -155,29 +155,58 @@ def _messages() -> str:
     return text[text.index("[Messages]") : text.index("[Code]\nconst")]
 
 
-def test_box_1_is_inno_confirmation_carrying_our_words_and_no_token() -> None:
+def _message_lines() -> list[str]:
+    """The [Messages] lines that set something - comments dropped, so a quoted token is not a hit."""
+    return [ln.strip() for ln in _messages().splitlines() if "=" in ln and not ln.lstrip().startswith(";")]
+
+
+def _message(key: str) -> str:
+    """One [Messages] value, asserted to be present."""
+    for line in _message_lines():
+        name, _, value = line.partition("=")
+        if name.strip() == key:
+            return value.strip()
+    raise AssertionError(f"{key} is not set in [Messages]")
+
+
+def _message_keys() -> list[str]:
+    return [line.partition("=")[0].strip() for line in _message_lines()]
+
+
+def test_box_1_is_inno_confirmation_asking_one_thing() -> None:
     r"""j-0424: BOX 1 is Inno's ConfirmUninstall - NOT blank (a blank one shows an EMPTY box).
 
-    The text was blanked before and the buyer saw an empty "TanCat Uninstall" window (d-0287);
-    the sentence is rendered into the message now.
+    The text was blanked before and the buyer saw an empty "TanCat Uninstall" window (d-0287).
 
     j-0427: Inno does not expand constants inside a [Messages] value. The real run showed the
-    literal {%LOCALAPPDATA}\TanCat in the box (d-0295), so BOX 1 carries no path at all: every
-    brace or percent token in it is a token the buyer reads.
-    """
-    messages = _messages()
-    value = next(line.split("=", 1)[1] for line in messages.splitlines() if line.startswith("ConfirmUninstall="))
+    literal {%LOCALAPPDATA}\TanCat in the box (d-0295), so BOX 1 carries no path at all.
 
-    assert value.strip(), "ConfirmUninstall is blank again - Inno shows an EMPTY box for that"
-    assert "TanCat will be removed from this user account." in value
-    assert "Your licence and your saved settings will be KEPT on this machine." in value
-    assert "Choose Yes to remove TanCat and keep them, or No to cancel." in value
+    j-0429: the owner settled the wording - one question, no licence, no hint of a second
+    question. No is Inno's default, and No removes nothing.
+    """
+    value = _message("ConfirmUninstall")
+
+    assert value == "Remove TanCat from this account?", value
+    assert "licence" not in value.lower(), "BOX 1 must not mention the licence"
+    for hint in ("also", "next", "then", "will be", "step"):
+        assert hint not in value.lower(), f"BOX 1 hints at a later question: {hint!r}"
     assert "{" not in value and "}" not in value, f"a constant token would be shown literally: {value}"
     # %n is a newline Inno does expand in a message; %1 (the app name) and {%...} are not.
     assert "{%" not in value and "%1" not in value, f"a token would be shown literally: {value}"
-    assert os.path.normcase(_render("{%LOCALAPPDATA}\\TanCat")) == os.path.normcase(str(_config_dir())), (
-        "the folder in BOX 1 is not the product's own data folder"
-    )
+
+
+def test_inno_s_own_end_box_only_says_how_to_close_it() -> None:
+    """j-0429: Inno's completion box repeated BOX 3. It now closes the window and nothing else."""
+    value = _message("UninstalledAll")
+
+    assert value == "Click OK to close this window.", value
+    assert "removed" not in value.lower() and "licence" not in value.lower()
+
+
+def test_the_progress_and_the_failure_boxes_are_left_to_inno() -> None:
+    """Only the completion text is cut: the warnings Inno shows carry facts we must not drop."""
+    for key in ("UninstalledMost", "UninstalledAndNeedsRestart"):
+        assert key not in _message_keys(), f"{key} is overridden - its warning would be lost"
 
 
 def _rendered_code_messages() -> list[str]:
@@ -215,10 +244,13 @@ def _rendered_code_messages() -> list[str]:
 
 def test_no_message_a_buyer_reads_carries_an_inno_token() -> None:
     """j-0427: a token shown literally is d-0295. No message may contain one after rendering."""
-    for line in _messages().splitlines():
+    for line in _message_lines():
         key, _, value = line.partition("=")
         assert "{%" not in value and "}" not in value, f"{key} would show a constant literally"
         assert "%1" not in value, f"{key} would show a parameter literally"
+    assert os.path.normcase(_render("{%LOCALAPPDATA}\\TanCat")) == os.path.normcase(str(_config_dir())), (
+        "the folder our code names is not the product's own data folder"
+    )
     for text in _rendered_code_messages():
         assert "{%" not in text and "}" not in text, f"a box would show a constant literally: {text}"
 
