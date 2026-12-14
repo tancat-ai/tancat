@@ -287,14 +287,16 @@ def test_one_launch_path_only() -> None:
 
 
 def test_the_uninstall_names_the_whole_folder_and_defaults_to_keep() -> None:
-    """d-0210 asked about 'the licence'; j-0421 says in the box that it is kept, with the folder."""
+    """d-0210 asked about 'the licence'; j-0424 offers to delete it only on a Yes in BOX 2."""
     text = _read(INNO)
+    code = _strip_comments(text)
 
-    assert "will be KEPT on this machine, in this folder:" in text, "the box must state what is kept"
+    assert "Your licence and saved settings will be kept on this machine." in text, "BOX 1 must say what is kept"
     for jargon in ("local config key", "last-run record", "doctor log", "all of its components"):
         assert jargon not in _said(text), f"the uninstall flow still uses the internal word {jargon!r}"
-    assert "LicenceFolder()" in text, "the box does not name the folder"
-    assert "DelTree" not in _strip_comments(text), "the uninstaller deletes the licence folder again"
+    assert "LicenceFolder()" in text, "the boxes do not name the folder"
+    assert code.count("DelTree(") == 1, "there must be one delete, the one BOX 2 gates"
+    assert "if DeleteLicenceWanted then" in code
 
 
 def test_the_uninstall_removes_the_path_entry_it_added() -> None:

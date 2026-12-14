@@ -102,36 +102,50 @@ begin
   Result := ExpandConstant('{%LOCALAPPDATA}\TanCat');
 end;
 
-function AskRemove(): Boolean;
-{ ONE MESSAGE BOX before the removal, in our words. Yes proceeds, No cancels (the default).
+var
+  DeleteLicenceWanted: Boolean;
 
-  It is a MsgBox and nothing more, because a custom form is not available in uninstall code:
-  CreateCustomForm does not exist there, and TSetupForm.Create(nil) compiles but has no
-  resource at run time - the uninstaller died with "Resource TSetupForm not found" before
-  showing anything (d-0287). A message box is the shape proven on the a0640c43 build. }
+function AskRemove(): Boolean;
+{ BOX 1 - one question, No is the default. Yes removes TanCat, No cancels.
+
+  All three screens are message boxes: CreateCustomForm does not exist in uninstall code and
+  TSetupForm.Create(nil) compiles but has no resource at run time, so the uninstaller died
+  with "Resource TSetupForm not found" before showing anything (d-0287). }
 var
   Answer: Integer;
 begin
   Answer := MsgBox(
-    'TanCat will be removed from this user account.' + #13#10 + #13#10 +
-    'Your licence and your saved settings will be KEPT on this machine, in this folder:' + #13#10 +
-    LicenceFolder() + #13#10 + #13#10 +
-    'Choose Yes to remove TanCat and keep them, or No to cancel.',
+    'Remove TanCat? Your licence and saved settings will be kept on this machine.' + #13#10 +
+    LicenceFolder(),
+    mbConfirmation, MB_YESNO or MB_DEFBUTTON2);
+  Result := Answer = IDYES;
+end;
+
+
+function AskDeleteLicence(): Boolean;
+{ BOX 2 - asked only when the buyer chose Yes in BOX 1. One question, No is the default: Yes
+  deletes the folder that holds the licence and settings, No keeps it. }
+var
+  Answer: Integer;
+begin
+  Answer := MsgBox(
+    'Do you also want to delete your licence and saved settings?' + #13#10 +
+    'They are kept in ' + LicenceFolder(),
     mbConfirmation, MB_YESNO or MB_DEFBUTTON2);
   Result := Answer = IDYES;
 end;
 
 
 procedure ShowDone();
-{ ONE MESSAGE BOX at the end: the fact, where the licence and settings are, and the one thing a
-  buyer who wants them gone needs to know. No question. }
+{ BOX 3 - the end. No question: the fact and, if kept, where they are. }
 begin
-  MsgBox(
-    'TanCat was removed.' + #13#10 + #13#10 +
-    'Your licence and your saved settings are still on this machine, in this folder:' + #13#10 +
-    LicenceFolder() + #13#10 + #13#10 +
-    'Deleting that folder removes them.',
-    mbInformation, MB_OK);
+  if DeleteLicenceWanted then
+    MsgBox('TanCat was removed.', mbInformation, MB_OK)
+  else
+    MsgBox(
+      'TanCat was removed. Your licence and saved settings are still on this machine in' + #13#10 +
+      LicenceFolder(),
+      mbInformation, MB_OK);
 end;
 
 
@@ -196,10 +210,10 @@ begin
   { Stop the app, but only the one bootstrap started. }
   StopRunningApp();
 
-  { ONE message box, here, because it is the only place an uninstall can still be stopped.
-    Inno's own confirmation is empty in [Messages], so this is the only screen before the
-    removal. The licence is never deleted by the uninstaller. }
+  DeleteLicenceWanted := False;
   Result := AskRemove();
+  if Result then
+    DeleteLicenceWanted := AskDeleteLicence();
 end;
 
 function StripPathEntry(const PathValue, Entry: string): string;
@@ -248,7 +262,14 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
-  if CurUninstallStep = usPostUninstall then
+  if CurUninstallStep = usUninstall then
+  begin
+    { The delete happens only on the explicit Yes in BOX 2, and after the removal has begun. }
+    if DeleteLicenceWanted then
+      if DirExists(LicenceFolder()) then
+        DelTree(LicenceFolder(), True, True, True);
+  end
+  else if CurUninstallStep = usPostUninstall then
   begin
     RemoveFromUserPath();
     ShowDone();
