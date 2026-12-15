@@ -1529,6 +1529,7 @@ source,target,type
 ./src/form_login_utils.py,./src/journey_models.py,import
 ./src/generated_conftest.py,./src/evidence_tracker.py,import
 ./src/generated_conftest.py,./src/flow_memory.py,import
+./src/generated_conftest.py,./src/package_report.py,import
 ./src/generated_conftest.py,./src/rag_learn.py,import
 ./src/heatmap_alignment.py,./src/artifact_validation.py,import
 ./src/heatmap_alignment.py,./src/heatmap_utils.py,import
@@ -1622,6 +1623,12 @@ source,target,type
 ./src/orchestrator.py,./src/test_structure_assembler.py,import
 ./src/orchestrator.py,./src/url_guard.py,import
 ./src/orchestrator.py,./src/url_utils.py,import
+./src/package_report.py,./src/evidence_loader.py,import
+./src/package_report.py,./src/paths.py,import
+./src/package_report.py,./src/pipeline_artifact_manager.py,import
+./src/package_report.py,./src/pytest_output_parser.py,import
+./src/package_report.py,./src/report_builder.py,import
+./src/package_report.py,./src/report_formatters.py,import
 ./src/page_object_builder.py,./src/file_utils.py,import
 ./src/page_object_builder.py,./src/pipeline_models.py,import
 ./src/paths.py,./src/secure_config.py,import
@@ -2357,6 +2364,7 @@ source,target,type
 ./tests/test_rag_switches.py,./src/rag_switches.py,import
 ./tests/test_release_date_record.py,./src/licensing/window.py,import
 ./tests/test_release_date_record.py,./src/version_info.py,import
+./tests/test_report_after_run.py,./src/generated_conftest.py,import
 ./tests/test_report_parity.py,./src/cli/headless.py,import
 ./tests/test_report_parity.py,./src/cli/pipeline_runner.py,import
 ./tests/test_report_parity.py,./src/evidence_export.py,import
