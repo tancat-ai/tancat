@@ -2243,6 +2243,7 @@ source,target,type
 ./tests/test_package_conftest.py,./src/generated_conftest.py,import
 ./tests/test_package_conftest.py,./src/orchestrator.py,import
 ./tests/test_package_conftest.py,./src/pipeline_writer.py,import
+./tests/test_package_conftest.py,./src/storage.py,import
 ./tests/test_page_identity.py,./src/page_identity.py,import
 ./tests/test_page_object_builder.py,./src/code_postprocessor.py,import
 ./tests/test_page_object_builder.py,./src/page_object_builder.py,import
