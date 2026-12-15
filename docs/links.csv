@@ -2431,6 +2431,7 @@ source,target,type
 ./tests/test_single_output_path.py,./src/paths.py,import
 ./tests/test_single_output_path.py,./src/pipeline_writer.py,import
 ./tests/test_single_output_path.py,./src/secure_config.py,import
+./tests/test_single_output_path.py,./src/storage.py,import
 ./tests/test_site_publish_manifest.py,./src/cli/headless.py,import
 ./tests/test_site_publish_manifest.py,./src/storage.py,import
 ./tests/test_skeleton_parser.py,./src/pipeline_models.py,import
