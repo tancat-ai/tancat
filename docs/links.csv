@@ -2547,6 +2547,12 @@ source,target,type
 ./tests/test_t1914_structure_aware_verdict.py,./src/pipeline_models.py,import
 ./tests/test_t1914_structure_aware_verdict.py,./src/placeholder_orchestrator.py,import
 ./tests/test_t1914_structure_aware_verdict.py,./src/verification_strength.py,import
+./tests/test_t1917_heading_producer.py,./src/orchestrator.py,import
+./tests/test_t1917_heading_producer.py,./src/pipeline_models.py,import
+./tests/test_t1917_heading_producer.py,./src/placeholder_orchestrator.py,import
+./tests/test_t1917_heading_producer.py,./src/scraper.py,import
+./tests/test_t1917_heading_producer.py,./src/spec_analyzer.py,import
+./tests/test_t1917_heading_producer.py,./src/verification_strength.py,import
 ./tests/test_tancat_name.py,./src/licensing/license.py,import
 ./tests/test_tancat_name.py,./tests/licence_signing.py,import
 ./tests/test_terms_and_dpa.py,./src/licensing/pricing.py,import

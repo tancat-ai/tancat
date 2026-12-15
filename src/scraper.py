@@ -20,6 +20,80 @@ from src.element_enricher import ElementEnricher
 from src.locator_builder import build_dot_classes
 from src.url_guard import UrlGuard, UrlGuardError
 
+#: Tags that mean "heading" for the correspondence gate (j-0440 producer).
+_HEADING_TAGS: tuple[str, ...] = ("h1", "h2", "h3", "h4", "h5", "h6")
+#: Container tags whose own heading introduces the elements inside them.
+_CONTAINER_TAGS: frozenset[str] = frozenset(
+    {
+        "section",
+        "article",
+        "form",
+        "div",
+        "li",
+        "main",
+        "aside",
+        "nav",
+        "table",
+        "tbody",
+        "thead",
+        "td",
+        "tr",
+        "ul",
+        "ol",
+        "dialog",
+        "fieldset",
+        "figure",
+    }
+)
+
+
+def _lowest_common_ancestor(first: Any, second: Any) -> Any:
+    """The nearest BeautifulSoup ancestor both nodes share (None when they share only the document)."""
+    second_ancestors = {id(node): node for node in second.parents}
+    for node in first.parents:
+        if id(node) in second_ancestors:
+            return node
+    return None
+
+
+def _clean_heading_text(text: str) -> str:
+    return " ".join((text or "").split())[:160]
+
+
+def _nearest_heading(tag: Any) -> str:
+    """The nearest heading that introduces the element's container (j-0440).
+
+    Walk up the element's ancestors (stopping before body/html). For each ancestor
+    container, the last heading inside it that comes BEFORE the element in document order
+    counts only when the heading and the element share that container as their nearest
+    common ancestor - so a heading in a sibling card is never borrowed and a heading that
+    follows the element is never used. If the container has no such heading, its immediately
+    preceding heading SIBLING counts (``<h2>Newsletter</h2><form>...``).
+
+    This is the level a person reads: the caption directly above the block the element sits
+    in - not the page's site-wide title, and not a heading buried in another card.
+    """
+    for parent in tag.parents:
+        name = getattr(parent, "name", None)
+        if name in (None, "[document]", "body", "html"):
+            break
+        if name not in _CONTAINER_TAGS:
+            continue
+        heading_before = None
+        for descendant in parent.descendants:
+            if descendant is tag:
+                break
+            if getattr(descendant, "name", None) in _HEADING_TAGS:
+                heading_before = descendant
+        if heading_before is not None and _lowest_common_ancestor(heading_before, tag) is parent:
+            return _clean_heading_text(heading_before.get_text(" ", strip=True))
+        find_previous = getattr(parent, "find_previous_sibling", None)
+        if callable(find_previous):
+            previous = find_previous(list(_HEADING_TAGS))
+            if previous is not None:
+                return _clean_heading_text(previous.get_text(" ", strip=True))
+    return ""
+
 
 @dataclass
 class ScrapeResult:
@@ -760,6 +834,9 @@ class PageScraper:
             "accessible_name": accessible_name,
             "is_visible": True,
             "in_modal": in_modal,
+            # j-0440: the nearest heading that introduces the element's container - the
+            # section caption the correspondence gate reads (element_heading).
+            "heading": _nearest_heading(tag),
         }
 
     def _extract_elements_from_html(self, html: str, base_url: str = "") -> list[dict[str, Any]]:
