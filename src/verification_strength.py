@@ -306,6 +306,7 @@ def compute_test_verification_verdicts(
     assertions_by_test: Mapping[str, Sequence[ResolvedAssertion]],
     unresolved_descriptions: Mapping[str, Sequence[str]],
     counts_by_test: Mapping[str, TestResolutionCounts],
+    omitted_checks: Mapping[str, Sequence[str]] | None = None,
 ) -> list[TestVerificationVerdict]:
     """Return one verdict per journey, in journey order.
 
@@ -315,6 +316,10 @@ def compute_test_verification_verdicts(
         unresolved_descriptions: Test name -> descriptions the emitter skipped.
         counts_by_test: Test name -> resolved/unresolved counts (B-097), so the
             reason names the same split the report already shows.
+        omitted_checks: t-1915 (d-0305) - test name -> why an ASSERT check was
+            not emitted at all (its landing page was never observed). The test
+            still runs its observed steps; the verdict says unverified and names
+            the reason, instead of skipping the whole test.
 
     Returns:
         One :class:`TestVerificationVerdict` per journey. An ``unverified``
@@ -326,13 +331,19 @@ def compute_test_verification_verdicts(
         counts = counts_by_test.get(name)
         unresolved = counts.unresolved if counts is not None else 0
         total = counts.total if counts is not None else len(journey.placeholders)
+        omitted = [str(reason) for reason in (omitted_checks or {}).get(name, ()) if str(reason).strip()]
 
         if unresolved > 0:
+            reason_text = (
+                "check not emitted: " + "; ".join(dict.fromkeys(omitted))
+                if omitted
+                else _unresolved_reason(unresolved_descriptions.get(name, ()), unresolved, total)
+            )
             verdicts.append(
                 TestVerificationVerdict(
                     test_name=name,
                     status=VerificationStatus.UNVERIFIED,
-                    reason=_unresolved_reason(unresolved_descriptions.get(name, ()), unresolved, total),
+                    reason=reason_text,
                 )
             )
             continue

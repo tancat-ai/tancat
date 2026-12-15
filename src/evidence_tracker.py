@@ -81,6 +81,19 @@ class PageMismatchError(RuntimeError):
     """
 
 
+class _ControlBlockedError(RuntimeError):
+    """Raised when a control stays hidden or disabled after waiting (d-0308).
+
+    The step is recorded as failed and the journey stops there, so the steps
+    after it are not fired at a page that is stuck.
+    """
+
+
+class _OverlayTakeoverError(PageMismatchError):
+    """Raised when an ad/overlay took the page over (d-0309): the step stops
+    there instead of running on the ad page, and later steps do not run."""
+
+
 class NavigationStatusError(RuntimeError):
     """Raised when a navigation reaches an HTTP error page (d-0032).
 
@@ -166,13 +179,43 @@ STOP_UNRESPONSIVE = (
 )
 STOP_NO_ARRIVAL = "the journey never reached its next page"
 STOP_TIME_LIMIT = "the per-test time limit was reached"
+#: d-0308/d-0309 (t-1915): a hidden/disabled control that never becomes usable,
+#: or an ad/overlay that has taken over the page - later steps did not run.
+STOP_CONTROL_BLOCKED = (
+    "the step's control stayed hidden or disabled and the page did not make it usable - later steps did not run"
+)
+STOP_PAGE_TAKEOVER = "an overlay or ad took over the page - later steps did not run"
 
 STOP_REASONS = {
     "page_gone": STOP_PAGE_GONE,
     "unresponsive": STOP_UNRESPONSIVE,
     "no_arrival": STOP_NO_ARRIVAL,
     "time_limit": STOP_TIME_LIMIT,
+    "control_blocked": STOP_CONTROL_BLOCKED,
+    "page_takeover": STOP_PAGE_TAKEOVER,
 }
+
+#: d-0308 (t-1915): how long a control that exists but is hidden/disabled is
+#: waited for (a wizard reveals its submit button after the fields are valid).
+CONTROL_READY_TIMEOUT_MS = 5_000
+
+#: d-0309 (t-1915): URL markers of an ad/overlay interstitial that has taken
+#: the page over (the observed automationexercise failure was
+#: ``https://automationexercise.com/#google_vignette``).
+_OVERLAY_TAKEOVER_URL_MARKERS: tuple[str, ...] = (
+    "google_vignette",
+    "google_ads",
+    "adsbygoogle",
+    "doubleclick",
+    "ad_interstitial",
+)
+
+
+def _is_overlay_takeover_url(url: str) -> bool:
+    """True when *url* names an ad/overlay takeover rather than the page."""
+    low = str(url or "").lower()
+    return any(marker in low for marker in _OVERLAY_TAKEOVER_URL_MARKERS)
+
 
 #: Default per-test time limit in seconds. A backstop, not the rule: a journey
 #: that runs this long is stopped and marked timed out, and the rest of the story
@@ -287,6 +330,13 @@ def _carries_on[StepMethod: Callable[..., Any]](method: StepMethod) -> StepMetho
                 # Reason 1: nothing further can run, whatever the step wanted.
                 self._stop_journey("page_gone", str(exc)[:300])
             self._record_unrecorded_failure(method.__name__, args, exc, before)
+            if isinstance(exc, _ControlBlockedError):
+                # d-0308: a control that stayed hidden/disabled leaves the page
+                # stuck - fail this step alone and do not fire the rest.
+                self._stop_journey("control_blocked", str(exc)[:300])
+            if isinstance(exc, _OverlayTakeoverError):
+                # d-0309: an ad/overlay took the page over - stop here.
+                self._stop_journey("page_takeover", str(exc)[:300])
             if not self._liveness_ok():
                 # Reason 2: one trivial call against the page raised.
                 self._stop_journey("unresponsive", str(exc)[:300])
@@ -450,6 +500,105 @@ class EvidenceTracker:
         from src.browser_utils import dismiss_consent_overlays
 
         dismiss_consent_overlays(self.page)
+
+    @staticmethod
+    def _control_visible(loc: Any) -> bool:
+        """True when the control reports visible; a double with no probe counts as visible."""
+        try:
+            return bool(loc.is_visible())
+        except Exception:
+            return True
+
+    @staticmethod
+    def _control_enabled(loc: Any) -> bool:
+        """True when the control reports enabled; a double with no probe counts as enabled."""
+        try:
+            return bool(loc.is_enabled())
+        except Exception:
+            return True
+
+    def _wait_for_control(self, loc: Any, timeout_ms: int | None = None) -> bool:
+        """Wait (bounded) for a control that exists to be visible AND enabled (d-0308).
+
+        Like a user, a hidden/disabled control is given a moment to appear (a
+        wizard reveals its submit button once the fields are valid). Returns
+        False when it is still not usable at the deadline.
+        """
+        wait_ms = CONTROL_READY_TIMEOUT_MS if timeout_ms is None else timeout_ms
+        deadline = time.monotonic() + wait_ms / 1000.0
+        while True:
+            if self._control_visible(loc) and self._control_enabled(loc):
+                return True
+            if time.monotonic() >= deadline:
+                return False
+            try:
+                self.page.wait_for_timeout(100)
+            except Exception:
+                time.sleep(0.1)
+
+    def _overlay_takeover_error(self, original_url: str, label: str) -> str | None:
+        """d-0309: after an action, did an ad/overlay take the page over?
+
+        Returns the reason when the address now carries an ad marker and the
+        overlay cannot be cleared back to the original page; None otherwise.
+        """
+        url = self._safe_page_url()
+        if not _is_overlay_takeover_url(url):
+            return None
+        self._dismiss_ad_overlays()
+        try:
+            self.page.wait_for_timeout(300)
+        except Exception:
+            pass
+        still = self._safe_page_url()
+        if not _is_overlay_takeover_url(still):
+            return None
+        if original_url and _same_page(original_url, still):
+            # Same page, only the ad hash on the address - the overlay is gone.
+            return None
+        return (
+            f"an ad overlay took over the page ('{still}') while '{label}' ran; "
+            f"the page it was resolved for was '{original_url}'. The step stopped here "
+            "and later steps did not run."
+        )
+
+    def _guard_overlay_takeover(
+        self,
+        step_type: str,
+        label: str,
+        locator: str | None,
+        expected_page: str,
+    ) -> None:
+        """d-0309: notice an ad/overlay takeover before acting on the page.
+
+        A takeover is a URL carrying an ad marker (google_vignette, ...). Try to
+        dismiss it first; if the ad page is still there, record this step as the
+        failure - with that reason alone - and stop the journey.
+        """
+        url = self._safe_page_url()
+        if not _is_overlay_takeover_url(url):
+            return
+        self._dismiss_ad_overlays()
+        try:
+            self.page.wait_for_timeout(300)
+        except Exception:
+            pass
+        still = self._safe_page_url()
+        if not _is_overlay_takeover_url(still):
+            return
+        error = (
+            f"an ad overlay took over the page ('{still}'); the locator was resolved for "
+            f"'{expected_page or 'the previous page'}', so '{label}' did not run on the page it was meant for"
+        )
+        self._record_step(
+            step_type,
+            label,
+            locator=locator,
+            take_screenshot=True,
+            error=error,
+            fast_fail=True,
+        )
+        raise _OverlayTakeoverError(error)
 
     def _dismiss_confirmation_modals(self) -> None:
         """Dismiss confirmation modals/popups that block pointer events.
@@ -795,11 +944,18 @@ class EvidenceTracker:
             # but must still carry a failure note for the evidence index (B-033).
             failure_note = str(error)[:300]
         elif page_mismatch is not None:
-            failure_note = (
-                f"Step ran on '{page_mismatch['actual']}' but {mismatch_wording} "
-                f"'{page_mismatch['expected']}' - the flow "
-                "diverged, so this check did not verify its condition."
-            )
+            if _is_overlay_takeover_url(page_mismatch["actual"]):
+                failure_note = (
+                    f"an ad overlay took over the page ('{page_mismatch['actual']}'); "
+                    f"the step was resolved for '{page_mismatch['expected']}', so this check "
+                    "did not run on the page it was meant for."
+                )
+            else:
+                failure_note = (
+                    f"Step ran on '{page_mismatch['actual']}' but {mismatch_wording} "
+                    f"'{page_mismatch['expected']}' - the flow "
+                    "diverged, so this check did not verify its condition."
+                )
 
         # Determine step status — "partial_pass" when fallback was used.
         # A mismatch on a would-be-passing step is a failure: the check ran
@@ -876,6 +1032,12 @@ class EvidenceTracker:
         # keeps its original error — the mismatch stays recorded, it does not
         # mask the real cause.
         if page_mismatch is not None and not error:
+            if _is_overlay_takeover_url(page_mismatch["actual"]):
+                raise _OverlayTakeoverError(
+                    f"an ad overlay took over the page ('{page_mismatch['actual']}') while "
+                    f"{step_type} '{label}' was resolved for '{page_mismatch['expected']}'; "
+                    "the step stopped here and later steps did not run."
+                )
             raise PageMismatchError(
                 f"{step_type} '{label}' ran on '{page_mismatch['actual']}' but "
                 f"{mismatch_wording} '{page_mismatch['expected']}'. The flow "
@@ -1407,6 +1569,25 @@ class EvidenceTracker:
         _t0 = time.time()
         self._step_entry_url = self._safe_page_url()
         try:
+            self._guard_overlay_takeover("fill", label, locator, expected_page)
+            loc = self.page.locator(locator).first
+            if not self._control_visible(loc) or not self._control_enabled(loc):
+                if not self._wait_for_control(loc):
+                    state = "hidden" if not self._control_visible(loc) else "disabled"
+                    error = (
+                        f"Locator '{locator}' is {state} on current page ({self.page.url}) after waiting "
+                        f"{CONTROL_READY_TIMEOUT_MS // 1000}s — the page did not make it usable."
+                    )
+                    self._record_step(
+                        "fill",
+                        label,
+                        locator=locator,
+                        value=safe_value,
+                        error=error,
+                        fast_fail=True,
+                        expected_page=expected_page,
+                    )
+                    raise _ControlBlockedError(error)
             # B-045: native <select> elements reject .fill() ("Element is not an
             # <input>, <textarea> or [contenteditable]"). The banking mock is the
             # first golden target with native selects (from/to account, payee);
@@ -1428,7 +1609,7 @@ class EvidenceTracker:
         except Exception as e:
             # A page-mismatch failure was already recorded by the success
             # path of _record_step — re-raise without re-recording (B-093).
-            if isinstance(e, PageMismatchError):
+            if isinstance(e, (PageMismatchError, _ControlBlockedError)):
                 raise
             self._record_step(
                 "fill",
@@ -1509,6 +1690,7 @@ class EvidenceTracker:
         _t0 = time.time()
         self._step_entry_url = self._safe_page_url()
         try:
+            self._guard_overlay_takeover("click", label, locator, expected_page)
             # Always click `first` to avoid strict-mode failures when a locator is
             # valid but matches multiple elements (common on e-commerce grids).
             loc = self.page.locator(locator).first
@@ -1525,28 +1707,34 @@ class EvidenceTracker:
                         f"Locator '{locator}' not found on current page ({self.page.url}). "
                         "The element exists on a different page than the one this step runs on."
                     )
-                if not loc.is_visible():
+                if not self._control_visible(loc) and self._is_modal_close_target(locator):
                     # Modal-close targets: the tracker auto-dismisses
                     # confirmation modals before every click, so a generated
                     # "close popup / OK" step may find its button already
                     # hidden. The click's intent (dismiss the modal) is then
                     # already satisfied — record a no-op instead of failing.
-                    if self._is_modal_close_target(locator):
-                        self._record_step(
-                            "click",
-                            label,
-                            locator=locator,
-                            elapsed_ms=int((time.time() - _t0) * 1000),
-                            element_metadata={"note": "modal already dismissed — no-op"},
-                            expected_page=expected_page,
-                        )
-                        return
-                    raise _LocatorNotFoundError(
-                        f"Locator '{locator}' is hidden on current page ({self.page.url}). "
-                        "Hidden elements are not clickable — the resolver emitted a "
-                        "non-interactive element (e.g. a hidden CSRF input)."
+                    self._record_step(
+                        "click",
+                        label,
+                        locator=locator,
+                        elapsed_ms=int((time.time() - _t0) * 1000),
+                        element_metadata={"note": "modal already dismissed — no-op"},
+                        expected_page=expected_page,
                     )
-            except _LocatorNotFoundError:
+                    return
+                if not self._control_visible(loc) or not self._control_enabled(loc):
+                    # d-0308: like a user, give it a moment to appear / become
+                    # enabled (a wizard reveals its submit button after the
+                    # fields are filled). If it never does, fail this step with
+                    # that reason alone - the journey stops (see _carries_on).
+                    if not self._wait_for_control(loc):
+                        state = "hidden" if not self._control_visible(loc) else "disabled"
+                        raise _ControlBlockedError(
+                            f"Locator '{locator}' is {state} on current page ({self.page.url}) after waiting "
+                            f"{CONTROL_READY_TIMEOUT_MS // 1000}s — the page did not make it usable "
+                            "(a hidden or disabled control is not clickable)."
+                        )
+            except _LocatorNotFoundError, _ControlBlockedError:
                 self._record_step(
                     "click",
                     label,
@@ -1589,6 +1777,19 @@ class EvidenceTracker:
             # Attempt 1: Direct click
             try:
                 loc.click(timeout=5000)
+                # d-0309: an ad overlay can take the page over as the click runs.
+                takeover = self._overlay_takeover_error(original_url, label)
+                if takeover is not None:
+                    self._record_step(
+                        "click",
+                        label,
+                        locator=locator,
+                        take_screenshot=True,
+                        error=takeover,
+                        fast_fail=True,
+                        elapsed_ms=int((time.time() - _t0) * 1000),
+                    )
+                    raise _OverlayTakeoverError(takeover)
                 # Clicks capture evidence on success too — without it, a
                 # passing click step (especially one that navigates, e.g.
                 # "Proceed To Checkout") leaves no trace in the run evidence.
@@ -1673,7 +1874,7 @@ class EvidenceTracker:
             # Fast-failed not-found clicks were already recorded (fast_fail).
             # A page-mismatch failure was already recorded by the success
             # path of _record_step (B-093). Re-raise without re-recording.
-            if isinstance(e, (_LocatorNotFoundError, PageMismatchError)):
+            if isinstance(e, (_LocatorNotFoundError, _ControlBlockedError, PageMismatchError)):
                 raise
             # Always screenshot on click failure; this is the single most useful
             # artifact for evidence viewer + heatmaps.
@@ -1915,6 +2116,7 @@ class EvidenceTracker:
         _t0 = time.time()
         self._step_entry_url = self._safe_page_url()
         try:
+            self._guard_overlay_takeover("assertion", label, locator, expected_page)
             # Use `first` to avoid strict-mode violations when multiple elements
             # match (common with overlays/duplicate buttons in e-commerce UIs).
             loc = self.page.locator(locator).first

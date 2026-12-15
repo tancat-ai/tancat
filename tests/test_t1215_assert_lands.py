@@ -173,11 +173,8 @@ async def test_click_with_no_trail_entry_refuses() -> None:
         PLACE_ORDER,
     )
 
-    (entry,) = resolutions[10]
-    resolved_value = entry[2]
-    assert resolved_value.startswith('pytest.skip("check not run: ')
-    assert "the walk never recorded a page after 'Place Order'" in resolved_value
-    assert PLACE_ORDER not in resolved_value
+    # t-1915 (d-0305): no check is emitted for a page the walk never observed.
+    assert resolutions.get(10, []) == []
 
 
 @pytest.mark.asyncio
@@ -189,11 +186,8 @@ async def test_landing_named_but_not_scraped_refuses() -> None:
         PLACE_ORDER,
     )
 
-    (entry,) = resolutions[10]
-    resolved_value = entry[2]
-    assert resolved_value.startswith('pytest.skip("check not run: ')
-    assert "was never recorded" in resolved_value
-    assert "Place Order" in resolved_value
+    # t-1915 (d-0305): no check is emitted for a page never captured.
+    assert resolutions.get(10, []) == []
 
 
 @pytest.mark.asyncio
@@ -290,9 +284,8 @@ async def test_same_address_look_that_found_nothing_refuses() -> None:
         PLACE_ORDER,
     )
 
-    (entry,) = resolutions[10]
-    assert entry[2].startswith('pytest.skip("check not run: ')
-    assert "looked at the page after 'Place Order' and found nothing" in entry[2]
+    # t-1915 (d-0305): an empty look emits no check at all.
+    assert resolutions.get(10, []) == []
 
 
 @pytest.mark.asyncio

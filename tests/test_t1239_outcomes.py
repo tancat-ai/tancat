@@ -140,42 +140,69 @@ async def _resolve(da: dict[str, Any], selector: str | None, *, stubborn: bool =
         journey_name="eval-006",
         strict_scope=True,
     )
-    (entry,) = resolutions[10]
-    return str(entry[2])
+    entries = resolutions.get(10)
+    return str(entries[0][2]) if entries else ""
 
 
-# ─── 1. No evidence -> SKIP ─────────────────────────────────────────────────
+async def _resolve_omitted(
+    da: dict[str, Any], selector: str | None
+) -> tuple[str, dict[str, list[str]], set[tuple[int, str]]]:
+    """Resolve and return the value plus the omitted-check record (t-1915)."""
+    orchestrator = PlaceholderOrchestrator()
+    orchestrator._element_matcher = _Matcher(selector)  # type: ignore[assignment]  # noqa: SLF001
+    resolutions: dict[int, list[tuple[str, str, str, str, str, str | None, str | None]]] = {}
+    omitted_checks: dict[str, list[str]] = {}
+    omitted_keys: set[tuple[int, str]] = set()
+    await orchestrator._batch_resolve_deferred_asserts(  # noqa: SLF001 - the unit under test
+        deferred_asserts=[da],
+        scraped_data=_scraped(),
+        scraped_errors={},
+        fallback_url=None,
+        line_resolutions=resolutions,
+        journey_unresolved={},
+        journey_unresolved_keys={},
+        journey_name="eval-006",
+        strict_scope=True,
+        omitted_checks=omitted_checks,
+        omitted_keys=omitted_keys,
+    )
+    entries = resolutions.get(10)
+    return (str(entries[0][2]) if entries else ""), omitted_checks, omitted_keys
+
+
+# ─── 1. No evidence -> NO CHECK EMITTED (t-1915, d-0305) ───────────────────
 
 
 @pytest.mark.asyncio
-async def test_no_evidence_is_a_skip() -> None:
-    """The walk never recorded a page after the click: nothing to check against."""
-    value = await _resolve(_deferred(previous_stayed_put=False), PLACE_ORDER)
+async def test_no_evidence_emits_no_check_and_names_the_reason() -> None:
+    """The walk never recorded a page after the click: emit no check at all."""
+    value, omitted, keys = await _resolve_omitted(_deferred(previous_stayed_put=False), PLACE_ORDER)
 
-    assert value.startswith('pytest.skip("check not run: '), value
-    assert "the walk never recorded a page after 'Place Order'" in value
+    assert value == ""
+    assert any("the walk never recorded a page after 'Place Order'" in reason for reason in omitted["eval-006"])
+    assert (10, "{{ASSERT:order success message}}") in keys
 
 
 @pytest.mark.asyncio
-async def test_landing_named_but_never_captured_is_a_skip() -> None:
-    value = await _resolve(
+async def test_landing_named_but_never_captured_emits_no_check() -> None:
+    value, omitted, _keys = await _resolve_omitted(
         _deferred(previous_landing_url="http://localhost:8781/checkout_success.html?session=9"),
         PLACE_ORDER,
     )
 
-    assert value.startswith('pytest.skip("check not run: '), value
-    assert "never recorded" in value
+    assert value == ""
+    assert any("never recorded" in reason for reason in omitted["eval-006"])
 
 
 @pytest.mark.asyncio
-async def test_empty_same_page_look_is_a_skip() -> None:
-    value = await _resolve(
+async def test_empty_same_page_look_emits_no_check() -> None:
+    value, omitted, _keys = await _resolve_omitted(
         _deferred(previous_landing_dom=[], previous_landing_url=CHECKOUT),
         PLACE_ORDER,
     )
 
-    assert value.startswith('pytest.skip("check not run: '), value
-    assert "looked at the page after 'Place Order' and found nothing" in value
+    assert value == ""
+    assert any("looked at the page after 'Place Order' and found nothing" in reason for reason in omitted["eval-006"])
 
 
 # ─── 2. Interference -> FAIL, naming it ─────────────────────────────────────
@@ -290,12 +317,10 @@ def _emit(resolved_value: str) -> str:
 
 
 @pytest.mark.asyncio
-async def test_emitted_no_evidence_line_is_a_skip_with_its_reason() -> None:
+async def test_emitted_no_evidence_line_is_no_check_at_all() -> None:
+    """t-1915: no pytest.skip("check not run") and no assert is emitted."""
     value = await _resolve(_deferred(), PLACE_ORDER)
-    assert _emit(value) == (
-        "pytest.skip(\"check not run: the walk never recorded a page after 'Place Order', "
-        'so there was nothing to check against")'
-    )
+    assert value == ""
 
 
 @pytest.mark.asyncio
@@ -437,14 +462,14 @@ async def test_target_present_but_unreachable_is_interference_naming_the_click()
 
 
 @pytest.mark.asyncio
-async def test_journey_mode_with_no_look_is_a_skip() -> None:
-    """The user-provided journey executor records no look: that is no evidence."""
-    value = await _resolve(
+async def test_journey_mode_with_no_look_emits_no_check() -> None:
+    """The user-provided journey executor records no look: no check is emitted."""
+    value, omitted, _keys = await _resolve_omitted(
         _deferred(previous_landing_available=False, previous_stayed_put=True),
         PLACE_ORDER,
     )
-    assert value.startswith('pytest.skip("check not run: '), value
-    assert "does not look at the page after a click" in value
+    assert value == ""
+    assert any("does not look at the page after a click" in reason for reason in omitted["eval-006"])
 
 
 async def _resolve_lines(da: dict[str, Any], selector: str | None) -> str:
