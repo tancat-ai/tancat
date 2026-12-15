@@ -35,9 +35,14 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 def _installed_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
-    """No storage env but the isolated data dir the suite already points at."""
+    """No storage env, no initialised singleton, only the isolated data dir the suite points at."""
     for name in ("TANCAT_STORAGE_ROOT", "AITEST_STORAGE_ROOT", "TANCAT_WORKSPACE", "TANCAT_DEV_STORAGE"):
         monkeypatch.delenv(name, raising=False)
+    # A singleton initialised by an earlier test in this worker would outrank the env (it is the
+    # explicit in-process answer); clear it so the env path under test is the one that answers.
+    from src.storage import reset_storage
+
+    reset_storage()
     return tmp_path
 
 
@@ -103,7 +108,9 @@ def test_the_generator_writes_its_package_into_a_run_folder(tmp_path: Path, monk
     """PipelineArtifactWriter(output_dir=None) owns a run: package, run.json, manifest run_id."""
     from src.orchestrator import PipelineRunResult
     from src.pipeline_writer import PipelineArtifactWriter
+    from src.storage import reset_storage
 
+    reset_storage()
     monkeypatch.setenv("TANCAT_STORAGE_ROOT", str(tmp_path))
     monkeypatch.delenv("TANCAT_WORKSPACE", raising=False)
     monkeypatch.delenv("TANCAT_DEV_STORAGE", raising=False)
@@ -121,15 +128,19 @@ def test_the_generator_writes_its_package_into_a_run_folder(tmp_path: Path, monk
     manifest = json.loads((run_dir / "package" / "package_manifest.json").read_text(encoding="utf-8"))
     assert manifest["run_id"] == artifact.run_id
     assert run_id_for_package(Path(artifact.test_file_path).parent) == artifact.run_id
+    reset_storage()
 
 
 def test_package_evidence_follows_the_package_into_the_run_folder(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from unittest.mock import MagicMock
+
     from src.evidence_tracker import EvidenceTracker
 
     paths = run_paths(kind="generate", root=tmp_path, create=True)
-    tracker = EvidenceTracker(page=None, test_name="test_x", test_package_dir=paths.package_dir)
+    # Same page stand-in the other path-only EvidenceTracker tests use (test_b100_part2).
+    tracker = EvidenceTracker(MagicMock(), "test_x", test_package_dir=paths.package_dir)
     assert Path(tracker.evidence_dir) == paths.evidence_dir
 
 

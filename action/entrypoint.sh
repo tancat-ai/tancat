@@ -246,11 +246,21 @@ run_pytest() { # $1 = tests path (dir or file), $2 = optional -k filter
   log "pytest exit $PYTEST_RC"
 
   # AI-028 evidence JUnit (sidecar-enriched; empty when no sidecars exist).
+  # j-0430: a package generated inside a run (runs/<run-id>/package) writes its evidence to the
+  # run's own evidence/ folder, a sibling of package/ - not under the package. Look where the
+  # resolver put it: the run's evidence/ when run.json sits beside package/, else the package's
+  # own evidence/ (an older or explicit-dir package), else the package itself.
+  local EVIDENCE_DIR="$PKG_DIR"
+  if [ -f "$PKG_DIR/../run.json" ] && [ -d "$PKG_DIR/../evidence" ]; then
+    EVIDENCE_DIR="$PKG_DIR/../evidence"
+  elif [ -d "$PKG_DIR/evidence" ]; then
+    EVIDENCE_DIR="$PKG_DIR/evidence"
+  fi
   local SIDECARS
-  SIDECARS="$(find "$PKG_DIR" -name '*.evidence.json' 2>/dev/null | head -n 1 || true)"
+  SIDECARS="$(find "$EVIDENCE_DIR" -name '*.evidence.json' 2>/dev/null | head -n 1 || true)"
   if [ -n "$SIDECARS" ]; then
     if python action/export_evidence_junit.py \
-        --evidence-dir "$PKG_DIR" \
+        --evidence-dir "$EVIDENCE_DIR" \
         --output "$RESULT_DIR/junit-evidence.xml" \
         --suite-name "ai-test-generator" 2>"$RESULT_DIR/evidence-export.err"; then
       log "evidence JUnit written ($RESULT_DIR/junit-evidence.xml)"
@@ -258,7 +268,7 @@ run_pytest() { # $1 = tests path (dir or file), $2 = optional -k filter
       log "WARN: evidence JUnit export failed (see $RESULT_DIR/evidence-export.err)"
     fi
   else
-    log "no evidence sidecars under $PKG_DIR — skipping evidence JUnit (raw junit.xml still emitted)"
+    log "no evidence sidecars under $EVIDENCE_DIR — skipping evidence JUnit (raw junit.xml still emitted)"
   fi
 }
 
