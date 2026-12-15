@@ -1,7 +1,7 @@
 {
   "audit": "t-1863",
   "verified": "2026-12-14",
-  "note": "One row per claim, once. A claim repeated on another page keeps one row and lists every page. The full audit is C:/Users/l_a_c/.clowder/reports/t-1863-landing-claims-audit.md.",
+  "note": "One row per claim, once. A claim repeated on another page keeps one row and lists every page. The full audit is the t-1863 landing-claims audit report, kept outside the repo.",
   "claims": [
     {
       "id": "c01",
