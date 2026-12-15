@@ -181,3 +181,36 @@ def test_a_rebuild_of_the_same_bytes_is_not_a_failure(sandbox: tuple[Any, Path, 
     )
 
     assert module.check(fixture) == []
+
+
+def test_from_release_keeps_the_recorded_build_and_only_moves_the_release(
+    sandbox: tuple[Any, Path, Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """j-0437: --from-release re-reads the served file; it must not re-hash a stale local build.
+
+    The real checkout's dist/TanCat-Setup.exe was an older build, and running --from-release
+    wrote its hash into the build block of a 0.1.3 record.
+    """
+    module, page, record, fixture = sandbox
+    assert module.main(["--setup", str(fixture)]) == 0
+    before = json.loads(record.read_text(encoding="utf-8"))["build"]
+
+    served = {
+        "state": "uploaded",
+        "tag": "v9.9.9",
+        "asset": "TanCat-Setup.exe",
+        "url": LATEST_RELEASE_URL,
+        "uploaded_at": "2026-12-15T18:02:04Z",
+        "bytes": 3,
+        "sha256": "a" * 64,
+        "version": "9.9.9",
+    }
+    monkeypatch.setattr(module, "release_facts", lambda: served)
+    monkeypatch.setattr(module, "DEFAULT_SETUP", fixture)  # a local build exists, and differs
+
+    assert module.main(["--from-release"]) == 0
+
+    after = json.loads(record.read_text(encoding="utf-8"))
+    assert after["build"] == before, "the build block moved on a --from-release run"
+    assert after["release"]["tag"] == "v9.9.9"
+    assert after["release"]["uploaded_at"] == "2026-12-15T18:02:04Z"
