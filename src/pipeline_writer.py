@@ -65,18 +65,16 @@ class PipelineArtifactWriter:
             raise ValueError(f"Generated code failed syntax validation: {validation_error}")
 
         # t-1769 (d-0251, d-0256): a generated package is self-contained. The evidence fixture and
-        # the page bounds live in the wheel, so the conftest is written beside the packages in
-        # whatever storage root this run uses - not read from a repository path a buyer does not
-        # have. An existing conftest is the buyer's own and is left alone.
-        # t-1881 (d-0300): the storage-root copy is not part of the package - a package copied
-        # elsewhere, or run from its own folder, lost the fixture. The package gets its own
-        # conftest beside its test file too, through the one install_into writer; the root copy
-        # stays so a run over generated_tests/ as a whole keeps its fixture.
+        # the page bounds live in the wheel, so the conftest is written into the package - not
+        # read from a repository path a buyer does not have. An existing conftest is the buyer's
+        # own and is left alone.
+        # t-1881 (d-0300), t-1884: one copy, in the package only, beside its test file. pytest
+        # walks up from the test file and finds the nearest conftest, so this copy also serves a
+        # run started at the storage root; the shared copy at the storage root is not written.
         package_dir = self._build_package_dir(story_text)
-        for directory in (self.output_dir, package_dir):
-            installed = install_into(directory)
-            if installed != "written":
-                logger.info("conftest.py in %s: %s", directory, installed)
+        installed = install_into(package_dir)
+        if installed != "written":
+            logger.info("conftest.py in %s: %s", package_dir, installed)
 
         pages_dir = package_dir / "pages"
         pages_dir.mkdir(parents=True, exist_ok=True)

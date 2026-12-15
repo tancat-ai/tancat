@@ -11,6 +11,8 @@ What is held here:
   ``generated_tests/conftest.py`` imports it, so the two cannot drift;
 * a package outside the repository gets a conftest beside it, and its test resolves the fixture with
   no ``PYTHONPATH`` help;
+* the writer puts one conftest in the package and none at the storage root (t-1884), so a run
+  started at the root or at the package resolves the fixture the same way;
 * a second generation leaves an existing conftest alone;
 * the page bounds are the numbers the brief names: 5 000 ms per action, 30 000 ms per navigation;
 * the wheel built from this branch carries the template (checked in the artefact, not the tree).
@@ -153,24 +155,36 @@ def test_a_second_generation_leaves_an_existing_conftest_alone(tmp_path: Path) -
     assert mine.read_text(encoding="utf-8") == "# the buyer's own conftest\n"
 
 
-def test_the_writer_puts_the_conftest_in_the_storage_root(tmp_path: Path) -> None:
-    """The real generation path: the conftest lands beside the packages, not inside one."""
+def test_the_writer_puts_the_conftest_in_the_package_only(tmp_path: Path) -> None:
+    """t-1884: one copy, in the package beside its test file; the storage root gets none.
+
+    pytest walks up from the test file and finds the nearest conftest, so the package
+    copy also serves a run started at the storage root.
+    """
     from src.orchestrator import PipelineRunResult
     from src.pipeline_writer import PipelineArtifactWriter
 
     output = tmp_path / "elsewhere" / "generated_tests"
     writer = PipelineArtifactWriter(output_dir=output)
-    writer.write_run_artifacts(
+    artifact_set = writer.write_run_artifacts(
         run_result=PipelineRunResult(
-            skeleton_code="def test_demo(page):\n    pass\n",
-            final_code="def test_demo(page):\n    pass\n",
+            skeleton_code="def test_demo(page, evidence_tracker):\n    assert evidence_tracker is not None\n",
+            final_code="def test_demo(page, evidence_tracker):\n    assert evidence_tracker is not None\n",
         ),
         story_text="a visitor opens the products page",
         base_url="https://example.com/",
     )
+    package = Path(artifact_set.test_file_path).parent
 
-    assert (output / "conftest.py").exists(), "no conftest beside the generated package"
-    assert install_into(output) == "kept", "the second run must not overwrite it"
+    assert (package / "conftest.py").is_file(), "no conftest inside the generated package"
+    assert not (output / "conftest.py").exists(), "the writer wrote a shared copy at the storage root"
+    assert install_into(package) == "kept", "the second run must not overwrite it"
+
+    config = tmp_path / "child-pytest.ini"
+    config.write_text("[pytest]\n", encoding="utf-8")
+    from_root = _plan(output, package, config)
+    assert from_root.returncode == 0, f"a run from the storage root cannot find the fixture:\n{from_root.stdout[:1200]}"
+    assert "fixture 'evidence_tracker' not found" not in from_root.stdout
 
 
 def test_the_built_wheel_contains_the_template(tmp_path: Path) -> None:
@@ -239,17 +253,52 @@ def test_the_default_workspace_package_carries_its_own_conftest(tmp_path: Path) 
         reset_storage()
 
     package = Path(artifact_set.test_file_path).parent
-    assert package.parent == storage_root / "ci-workspace" / "generated_tests"
+    workspace_root = storage_root / "ci-workspace" / "generated_tests"
+    assert package.parent == workspace_root
     assert (package / "conftest.py").is_file(), (
         "the package in the default workspace has no conftest.py beside its test file"
+    )
+    assert not (workspace_root / "conftest.py").exists(), (
+        "the writer wrote a shared conftest at the default workspace root"
+    )
+
+    config = tmp_path / "child-pytest.ini"
+    config.write_text("[pytest]\n", encoding="utf-8")
+
+    # A run started at the workspace root finds the package's own conftest by walking up.
+    from_root = _plan(workspace_root, package, config)
+    assert from_root.returncode == 0, (
+        f"a run from the workspace root cannot find the fixture:\n{from_root.stdout[:1200]}"
     )
 
     # Moved away from the workspace, the package still resolves its fixture.
     moved = tmp_path / "buyer" / "package"
     shutil.copytree(package, moved)
-    config = tmp_path / "child-pytest.ini"
-    config.write_text("[pytest]\n", encoding="utf-8")
     result = _plan(moved.parent, moved, config)
     assert result.returncode == 0, f"the copied package cannot resolve its fixture:\n{result.stdout[:1200]}"
     assert "evidence_tracker" in result.stdout
     assert "fixture 'evidence_tracker' not found" not in result.stdout
+
+
+def test_the_eval_custom_output_dir_keeps_one_conftest_beside_its_tests(tmp_path: Path) -> None:
+    """t-1884: the eval harness's --test-output path is unaffected.
+
+    Its test files are written directly into test_output_dir and _ensure_conftest
+    installs one conftest there, through the same install_into - the same shape as
+    a package, nothing at a shared root, so nothing to trim.
+    """
+    eval_dir = REPO_ROOT / "scripts" / "eval"
+    if str(eval_dir) not in sys.path:
+        sys.path.insert(0, str(eval_dir))
+    from eval_runner import EvalRunner
+
+    out = tmp_path / "custom_out"
+    out.mkdir()
+    (out / "test_eval-001.py").write_text(
+        "def test_x(evidence_tracker):\n    assert evidence_tracker is not None\n", encoding="utf-8"
+    )
+    runner = EvalRunner(dataset_dir=tmp_path, code_dir=tmp_path, db_path=tmp_path / "db.sqlite", test_output_dir=out)
+    runner._ensure_conftest()
+
+    assert (out / "conftest.py").is_file(), "the custom output dir got no conftest"
+    assert not (tmp_path / "conftest.py").exists(), "the eval path wrote a second conftest at the parent"
