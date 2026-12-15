@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from src.paths import storage_root
+from src.secure_config import data_dir
 from src.storage import (
     LocalStorageBackend,
     _find_repo_root,
@@ -161,22 +163,32 @@ class TestSingletonLazyInit:
         assert storage.workspace == "ai-test-workspace"
         assert storage.evidence_dir() == tmp_path / "ai-test-workspace" / "evidence"
 
-    def test_lazy_init_env_empty_means_repo_default(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Empty env values must fall back to today's behaviour (repo-root
-        discovery + default workspace), never a broken root."""
+    def test_lazy_init_env_empty_means_user_data_dir(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """j-0430: with no root named, storage lives under the user data folder - never cwd."""
         monkeypatch.setenv("AITEST_STORAGE_ROOT", "")
+        monkeypatch.setenv("TANCAT_STORAGE_ROOT", "")
         monkeypatch.setenv("TANCAT_WORKSPACE", "")
+        monkeypatch.delenv("TANCAT_DEV_STORAGE", raising=False)
         storage = get_storage()
         assert storage.workspace == "default"
-        assert storage.root == _find_repo_root()
+        assert storage.root == data_dir()
 
-    def test_lazy_init_env_unset_means_repo_default(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Unset env vars = the original lazy default (backwards compatible)."""
+    def test_lazy_init_env_unset_means_user_data_dir(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """j-0430: unset env = the user data folder, never ``Path.cwd()``."""
         monkeypatch.delenv("AITEST_STORAGE_ROOT", raising=False)
+        monkeypatch.delenv("TANCAT_STORAGE_ROOT", raising=False)
         monkeypatch.delenv("TANCAT_WORKSPACE", raising=False)
+        monkeypatch.delenv("TANCAT_DEV_STORAGE", raising=False)
         storage = get_storage()
         assert storage.workspace == "default"
-        assert storage.root == _find_repo_root()
+        assert storage.root == data_dir()
+
+    def test_dev_storage_env_is_the_only_way_back_to_the_checkout(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """The _find_repo_root walk is a dev/test default only, behind its own switch."""
+        monkeypatch.delenv("AITEST_STORAGE_ROOT", raising=False)
+        monkeypatch.delenv("TANCAT_STORAGE_ROOT", raising=False)
+        monkeypatch.setenv("TANCAT_DEV_STORAGE", "1")
+        assert storage_root() == _find_repo_root()
 
 
 class TestSingletonInit:
@@ -284,7 +296,11 @@ class TestEdgeCases:
         # workspace="" → workspace_dir = root / ""
         assert backend.generated_tests_dir() == tmp_path / "generated_tests"
 
-    def test_root_none_uses_repo_root(self) -> None:
+    def test_root_none_uses_the_user_data_folder_not_cwd(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """j-0430: an installed copy must not write wherever it was launched from."""
+        monkeypatch.delenv("AITEST_STORAGE_ROOT", raising=False)
+        monkeypatch.delenv("TANCAT_STORAGE_ROOT", raising=False)
+        monkeypatch.delenv("TANCAT_DEV_STORAGE", raising=False)
         backend = LocalStorageBackend(root=None)
-        # Should have found pyproject.toml via _find_repo_root()
-        assert (backend.root / "pyproject.toml").exists()
+        assert backend.root == data_dir()
+        assert backend.root != Path.cwd()

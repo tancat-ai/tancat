@@ -353,8 +353,17 @@ class EvidenceTracker:
 
         # Determine evidence directory: per-test package takes precedence
         package_root: Path | None = None
+        run_paths = None
         if test_package_dir is not None:
             package_root = Path(test_package_dir)
+            # j-0430: a package that lives in <root>/<ws>/runs/<id>/package writes its evidence to
+            # the run's own evidence/ folder - one run id, one tree (src/paths.py).
+            from src.paths import run_paths_for_package
+
+            run_paths = run_paths_for_package(package_root)
+        if run_paths is not None:
+            self.evidence_dir = run_paths.evidence_dir
+        elif package_root is not None:
             self.evidence_dir = package_root / "evidence"
         elif evidence_root is not None:
             package_root = evidence_root

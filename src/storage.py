@@ -55,17 +55,33 @@ class StorageBackend(Protocol):
 # ---------------------------------------------------------------------------
 
 
-def _find_repo_root() -> Path:
-    """Walk upward from *this module* until we find ``pyproject.toml``.
+def dev_repo_root() -> Path:
+    """The checkout that holds this module - the DEV/TEST storage root only (j-0430).
 
-    Falls back to :func:`Path.cwd` when no repository root is detected
-    (e.g. the module was copied outside a checkout).
+    Used when ``TANCAT_DEV_STORAGE=1`` (never by the product) so the repository's own tests and
+    scripts can keep a checkout-local folder. It never falls back to ``Path.cwd()``: an installed
+    copy must not write wherever it was launched from.
     """
     current = Path(__file__).resolve().parent
     for candidate in [current, *current.parents]:
         if (candidate / "pyproject.toml").exists():
             return candidate
-    return Path.cwd()
+    return current.parent
+
+
+#: Older name kept for imports that still read it (tests, scripts). Same function.
+_find_repo_root = dev_repo_root
+
+
+def _default_root() -> Path:
+    """The storage root when the caller names none: the user data folder (j-0430).
+
+    Resolution order lives in :func:`src.paths.storage_root` - explicit, then
+    ``TANCAT_STORAGE_ROOT`` / ``AITEST_STORAGE_ROOT``, then the user data folder. Never cwd.
+    """
+    from src.paths import storage_root
+
+    return storage_root()
 
 
 # ---------------------------------------------------------------------------
@@ -109,7 +125,7 @@ class LocalStorageBackend:
         root: Path | None = None,
         workspace: str = "default",
     ) -> None:
-        self._root = root or _find_repo_root()
+        self._root = Path(root) if root is not None else _default_root()
         self._workspace = workspace
         self._refuse_published_workspace()
         self.ensure_dirs()
@@ -158,6 +174,10 @@ class LocalStorageBackend:
     def generated_tests_dir(self) -> Path:
         """``<root>/<workspace>/generated_tests/``."""
         return self.workspace_dir() / "generated_tests"
+
+    def runs_dir(self) -> Path:
+        """``<root>/<workspace>/runs/`` - the parent of every run folder (src/paths.py)."""
+        return self.workspace_dir() / "runs"
 
     def evidence_dir(self) -> Path:
         """``<root>/<workspace>/evidence/``."""

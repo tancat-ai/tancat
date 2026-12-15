@@ -70,11 +70,19 @@ def run(args: argparse.Namespace) -> int:
         print(str(exc))
         return EXIT_REFUSED
 
+    from src.paths import run_id_for_package
+    from src.run_result_persistence import _get_db
+
+    run_id = run_id_for_package(package) or ""
+    db_path = str(_get_db().db_path)
+    where = f"Run {run_id} results written to {db_path}" if run_id else f"Results written to {db_path}"
     if args.json:
         print(
             json.dumps(
                 {
                     "package": str(package),
+                    "run_id": run_id,
+                    "results_db": db_path,
                     "test": args.test,
                     "return_code": result.return_code,
                     "total": result.run_result.total,
@@ -89,4 +97,5 @@ def run(args: argparse.Namespace) -> int:
         )
     else:
         print(result.display_output)
+        print(where)
     return result.return_code

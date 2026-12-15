@@ -253,8 +253,10 @@ def test_the_default_workspace_package_carries_its_own_conftest(tmp_path: Path) 
         reset_storage()
 
     package = Path(artifact_set.test_file_path).parent
-    workspace_root = storage_root / "ci-workspace" / "generated_tests"
-    assert package.parent == workspace_root
+    # j-0430: the default writer owns a run - runs/<run-id>/package under its workspace.
+    workspace_root = storage_root / "ci-workspace"
+    assert package.name == "package" and package.parent.parent == workspace_root / "runs"
+    assert artifact_set.run_id == package.parent.name
     assert (package / "conftest.py").is_file(), (
         "the package in the default workspace has no conftest.py beside its test file"
     )

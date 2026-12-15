@@ -112,7 +112,12 @@ def persist_run_result(
     Returns:
         Path to the SQLite database file.
     """
-    _get_db().persist_run_result(run_result, test_package)
+    run_id = None
+    if test_package:
+        from src.paths import run_id_for_package
+
+        run_id = run_id_for_package(test_package)
+    _get_db().persist_run_result(run_result, test_package, run_id=run_id)
     return _get_db().db_path
 
 

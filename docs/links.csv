@@ -1246,6 +1246,7 @@ source,target,type
 ./scripts/eval/captures_linear_regenerated/theinternet_code.py,./src/browser_utils.py,import
 ./scripts/eval/captures_linear_regenerated/theinternet_code.py,./src/evidence_tracker.py,import
 ./scripts/eval/eval_criteria.py,./src/verification_strength.py,import
+./scripts/eval/eval_harness.py,./src/paths.py,import
 ./scripts/eval/eval_model_baseline.py,./src/llm_client.py,import
 ./scripts/eval/eval_model_baseline.py,./src/prompt_utils.py,import
 ./scripts/eval/eval_model_baseline.py,./src/skeleton_parser.py,import
@@ -1405,6 +1406,7 @@ source,target,type
 ./src/cli/headless.py,./src/llm_client.py,import
 ./src/cli/headless.py,./src/llm_headers.py,import
 ./src/cli/headless.py,./src/llm_health.py,import
+./src/cli/headless.py,./src/paths.py,import
 ./src/cli/headless.py,./src/pipeline_report_service.py,import
 ./src/cli/headless.py,./src/provider_config.py,import
 ./src/cli/headless.py,./src/pytest_output_parser.py,import
@@ -1461,7 +1463,9 @@ source,target,type
 ./src/cli/run_results_display.py,./src/failure_classifier.py,import
 ./src/cli/run_results_display.py,./src/pytest_output_parser.py,import
 ./src/cli/run_results_display.py,./src/run_history_cli.py,import
+./src/cli/run_tests.py,./src/paths.py,import
 ./src/cli/run_tests.py,./src/pipeline_run_service.py,import
+./src/cli/run_tests.py,./src/run_result_persistence.py,import
 ./src/cli/run_tests.py,./src/usage_meter.py,import
 ./src/cli/session.py,./src/file_utils.py,import
 ./src/cli/session.py,./src/journey_scraper.py,import
@@ -1516,6 +1520,7 @@ source,target,type
 ./src/evidence_tracker.py,./src/hover_click_utils.py,import
 ./src/evidence_tracker.py,./src/locator_fallback.py,import
 ./src/evidence_tracker.py,./src/page_identity.py,import
+./src/evidence_tracker.py,./src/paths.py,import
 ./src/evidence_tracker.py,./src/storage.py,import
 ./src/failure_reporter.py,./src/locator_scorer.py,import
 ./src/file_utils.py,./src/code_validator.py,import
@@ -1619,6 +1624,8 @@ source,target,type
 ./src/orchestrator.py,./src/url_utils.py,import
 ./src/page_object_builder.py,./src/file_utils.py,import
 ./src/page_object_builder.py,./src/pipeline_models.py,import
+./src/paths.py,./src/secure_config.py,import
+./src/paths.py,./src/storage.py,import
 ./src/pdf_ingest.py,./src/rag_store.py,import
 ./src/pipeline_artifact_manager.py,./src/run_result_persistence.py,import
 ./src/pipeline_report_service.py,./src/coverage_utils.py,import
@@ -1635,9 +1642,9 @@ source,target,type
 ./src/pipeline_writer.py,./src/file_utils.py,import
 ./src/pipeline_writer.py,./src/generated_conftest.py,import
 ./src/pipeline_writer.py,./src/orchestrator.py,import
+./src/pipeline_writer.py,./src/paths.py,import
 ./src/pipeline_writer.py,./src/pipeline_artifact_manager.py,import
 ./src/pipeline_writer.py,./src/pipeline_models.py,import
-./src/pipeline_writer.py,./src/storage.py,import
 ./src/placeholder_orchestrator.py,./src/cart_seeding_scraper.py,import
 ./src/placeholder_orchestrator.py,./src/code_postprocessor.py,import
 ./src/placeholder_orchestrator.py,./src/element_matcher.py,import
@@ -1707,6 +1714,7 @@ source,target,type
 ./src/report_utils.py,./src/report_formatters.py,import
 ./src/run_history_chart.py,./src/run_result_persistence.py,import
 ./src/run_history_cli.py,./src/run_result_persistence.py,import
+./src/run_result_persistence.py,./src/paths.py,import
 ./src/run_result_persistence.py,./src/pytest_output_parser.py,import
 ./src/run_result_persistence.py,./src/sqlite_persistence.py,import
 ./src/scraper.py,./src/accessibility_enricher.py,import
@@ -1735,6 +1743,7 @@ source,target,type
 ./src/stateful_scraper.py,./src/journey_models.py,import
 ./src/stateful_scraper.py,./src/scraper.py,import
 ./src/stateful_scraper.py,./src/url_guard.py,import
+./src/storage.py,./src/paths.py,import
 ./src/test_generator.py,./src/agents/graph.py,import
 ./src/test_generator.py,./src/llm_client.py,import
 ./src/test_generator.py,./src/prompt_builder.py,import
@@ -2243,6 +2252,7 @@ source,target,type
 ./tests/test_package_conftest.py,./src/generated_conftest.py,import
 ./tests/test_package_conftest.py,./src/orchestrator.py,import
 ./tests/test_package_conftest.py,./src/pipeline_writer.py,import
+./tests/test_package_conftest.py,./src/storage.py,import
 ./tests/test_page_identity.py,./src/page_identity.py,import
 ./tests/test_page_object_builder.py,./src/code_postprocessor.py,import
 ./tests/test_page_object_builder.py,./src/page_object_builder.py,import
@@ -2414,6 +2424,13 @@ source,target,type
 ./tests/test_settings_store.py,./src/ocr_backends.py,import
 ./tests/test_settings_store.py,./src/secure_config.py,import
 ./tests/test_settings_store.py,./src/settings_store.py,import
+./tests/test_single_output_path.py,./scripts/audit_paths.py,import
+./tests/test_single_output_path.py,./scripts/eval/eval_harness.py,import
+./tests/test_single_output_path.py,./src/evidence_tracker.py,import
+./tests/test_single_output_path.py,./src/orchestrator.py,import
+./tests/test_single_output_path.py,./src/paths.py,import
+./tests/test_single_output_path.py,./src/pipeline_writer.py,import
+./tests/test_single_output_path.py,./src/secure_config.py,import
 ./tests/test_site_publish_manifest.py,./src/cli/headless.py,import
 ./tests/test_site_publish_manifest.py,./src/storage.py,import
 ./tests/test_skeleton_parser.py,./src/pipeline_models.py,import
@@ -2437,6 +2454,8 @@ source,target,type
 ./tests/test_stateful_scrape_switch.py,./src/placeholder_orchestrator.py,import
 ./tests/test_stateful_scraper.py,./src/journey_scraper.py,import
 ./tests/test_stateful_scraper.py,./src/stateful_scraper.py,import
+./tests/test_storage.py,./src/paths.py,import
+./tests/test_storage.py,./src/secure_config.py,import
 ./tests/test_storage.py,./src/storage.py,import
 ./tests/test_streamlit_evidence_exports.py,./src/ui/ui_evidence.py,import
 ./tests/test_streamlit_evidence_exports.py,./src/usage_meter.py,import
