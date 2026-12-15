@@ -16,7 +16,6 @@ label,group,color
 ./NOTICE,Other,#AEB6BF
 ./README.md,Documentation,#F7DC6F
 ./SECURITY.md,Documentation,#F7DC6F
-./SHARED_TASK_NOTES.md,Documentation,#F7DC6F
 ./action.yml,Configuration,#BB8FCE
 ./action/__init__.py,Other,#AEB6BF
 ./action/adapt.py,Other,#AEB6BF
@@ -693,7 +692,6 @@ label,group,color
 ./mock_sites/ecommerce/product_details.html,Other,#AEB6BF
 ./mock_sites/ecommerce/products.html,Other,#AEB6BF
 ./mock_sites/ecommerce/style.css,Other,#AEB6BF
-./notebook_upload.md,Documentation,#F7DC6F
 ./notebooks/debug_pipeline.ipynb,Other,#AEB6BF
 ./overrides/404.html,Other,#AEB6BF
 ./pyproject.toml,Configuration,#BB8FCE
