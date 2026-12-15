@@ -305,6 +305,8 @@ class EvidenceTracker:
         *,
         evidence_root: Path | None = None,
         test_package_dir: Path | None = None,
+        criterion: str = "",
+        criterion_expected: str = "",
     ) -> None:
         """Initialize the EvidenceTracker.
 
@@ -324,6 +326,10 @@ class EvidenceTracker:
         self.test_name = test_name
         self.condition_ref = condition_ref
         self.story_ref = story_ref
+        # t-1908: the requirement sentence this test was generated for, and its
+        # expected result, carried into every step record and the sidecar.
+        self.criterion = criterion
+        self.criterion_expected = criterion_expected
 
         self.steps: list[dict[str, Any]] = []
         # t-0929: page arrivals the test EXPECTS, recorded immediately before
@@ -624,6 +630,7 @@ class EvidenceTracker:
         expected_page: str = "",
         navigation: dict[str, Any] | None = None,
         mismatch_wording: str = "its locator was resolved against",
+        expected: str | None = None,
     ) -> None:
         """Record one evidence step.
 
@@ -806,11 +813,17 @@ class EvidenceTracker:
         else:
             status = "passed"
 
+        # t-1908: expected beside actual, so a buyer can read why a check passed.
+        # The explicit assertion expectation wins when the step gave one; else the
+        # criterion's expected result; the actual is what the page showed.
+        expected_text = expected if expected is not None else self.criterion_expected
         result: dict[str, Any] = {
             "status": status,
             "elapsed_ms": elapsed_ms if elapsed_ms is not None else 0,
             "run_count": step_run_count,
             "matched_text": matched_text,
+            "expected": expected_text,
+            "actual": matched_text,
             "error": error,
             "failure_note": failure_note,
             "diagnosis": diagnosis,
@@ -839,6 +852,8 @@ class EvidenceTracker:
                 "frame_doc_height": frame_doc_height,
                 "element": element_data,
                 "url": self._safe_page_url(),  # B-033: per-step URL so flow divergence is traceable
+                "criterion": self.criterion,
+                "criterion_expected": self.criterion_expected,
                 "result": result,
             }
         )
@@ -1199,6 +1214,8 @@ class EvidenceTracker:
                 verification=self.verification,
                 selector_reuses=self.selector_reuses,
                 journey=self.journey_record(),
+                criterion=self.criterion,
+                criterion_expected=self.criterion_expected,
             )
             self.sidecar_path.write_text(json_content, encoding="utf-8")
         except Exception as exc:
@@ -1988,6 +2005,7 @@ class EvidenceTracker:
                 take_screenshot=True,
                 matched_text=actual,
                 elapsed_ms=int((time.time() - _t0) * 1000),
+                expected=expected,
             )
         except Exception as e:
             self._record_step(
@@ -1997,6 +2015,7 @@ class EvidenceTracker:
                 take_screenshot=True,
                 error=str(e),
                 elapsed_ms=int((time.time() - _t0) * 1000),
+                expected=expected,
             )
             raise
 
@@ -2019,6 +2038,7 @@ class EvidenceTracker:
                 take_screenshot=True,
                 matched_text=actual,
                 elapsed_ms=int((time.time() - _t0) * 1000),
+                expected=expected,
             )
         except Exception as e:
             self._record_step(
@@ -2028,6 +2048,7 @@ class EvidenceTracker:
                 take_screenshot=True,
                 error=str(e),
                 elapsed_ms=int((time.time() - _t0) * 1000),
+                expected=expected,
             )
             raise
 

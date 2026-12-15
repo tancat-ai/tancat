@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -132,13 +133,22 @@ def build_test_table(
     return build_table(plan.conditions, expander=expander, on_condition=on_condition)
 
 
-def plan_rows_from_plan(plan: TestPlan, test_table: TestTable | None = None) -> list[dict[str, object]]:
+def plan_rows_from_plan(
+    plan: TestPlan,
+    test_table: TestTable | None = None,
+    resolved_targets: Mapping[str, str] | None = None,
+) -> list[dict[str, object]]:
     """Return editable table rows for the current plan.
 
     When a ``test_table`` is supplied, each row gains a ``tests`` column showing
     how many test rows that condition expands into (AI-034 Phase 2).
+
+    ``resolved_targets`` (t-1908) maps a condition id to the selector the last
+    run resolved for it (or an unverified note); the row carries it as
+    ``resolved_target`` so a tester sees what was checked beside the criterion.
     """
     rows: list[dict[str, object]] = []
+    targets = resolved_targets or {}
     for condition in plan.conditions:
         row: dict[str, object] = {
             "reviewed": condition.id in plan.reviewed_ids,
@@ -147,6 +157,7 @@ def plan_rows_from_plan(plan: TestPlan, test_table: TestTable | None = None) -> 
             "intent": condition.intent,
             "text": condition.text,
             "expected": condition.expected,
+            "resolved_target": targets.get(condition.id, ""),
             "source": condition.source,
             "flagged": condition.flagged,
             "src": condition.src,
@@ -155,6 +166,50 @@ def plan_rows_from_plan(plan: TestPlan, test_table: TestTable | None = None) -> 
             row["tests"] = test_table.tests_count_for(condition.id)
         rows.append(row)
     return rows
+
+
+def _condition_token(condition_id: str) -> str:
+    """Normalise a condition id the way a test function name carries it."""
+    return re.sub(r"[^a-z0-9]+", "_", condition_id.lower()).strip("_")
+
+
+def resolved_targets_from_verdicts(
+    plan: TestPlan,
+    verdicts: Sequence[Mapping[str, object]] | None,
+) -> dict[str, str]:
+    """Map each plan condition id to what the last run resolved/checked (t-1908).
+
+    A verdict carries the test name, status, ``checked`` selector and reason.
+    The test name usually carries the condition ref (``test_tc01_04_...``);
+    when there are exactly enough verdicts in order, the positional fallback
+    covers skeletons whose function names were not yet renamed.
+    """
+    if not verdicts:
+        return {}
+    items = [v for v in verdicts if isinstance(v, Mapping)]
+    targets: dict[str, str] = {}
+    for index, condition in enumerate(plan.conditions):
+        token = _condition_token(condition.id)
+        match: Mapping[str, object] | None = None
+        if token:
+            match = next(
+                (v for v in items if token in _condition_token(str(v.get("test_name", "")))),
+                None,
+            )
+        if match is None and index < len(items):
+            match = items[index]
+        if match is None:
+            continue
+        checked = str(match.get("checked", "") or "").strip()
+        status = str(match.get("status", "") or "")
+        if checked:
+            targets[condition.id] = checked
+        elif status == "unverified":
+            reason = str(match.get("reason", "") or "").strip()
+            targets[condition.id] = f"unverified - {reason}" if reason else "unverified"
+        elif status:
+            targets[condition.id] = status.replace("_", " ")
+    return targets
 
 
 def test_table_rows(table: TestTable) -> list[dict[str, object]]:
@@ -318,6 +373,12 @@ async def run_pipeline(
     session.set(
         "pipeline_selector_reuses",
         report_lines(last_result.selector_reuses) if last_result else [],
+    )
+    # t-1908: what each criterion resolved to, so the test-plan screen can show
+    # the resolved target beside the criterion it was chosen for.
+    session.set(
+        "pipeline_verification_verdicts",
+        [verdict.to_dict() for verdict in last_result.test_verification_verdicts] if last_result else [],
     )
     session.set("pipeline_criteria", conditions_text)
 

@@ -86,15 +86,41 @@ def _check_journey_protocol() -> None:
 class _EvidenceRefs:
     condition_ref: str
     story_ref: str
+    criterion: str = ""
+    expected: str = ""
 
 
 def _get_evidence_refs(request: pytest.FixtureRequest) -> _EvidenceRefs:
+    """The test's evidence refs, plus the criterion it was generated for (t-1908).
+
+    The criterion text and expected result come from the module-level
+    ``EVIDENCE_CRITERIA`` mapping (written by the pipeline beside the test) for
+    this condition_ref, or from decorator kwargs when present.
+    """
     marker = request.node.get_closest_marker("evidence")
     if marker is None:
-        return _EvidenceRefs(condition_ref="unknown", story_ref="unknown")
-    condition_ref = str(marker.kwargs.get("condition_ref", "unknown"))
-    story_ref = str(marker.kwargs.get("story_ref", "unknown"))
-    return _EvidenceRefs(condition_ref=condition_ref, story_ref=story_ref)
+        condition_ref = "unknown"
+        story_ref = "unknown"
+        criterion = ""
+        expected = ""
+    else:
+        condition_ref = str(marker.kwargs.get("condition_ref", "unknown"))
+        story_ref = str(marker.kwargs.get("story_ref", "unknown"))
+        criterion = str(marker.kwargs.get("criterion", "") or "")
+        expected = str(marker.kwargs.get("expected", "") or "")
+    module = getattr(request, "module", None)
+    criteria_map = getattr(module, "EVIDENCE_CRITERIA", None) if module is not None else None
+    if isinstance(criteria_map, dict):
+        entry = criteria_map.get(condition_ref)
+        if isinstance(entry, dict):
+            criterion = criterion or str(entry.get("criterion", "") or "")
+            expected = expected or str(entry.get("expected", "") or "")
+    return _EvidenceRefs(
+        condition_ref=condition_ref,
+        story_ref=story_ref,
+        criterion=criterion,
+        expected=expected,
+    )
 
 
 @pytest.hookimpl(tryfirst=True, hookwrapper=True)
@@ -152,6 +178,8 @@ def evidence_tracker(page: Page, request: pytest.FixtureRequest) -> Iterator[Evi
         condition_ref=refs.condition_ref,
         story_ref=refs.story_ref,
         test_package_dir=test_package_dir,
+        criterion=refs.criterion,
+        criterion_expected=refs.expected,
     )
     # t-1057: the report hook needs the tracker to fail the test once, at the end,
     # with what failed and what the later steps did.

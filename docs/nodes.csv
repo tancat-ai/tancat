@@ -1416,6 +1416,7 @@ label,group,color
 ./tests/test_t1238_landing_edges.py,Other,#AEB6BF
 ./tests/test_t1239_outcomes.py,Other,#AEB6BF
 ./tests/test_t1251_dialog_vs_banner.py,Other,#AEB6BF
+./tests/test_t1908_criterion_into_check.py,Other,#AEB6BF
 ./tests/test_tancat_name.py,Other,#AEB6BF
 ./tests/test_terminal_adapter_injection.py,Other,#AEB6BF
 ./tests/test_terms_and_dpa.py,Other,#AEB6BF

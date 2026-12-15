@@ -23,6 +23,7 @@ PIPELINE_KEYS: set[str] = {
     "pipeline_urls",
     "pipeline_criteria",
     "pipeline_conditions",
+    "pipeline_verification_verdicts",
     "pipeline_run_result",
     "pipeline_run_output",
     "pipeline_run_command",

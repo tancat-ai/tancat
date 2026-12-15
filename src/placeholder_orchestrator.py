@@ -649,6 +649,7 @@ class PlaceholderOrchestrator:
         scraped_errors: dict[str, str] | None = None,
         observed_trails: dict[str, ObservedTrail] | None = None,
         user_story: str = "",
+        conditions: list[Any] | None = None,
     ) -> str:
         """Resolve placeholders step by step while tracking the active page for each test.
 
@@ -656,12 +657,26 @@ class PlaceholderOrchestrator:
         story-named-query rule: a story that names a query pair pins it, so the
         arrival assertion carries the query instead of accepting any page with
         the same scheme + host + path. See ``src/page_identity.py``.
+
+        ``conditions`` (t-1908): the criteria the skeleton was generated from, in
+        test order (the Nth condition belongs to the Nth test, as the evidence
+        markers already map them). Each criterion's text and expected result travel
+        with its ASSERT placeholders into the resolver, so the selector choice sees
+        the object and the claim and not only the compressed placeholder phrase.
         """
         # B-097 charge 2: clear at entry so a run that raises mid-way can never
         # leave the PREVIOUS run's counts on the instance.
         self._test_resolution_counts = []
         self._test_verification_verdicts = []
         self._selector_reuses = []
+        # t-1908: element facts per resolved ASSERT occurrence, so the verification
+        # verdict can compare what was chosen against the criterion it must prove.
+        resolved_elements: dict[tuple[int, str], dict[str, Any]] = {}
+        criteria_by_test: dict[str, Any] = {}
+        if conditions:
+            for idx, journey in enumerate(journeys):
+                if idx < len(conditions):
+                    criteria_by_test[journey.test_name] = conditions[idx]
         duplicate_selectors = self._get_duplicate_selectors(scraped_data)
         lines = skeleton_code.splitlines()
         line_resolutions: dict[int, list[tuple[str, str, str, str, str, str | None, str | None]]] = {}
@@ -800,6 +815,9 @@ class PlaceholderOrchestrator:
             # generated test — only our own verified anchor is trustworthy.
             diverged = False
             journey_unresolved[journey.test_name] = []
+            criterion = criteria_by_test.get(journey.test_name)
+            criterion_text = str(getattr(criterion, "text", "") or "")
+            criterion_expected = str(getattr(criterion, "expected", "") or "")
 
             last_selector: str | None = None
             last_description: str | None = None
@@ -969,6 +987,7 @@ class PlaceholderOrchestrator:
                                 # page-state ASSERT names. Scope the element
                                 # fallback to the current page only; it must not
                                 # reach across pages.
+                                scoped_box: dict[str, Any] = {}
                                 scoped_value, scoped_next, scoped_at = await self._resolve_placeholder_for_page(
                                     action=action,
                                     description=description,
@@ -980,7 +999,14 @@ class PlaceholderOrchestrator:
                                     resolved_steps=resolved_steps,
                                     strict_scope=True,
                                     page_state_element_fallback=True,
+                                    criterion=criterion_text,
+                                    criterion_expected=criterion_expected,
+                                    matched_out=scoped_box,
                                 )
+                                if scoped_box.get("element"):
+                                    resolved_elements[(placeholder.line_number, placeholder.token)] = scoped_box[
+                                        "element"
+                                    ]
                                 if "pytest.skip" not in scoped_value:
                                     line_resolutions.setdefault(placeholder.line_number, []).append(
                                         (
@@ -1170,6 +1196,8 @@ class PlaceholderOrchestrator:
                                 "current_url": current_url,
                                 "previous_selector": last_selector,
                                 "previous_description": last_description,
+                                "criterion": criterion_text,
+                                "criterion_expected": criterion_expected,
                                 **landing_info,
                             }
                         )
@@ -1187,7 +1215,11 @@ class PlaceholderOrchestrator:
                         resolved_steps=resolved_steps,
                         strict_scope=bool(trail_steps),
                         matched_out=matched_box,
+                        criterion=criterion_text,
+                        criterion_expected=criterion_expected,
                     )
+                    if matched_box.get("element"):
+                        resolved_elements[(placeholder.line_number, placeholder.token)] = matched_box["element"]
 
                     # B-055: a trailless journey's current_url is only the default
                     # start page. The page the matched element actually lives on is
@@ -1397,6 +1429,7 @@ class PlaceholderOrchestrator:
             if deferred_asserts:
                 await self._batch_resolve_deferred_asserts(
                     deferred_asserts=deferred_asserts,
+                    resolved_elements=resolved_elements,
                     scraped_data=scraped_data,
                     scraped_errors=errors,
                     fallback_url=fallback_url,
@@ -1426,7 +1459,16 @@ class PlaceholderOrchestrator:
             if use.action in ("GOTO", "URL"):
                 # GOTO/URL are URL resolution — handle per-use
                 continue
-            batch_requests.append({"action": use.action, "description": use.description})
+            owner = self._find_journey_for_line(use.line_number, journeys)
+            crit = criteria_by_test.get(owner) if owner else None
+            batch_requests.append(
+                {
+                    "action": use.action,
+                    "description": use.description,
+                    "criterion": str(getattr(crit, "text", "") or ""),
+                    "expected": str(getattr(crit, "expected", "") or ""),
+                }
+            )
             batch_uses.append(use)
 
         if batch_requests:
@@ -1455,6 +1497,8 @@ class PlaceholderOrchestrator:
                     fill_value = parts[1]
 
                 if matched is not None:
+                    if action == "ASSERT":
+                        resolved_elements[(use.line_number, use.token)] = matched
                     selector = matched.get("selector", "")
                     at = matched.get("assertion_type")
                     # B-069: fallback-resolved assertions are not trustworthy. Emit an honest skip
@@ -1600,9 +1644,14 @@ class PlaceholderOrchestrator:
             owner = self._find_journey_for_line(line_number, journeys)
             if not owner:
                 continue
-            for _token, action, resolved_value, description, _fill, page_url, assertion_type in replacements:
+            criterion = criteria_by_test.get(owner)
+            crit_text = str(getattr(criterion, "text", "") or "")
+            crit_expected = str(getattr(criterion, "expected", "") or "")
+            for token, action, resolved_value, description, _fill, page_url, assertion_type in replacements:
                 if action != "ASSERT":
                     continue
+                element = resolved_elements.get((line_number, token)) or {}
+                visible = element.get("is_visible") if element else None
                 assertions_by_test.setdefault(owner, []).append(
                     ResolvedAssertion(
                         description=description,
@@ -1610,6 +1659,14 @@ class PlaceholderOrchestrator:
                         assertion_type=assertion_type,
                         page_url=page_url,
                         is_page_level=_is_page_level_assert(action, description),
+                        criterion=crit_text,
+                        expected=crit_expected,
+                        element_text=str(element.get("text", "") or ""),
+                        element_id=str(element.get("id", "") or ""),
+                        element_label=str(element.get("aria_label", "") or ""),
+                        element_tag=str(element.get("tag", "") or ""),
+                        element_section=str(element.get("parent_text", "") or element.get("section", "") or ""),
+                        element_visible=visible if isinstance(visible, bool) else None,
                     )
                 )
         self._test_verification_verdicts = compute_test_verification_verdicts(
@@ -1645,6 +1702,7 @@ class PlaceholderOrchestrator:
         journey_unresolved_keys: dict[str, set[tuple[int, str]]],
         journey_name: str,
         strict_scope: bool = False,
+        resolved_elements: dict[tuple[int, str], dict[str, Any]] | None = None,
     ) -> None:
         """Batch-resolve deferred ASSERT placeholders grouped by page URL.
 
@@ -1753,7 +1811,14 @@ class PlaceholderOrchestrator:
                 )
 
                 batch_results = await self._element_matcher.find_best_elements_batch(
-                    requests=[{"action": action, "description": description}],
+                    requests=[
+                        {
+                            "action": action,
+                            "description": description,
+                            "criterion": str(da.get("criterion") or ""),
+                            "expected": str(da.get("criterion_expected") or ""),
+                        }
+                    ],
                     current_url=cursor,
                     pages_data=pages_to_search,
                     excluded_selectors=excluded or None,
@@ -1860,6 +1925,8 @@ class PlaceholderOrchestrator:
                     if not robust_selector:
                         robust_selector = str(matched.get("selector", "")).strip()
                     selector = repr(robust_selector)
+                    if action == "ASSERT" and resolved_elements is not None:
+                        resolved_elements[(placeholder.line_number, placeholder.token)] = matched
                     assertion_type = matched.get("assertion_type")
                     if action == "ASSERT":
                         assertion_type = polarity_assertion_type(description) or assertion_type
@@ -1919,6 +1986,8 @@ class PlaceholderOrchestrator:
         arrival_evidenced: bool = False,
         trail_url: str | None = None,
         page_state_element_fallback: bool = False,
+        criterion: str = "",
+        criterion_expected: str = "",
     ) -> tuple[str, str | None, str | None]:
         """Resolve one placeholder using the active page first, then fall back to known pages.
 
@@ -2112,6 +2181,9 @@ class PlaceholderOrchestrator:
             identity = effective_site_identity(current_url)
             site = site_hash(identity) if identity else None
 
+        criterion_kwargs: dict[str, Any] = {}
+        if criterion or criterion_expected:
+            criterion_kwargs = {"criterion": criterion, "expected": criterion_expected}
         matched_element = await self._element_matcher.find_best_element_for_current_page(
             action,
             description,
@@ -2121,6 +2193,7 @@ class PlaceholderOrchestrator:
             resolved_steps=resolved_steps,
             golden_patterns=golden_patterns or None,
             site_hash=site,
+            **criterion_kwargs,
         )
 
         if matched_element is not None:
@@ -2174,6 +2247,7 @@ class PlaceholderOrchestrator:
                         resolved_steps=resolved_steps,
                         golden_patterns=None,
                         site_hash="",
+                        **criterion_kwargs,
                     )
                     counterfactual_selector = str(cf.get("selector", "")).strip() if cf is not None else None
                     decisive = counterfactual_selector is None or counterfactual_selector != winner_selector

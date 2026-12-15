@@ -40,6 +40,9 @@ class Session:
     pipeline_urls: list[str] = field(default_factory=list)
     pipeline_criteria: str = ""
     pipeline_conditions: list[TestCondition] = field(default_factory=list)
+    # t-1908: the per-test verification verdicts of the last run, so the plan
+    # table can show the resolved target beside each criterion.
+    pipeline_verification_verdicts: list[dict[str, Any]] = field(default_factory=list)
     pipeline_run_result: RunResult | None = None
     pipeline_run_output: str = ""
     pipeline_run_command: str = ""

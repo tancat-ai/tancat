@@ -1039,6 +1039,8 @@ class ElementMatcher:
         resolved_steps: list[str] | None = None,
         golden_patterns: list | None = None,
         site_hash: str | None = None,
+        criterion: str = "",
+        expected: str = "",
     ) -> dict[str, str] | None:
         """Resolve one placeholder, then enforce the B-088 link-name guard.
 
@@ -1056,6 +1058,8 @@ class ElementMatcher:
             resolved_steps=resolved_steps,
             golden_patterns=golden_patterns,
             site_hash=site_hash,
+            criterion=criterion,
+            expected=expected,
         )
         if matched is not None and action == "ASSERT":
             _set_exact_text_marker(action, description, matched)
@@ -1090,6 +1094,8 @@ class ElementMatcher:
         resolved_steps: list[str] | None = None,
         golden_patterns: list | None = None,
         site_hash: str | None = None,
+        criterion: str = "",
+        expected: str = "",
     ) -> dict[str, str] | None:
         """Return the best element match across the supplied page mapping.
 
@@ -1191,6 +1197,7 @@ class ElementMatcher:
 
         # Pass 3 — scoring shortlist + semantic ranker
         logger.debug("[RESOLVE] '%s' | pass=3 (scoring)", description)
+        criterion_query = " ".join(part for part in (criterion, expected) if part).strip()
 
         all_ranked: list[tuple[float, dict[str, str]]] = []
         for url, elements in pages_data.items():
@@ -1200,6 +1207,7 @@ class ElementMatcher:
                 elements,
                 golden_patterns=golden_patterns,
                 site_hash=site_hash,
+                criterion=criterion_query,
             )
             all_ranked.extend(ranked_candidates)
             logger.debug(
@@ -1274,6 +1282,8 @@ class ElementMatcher:
                 description=description,
                 current_url=current_url,
                 resolved_steps=resolved_steps,
+                criterion=criterion,
+                expected=expected,
             )
 
         # Non-ASSERT: threshold-based shortlist from global ranking.
@@ -1390,6 +1400,9 @@ class ElementMatcher:
         for i, req in enumerate(requests):
             action = req.get("action", "CLICK")
             description = req.get("description", "")
+            criterion_query = " ".join(
+                part for part in (str(req.get("criterion") or ""), str(req.get("expected") or "")) if part
+            ).strip()
             # B-088: narrow a link-resolution criterion to anchors before any
             # pass runs, so a span/container that merely names the link cannot
             # win the fast text pass.
@@ -1458,7 +1471,7 @@ class ElementMatcher:
             # Collect Pass 3 candidates
             all_ranked: list[tuple[float, dict[str, str]]] = []
             for _url, elements in request_pages.items():
-                ranked = self._resolver.rank_candidates(action, description, elements)
+                ranked = self._resolver.rank_candidates(action, description, elements, criterion=criterion_query)
                 all_ranked.extend(ranked)
 
             if excluded_selectors:
@@ -1516,14 +1529,16 @@ class ElementMatcher:
                     results[i] = shortlisted[0]
                 continue
 
-            batch_items.append(
-                {
-                    "action": action,
-                    "description": description,
-                    "candidates": shortlisted,
-                    "_batch_idx": i,
-                }
-            )
+            batch_item: dict[str, Any] = {
+                "action": action,
+                "description": description,
+                "candidates": shortlisted,
+                "_batch_idx": i,
+            }
+            if req.get("criterion") or req.get("expected"):
+                batch_item["criterion"] = str(req.get("criterion") or "")
+                batch_item["expected"] = str(req.get("expected") or "")
+            batch_items.append(batch_item)
 
         if batch_items:
             batch_results = await self._semantic_ranker.choose_best_candidates_batch(items=batch_items)
@@ -1576,6 +1591,8 @@ class ElementMatcher:
         description: str,
         current_url: str | None,
         resolved_steps: list[str] | None = None,
+        criterion: str = "",
+        expected: str = "",
     ) -> dict[str, str] | None:
         """B-020: Resolve ASSERT using LLM semantic ranking with step context.
 
@@ -1625,6 +1642,8 @@ class ElementMatcher:
             current_url=current_url,
             candidates=candidate_pool,
             previous_steps=resolved_steps,
+            criterion=criterion,
+            expected=expected,
         )
 
         if matched_element is not None:

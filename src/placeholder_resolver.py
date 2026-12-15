@@ -421,6 +421,7 @@ class PlaceholderResolver:
         page_elements: list[dict[str, Any]],
         golden_patterns: list | None = None,
         site_hash: str | None = None,
+        criterion: str = "",
     ) -> list[tuple[int, dict[str, Any]]]:
         """Return scored candidate elements in descending match order.
 
@@ -429,8 +430,14 @@ class PlaceholderResolver:
                 retriever for golden-pattern scoring bonus.
             site_hash: Current site's one-way domain hash — enables the
                 same-site learned-pattern bonus (AI-035 Phase 2).
+            criterion: t-1908 — the criterion sentence and its expected text. The
+                selector choice must see the object and the claim, not only the
+                compressed placeholder phrase. An element that shares a content
+                word with the criterion earns a bounded bonus and counts as text
+                evidence, so an ambiguous phrase is decided by the claim.
         """
         desc_words = SemanticMatcher.get_words(description)
+        criterion_words = SemanticMatcher.get_words(criterion) if criterion else set()
         if not desc_words:
             return []
 
@@ -496,6 +503,24 @@ class PlaceholderResolver:
                 golden_patterns=golden_patterns,
                 site_hash=site_hash,
             )
+            if criterion:
+                # t-1908: the criterion is the claim; the placeholder phrase is the
+                # model's compression of it. Score the element against the claim
+                # too, weighted above the phrase, so an ambiguous phrase ("success
+                # message") cannot outvote the object the criterion names ("product
+                # added to cart"). A criterion with no match leaves the phrase score
+                # exactly as it was.
+                criterion_score = PlaceholderScorer.compute_element_score(
+                    action,
+                    criterion,
+                    element,
+                    selector,
+                    self.match_threshold,
+                )
+                if score is None:
+                    score = criterion_score
+                elif criterion_score is not None:
+                    score += criterion_score * 3
             if score is not None:
                 ranked.append((score, element))
 
@@ -517,7 +542,11 @@ class PlaceholderResolver:
             haystack = self._build_element_haystack(element).lower()
             if normalized_description and normalized_description in haystack:
                 return 1
-            return int(bool(desc_words & SemanticMatcher.get_words(haystack, expand_aliases=False)))
+            words = SemanticMatcher.get_words(haystack, expand_aliases=False)
+            if desc_words & words:
+                return 1
+            # t-1908: a candidate that names the criterion is text evidence too.
+            return int(bool(criterion_words & words))
 
         textual = {id(element): _text_tier(element) for _score, element in ranked}
 
