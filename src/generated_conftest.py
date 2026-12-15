@@ -141,12 +141,38 @@ def pytest_runtest_makereport(item: Any, call: Any) -> Any:
     if rep.when != "call":
         return
     tracker = getattr(item, "_evidence_tracker", None)
-    if tracker is None or not rep.passed:
+    if tracker is None or not _has_failed_step(tracker):
         return
     summary = tracker.journey_summary()
-    if summary:
+    if not summary:
+        return
+    if getattr(rep, "skipped", False):
+        # d-0304: a skip over a failed step is not a clean skip - the test failed.
+        summary = "Skipped by the test, but a step had already failed:\n" + summary
         rep.outcome = "failed"
         rep.longrepr = summary
+    elif getattr(rep, "passed", False):
+        rep.outcome = "failed"
+        rep.longrepr = summary
+
+
+def _has_failed_step(tracker: Any) -> bool:
+    """True when the tracker recorded any failed step (d-0304)."""
+    try:
+        return bool(tracker.journey_failures())
+    except Exception:
+        return False
+
+
+def _test_status(tracker: Any, rep_call: Any) -> str:
+    """The status a test really earned: a failed step beats skipped and passed (d-0304)."""
+    if _has_failed_step(tracker):
+        return "failed"
+    if rep_call is not None and getattr(rep_call, "skipped", False):
+        return "skipped"
+    if rep_call is not None and getattr(rep_call, "passed", False):
+        return "passed"
+    return "failed"
 
 
 @pytest.fixture
@@ -190,12 +216,7 @@ def evidence_tracker(page: Page, request: pytest.FixtureRequest) -> Iterator[Evi
     yield tracker
 
     rep_call = getattr(request.node, "rep_call", None)
-    if rep_call is not None and getattr(rep_call, "skipped", False):
-        status = "skipped"
-    elif rep_call is not None and getattr(rep_call, "passed", False):
-        status = "passed"
-    else:
-        status = "failed"
+    status = _test_status(tracker, rep_call)
     tracker.write(status=status)
 
     # B-036 Phase 3 (AI-035): learn from a fully-passing run. The resolved
@@ -232,6 +253,69 @@ def evidence_tracker(page: Page, request: pytest.FixtureRequest) -> Iterator[Evi
             FlowMemoryStore().learn_from_evidence(tracker.steps)
         except Exception:
             pass
+
+
+def _item_outcome(item: Any) -> tuple[str, float, str]:
+    """(status, duration, error text) for one pytest item, from this run's reports."""
+    reps = {when: getattr(item, f"rep_{when}", None) for when in ("setup", "call", "teardown")}
+    duration = sum(float(getattr(rep, "duration", 0.0) or 0.0) for rep in reps.values() if rep is not None)
+    error = ""
+    for when in ("setup", "call", "teardown"):
+        rep = reps[when]
+        if rep is not None and getattr(rep, "failed", False):
+            error = str(getattr(rep, "longrepr", ""))[:2000]
+            break
+    setup, call, teardown = reps["setup"], reps["call"], reps["teardown"]
+    if setup is not None and getattr(setup, "failed", False):
+        return "error", duration, error
+    if call is not None and getattr(call, "skipped", False):
+        return "skipped", duration, error
+    if call is not None and getattr(call, "failed", False):
+        return "failed", duration, error
+    if teardown is not None and getattr(teardown, "failed", False):
+        return "error", duration, error
+    return "passed", duration, error
+
+
+def pytest_sessionfinish(session: Any, exitstatus: int) -> None:
+    """j-0439: after a run, the package's report and manifest tell the truth.
+
+    A generated package used to keep its generation-time report for ever - a run of 3 failed /
+    9 skipped still showed 12 Unknown, Duration 0.00s and COVERED, and the manifest still said
+    run_results_count 0 (d-0303). This refreshes report.html and package_manifest.json from the
+    run's own results. Best effort: a reporting problem never turns a finished run into a failed
+    one; a directory with no package_manifest.json is left alone.
+    """
+    _ = exitstatus  # pytest's hook argument; the refresh does not depend on the exit code
+    try:
+        items = list(getattr(session, "items", []) or [])
+        if not items:
+            return
+        first_path = getattr(items[0], "path", None)
+        if first_path is None:
+            return
+        package_dir = Path(str(first_path)).resolve().parent
+        if not (package_dir / "package_manifest.json").is_file():
+            return
+        results = []
+        for item in items:
+            status, duration, error = _item_outcome(item)
+            file_path = getattr(getattr(item, "path", None), "name", "") or ""
+            results.append(
+                {
+                    "name": item.name,
+                    "status": status,
+                    "duration": duration,
+                    "error_message": error,
+                    "file_path": file_path,
+                }
+            )
+        from src.package_report import refresh_package_after_run
+
+        refresh_package_after_run(package_dir, results)
+    except Exception:
+        # The report is a courtesy after the run; the run's own result is what counts.
+        pass
 
 
 # ---------------------------------------------------------------------------
@@ -279,4 +363,5 @@ __all__ = [
     "evidence_tracker",
     "install_into",
     "pytest_runtest_makereport",
+    "pytest_sessionfinish",
 ]

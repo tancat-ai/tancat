@@ -51,6 +51,10 @@ ALLOWLIST: dict[tuple[str, str], str] = {
     ("scripts/debug.py", "cwd-rooted"): "debug CLI prints the current dir for the operator",
     # Phase 1 (j-0430) moved the product's writers onto src/paths.py. These modules still READ or
     # list evidence sidecars by folder name; they are not output writers and move in Phase 2.
+    (
+        "src/package_report.py",
+        "hardcoded-output-dir",
+    ): "falls back to <package>/evidence for a package outside a run folder",
     ("src/evidence_bundle.py", "hardcoded-output-dir"): "reads an evidence bundle",
     ("src/evidence_loader.py", "hardcoded-output-dir"): "reads evidence sidecars",
     ("src/evidence_report.py", "hardcoded-output-dir"): "reads evidence sidecars",
