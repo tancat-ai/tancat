@@ -619,6 +619,7 @@ class TestOrchestrator:
             scraped_errors=scraped_errors,
             observed_trails=observed_trails,
             user_story=user_story,
+            conditions=generation_conditions,
         )
         self._debug("phase=resolve_placeholders done")
 
@@ -1312,6 +1313,32 @@ class TestOrchestrator:
 
             new_lines.append(line)
             i += 1
+
+        # t-1908: the criterion sentence and expected result travel with the test
+        # into the evidence record. A module-level mapping read by the fixture
+        # adds no keyword to the decorator, so the decorator parsers and the
+        # structure assembler see exactly the shape they already handle.
+        criteria_map = {
+            str(getattr(condition, "id", "")): {
+                "criterion": str(getattr(condition, "text", "") or ""),
+                "expected": str(getattr(condition, "expected", "") or ""),
+            }
+            for condition in conditions
+            if getattr(condition, "id", "")
+        }
+        if criteria_map:
+            insert_at = next(
+                (
+                    index
+                    for index, line in enumerate(new_lines)
+                    if line.startswith("@pytest.mark.evidence") or line.startswith("def test_")
+                ),
+                len(new_lines),
+            )
+            block = ["EVIDENCE_CRITERIA = " + repr(criteria_map), ""]
+            if insert_at > 0 and new_lines[insert_at - 1].strip():
+                block.insert(0, "")
+            new_lines[insert_at:insert_at] = block
 
         return "\n".join(new_lines)
 

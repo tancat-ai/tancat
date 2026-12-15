@@ -62,6 +62,7 @@ from src.ui_pipeline import (
     parse_requirements_text,
     parse_target_urls,
     plan_rows_from_plan,
+    resolved_targets_from_verdicts,
     run_pipeline,
     test_table_rows,
 )
@@ -106,6 +107,7 @@ def _init_session_state() -> None:
         "pipeline_urls": [],
         "pipeline_criteria": "",
         "pipeline_conditions": [],
+        "pipeline_verification_verdicts": [],
         "pipeline_run_result": None,
         "pipeline_run_output": "",
         "pipeline_run_command": "",
@@ -516,8 +518,11 @@ def generator_page() -> None:
 
             current_plan = st.session_state.test_plan
             if isinstance(current_plan, TestPlan):
+                resolved_targets = resolved_targets_from_verdicts(
+                    current_plan, st.session_state.get("pipeline_verification_verdicts")
+                )
                 edited_rows_raw = st.data_editor(
-                    plan_rows_from_plan(current_plan, st.session_state.test_table),
+                    plan_rows_from_plan(current_plan, st.session_state.test_table, resolved_targets),
                     width="stretch",
                     num_rows="dynamic",
                     key="living_test_plan_editor",
@@ -548,6 +553,11 @@ def generator_page() -> None:
                         ),
                         "text": st.column_config.TextColumn("Condition"),
                         "expected": st.column_config.TextColumn("Expected"),
+                        "resolved_target": st.column_config.TextColumn(
+                            "Resolved target",
+                            disabled=True,
+                            help="What the last generation resolved for this criterion (selector or unverified).",
+                        ),
                         "source": st.column_config.TextColumn("Source"),
                         "flagged": st.column_config.CheckboxColumn(
                             "Flagged",
@@ -568,6 +578,7 @@ def generator_page() -> None:
                         "intent",
                         "text",
                         "expected",
+                        "resolved_target",
                         "source",
                         "flagged",
                         "reviewed",
@@ -839,6 +850,7 @@ def generator_page() -> None:
                         "pipeline_urls",
                         "pipeline_criteria",
                         "pipeline_conditions",
+                        "pipeline_verification_verdicts",
                         "pipeline_run_result",
                         "pipeline_run_output",
                         "pipeline_run_command",

@@ -27,6 +27,8 @@ class EvidenceSerializer:
         verification: dict[str, Any] | None = None,
         selector_reuses: list[dict[str, Any]] | None = None,
         journey: dict[str, Any] | None = None,
+        criterion: str = "",
+        criterion_expected: str = "",
     ) -> str:
         """Return JSON payload for an evidence sidecar.
 
@@ -48,6 +50,8 @@ class EvidenceSerializer:
                     "story_ref": story_ref,
                     "status": status,
                     "duration_s": round(duration_s, 3),
+                    "criterion": criterion,
+                    "expected": criterion_expected,
                     "verification": verification or {},
                     "selector_reuses": selector_reuses or [],
                 },

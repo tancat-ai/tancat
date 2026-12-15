@@ -125,6 +125,17 @@ def parse_requirements(raw: str) -> tuple[str, str]:
 # ── Living test plan ──────────────────────────────────────────────────────
 
 
+def _resolved_targets_for_session(session: Any) -> dict[str, str]:
+    """Condition id -> resolved target for the plan table (t-1908)."""
+    verdicts = getattr(session, "pipeline_verification_verdicts", None) or []
+    plan = getattr(session, "test_plan", None)
+    if not verdicts or plan is None:
+        return {}
+    from src.ui_pipeline import resolved_targets_from_verdicts
+
+    return resolved_targets_from_verdicts(plan, verdicts)
+
+
 async def build_test_plan(session: Any) -> None:
     """Analyze requirements and build a living test plan for review.
 
@@ -155,7 +166,10 @@ async def build_test_plan(session: Any) -> None:
 
     # Interactive editing loop
     while True:
-        _display_conditions_table(session.test_plan)
+        _display_conditions_table(
+            session.test_plan,
+            _resolved_targets_for_session(session),
+        )
         print()
 
         action = print_menu(
@@ -191,12 +205,15 @@ async def build_test_plan(session: Any) -> None:
             return
 
 
-def _display_conditions_table(plan: Any) -> None:
+def _display_conditions_table(plan: Any, resolved_targets: dict[str, str] | None = None) -> None:
     """Print a formatted table of all conditions in the plan.
 
     The Text column wraps to the full available terminal width so long
     condition descriptions are fully visible — previously hard-truncated at
     50 chars, which cut off the meaningful part of the text.
+
+    ``resolved_targets`` (t-1908) prints the selector the last run resolved for
+    each criterion underneath it, so the tester reads target beside claim.
     """
     if not plan or not plan.conditions:
         print(yellow("  No conditions in plan."))
@@ -214,6 +231,9 @@ def _display_conditions_table(plan: Any) -> None:
         print(f"  {c.id:<{id_w}} {c.type:<{type_w}} {c.intent:<{intent_w}} {lines[0]}{flagged}")
         for extra in lines[1:]:
             print(f"  {'':<{id_w}} {'':<{type_w}} {'':<{intent_w}} {extra}")
+        target = (resolved_targets or {}).get(c.id, "")
+        if target:
+            print(f"  {'':<{id_w}} {'':<{type_w}} {'':<{intent_w}}   resolved target: {target}")
 
 
 _CONDITION_FIELDS: list[tuple[str, str, list[str]]] = [
@@ -303,7 +323,10 @@ async def _prompt_sign_off(session: Any) -> None:
 
     while True:
         if session.test_plan and session.test_plan.conditions:
-            _display_conditions_table(session.test_plan)
+            _display_conditions_table(
+                session.test_plan,
+                _resolved_targets_for_session(session),
+            )
             print()
 
         action = print_menu(
@@ -574,6 +597,7 @@ async def run_pipeline(session: Any) -> None:
     session.pipeline_unresolved = ui_session.get("pipeline_unresolved") or []
     session.pipeline_selector_reuses = ui_session.get("pipeline_selector_reuses") or []
     session.pipeline_criteria = ui_session.get("pipeline_criteria") or criteria
+    session.pipeline_verification_verdicts = ui_session.get("pipeline_verification_verdicts") or []
     session.pipeline_saved_path = ui_session.get("pipeline_saved_path") or ""
     session.pipeline_manifest_path = ui_session.get("pipeline_manifest_path") or ""
 

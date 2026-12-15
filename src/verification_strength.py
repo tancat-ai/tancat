@@ -14,6 +14,7 @@ once at the emit chokepoint and carries the result into the evidence bundle.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
@@ -86,6 +87,17 @@ class ResolvedAssertion:
     assertion_type: str | None = None
     page_url: str | None = None
     is_page_level: bool = False
+    # t-1908: the criterion the test was generated for, and the facts of the
+    # element the resolver chose. When criterion is set, a chosen element that
+    # shares no term with the claim is a suspect, not a verification.
+    criterion: str = ""
+    expected: str = ""
+    element_text: str = ""
+    element_id: str = ""
+    element_label: str = ""
+    element_tag: str = ""
+    element_section: str = ""
+    element_visible: bool | None = None
 
     @property
     def is_skip(self) -> bool:
@@ -119,6 +131,157 @@ class ResolvedAssertion:
         if self.is_global_container_check:
             return False
         return True
+
+
+#: Words that carry no claim (instruction verbs, articles, skeleton verbs). A
+#: criterion and an element "share a term" only on words outside this list.
+_CRITERION_STOPWORDS: frozenset[str] = frozenset(
+    {
+        "a",
+        "an",
+        "the",
+        "is",
+        "are",
+        "was",
+        "were",
+        "be",
+        "been",
+        "being",
+        "to",
+        "of",
+        "and",
+        "or",
+        "in",
+        "on",
+        "at",
+        "for",
+        "with",
+        "that",
+        "this",
+        "it",
+        "as",
+        "by",
+        "from",
+        "has",
+        "have",
+        "had",
+        "will",
+        "would",
+        "should",
+        "can",
+        "could",
+        "may",
+        "might",
+        "must",
+        "not",
+        "no",
+        "if",
+        "then",
+        "than",
+        "so",
+        "such",
+        "when",
+        "after",
+        "before",
+        "while",
+        "page",
+        "screen",
+        "user",
+        "test",
+        "verify",
+        "check",
+        "checks",
+        "checking",
+        "ensure",
+        "shows",
+        "show",
+        "shown",
+        "displays",
+        "display",
+        "displayed",
+        "visible",
+        "appears",
+        "appear",
+        "present",
+        "correct",
+        "correctly",
+        "successfully",
+        "able",
+        "site",
+        "website",
+    }
+)
+
+#: An assertion that asks for absence is allowed to target a hidden element.
+_ABSENCE_TERMS: tuple[str, ...] = (
+    "hidden",
+    "not visible",
+    "gone",
+    "absent",
+    "removed",
+    "disappear",
+    "no longer",
+    "closed",
+    "close",
+    "dismiss",
+    "empty",
+    "not shown",
+    "invisible",
+)
+
+
+def _words(text: str) -> frozenset[str]:
+    """Lower-case content words of *text* (3+ chars, no stopwords).
+
+    Camel-case identifiers (``#premiumPrice``, ``successMessage``) are split the
+    way ``SemanticMatcher`` splits them, so an id contributes the words it names.
+    """
+    split = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", text or "")
+    split = split.replace("_", " ").replace("-", " ")
+    return frozenset(
+        word
+        for word in re.findall(r"[a-z0-9]+", split.lower())
+        if len(word) >= 3 and word not in _CRITERION_STOPWORDS and not word.isdigit()
+    )
+
+
+def _element_words(element: ResolvedAssertion) -> frozenset[str]:
+    """The words the chosen element offers for comparison with the criterion."""
+    parts = [
+        element.element_text,
+        element.element_id,
+        element.element_label,
+        element.element_tag,
+        element.element_section,
+        _unwrap_selector(element.resolved_value),
+    ]
+    return _words(" ".join(str(part or "") for part in parts))
+
+
+def criterion_mismatch_reason(element: ResolvedAssertion) -> str | None:
+    """Return why a chosen element may not match its criterion, or ``None``.
+
+    t-1908: text overlap is blunt, so this is a suspect state (unverified, with
+    the reason), never a hard failure of the test. An empty criterion - an
+    older package or a direct caller that passed no condition - skips the check.
+    """
+    criterion_words = _words(element.criterion + " " + element.expected)
+    if not criterion_words:
+        return None
+    element_words = _element_words(element)
+    if not element_words:
+        return None
+    if criterion_words & element_words:
+        return None
+    shown = _unwrap_selector(element.resolved_value)
+    if element.element_visible is False and not any(
+        term in (element.criterion + " " + element.description).lower() for term in _ABSENCE_TERMS
+    ):
+        return (
+            f"element may not match the criterion: '{shown}' is recorded hidden and shares "
+            f"no term with the criterion ({element.criterion!r})"
+        )
+    return f"element may not match the criterion: '{shown}' shares no term with the criterion ({element.criterion!r})"
 
 
 def _global_container_reason(locator: str) -> str:
@@ -177,6 +340,18 @@ def compute_test_verification_verdicts(
         assertions = assertions_by_test.get(name, ())
         element = next((a for a in assertions if a.is_element_check), None)
         if element is not None:
+            mismatch = criterion_mismatch_reason(element)
+            if mismatch is not None:
+                verdicts.append(
+                    TestVerificationVerdict(
+                        test_name=name,
+                        status=VerificationStatus.UNVERIFIED,
+                        checked=element.resolved_value,
+                        page_url=element.page_url or "",
+                        reason=mismatch,
+                    )
+                )
+                continue
             verdicts.append(
                 TestVerificationVerdict(
                     test_name=name,
@@ -225,4 +400,5 @@ def compute_test_verification_verdicts(
 __all__ = [
     "ResolvedAssertion",
     "compute_test_verification_verdicts",
+    "criterion_mismatch_reason",
 ]

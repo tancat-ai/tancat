@@ -141,6 +141,8 @@ class SemanticCandidateRanker:
         current_url: str | None,
         candidates: list[dict[str, Any]],
         previous_steps: list[str] | None = None,
+        criterion: str = "",
+        expected: str = "",
     ) -> dict[str, Any] | None:
         """Return the best candidate from a short list, or None on failure.
 
@@ -166,6 +168,8 @@ class SemanticCandidateRanker:
             current_url=current_url,
             candidates=candidates,
             previous_steps=previous_steps,
+            criterion=criterion,
+            expected=expected,
         )
         start = time.monotonic()
         try:
@@ -324,6 +328,8 @@ class SemanticCandidateRanker:
         current_url: str | None,
         candidates: list[dict[str, Any]],
         previous_steps: list[str] | None = None,
+        criterion: str = "",
+        expected: str = "",
     ) -> str:
         """Return a compact ranking prompt for the candidate shortlist."""
         candidate_lines: list[str] = []
@@ -376,9 +382,13 @@ class SemanticCandidateRanker:
             assertion_instructions = ""
             return_json = '\nReturn JSON like {"selected_index": 1, "reason": "short reason"}'
 
+        criterion_block = ""
+        if criterion or expected:
+            criterion_block = f"Criterion (the claim this check must prove): {criterion}\nExpected result: {expected}\n"
         return (
             f"Action: {action}\n"
             f"Requirement: {description}\n"
+            f"{criterion_block}"
             f"Current page URL: {current_url or ''}\n"
             f"{steps_block}"
             "Choose the single best candidate for this step.\n"
@@ -420,16 +430,18 @@ class SemanticCandidateRanker:
             if action == "ASSERT":
                 assertion_field = ', "assertion_type": "toBeVisible", "expected_value": null'
 
+            item_payload: dict[str, Any] = {
+                "id": idx,
+                "action": action,
+                "description": description,
+            }
+            if item.get("criterion") or item.get("expected"):
+                item_payload["criterion"] = item.get("criterion", "")
+                item_payload["expected"] = item.get("expected", "")
+            item_payload["candidates"] = candidate_lines
+
             placeholder_blocks.append(
-                json.dumps(
-                    {
-                        "id": idx,
-                        "action": action,
-                        "description": description,
-                        "candidates": candidate_lines,
-                    }
-                )
-                + f'\nReturn: {{"id": {idx}, "selected_index": <int>{assertion_field}}}'
+                json.dumps(item_payload) + f'\nReturn: {{"id": {idx}, "selected_index": <int>{assertion_field}}}'
             )
 
         return (
