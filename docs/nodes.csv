@@ -63,6 +63,7 @@ label,group,color
 ./docs/implementation/landing-asset-sources.json,Other,#AEB6BF
 ./docs/implementation/landing-build/tailwind.config.js,Other,#AEB6BF
 ./docs/implementation/landing-build/tailwind.input.css,Other,#AEB6BF
+./docs/implementation/landing-claims.json,Other,#AEB6BF
 ./docs/implementation/pypi-first-release.md,Documentation,#F7DC6F
 ./docs/implementation/refactor_audit_2026-05-20.md,Documentation,#F7DC6F
 ./docs/implementation/tancat-pro-install-and-licence.html,Other,#AEB6BF
@@ -475,6 +476,7 @@ label,group,color
 ./landing/install.html,Other,#AEB6BF
 ./landing/pricing.html,Other,#AEB6BF
 ./landing/privacy.html,Other,#AEB6BF
+./landing/site.manifest.json,Other,#AEB6BF
 ./landing/tailwind.css,Other,#AEB6BF
 ./landing/tancat-pro-install-and-licence.pdf,Other,#AEB6BF
 ./landing/terms.html,Other,#AEB6BF
@@ -848,6 +850,7 @@ label,group,color
 ./scripts/installer/artifact.json,Other,#AEB6BF
 ./scripts/installer/bootstrap.ps1,Other,#AEB6BF
 ./scripts/installer/build.ps1,Other,#AEB6BF
+./scripts/installer/capture_wizard_pages.ps1,Other,#AEB6BF
 ./scripts/installer/inno_constants.py,Other,#AEB6BF
 ./scripts/installer/tancat.iss,Other,#AEB6BF
 ./scripts/installer/write_fingerprint.py,Other,#AEB6BF
@@ -860,6 +863,7 @@ label,group,color
 ./scripts/maintenance/make_landing_assets.py,Other,#AEB6BF
 ./scripts/maintenance/make_ocr_scanned_fixture.py,Other,#AEB6BF
 ./scripts/maintenance/project_sanitizer.py,Other,#AEB6BF
+./scripts/maintenance/publish_site.py,Other,#AEB6BF
 ./scripts/maintenance/sync_and_refresh.py,Other,#AEB6BF
 ./scripts/maintenance/vendor_ocr_models.py,Other,#AEB6BF
 ./scripts/maintenance/write_release_date.py,Other,#AEB6BF
@@ -1235,6 +1239,7 @@ label,group,color
 ./tests/test_installer_constants.py,Other,#AEB6BF
 ./tests/test_installer_fingerprint.py,Other,#AEB6BF
 ./tests/test_installer_scripts.py,Other,#AEB6BF
+./tests/test_installer_wizard.py,Other,#AEB6BF
 ./tests/test_is_run_result.py,Other,#AEB6BF
 ./tests/test_journey_observed_trail.py,Other,#AEB6BF
 ./tests/test_journey_scraper.py,Other,#AEB6BF
@@ -1244,6 +1249,7 @@ label,group,color
 ./tests/test_killed_story_record.py,Other,#AEB6BF
 ./tests/test_landing_asset_guard.py,Other,#AEB6BF
 ./tests/test_landing_ci_snippet.py,Other,#AEB6BF
+./tests/test_landing_claims_register.py,Other,#AEB6BF
 ./tests/test_landing_contact_and_audit.py,Other,#AEB6BF
 ./tests/test_landing_export_cap.py,Other,#AEB6BF
 ./tests/test_landing_no_placeholders.py,Other,#AEB6BF
@@ -1368,6 +1374,7 @@ label,group,color
 ./tests/test_semantic_candidate_ranker.py,Other,#AEB6BF
 ./tests/test_settings_store.py,Other,#AEB6BF
 ./tests/test_shipped_claims.py,Other,#AEB6BF
+./tests/test_site_publish_manifest.py,Other,#AEB6BF
 ./tests/test_skeleton_parser.py,Other,#AEB6BF
 ./tests/test_skeleton_prompt_template.py,Other,#AEB6BF
 ./tests/test_skeleton_validator.py,Other,#AEB6BF
@@ -1425,6 +1432,7 @@ label,group,color
 ./tests/test_ui_run_comparison.py,Other,#AEB6BF
 ./tests/test_ui_saved_packages.py,Other,#AEB6BF
 ./tests/test_ui_sidebar.py,Other,#AEB6BF
+./tests/test_uninstaller_order.py,Other,#AEB6BF
 ./tests/test_update_check.py,Other,#AEB6BF
 ./tests/test_url_guard.py,Other,#AEB6BF
 ./tests/test_url_inference.py,Other,#AEB6BF

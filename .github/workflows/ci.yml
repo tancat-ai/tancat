@@ -49,6 +49,9 @@ jobs:
       - name: Run smoke test
         run: uv run python scripts/smoke.py --json
 
+      - name: Audit egress call sites
+        run: uv run python scripts/audit_egress.py
+
   # Gate 0b: the scripts that drive the interactive menu. This is a
   # menu-drift alarm: it runs the NAV walkthrough and the debugger with no
   # model and no live site. The FULL walkthrough needs an LLM and

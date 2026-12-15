@@ -1,9 +1,7 @@
 # MkDocs configuration for the published TanCat user documentation.
 #
-# Only `docs/user/` is built and published. Internal material (docs/private,
-# docs/sessions, docs/specs, docs/plans, docs/analysis, docs/reviews,
-# docs/archived, markdown_docs) is outside `docs_dir` and can never leak into
-# the site.
+# Only `docs/user/` is built and published. Every other directory under docs/ is
+# outside `docs_dir` and cannot reach the site.
 #
 # Build locally:  uv sync --only-group docs && uv run mkdocs build --strict
 # Serve locally:  uv run mkdocs serve

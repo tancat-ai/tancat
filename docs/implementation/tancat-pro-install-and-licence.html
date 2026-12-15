@@ -92,7 +92,7 @@ certificate does not remove that warning: reputation does, and reputation is bui
 <p>By command, the same thing:</p>
 <pre>powershell -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\TanCat\bootstrap.ps1"</pre>
 <p>It is safe to run again: a second run updates nothing that is current and says so. Generated tests,
-evidence and the licence are never touched by an install, an upgrade or an uninstall.</p>
+evidence are never touched by an install, an upgrade or an uninstall. The licence and saved settings live in their own folder: an install or an upgrade never touches them, and an uninstall asks before deleting them.</p>
 
 <h2>4. Activate your licence key</h2>
 <p>Your licence is a <strong>key issued with your order</strong>. Enter it once on the machine that will run TanCat:
