@@ -108,7 +108,7 @@ pdf = [
 # models are vendored in ``src/data/ocr/`` and pinned by SHA256, so no model
 # download happens at runtime.
 ocr = [
-    "rapidocr==3.10.0",
+    "rapidocr==3.10.1",
     # RapidOCR depends on the GUI build opencv-python. The server/headless build
     # provides the same cv2 module without the GUI libraries, at a smaller size.
     # The [tool.uv] override below removes the GUI dependency; this adds headless.
@@ -123,7 +123,7 @@ docs = [
     "mkdocs-material>=9.6.0",
 ]
 dev = [
-    "ruff==0.17.6",
+    "ruff==0.17.7",
     "mypy==2.4.1",
     "pytest>=8.3.0",
     "pytest-cov>=6.0.0",
