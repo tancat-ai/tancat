@@ -1,0 +1,221 @@
+"""One resolver for every output path of a run (j-0430, audit t-1886).
+
+Before this module every writer picked its own default: the generator wrote under
+``<repo>/generated_tests`` (or ``<repo>/<workspace>/generated_tests``), the eval harness wrote under
+its script checkout's ``generated_tests`` while its ``--db`` pointed at another store, evidence sat
+beside the package or in the workspace, and the log was a shell redirect into ``%TEMP%``. One run
+could scatter its files across four trees.
+
+Now one function decides: :func:`run_paths` returns the paths of one run, and every writer takes
+that record instead of building a path itself:
+
+``<root>/<workspace>/runs/<run-id>/``
+    ``run.json``        the run's identity: run_id, kind, story, url, created_at, commit
+    ``package/``        the generated tests, pages/, conftest.py, package_manifest.json,
+                        scrape_manifest.json, verification_strength.json
+    ``evidence/``       per-test evidence sidecars and screenshots (may be cleared, j-0430 later)
+    ``report/``         report.html, report_local.md/json, coverage_summary.json, junit.xml
+    ``logs/``           run.log
+
+``<root>/<workspace>/evidence/run_results.sqlite`` holds the run results and the eval history and
+is never inside a run folder - clearing a run's evidence leaves the results table alone.
+
+Where the root comes from, in order: an explicit argument, then ``TANCAT_STORAGE_ROOT`` (or the
+older ``AITEST_STORAGE_ROOT``), then the user data folder (``%LOCALAPPDATA%\\TanCat`` on Windows,
+the XDG data location elsewhere - see :func:`src.secure_config.data_dir`). It is **never**
+``Path.cwd()``: an installed copy must not write wherever it happened to be launched from.
+
+The one exception is the repository's own tests and dev scripts: with ``TANCAT_DEV_STORAGE=1`` the
+root is the checkout that holds this file (the old ``_find_repo_root`` walk). The walk lives in
+``src/storage.py`` as :func:`src.storage.dev_repo_root`; nothing in the product sets that
+variable.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+
+ENV_ROOT = "TANCAT_STORAGE_ROOT"
+ENV_ROOT_LEGACY = "AITEST_STORAGE_ROOT"
+ENV_WORKSPACE = "TANCAT_WORKSPACE"
+ENV_DEV_STORAGE = "TANCAT_DEV_STORAGE"
+
+RUNS_DIRNAME = "runs"
+PACKAGE_DIRNAME = "package"
+EVIDENCE_DIRNAME = "evidence"
+REPORT_DIRNAME = "report"
+LOGS_DIRNAME = "logs"
+RUN_RECORD = "run.json"
+LOG_FILENAME = "run.log"
+
+
+def default_workspace() -> str:
+    """The workspace when none is named: ``TANCAT_WORKSPACE``, else ``default``."""
+    return os.environ.get(ENV_WORKSPACE, "").strip() or "default"
+
+
+def storage_root(explicit: str | Path | None = None) -> Path:
+    """Resolve the storage root - explicit, then env, then the user data folder.
+
+    Never ``Path.cwd()``. ``TANCAT_DEV_STORAGE=1`` is the repository's own dev/test escape hatch
+    and points at the checkout that holds this module.
+    """
+    if explicit is not None and str(explicit).strip():
+        return Path(explicit)
+    for name in (ENV_ROOT, ENV_ROOT_LEGACY):
+        value = os.environ.get(name, "").strip()
+        if value:
+            return Path(value)
+    if os.environ.get(ENV_DEV_STORAGE, "").strip() == "1":
+        from src.storage import dev_repo_root
+
+        return dev_repo_root()
+    from src.secure_config import data_dir
+
+    return data_dir()
+
+
+def make_run_id(kind: str = "run", slug: str = "", when: datetime | None = None) -> str:
+    """``YYYYMMDD-HHMMSS-<slug>`` - sortable, readable, one per run.
+
+    The slug is the story's (or the kind's) first words in lower-case; it never carries a path.
+    """
+    moment = when or datetime.now(UTC)
+    tail = re.sub(r"[^a-z0-9]+", "-", (slug or kind or "run").lower()).strip("-")[:40] or "run"
+    return f"{moment.strftime('%Y%m%d-%H%M%S')}-{tail}"
+
+
+@dataclass(frozen=True)
+class RunPaths:
+    """Every path one run may write, from one id, under one root and workspace."""
+
+    root: Path
+    workspace: str
+    run_id: str
+    kind: str = "run"
+
+    @property
+    def workspace_dir(self) -> Path:
+        return self.root if self.workspace == "default" else self.root / self.workspace
+
+    @property
+    def runs_dir(self) -> Path:
+        return self.workspace_dir / RUNS_DIRNAME
+
+    @property
+    def run_dir(self) -> Path:
+        return self.runs_dir / self.run_id
+
+    @property
+    def run_json(self) -> Path:
+        return self.run_dir / RUN_RECORD
+
+    @property
+    def package_dir(self) -> Path:
+        return self.run_dir / PACKAGE_DIRNAME
+
+    @property
+    def evidence_dir(self) -> Path:
+        return self.run_dir / EVIDENCE_DIRNAME
+
+    @property
+    def report_dir(self) -> Path:
+        return self.run_dir / REPORT_DIRNAME
+
+    @property
+    def logs_dir(self) -> Path:
+        return self.run_dir / LOGS_DIRNAME
+
+    @property
+    def log_file(self) -> Path:
+        return self.logs_dir / LOG_FILENAME
+
+    @property
+    def junit_path(self) -> Path:
+        return self.report_dir / "junit.xml"
+
+    @property
+    def results_db(self) -> Path:
+        """The workspace database - outside every run folder, so clearing evidence cannot lose it."""
+        return self.workspace_dir / EVIDENCE_DIRNAME / "run_results.sqlite"
+
+    def ensure(self) -> RunPaths:
+        for folder in (self.package_dir, self.evidence_dir, self.report_dir, self.logs_dir):
+            folder.mkdir(parents=True, exist_ok=True)
+        return self
+
+    def record(self, **fields: object) -> Path:
+        """Write ``run.json`` - the run's identity, and the place it wrote itself to."""
+        self.run_dir.mkdir(parents=True, exist_ok=True)
+        data: dict[str, object] = {
+            "run_id": self.run_id,
+            "kind": self.kind,
+            "workspace": self.workspace,
+            "created_at": datetime.now(UTC).isoformat(),
+            "run_dir": str(self.run_dir),
+        }
+        data.update({k: v for k, v in fields.items() if v is not None})
+        self.run_json.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        return self.run_json
+
+    def where(self) -> str:
+        """The one sentence every command prints so a buyer can find the run."""
+        return f"Run {self.run_id} written to {self.run_dir}"
+
+
+def run_paths(
+    run_id: str | None = None,
+    kind: str = "run",
+    slug: str = "",
+    *,
+    root: str | Path | None = None,
+    workspace: str | None = None,
+    create: bool = False,
+) -> RunPaths:
+    """Return the paths of one run, creating its folders (and run.json) when *create*."""
+    paths = RunPaths(
+        root=storage_root(root),
+        workspace=(workspace or "").strip() or default_workspace(),
+        run_id=run_id or make_run_id(kind, slug),
+        kind=kind,
+    )
+    if create:
+        paths.ensure()
+        if not paths.run_json.exists():
+            paths.record()
+    return paths
+
+
+def run_id_for_package(package_dir: str | Path) -> str | None:
+    """The run id a package belongs to, read from the ``run.json`` beside it - or None."""
+    package = Path(package_dir)
+    record = package.parent / RUN_RECORD
+    if package.name != PACKAGE_DIRNAME or not record.is_file():
+        return None
+    try:
+        data = json.loads(record.read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return None
+    value = str(data.get("run_id", "")).strip()
+    return value or None
+
+
+def run_paths_for_package(package_dir: str | Path) -> RunPaths | None:
+    """The RunPaths a generated package belongs to (None for a package outside a run folder)."""
+    package = Path(package_dir).resolve()
+    run_id = run_id_for_package(package)
+    if run_id is None:
+        return None
+    try:
+        workspace_dir = package.parents[2]  # package -> run -> runs -> workspace dir
+        root = package.parents[3]
+        relative = workspace_dir.relative_to(root)
+    except ValueError, IndexError:
+        return None
+    workspace = "default" if str(relative) in ("", ".") else relative.as_posix()
+    return RunPaths(root=root, workspace=workspace, run_id=run_id, kind="")

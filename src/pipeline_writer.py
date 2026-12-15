@@ -12,9 +12,9 @@ from typing import TYPE_CHECKING, Any
 from src.code_validator import validate_python_syntax
 from src.file_utils import slugify
 from src.generated_conftest import install_into
+from src.paths import RunPaths
 from src.pipeline_artifact_manager import PackageManifest, save_package_manifest
 from src.pipeline_models import ManifestRecord, PipelineArtifactSet
-from src.storage import get_storage
 
 if TYPE_CHECKING:
     from src.orchestrator import PipelineRunResult
@@ -35,8 +35,14 @@ class PipelineArtifactWriter:
         with no arguments, so per-workspace runs landed in the repo root).
         Explicit callers (CLI, debug scripts) keep passing ``output_dir``.
         """
+        #: j-0430: when no output_dir is named the writer owns one RUN - run_paths() decides the
+        #: folder, and the package, its evidence, its report and run.json share one run id.
+        self._run_paths: RunPaths | None = None
         if output_dir is None:
-            self.output_dir = get_storage().generated_tests_dir()
+            from src.paths import run_paths as _run_paths
+
+            self._run_paths = _run_paths(kind="generate", create=True)
+            self.output_dir = self._run_paths.package_dir
         else:
             self.output_dir = Path(output_dir)
 
@@ -72,7 +78,20 @@ class PipelineArtifactWriter:
         if installed != "written":
             logger.info("conftest.py in %s: %s", self.output_dir, installed)
 
-        package_dir = self._build_package_dir(story_text)
+        if self._run_paths is not None:
+            self._run_paths.record(
+                story=str(story_text or "")[:4000],
+                url=base_url or "",
+                provider=provider or "",
+                model=model or "",
+            )
+            self.output_dir = self._run_paths.package_dir
+        # j-0430: inside a run the package folder IS runs/<id>/package - not another
+        # test_<ts>_<slug> level below it.
+        package_dir = (
+            self._run_paths.package_dir if self._run_paths is not None else self._build_package_dir(story_text)
+        )
+        package_dir.mkdir(parents=True, exist_ok=True)
         pages_dir = package_dir / "pages"
         pages_dir.mkdir(parents=True, exist_ok=True)
         (pages_dir / "__init__.py").write_text("", encoding="utf-8")
@@ -137,7 +156,8 @@ class PipelineArtifactWriter:
         )
 
         return PipelineArtifactSet(
-            run_id=package_dir.name,
+            run_id=self._run_paths.run_id if self._run_paths is not None else package_dir.name,
+            run_dir=str(self._run_paths.run_dir) if self._run_paths is not None else "",
             test_file_path=str(test_file_path.absolute()),
             page_object_paths=page_object_paths,
             manifest_path=str(manifest_path.absolute()),
@@ -167,6 +187,7 @@ class PipelineArtifactWriter:
 
         manifest = PackageManifest(
             package_name=package_dir.name,
+            run_id=self._run_paths.run_id if self._run_paths is not None else "",
             created_at=datetime.now().isoformat(),
             source_story=story_text,
             starting_url=base_url,

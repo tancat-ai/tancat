@@ -547,11 +547,18 @@ def run(args: argparse.Namespace) -> int:
             print("ERROR: pipeline produced no saved test file", file=sys.stderr)
         return EXIT_GENERATION_ERROR
 
+    from src.paths import run_id_for_package
+
+    package_dir = Path(saved_path).resolve().parent
+    run_id = run_id_for_package(package_dir) or ""
+    run_dir = str(package_dir.parent.resolve()) if run_id else ""
     result: dict[str, Any] = {
         "ok": True,
         "exit_code": EXIT_OK,
         "mode": "generate-only",
         "package": str(Path(saved_path).resolve()),
+        "run_id": run_id,
+        "run_dir": run_dir,
         "manifest": str(Path(manifest_path).resolve()) if manifest_path else "",
         "workspace": workspace,
         "test_count": _count_test_functions(code),
@@ -579,6 +586,8 @@ def run(args: argparse.Namespace) -> int:
     else:
         print(f"✅ Generated {result['test_count']} tests ({result['conditions']} conditions) in {duration_s}s")
         print(f"   package: {result['package']}")
+        if run_dir:
+            print(f"   Run {run_id} written to {run_dir}")
         print(f"   unresolved placeholders: {result['unresolved']} ({result['skipped_lines']} skip lines)")
         for reuse_line in reuse_lines:
             print(f"   ! {reuse_line}")
