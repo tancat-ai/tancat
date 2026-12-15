@@ -10,10 +10,10 @@
   },
   "release": {
     "state": "uploaded",
-    "tag": "v0.1.2",
+    "tag": "v0.1.3",
     "asset": "TanCat-Setup.exe",
     "url": "https://github.com/tancat-ai/tancat/releases/latest/download/TanCat-Setup.exe",
-    "uploaded_at": "2026-12-15T14:09:08Z",
+    "uploaded_at": "2026-12-15T18:02:04Z",
     "bytes": 2104185,
     "sha256": "aaf3e3aeb5845bff428d033d27cdde920912e8917a9124c65c54798b3fd3afbd",
     "version": "0.1.3"

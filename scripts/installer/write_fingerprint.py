@@ -259,10 +259,18 @@ def check(setup: Path | None = None) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Write the installer download line and fingerprint.")
-    parser.add_argument("--setup", type=Path, default=DEFAULT_SETUP, help="The built setup program.")
+    parser.add_argument(
+        "--setup",
+        type=Path,
+        default=None,
+        help="The built setup program (default: dist/TanCat-Setup.exe for a build run).",
+    )
     parser.add_argument("--from-release", action="store_true", help="Hash the served release asset.")
     parser.add_argument("--check", action="store_true", help="Verify the pages, change nothing.")
     args = parser.parse_args(argv)
+
+    explicit_setup = args.setup
+    args.setup = explicit_setup if explicit_setup is not None else DEFAULT_SETUP
 
     if args.check:
         problems = check(args.setup if args.setup.is_file() else None)
@@ -273,8 +281,21 @@ def main(argv: list[str] | None = None) -> int:
         print("OK: the pages and artifact.json agree with the file they describe")
         return 0
 
-    setup = args.setup if args.setup.is_file() else None
-    record: dict[str, Any] = {"build": build_facts(setup)}
+    # j-0437: --from-release is about the file the download address serves, so it must not
+    # overwrite the recorded BUILD with whatever stale dist/TanCat-Setup.exe happens to sit in the
+    # checkout (it did once: an older build, hashed into a 0.1.3 record). The build is re-hashed
+    # only for a build run, or when --setup names the file explicitly.
+    if explicit_setup is not None:
+        setup = explicit_setup if explicit_setup.is_file() else None
+        build = build_facts(setup)
+    elif args.from_release:
+        recorded_build = load_artifact().get("build")
+        default_setup = DEFAULT_SETUP if DEFAULT_SETUP.is_file() else None
+        build = recorded_build if isinstance(recorded_build, dict) else build_facts(default_setup)
+    else:
+        setup = args.setup if args.setup.is_file() else None
+        build = build_facts(setup)
+    record: dict[str, Any] = {"build": build}
     try:
         record["release"] = release_facts() if args.from_release else load_artifact().get("release")
     except (urllib.error.URLError, TimeoutError) as exc:
