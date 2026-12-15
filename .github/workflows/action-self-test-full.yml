@@ -53,6 +53,7 @@ jobs:
           self-test: 'true'
 
       - name: Assert generate-only contract (stub step)
+        id: contract
         run: |
           python - <<'PY'
           import json, os
@@ -83,11 +84,17 @@ jobs:
           assert summary['test_count'] >= 1, summary
           assert summary['conditions'] >= 1, summary
 
-          # Package artifact persists in the mounted workspace (runner-relative)
-          pkg_dir = ws / 'generated_tests'
-          assert pkg_dir.exists(), f'no generated package dir: {pkg_dir}'
-          pkgs = sorted(pkg_dir.rglob('test_*.py'))
-          assert pkgs, f'no test_*.py under {pkg_dir}'
+          # Package artifact persists in the mounted workspace under its run folder (j-0430):
+          # <workspace>/runs/<run-id>/package/ - the flat workspace path is gone (PR 294).
+          runs_dir = ws / 'runs'
+          assert runs_dir.is_dir(), f'no runs dir: {runs_dir}'
+          packages = sorted(p for p in runs_dir.glob('*/package') if p.is_dir())
+          assert packages, f'no run package dir under {runs_dir}'
+          package = packages[-1]
+          pkgs = sorted(package.rglob('test_*.py'))
+          assert pkgs, f'no test_*.py under {package}'
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
+              out.write(f'package={package.as_posix()}\n')
           print(f'generate-only OK: {summary["test_count"]} tests -> {pkgs[-1]}')
           PY
 
@@ -96,7 +103,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: generated-tests
-          path: ai-test-workspace/generated_tests/
+          path: ${{ steps.contract.outputs.package }}/
           if-no-files-found: warn
 
       # ── Step 2: run-existing against the just-generated package ──────────
@@ -105,7 +112,7 @@ jobs:
         uses: ./
         with:
           mode: run-existing
-          tests: ai-test-workspace/generated_tests
+          tests: ${{ steps.contract.outputs.package }}
           self-test: 'true'
 
       - name: Assert run-existing artifacts (stub step)

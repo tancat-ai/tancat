@@ -7,6 +7,10 @@ undo them.
 
 from __future__ import annotations
 
+import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -171,3 +175,80 @@ def test_the_release_notes_job_checks_out_before_it_calls_gh_release() -> None:
     assert "--generate-notes" in gh_body
     assert "dist/*.whl" in gh_body
     assert not any("pypi" in use.lower() for use in uses), "publishing must stay in the publish job"
+
+
+def _generate_only_steps() -> list[dict[Any, Any]]:
+    reusable = _load("action-self-test-full.yml")
+    return reusable["jobs"]["action-self-test-full"]["steps"]
+
+
+def _contract_script() -> str:
+    step = next(s for s in _generate_only_steps() if s.get("name") == "Assert generate-only contract (stub step)")
+    return str(step["run"]).split("<<'PY'\n", 1)[1].rsplit("\nPY", 1)[0]
+
+
+def test_the_action_self_test_reads_the_package_from_the_run_folder() -> None:
+    """t-1898 (gate 2): PR 294 moved the package to <workspace>/runs/<run-id>/package.
+
+    The generate-only contract stub, the upload path and the run-existing ``tests``
+    input all still named the flat ai-test-workspace/generated_tests/ folder.
+    """
+    steps = _generate_only_steps()
+    assert "generated_tests" not in yaml.safe_dump(steps), "a step still reads the old flat workspace path"
+
+    contract = next(s for s in steps if s.get("name") == "Assert generate-only contract (stub step)")
+    assert contract.get("id") == "contract"
+    script = _contract_script()
+    assert "runs_dir = ws / 'runs'" in script
+    assert "*/package" in script
+    assert "GITHUB_OUTPUT" in script and "package=" in script
+
+    upload = next(s for s in steps if str(s.get("uses", "")).startswith("actions/upload-artifact"))
+    assert upload["with"]["path"] == "${{ steps.contract.outputs.package }}/"
+
+    run_existing = next(s for s in steps if s.get("id") == "run")
+    assert run_existing["with"]["tests"] == "${{ steps.contract.outputs.package }}"
+
+
+def test_the_generate_only_stub_finds_the_run_package_and_emits_its_path(tmp_path: Path) -> None:
+    """Run the workflow's own stub script against a fake workspace.
+
+    It must accept the run-folder layout, emit ``package=`` for the later steps, and
+    refuse the old flat folder when it is the only one present.
+    """
+    script = _contract_script()
+    ws = tmp_path / "ai-test-workspace"
+    results = ws / "results"
+    results.mkdir(parents=True)
+    (results / "generate.json").write_text(
+        json.dumps({"ok": True, "exit_code": 0, "mode": "generate-only", "test_count": 2, "conditions": 1}) + "\n",
+        encoding="utf-8",
+    )
+    package = ws / "runs" / "20261215-120000-demo" / "package"
+    package.mkdir(parents=True)
+    (package / "test_demo.py").write_text("def test_demo():\n    pass\n", encoding="utf-8")
+    output = tmp_path / "github-output.txt"
+    output.write_text("", encoding="utf-8")
+
+    env = dict(os.environ, GITHUB_OUTPUT=str(output))
+    ok = subprocess.run(
+        [sys.executable, "-c", script], cwd=tmp_path, capture_output=True, text=True, timeout=60, env=env
+    )
+    assert ok.returncode == 0, ok.stdout + ok.stderr
+    assert "package=ai-test-workspace/runs/20261215-120000-demo/package" in output.read_text(encoding="utf-8")
+
+    # The old flat layout alone is no longer accepted.
+    flat = tmp_path / "flat"
+    flat_ws = flat / "ai-test-workspace"
+    (flat_ws / "results").mkdir(parents=True)
+    (flat_ws / "results" / "generate.json").write_text(
+        json.dumps({"ok": True, "exit_code": 0, "mode": "generate-only", "test_count": 1, "conditions": 1}) + "\n",
+        encoding="utf-8",
+    )
+    old_pkg = flat_ws / "generated_tests" / "test_old"
+    old_pkg.mkdir(parents=True)
+    (old_pkg / "test_old.py").write_text("def test_old():\n    pass\n", encoding="utf-8")
+    stale = subprocess.run(
+        [sys.executable, "-c", script], cwd=flat, capture_output=True, text=True, timeout=60, env=env
+    )
+    assert stale.returncode != 0, "the stub still accepted the old flat generated_tests/ layout"
