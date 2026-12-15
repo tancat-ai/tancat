@@ -44,7 +44,7 @@ Every package declared in `pyproject.toml`, with the licence it resolved to.
 
 | Package | Version | Licence | Flag |
 |---|---|---|---|
-| playwright | 1.65.3 | Apache-2.0 |  |
+| playwright | 1.66.0 | Apache-2.0 |  |
 | pytest-playwright | 0.10.0 | Apache License |  |
 | python-dotenv | 1.2.4 | BSD-3-Clause |  |
 | streamlit | 1.68.0 | Apache-2.0 |  |
@@ -55,12 +55,12 @@ Every package declared in `pyproject.toml`, with the licence it resolved to.
 | pillow | 13.0.0 | MIT-CMU | Note |
 | pyyaml | 6.0.4 | MIT; MIT License |  |
 | pytest-timeout | 2.4.0 | DFSG approved; MIT; MIT License |  |
-| cryptography | 51.0.0 | Apache-2.0 OR BSD-3-Clause |  |
+| cryptography | 51.0.1 | Apache-2.0 OR BSD-3-Clause |  |
 | pymilvus | 3.0.0 | Apache Software License |  |
 | sentence-transformers | 6.3.0 | Apache-2.0 |  |
 | milvus-lite | 3.2.2 | Apache Software License; Apache-2.0 |  |
-| faiss-cpu | 1.14.3 | MIT |  |
-| langgraph | 1.2.25 | MIT |  |
+| faiss-cpu | 1.16.1 | MIT |  |
+| langgraph | 1.3.2 | MIT |  |
 | torch | 2.15.0+cpu | Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND ISC AND MIT AND Zlib |  |
 
 ### PDF extra (`[project.optional-dependencies].pdf`)
@@ -74,7 +74,7 @@ Every package declared in `pyproject.toml`, with the licence it resolved to.
 
 | Package | Version | Licence | Flag |
 |---|---|---|---|
-| rapidocr | 3.10.0 | Apache-2.0 |  |
+| rapidocr | 3.10.1 | Apache-2.0 |  |
 | opencv-python-headless | 5.1.0.95 | Apache 2.0; Apache Software License |  |
 
 ### Docs group (`[dependency-groups].docs`)
@@ -87,7 +87,7 @@ Every package declared in `pyproject.toml`, with the licence it resolved to.
 
 | Package | Version | Licence | Flag |
 |---|---|---|---|
-| ruff | 0.17.6 | MIT |  |
+| ruff | 0.17.7 | MIT |  |
 | mypy | 2.4.1 | MIT |  |
 | pytest | 9.2.0 | MIT |  |
 | pytest-cov | 7.1.0 | MIT |  |
@@ -199,7 +199,7 @@ against the build machine.
 therefore cannot carry a hand-written note), so this originality record lives
 here instead.
 
-## Appendix: full locked set (222 entries)
+## Appendix: full locked set (223 entries)
 
 The complete resolved environment, including transitive dependencies, for
 completeness. TanCat itself is described at the top of this file. Sorted by name.
@@ -233,7 +233,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | colorlog | 6.12.0 | MIT License | https://github.com/borntyping/python-colorlog |
 | comm | 0.2.3 | BSD 3-Clause License | https://github.com/ipython/comm |
 | coverage | 7.18.0 | Apache-2.0 | https://github.com/coveragepy/coveragepy |
-| cryptography | 51.0.0 | Apache-2.0 OR BSD-3-Clause | https://github.com/pyca/cryptography |
+| cryptography | 51.0.1 | Apache-2.0 OR BSD-3-Clause | https://github.com/pyca/cryptography |
 | debugpy | 1.8.21 | MIT; MIT License | https://aka.ms/debugpy |
 | decorator | 5.3.1 | BSD-2-Clause | UNKNOWN |
 | defusedxml | 0.7.1 | PSFL; Python Software Foundation License | https://github.com/tiran/defusedxml |
@@ -241,7 +241,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | distro | 1.9.0 | Apache License, Version 2.0; Apache Software License | https://github.com/python-distro/distro |
 | execnet | 2.1.2 | MIT | https://execnet.readthedocs.io/en/latest/ |
 | executing | 2.2.1 | MIT; MIT License | https://github.com/alexmojaki/executing |
-| faiss-cpu | 1.14.3 | MIT | https://github.com/facebookresearch/faiss |
+| faiss-cpu | 1.16.1 | MIT | https://github.com/facebookresearch/faiss |
 | fastjsonschema | 2.22.1 | BSD License; BSD-3-Clause | https://github.com/horejsek/python-fastjsonschema |
 | filelock | 4.3.0 | MIT | https://github.com/tox-dev/filelock |
 | fqdn | 1.5.1 | MPL 2.0; Mozilla Public License 2.0 (MPL 2.0) | https://github.com/ypcrts/fqdn |
@@ -286,10 +286,10 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | jupyterlab-widgets | 3.0.16 | BSD License; Copyright (c) 2015 Project Jupyter Contributors | https://github.com/jupyter-widgets/ipywidgets |
 | langchain-core | 1.5.2 | MIT; MIT License | https://docs.langchain.com/ |
 | langchain-protocol | 0.0.18 | MIT; MIT License | https://github.com/langchain-ai/agent-protocol/tree/main/streaming |
-| langgraph | 1.2.25 | MIT | https://docs.langchain.com/oss/python/langgraph/overview |
+| langgraph | 1.3.2 | MIT | https://docs.langchain.com/oss/python/langgraph/overview |
 | langgraph-checkpoint | 4.3.2 | MIT | https://github.com/langchain-ai/langgraph/tree/main/libs/checkpoint |
 | langgraph-prebuilt | 1.1.3 | MIT | https://github.com/langchain-ai/langgraph/tree/main/libs/prebuilt |
-| langgraph-sdk | 0.4.6 | MIT | https://github.com/langchain-ai/langgraph/tree/main/libs/sdk-py |
+| langgraph-sdk | 0.4.17 | MIT | https://github.com/langchain-ai/langgraph/tree/main/libs/sdk-py |
 | langsmith | 0.10.12 | MIT | https://smith.langchain.com/ |
 | lark | 1.3.1 | MIT; MIT License | https://github.com/lark-parser/lark |
 | librt | 0.16.0 | MIT | https://github.com/mypyc/librt |
@@ -299,6 +299,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | matplotlib-inline | 0.2.2 | BSD-3-Clause | https://github.com/ipython/matplotlib-inline |
 | mdurl | 0.1.2 | MIT License | https://github.com/executablebooks/mdurl |
 | mergedeep | 1.3.4 | MIT License | https://github.com/clarketm/mergedeep |
+| meteorjson | 3.13.0 | MPL-2.0 AND (Apache-2.0 OR MIT) | https://github.com/trailofbits/meteorjson |
 | milvus-lite | 3.2.2 | Apache Software License; Apache-2.0 | https://github.com/milvus-io/milvus-lite |
 | mistune | 3.3.4 | BSD License; BSD-3-Clause | https://github.com/lepture/mistune |
 | mkdocs | 1.6.1 | BSD-2-Clause | https://github.com/mkdocs/mkdocs |
@@ -335,7 +336,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | pexpect | 4.9.0 | ISC License (ISCL) | https://pexpect.readthedocs.io/ |
 | pillow | 13.0.0 | MIT-CMU | https://python-pillow.org |
 | platformdirs | 4.11.0 | MIT | https://github.com/tox-dev/platformdirs |
-| playwright | 1.65.3 | Apache-2.0 | https://github.com/Microsoft/playwright-python |
+| playwright | 1.66.0 | Apache-2.0 | https://github.com/Microsoft/playwright-python |
 | plotly | 7.2.0 | MIT | https://plotly.com/python/ |
 | pluggy | 1.6.0 | MIT; MIT License | UNKNOWN |
 | pre-commit | 4.7.0 | MIT | https://github.com/pre-commit/pre-commit |
@@ -371,7 +372,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | pyyaml | 6.0.4 | MIT; MIT License | https://pyyaml.org/ |
 | pyyaml-env-tag | 1.1 | MIT | https://github.com/waylan/pyyaml-env-tag |
 | pyzmq | 27.1.0 | BSD 3-Clause License | https://pyzmq.readthedocs.org |
-| rapidocr | 3.10.0 | Apache-2.0 | https://github.com/RapidAI/RapidOCR/releases |
+| rapidocr | 3.10.1 | Apache-2.0 | https://github.com/RapidAI/RapidOCR/releases |
 | referencing | 0.37.0 | MIT | https://github.com/python-jsonschema/referencing |
 | regex | 2026.7.19 | Apache-2.0 AND CNRI-Python | https://github.com/mrabarnett/mrab-regex |
 | requests | 2.34.2 | Apache Software License; Apache-2.0 | https://github.com/psf/requests |
@@ -381,7 +382,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | rfc3987-syntax | 1.1.0 | MIT | https://github.com/willynilly/rfc3987-syntax |
 | rich | 15.0.0 | MIT; MIT License | https://github.com/Textualize/rich |
 | rpds-py | 2026.6.3 | MIT | https://github.com/crate-py/rpds |
-| ruff | 0.17.6 | MIT | https://docs.astral.sh/ruff |
+| ruff | 0.17.7 | MIT | https://docs.astral.sh/ruff |
 | safetensors | 0.8.0 | Apache Software License | https://github.com/huggingface/safetensors |
 | scikit-learn | 1.9.0 | BSD-3-Clause | https://scikit-learn.org |
 | scipy | 1.18.0 | BSD License; Copyright (c) 2001-2002 Enthought, Inc. 2003, SciPy Developers. | https://scipy.org/ |
