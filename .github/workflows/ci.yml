@@ -52,6 +52,9 @@ jobs:
       - name: Audit egress call sites
         run: uv run python scripts/audit_egress.py
 
+      - name: Audit output paths
+        run: uv run python scripts/audit_paths.py
+
   # Gate 0b: the scripts that drive the interactive menu. This is a
   # menu-drift alarm: it runs the NAV walkthrough and the debugger with no
   # model and no live site. The FULL walkthrough needs an LLM and

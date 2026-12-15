@@ -248,11 +248,14 @@ class PipelineArtifactSet:
     pom_mode: bool = False
     # B-100: path to the per-test verification-strength evidence file.
     verification_strength_path: str = ""
+    #: j-0430: the run folder this package belongs to (empty when written to an explicit dir).
+    run_dir: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-friendly representation."""
         return {
             "run_id": self.run_id,
+            "run_dir": self.run_dir,
             "test_file_path": self.test_file_path,
             "page_object_paths": list(self.page_object_paths),
             "manifest_path": self.manifest_path,

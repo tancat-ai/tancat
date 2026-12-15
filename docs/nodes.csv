@@ -741,6 +741,7 @@ label,group,color
 ./scripts/archive/misc/debug_compare_results.json,Other,#AEB6BF
 ./scripts/audit_egress.py,Other,#AEB6BF
 ./scripts/audit_generated_tests.sh,Configuration,#BB8FCE
+./scripts/audit_paths.py,Other,#AEB6BF
 ./scripts/benchmark_latency.py,Other,#AEB6BF
 ./scripts/build_demo.py,Other,#AEB6BF
 ./scripts/build_finetune_dataset.py,Other,#AEB6BF
@@ -1009,6 +1010,7 @@ label,group,color
 ./src/orchestrator.py,orchestration,#4ECDC4
 ./src/page_identity.py,Other,#AEB6BF
 ./src/page_object_builder.py,refinement,#FFEAA7
+./src/paths.py,Other,#AEB6BF
 ./src/pdf_ingest.py,intelligence,#45B7D1
 ./src/pipeline_artifact_manager.py,orchestration,#4ECDC4
 ./src/pipeline_models.py,orchestration,#4ECDC4
@@ -1374,6 +1376,7 @@ label,group,color
 ./tests/test_semantic_candidate_ranker.py,Other,#AEB6BF
 ./tests/test_settings_store.py,Other,#AEB6BF
 ./tests/test_shipped_claims.py,Other,#AEB6BF
+./tests/test_single_output_path.py,Other,#AEB6BF
 ./tests/test_site_publish_manifest.py,Other,#AEB6BF
 ./tests/test_skeleton_parser.py,Other,#AEB6BF
 ./tests/test_skeleton_prompt_template.py,Other,#AEB6BF

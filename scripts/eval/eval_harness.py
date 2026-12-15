@@ -45,6 +45,7 @@ import json
 import logging
 import sys
 from pathlib import Path
+from typing import Any
 
 from dotenv import load_dotenv
 
@@ -87,6 +88,40 @@ def _load_settings_json(path: str | None) -> dict:
 # ---------------------------------------------------------------------------
 
 
+def _eval_run_paths(args: argparse.Namespace) -> tuple[Any, Path, Path, Path, Path]:
+    """Resolve the one run folder an eval run writes to (j-0430, audit t-1886).
+
+    The default that used to ignore ``--db`` is gone: when ``--db`` names a workspace store
+    (``<root>/<workspace>/evidence/run_results.sqlite``), the run's package, evidence and log all
+    live under that same workspace's ``runs/<run-id>/``. Without a --db the storage root decides
+    (``src/paths.py`` - never cwd).
+
+    Returns (run_paths, db_path, package_dir, evidence_dir, log_path).
+    """
+    from src.paths import run_paths
+
+    explicit_root = None
+    workspace = None
+    if args.db is not None:
+        db_candidate = Path(args.db).resolve()
+        if db_candidate.parent.name == "evidence":
+            workspace_dir = db_candidate.parent.parent
+            explicit_root = workspace_dir.parent
+            workspace = workspace_dir.name
+    paths = run_paths(
+        kind="eval",
+        slug=getattr(args, "run_group", None) or "eval",
+        root=explicit_root,
+        workspace=workspace,
+        create=True,
+    )
+    db_path = Path(args.db) if args.db is not None else paths.results_db
+    package_dir = Path(args.test_output) if args.test_output is not None else paths.package_dir
+    evidence_dir = Path(args.evidence_dir) if getattr(args, "evidence_dir", None) else paths.evidence_dir
+    log_path = Path(args.log) if getattr(args, "log", None) else paths.log_file
+    return paths, db_path, package_dir, evidence_dir, log_path
+
+
 def _cmd_run(args: argparse.Namespace) -> int:
     """Execute the evaluation harness."""
     from eval_runner import persist_policy_error
@@ -125,11 +160,21 @@ def _cmd_run(args: argparse.Namespace) -> int:
 
     dataset_dir = _DATASET_DIR if args.dataset is None else Path(args.dataset)
     captures_dir = _CAPTURES_DIR if args.captures is None else Path(args.captures)
-    db_path = _DB_PATH if args.db is None else Path(args.db)
-    test_output = _TEST_OUTPUT_DIR if args.test_output is None else Path(args.test_output)
-    # B-093: when set, the run keeps its evidence (emitted tests, per-test
-    # outcomes, raw pytest output, per-placeholder result) in one known place.
-    evidence_dir = Path(args.evidence_dir) if getattr(args, "evidence_dir", None) else None
+    # j-0430: one run id for the whole eval run - package, evidence, log, DB row (src/paths.py).
+    run_paths, db_path, test_output, evidence_dir, log_path = _eval_run_paths(args)
+    test_output.mkdir(parents=True, exist_ok=True)
+    evidence_dir.mkdir(parents=True, exist_ok=True)
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    file_handler = logging.FileHandler(log_path, encoding="utf-8")
+    file_handler.setLevel(logging.INFO)
+    logging.getLogger().addHandler(file_handler)
+    run_paths.record(
+        mode=args.mode,
+        db=str(db_path),
+        dataset=str(_DATASET_DIR if args.dataset is None else Path(args.dataset)),
+        evidence_dir=str(evidence_dir),
+        run_group=getattr(args, "run_group", None),
+    )
 
     if not dataset_dir.exists():
         print(f"ERROR: Dataset directory not found: {dataset_dir}", file=sys.stderr)
@@ -158,6 +203,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
     )
 
     print(report.to_summary())
+    print(run_paths.where())
 
     # B-093: a run that did not keep its evidence cannot be re-scored. Say so
     # loudly and exit non-zero (4, distinct from 2 accuracy-fail and 3 partial)
@@ -462,6 +508,10 @@ def main(argv: list[str] | None = None) -> int:
     run_parser.add_argument("--captures", help="Path to captures directory")
     run_parser.add_argument("--db", help="Path to SQLite database")
     run_parser.add_argument("--test-output", help="Path to generated test files")
+    run_parser.add_argument(
+        "--log",
+        help="Write the run's own log here (default: logs/run.log in the run folder)",
+    )
     run_parser.add_argument(
         "--evidence-dir",
         help=(

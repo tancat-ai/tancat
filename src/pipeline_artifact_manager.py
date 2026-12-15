@@ -31,6 +31,9 @@ class PackageManifest:
     """
 
     package_name: str = ""
+    #: j-0430: the run this package belongs to - the same id as run.json, the folder and the
+    #: results row (src/paths.py).
+    run_id: str = ""
     created_at: str = ""  # ISO-8601 timestamp
     source_story: str = ""
     starting_url: str = ""
@@ -54,6 +57,7 @@ class PackageManifest:
         """Construct from a plain dict."""
         return cls(
             package_name=data.get("package_name", ""),
+            run_id=data.get("run_id", ""),
             created_at=data.get("created_at", ""),
             source_story=data.get("source_story", ""),
             starting_url=data.get("starting_url", ""),

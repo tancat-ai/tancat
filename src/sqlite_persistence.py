@@ -190,12 +190,15 @@ class SQLitePersistence:
         self,
         run_result: RunResult,
         test_package: str = "",
+        run_id: str | None = None,
     ) -> str:
         """Write a run to the database.
 
-        Returns the generated ``run_id`` (ISO-8601 timestamp).
+        Returns the ``run_id``: the run folder's id when the package belongs to a run (j-0430), so
+        the results row and the package share one identity; otherwise an ISO-8601 timestamp.
         """
         timestamp = datetime.now(UTC).isoformat()
+        row_id = (run_id or "").strip() or timestamp
 
         self._conn.execute(
             """
@@ -205,7 +208,7 @@ class SQLitePersistence:
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                timestamp,
+                row_id,
                 test_package,
                 run_result.total,
                 run_result.passed,
@@ -227,7 +230,7 @@ class SQLitePersistence:
                 VALUES (?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    timestamp,
+                    row_id,
                     r.name,
                     r.status,
                     r.duration,
