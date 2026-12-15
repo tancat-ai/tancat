@@ -32,6 +32,11 @@ AppUpdatesURL={#AppUrl}install.html
 DefaultDirName={localappdata}\Programs\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
+; j-0422: two wizard pages asked nothing. The tasks page had one checkbox and a repeated
+; sentence, and goes away with it - [Tasks] is empty, which is what removes the page (Inno 6.7.3
+; has no DisableTasks directive: the compiler answers "Unrecognized [Setup] section directive").
+; The ready page only added a click; DisableReadyPage is Inno's own switch for it.
+DisableReadyPage=yes
 ; One user, one install: no elevation, no machine-wide PATH edit.
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
@@ -56,24 +61,24 @@ MinVersion=10.0
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
-[Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked
-
 [Files]
 Source: "{#BootstrapName}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#LauncherName}"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
+; j-0422: the desktop shortcut is always created - no checkbox asks a question whose
+; two answers the buyer cannot judge beforehand.
 Name: "{group}\{#AppName}"; Filename: "{app}\{#LauncherName}"; WorkingDir: "{app}"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
-Name: "{userdesktop}\{#AppName}"; Filename: "{app}\{#LauncherName}"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{userdesktop}\{#AppName}"; Filename: "{app}\{#LauncherName}"; WorkingDir: "{app}"
 
 [Run]
 ; ONE launch path (d-0209). The wizard's postinstall entry is it: it shows the "Start
 ; TanCat" checkbox, it is skipped in a silent install, and it runs after the upgrade has
 ; replaced the files. A second start from [Code] raced this one over the same
 ; `uv tool install`, so the code-side starter was removed and this is the only one.
-Filename: "{app}\{#LauncherName}"; Description: "Start TanCat"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\{#LauncherName}"; Description: "Start TanCat"; Flags: postinstall nowait skipifsilent; \
+    Check: HasDesktopShortcut
 
 [Registry]
 ; The user PATH, added once and removed on uninstall. The app's launcher is always
@@ -87,13 +92,39 @@ Type: files; Name: "{app}\{#BootstrapName}"
 Type: files; Name: "{app}\{#LauncherName}"
 
 [Messages]
-; j-0411: ONE DECISION, and it is the form in [Code]. Inno's own confirmation is switched off by
-; leaving this empty - otherwise the buyer meets two dialogs before anything happens.
-ConfirmUninstall=
+; j-0424: BOX 1 is Inno's own uninstall confirmation, carrying OUR words. Blanking it does not
+; remove the box - it empties it (d-0287: an empty "TanCat Uninstall" box was seen on screen).
+; j-0427: and it carries no path. Inno does not expand constants inside a [Messages] value
+; (d-0295: the run showed the literal {%LOCALAPPDATA}\TanCat), so a token here is a token the
+; buyer reads. The folder is named by BOX 2 and BOX 3, which our code draws with ExpandConstant.
+; j-0429: the owner settled the wording. BOX 1 asks ONE thing and mentions neither the licence nor
+; a later question; No is Inno's default, and it is the safe answer (nothing is removed).
+ConfirmUninstall=Remove TanCat from this account?
+; j-0425: Inno's own completion box is the tool's last box and carries ONE neutral fact, true
+; whether the licence was kept or deleted, and no token of any kind. Our own box (ShowDone) is
+; where the licence is spoken about, because a box our code draws renders the folder correctly.
+; d-0301: {code:} inside a [Messages] value prints literally at run time - the compiler accepted
+; it ("Successful compile") and the buyer would have read "{code:GetUninstallCompleteMessage}".
+; The compile was never the proof; the run was.
+; (UninstalledMost and UninstalledAndNeedsRestart stay stock: they carry a warning about files
+; that could not be removed, or a restart, which must not be lost.)
+UninstalledAll=TanCat was removed from your computer.
+; j-0422: the stock completion page disagreed with itself - "Completing the ... Wizard" over
+; "has finished installing", "the installed shortcuts" when there is one, and a launch offer
+; pointing at a desktop shortcut the buyer had not ticked. Our words, one tense, and the
+; shortcut named as the one thing it is.
+FinishedHeadingLabel=TanCat is installed
+FinishedLabel=TanCat is installed on this computer. Start it from the TanCat shortcut on your desktop or in the Start menu.
 
 [Code]
 const
   AppDataDirName = 'TanCat';
+
+function HasDesktopShortcut(): Boolean;
+begin
+  { j-0422: the launch offer on the last page exists only if the shortcut it names does. }
+  Result := FileExists(ExpandConstant('{userdesktop}\{#AppName}.lnk'));
+end;
 
 function LicenceFolder(): string;
 begin
@@ -105,138 +136,49 @@ end;
 var
   DeleteLicenceWanted: Boolean;
 
-function AskRemove(): Boolean;
-{ ONE DECISION. Inno's uninstaller has no custom forms through CreateCustomForm (it does not
-  exist there), but a TSetupForm can be created directly, so this builds the one screen the
-  owner asked for: what will happen, the licence checkbox (unchecked), Remove and Cancel.
-  Cancel is the default, and it is the Cancel button, so Escape works too. Returns True only
-  when the buyer chose Remove. }
+function AskDeleteLicence(): Boolean;
+{ BOX 2, asked from CurUninstallStepChanged at usUninstall - the step that runs after Inno's own
+  confirmation (BOX 1) was answered Yes, and the same step that gates the delete. It cannot be
+  asked from InitializeUninstall: d-0294, the real run's log shows Inno calls that BEFORE it shows
+  BOX 1, so the buyer was asked about their licence first.
+
+  j-0425: no silent uninstall may stop on this question. Inno's docs: a box drawn with MsgBox is
+  never suppressed, while SuppressibleMsgBox returns its Default when boxes are suppressed. Both
+  exits answer NO - keep the licence and its folder: silence never deletes a buyer's licence. }
 var
-  Form: TSetupForm;
-  Head, Line1, Line2, Where: TNewStaticText;
-  Check: TNewCheckBox;
-  Remove, CancelBtn: TNewButton;
+  Answer: Integer;
 begin
-  Result := False;
-  DeleteLicenceWanted := False;
-
-  Form := TSetupForm.Create(nil);
-  try
-    Form.Caption := 'Remove TanCat';
-    Form.BorderStyle := bsDialog;
-    Form.Position := poScreenCenter;
-    Form.ClientWidth := ScaleX(430);
-    Form.ClientHeight := ScaleY(230);
-
-    Head := TNewStaticText.Create(Form);
-    Head.Parent := Form;
-    Head.Left := ScaleX(16); Head.Top := ScaleY(16); Head.Width := ScaleX(398);
-    Head.Caption := 'TanCat will be removed from this user account.';
-
-    Line1 := TNewStaticText.Create(Form);
-    Line1.Parent := Form;
-    Line1.Left := ScaleX(16); Line1.Top := ScaleY(48); Line1.Width := ScaleX(398);
-    Line1.Caption := 'Your tests and evidence stay where they are.';
-
-    Line2 := TNewStaticText.Create(Form);
-    Line2.Parent := Form;
-    Line2.Left := ScaleX(16); Line2.Top := ScaleY(72); Line2.Width := ScaleX(398);
-    Line2.Caption := 'Your licence and your saved settings are kept unless you tick the box.';
-
-    Check := TNewCheckBox.Create(Form);
-    Check.Parent := Form;
-    Check.Left := ScaleX(16); Check.Top := ScaleY(110); Check.Width := ScaleX(398);
-    Check.Caption := 'Also delete my licence and my saved settings.';
-    Check.Checked := False;
-
-    Where := TNewStaticText.Create(Form);
-    Where.Parent := Form;
-    Where.Left := ScaleX(16); Where.Top := ScaleY(140); Where.Width := ScaleX(398);
-    Where.Caption := LicenceFolder();
-
-    Remove := TNewButton.Create(Form);
-    Remove.Parent := Form;
-    Remove.Caption := 'Remove';
-    Remove.ModalResult := mrOk;
-    Remove.Left := Form.ClientWidth - ScaleX(196); Remove.Top := Form.ClientHeight - ScaleY(44);
-    Remove.Width := ScaleX(86);
-
-    CancelBtn := TNewButton.Create(Form);
-    CancelBtn.Parent := Form;
-    CancelBtn.Caption := 'Cancel';
-    CancelBtn.ModalResult := mrCancel;
-    CancelBtn.Cancel := True;
-    CancelBtn.Default := True;
-    CancelBtn.Left := Form.ClientWidth - ScaleX(102); CancelBtn.Top := Remove.Top;
-    CancelBtn.Width := ScaleX(86);
-
-    if Form.ShowModal() = mrOk then
-    begin
-      Result := True;
-      DeleteLicenceWanted := Check.Checked;
-    end;
-  finally
-    Form.Free;
+  if UninstallSilent then
+    Result := False
+  else
+  begin
+    Answer := SuppressibleMsgBox(
+      'Do you also want to delete your licence and your saved settings?' + #13#10 +
+      'They are kept in ' + LicenceFolder() + '.',
+      mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO);
+    Result := Answer = IDYES;
   end;
 end;
 
 
 procedure ShowDone();
-{ ONE ENDING. States the fact, names the folder if it was kept, and offers Open folder or Done -
-  no second question, no final OK. }
-var
-  Form: TSetupForm;
-  Answer: Integer;
-  Head, Kept, Where: TNewStaticText;
-  OpenBtn, DoneBtn: TNewButton;
+{ Our closing box, drawn by our code so the folder renders (ExpandConstant). It carries only what
+  Inno's own completion box cannot: what happened to the licence, and where.
+  d-0302: both boxes said the same thing on the delete run - ours "TanCat was removed." and the
+  tool's "TanCat was removed from your computer." - so no branch here says the app was removed.
+  The tool's box (UninstalledAll in [Messages]) says that, once. }
 begin
-  Form := TSetupForm.Create(nil);
-  try
-    Form.Caption := 'TanCat removed';
-    Form.BorderStyle := bsDialog;
-    Form.Position := poScreenCenter;
-    Form.ClientWidth := ScaleX(430);
-    Form.ClientHeight := ScaleY(180);
-
-    Head := TNewStaticText.Create(Form);
-    Head.Parent := Form;
-    Head.Left := ScaleX(16); Head.Top := ScaleY(16); Head.Width := ScaleX(398);
-    Head.Caption := 'TanCat was removed.';
-
-    if not DeleteLicenceWanted then
-    begin
-      Kept := TNewStaticText.Create(Form);
-      Kept.Parent := Form;
-      Kept.Left := ScaleX(16); Kept.Top := ScaleY(48); Kept.Width := ScaleX(398);
-      Kept.Caption := 'Your licence and your saved settings are still here:';
-
-      Where := TNewStaticText.Create(Form);
-      Where.Parent := Form;
-      Where.Left := ScaleX(16); Where.Top := ScaleY(72); Where.Width := ScaleX(398);
-      Where.Caption := LicenceFolder();
-    end;
-
-    OpenBtn := TNewButton.Create(Form);
-    OpenBtn.Parent := Form;
-    OpenBtn.Caption := 'Open folder';
-    OpenBtn.ModalResult := mrYes;
-    OpenBtn.Left := Form.ClientWidth - ScaleX(196); OpenBtn.Top := Form.ClientHeight - ScaleY(44);
-    OpenBtn.Width := ScaleX(86);
-
-    DoneBtn := TNewButton.Create(Form);
-    DoneBtn.Parent := Form;
-    DoneBtn.Caption := 'Done';
-    DoneBtn.ModalResult := mrOk;
-    DoneBtn.Default := True;
-    DoneBtn.Cancel := True;
-    DoneBtn.Left := Form.ClientWidth - ScaleX(102); DoneBtn.Top := OpenBtn.Top;
-    DoneBtn.Width := ScaleX(86);
-
-    if Form.ShowModal() = mrYes then
-      ShellExec('open', LicenceFolder(), '', '', SW_SHOWNORMAL, ewNoWait, Answer);
-  finally
-    Form.Free;
-  end;
+  if DeleteLicenceWanted then
+    MsgBox(
+      'Your licence and your saved settings were deleted from:' + #13#10 +
+      LicenceFolder(),
+      mbInformation, MB_OK)
+  else
+    MsgBox(
+      'Your licence and your saved settings are still on this machine, in this folder:' + #13#10 +
+      LicenceFolder() + #13#10 + #13#10 +
+      'Deleting that folder removes them.',
+      mbInformation, MB_OK);
 end;
 
 
@@ -298,17 +240,11 @@ end;
 
 function InitializeUninstall(): Boolean;
 begin
-  { Stop the app, but only the one bootstrap started. }
+  { Stop the app, but only the one bootstrap started. Nothing is asked here: Inno runs this
+    BEFORE it shows its own confirmation (BOX 1), so a question asked here arrives first
+    (d-0294). BOX 2 belongs to usUninstall, below. }
   StopRunningApp();
-
-  { ONE DECISION, here, because it is the only place an uninstall can still be stopped. Inno's
-    own confirmation is empty in [Messages], so this is the only screen before the removal. }
-  Result := AskRemove();
-  if Result and DeleteLicenceWanted then
-  begin
-    if DirExists(LicenceFolder()) then
-      DelTree(LicenceFolder(), True, True, True);
-  end;
+  Result := True;
 end;
 
 function StripPathEntry(const PathValue, Entry: string): string;
@@ -357,8 +293,20 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
-  if CurUninstallStep = usPostUninstall then
+  if CurUninstallStep = usUninstall then
   begin
+    { BOX 2, asked here and only here. usUninstall is reached only after Inno's own confirmation
+      (BOX 1) was answered Yes: a No never reaches this step, so the licence question never
+      appears after a cancelled confirmation. The delete happens on BOX 2's explicit Yes alone. }
+    DeleteLicenceWanted := AskDeleteLicence();
+    if DeleteLicenceWanted then
+      if DirExists(LicenceFolder()) then
+        DelTree(LicenceFolder(), True, True, True);
+  end
+  else if CurUninstallStep = usPostUninstall then
+  begin
+    { Our closing box comes before Inno's own completion box (UninstalledAll): the order the
+      owner's run showed is confirmation, licence question, progress, our box, the tool's box. }
     RemoveFromUserPath();
     ShowDone();
   end;

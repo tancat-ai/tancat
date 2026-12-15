@@ -476,7 +476,13 @@ def run(args: argparse.Namespace) -> int:
     # the default overrode the env var, so the docs' env line did not work for
     # `tancat run` (the RAG scope half did).
     workspace = args.workspace or os.environ.get("TANCAT_WORKSPACE", "").strip() or "ci-workspace"
-    init_storage(root=Path(args.storage_root) if args.storage_root else None, workspace=workspace)
+    try:
+        init_storage(root=Path(args.storage_root) if args.storage_root else None, workspace=workspace)
+    except ValueError as exc:
+        # t-1821: a workspace aimed into the published landing/ folder is a configuration answer -
+        # one sentence naming the fix, exit 2, not a traceback.
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return EXIT_CONFIG_ERROR
 
     # --- run the production pipeline ---------------------------------------
     session = PipelineSessionState()

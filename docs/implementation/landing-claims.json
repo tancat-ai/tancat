@@ -1,0 +1,1079 @@
+{
+  "audit": "t-1863",
+  "verified": "2026-12-14",
+  "note": "One row per claim, once. A claim repeated on another page keeps one row and lists every page. The full audit is the t-1863 landing-claims audit report, kept outside the repo.",
+  "claims": [
+    {
+      "id": "c01",
+      "claim": "TanCat takes a manual tester who does not write automation from the requirement to runnable Playwright pytest tests",
+      "pages": [
+        "index.html"
+      ],
+      "kind": "feature",
+      "source": "streamlit_app.py, src/orchestrator.py",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c02",
+      "claim": "you keep, add or drop what it found before anything runs",
+      "pages": [
+        "index.html"
+      ],
+      "kind": "feature",
+      "source": "Living Test Plan gate (src/agents/)",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c03",
+      "claim": "it runs them in a real browser and leaves the screenshots, logs and reports behind",
+      "pages": [
+        "index.html"
+      ],
+      "kind": "feature",
+      "source": "src/evidence_tracker.py, evidence/ in a package",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c04",
+      "claim": "The loop in four real screens: the requirement, the plan you review, the run, the evidence",
+      "pages": [
+        "index.html"
+      ],
+      "kind": "feature",
+      "source": "landing/walk_1.png .. landing/walk_4.png",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c05",
+      "claim": "A screenshot per test, taken by the run itself on the way through, with credentials masked",
+      "pages": [
+        "index.html"
+      ],
+      "kind": "feature",
+      "source": "src/credential_redaction.py; 31 .webp in the package",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c06",
+      "claim": "One record per test ... carries the criterion it came from and the result it got",
+      "pages": [
+        "index.html"
+      ],
+      "kind": "feature",
+      "source": "the package's .evidence record (condition_ref field)",
+      "status": "out_of_date",
+      "verified": "2026-12-14",
+      "priority": 3
+    },
+    {
+      "id": "c07",
+      "claim": "HTML for the report, JUnit XML for the pipeline, CSV ... NDJSON ... and a Jira export",
+      "pages": [
+        "index.html"
+      ],
+      "kind": "feature",
+      "source": "src/report_formatters.py",
+      "status": "verified",
+      "verified": "2026-12-14",
+      "match": [
+        {
+          "file": "src/report_formatters.py",
+          "contains": "jira"
+        }
+      ],
+      "priority": 10
+    },
+    {
+      "id": "c08",
+      "claim": "Evidence & Reports, the pack overview, the health trend and the coverage donut",
+      "pages": [
+        "index.html"
+      ],
+      "kind": "feature",
+      "source": "streamlit_app.py",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c09",
+      "claim": "fails the job when pytest fails",
+      "pages": [
+        "index.html"
+      ],
+      "kind": "feature",
+      "source": "action.yml, CI docs",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c10",
+      "claim": "POM mode is included with Pro",
+      "pages": [
+        "index.html",
+        "pricing.html"
+      ],
+      "kind": "feature",
+      "source": "src/licensing/tiers.py:106 (pom in pro claims)",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c11",
+      "claim": "a scan in CI fails the build if a new outbound call site appears",
+      "pages": [
+        "trust.html"
+      ],
+      "kind": "feature",
+      "source": ".github/workflows/ci.yml (step 'Audit egress call sites') runs scripts/audit_egress.py",
+      "status": "verified",
+      "verified": "2026-12-14",
+      "match": [
+        {
+          "file": ".github/workflows/ci.yml",
+          "contains": "scripts/audit_egress.py"
+        }
+      ],
+      "priority": 2
+    },
+    {
+      "id": "c12",
+      "claim": "The runtime makes outbound calls only to your LLM endpoint and your own target site",
+      "pages": [
+        "trust.html",
+        "privacy.html",
+        "dpa.html"
+      ],
+      "kind": "feature",
+      "source": "egress audit; SSRF guard",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c13",
+      "claim": "a GPU OCR backend that is off by default and that we have not tested on GPU hardware",
+      "pages": [
+        "trust.html"
+      ],
+      "kind": "feature",
+      "source": "GPU OCR path",
+      "status": "external",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c14",
+      "claim": "Both can be pre-loaded, so an air-gapped machine runs offline",
+      "pages": [
+        "trust.html"
+      ],
+      "kind": "feature",
+      "source": "model pre-load",
+      "status": "external",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c15",
+      "claim": "Support is by email, from the developer who builds TanCat, and we aim to reply within two working days",
+      "pages": [
+        "trust.html",
+        "terms.html",
+        "pricing.html",
+        "install.html"
+      ],
+      "kind": "support",
+      "source": "policy only",
+      "status": "external",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c16",
+      "claim": "Creem ... is our merchant of record",
+      "pages": [
+        "trust.html",
+        "privacy.html",
+        "terms.html",
+        "dpa.html",
+        "pricing.html"
+      ],
+      "kind": "legal",
+      "source": "src/licensing/ relay, store",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c17",
+      "claim": "GitHub Pages hosts this site and keeps request logs",
+      "pages": [
+        "trust.html",
+        "privacy.html",
+        "dpa.html"
+      ],
+      "kind": "legal",
+      "source": "hosting",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c18",
+      "claim": "Zoho provides the mailbox behind hello@tancat.dev",
+      "pages": [
+        "trust.html",
+        "privacy.html",
+        "dpa.html"
+      ],
+      "kind": "legal",
+      "source": "operations",
+      "status": "external",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c19",
+      "claim": "One purchase activates on one machine. There is no per-user charge.",
+      "pages": [
+        "pricing.html",
+        "terms.html"
+      ],
+      "kind": "number",
+      "source": "src/licensing/tiers.py, activation fingerprint",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c20",
+      "claim": "5 runs and 3 exports per 30 days",
+      "pages": [
+        "pricing.html",
+        "terms.html"
+      ],
+      "kind": "number",
+      "source": "src/usage_meter.py:49-55 is a rolling 30-day window",
+      "status": "verified",
+      "verified": "2026-12-14",
+      "match": [
+        {
+          "file": "src/usage_meter.py",
+          "contains": "30"
+        },
+        {
+          "file": "landing/pricing.html",
+          "contains": "5 test runs per 30 days"
+        }
+      ],
+      "priority": 5
+    },
+    {
+      "id": "c21",
+      "claim": "$0 / forever",
+      "pages": [
+        "pricing.html"
+      ],
+      "kind": "number",
+      "source": "src/licensing/tiers.py:100",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c22",
+      "claim": "$499 / machine",
+      "pages": [
+        "pricing.html",
+        "terms.html"
+      ],
+      "kind": "number",
+      "source": "src/licensing/pricing.py (PRICE_PER_DEPLOYMENT); tests/test_landing_price.py",
+      "status": "verified",
+      "verified": "2026-12-14",
+      "match": [
+        {
+          "file": "src/licensing/pricing.py",
+          "contains": "PRICE_PER_DEPLOYMENT = 499"
+        },
+        {
+          "file": "landing/pricing.html",
+          "contains": "$499"
+        }
+      ]
+    },
+    {
+      "id": "c23",
+      "claim": "Perpetual for the version you receive, with all updates released within 12 months of purchase",
+      "pages": [
+        "pricing.html",
+        "terms.html",
+        "install.html"
+      ],
+      "kind": "legal",
+      "source": "licence record certificate_window_end",
+      "status": "verified",
+      "verified": "2026-12-14",
+      "priority": 4
+    },
+    {
+      "id": "c24",
+      "claim": "Renewal after the first 12 months: $125 a year for further updates",
+      "pages": [
+        "pricing.html"
+      ],
+      "kind": "number",
+      "source": "src/licensing/pricing.py (RENEWAL_PER_YEAR); tests/test_landing_price.py",
+      "status": "verified",
+      "verified": "2026-12-14",
+      "match": [
+        {
+          "file": "src/licensing/pricing.py",
+          "contains": "RENEWAL_PER_YEAR = 125"
+        },
+        {
+          "file": "landing/pricing.html",
+          "contains": "$125 a year"
+        }
+      ],
+      "priority": 9
+    },
+    {
+      "id": "c25",
+      "claim": "Nothing renews automatically.",
+      "pages": [
+        "pricing.html",
+        "terms.html"
+      ],
+      "kind": "legal",
+      "source": "no auto-renew code",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c26",
+      "claim": "Unlimited test runs & evidence exports",
+      "pages": [
+        "pricing.html",
+        "terms.html"
+      ],
+      "kind": "number",
+      "source": "src/licensing/tiers.py:106 pro has no limits dict",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c27",
+      "claim": "Jira evidence export",
+      "pages": [
+        "pricing.html",
+        "index.html",
+        "terms.html"
+      ],
+      "kind": "feature",
+      "source": "src/licensing/tiers.py jira_export; formatter",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c28",
+      "claim": "Email support - direct from the developer",
+      "pages": [
+        "pricing.html",
+        "terms.html",
+        "trust.html"
+      ],
+      "kind": "support",
+      "source": "package claim support",
+      "status": "external",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c29",
+      "claim": "Prices include tax.",
+      "pages": [
+        "pricing.html"
+      ],
+      "kind": "number",
+      "source": "store setting; Creem is MoR",
+      "status": "external",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c30",
+      "claim": "Security fixes and bug fixes in your version line stay free.",
+      "pages": [
+        "pricing.html",
+        "terms.html"
+      ],
+      "kind": "legal",
+      "source": "undefined in code; a policy statement",
+      "status": "external",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c31",
+      "claim": "A key is checked once at activation and once when you install an update",
+      "pages": [
+        "pricing.html",
+        "privacy.html",
+        "terms.html",
+        "install.html"
+      ],
+      "kind": "feature",
+      "source": "src/licensing/entitlement.py:411 store.validate()",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c32",
+      "claim": "TanCat also makes a version check at most once a day when the update check is on",
+      "pages": [
+        "pricing.html",
+        "privacy.html",
+        "terms.html"
+      ],
+      "kind": "feature",
+      "source": "src/version_check.py; tancat config set update_check on|off (src/cli/main.py:1050-1092)",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c33",
+      "claim": "Enterprise pricing is case by case and is not a published tier",
+      "pages": [
+        "pricing.html",
+        "terms.html"
+      ],
+      "kind": "comparison",
+      "source": "src/licensing/tiers.py RETIRED_TIERS (airgap retired 2026-10-03)",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c34",
+      "claim": "uv tool install tancat\" / \"tancat install-browser\" / \"tancat ui",
+      "pages": [
+        "install.html"
+      ],
+      "kind": "feature",
+      "source": "cli/main.py; pyproject.toml entry point",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c35",
+      "claim": "tancat ui serves the app at http://localhost:8501 (set TANCAT_UI_PORT for another port)",
+      "pages": [
+        "install.html"
+      ],
+      "kind": "feature",
+      "source": "streamlit_app.py, env var",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c36",
+      "claim": "tancat install-browser downloads the Chromium build",
+      "pages": [
+        "install.html"
+      ],
+      "kind": "feature",
+      "source": "CLI command",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c37",
+      "claim": "Install uv ... It fetches a Python 3.14 interpreter",
+      "pages": [
+        "install.html"
+      ],
+      "kind": "number",
+      "source": "pyproject.toml requires-python 3.14",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c38",
+      "claim": "On Windows, TanCat comes as one setup program. It installs for your user only, under %LOCALAPPDATA%\\\\Programs\\\\TanCat",
+      "pages": [
+        "install.html"
+      ],
+      "kind": "feature",
+      "source": "scripts/installer/tancat.iss (per-user)",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c39",
+      "claim": "adds a Start-menu shortcut and an entry in Add or Remove Programs",
+      "pages": [
+        "install.html"
+      ],
+      "kind": "feature",
+      "source": "scripts/installer/tancat.iss:49,67",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c40",
+      "claim": "Nothing is asked of you and nothing is sent anywhere.",
+      "pages": [
+        "install.html"
+      ],
+      "kind": "feature",
+      "source": "installer is offline",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c41",
+      "claim": "TanCat-Setup.exe - version 0.1.2, published 2026-12-10, 2.0 MB",
+      "pages": [
+        "install.html"
+      ],
+      "kind": "number",
+      "source": "pyproject.toml:7 = 0.1.2; no installer binary in the repo",
+      "status": "external",
+      "verified": "2026-12-14",
+      "priority": 6
+    },
+    {
+      "id": "c42",
+      "claim": "Its SHA-256 is d030bb33...6896",
+      "pages": [
+        "install.html"
+      ],
+      "kind": "number",
+      "source": "no binary in the repo to hash",
+      "status": "external",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c43",
+      "claim": "Windows will warn you the first time ... A code-signing certificate does not remove that warning",
+      "pages": [
+        "install.html"
+      ],
+      "kind": "feature",
+      "source": "unsigned build",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c44",
+      "claim": "It is safe to run again: a second run updates nothing that is current",
+      "pages": [
+        "install.html"
+      ],
+      "kind": "feature",
+      "source": "scripts/installer/bootstrap.ps1",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c45",
+      "claim": "Your generated tests and your evidence are never touched by an install, an upgrade or an uninstall. Your licence and your saved settings live in their own folder: an install or an upgrade never touches them, and an uninstall asks first and deletes them only if you say yes.",
+      "pages": [
+        "install.html"
+      ],
+      "kind": "feature",
+      "source": "landing/install.html; scripts/installer/tancat.iss",
+      "status": "verified",
+      "verified": "2026-12-14",
+      "match": [
+        {
+          "file": "landing/install.html",
+          "contains": "an uninstall asks first"
+        },
+        {
+          "file": "scripts/installer/tancat.iss",
+          "contains": "SuppressibleMsgBox"
+        }
+      ],
+      "priority": 1
+    },
+    {
+      "id": "c46",
+      "claim": "it is activated against your purchase and stored here\" / \"tancat licence status",
+      "pages": [
+        "install.html"
+      ],
+      "kind": "feature",
+      "source": "src/licensing/, CLI",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c47",
+      "claim": "For CI ... TANCAT_LICENCE_FILE=/etc/tancat/licence.json",
+      "pages": [
+        "install.html"
+      ],
+      "kind": "feature",
+      "source": "env var in licensing",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c48",
+      "claim": "Free Community Business Source License 1.1 ... converts to Apache-2.0 four years after each version's release",
+      "pages": [
+        "terms.html"
+      ],
+      "kind": "legal",
+      "source": "LICENSE:1-20 (BSL 1.1; Change Date = fourth anniversary; Change License = Apache 2.0)",
+      "status": "verified",
+      "verified": "2026-12-14",
+      "match": [
+        {
+          "file": "LICENSE",
+          "contains": "Business Source License 1.1"
+        }
+      ],
+      "priority": 8
+    },
+    {
+      "id": "c49",
+      "claim": "5 test runs per 30 days; 3 evidence exports per 30 days",
+      "pages": [
+        "terms.html",
+        "pricing.html"
+      ],
+      "kind": "number",
+      "source": "src/licensing/tiers.py:100; rolling window src/usage_meter.py:49",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c50",
+      "claim": "Hitting a limit pauses new runs or exports ... it does not switch off the software",
+      "pages": [
+        "terms.html"
+      ],
+      "kind": "feature",
+      "source": "src/usage_meter.py gate",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c51",
+      "claim": "TanCat reads a few hardware identifiers ... and sends our licence service a salted digest",
+      "pages": [
+        "terms.html"
+      ],
+      "kind": "feature",
+      "source": "src/licensing/signature.py, fingerprint entries (A25)",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c52",
+      "claim": "The digest in the licence file is what our licence service signs",
+      "pages": [
+        "terms.html"
+      ],
+      "kind": "feature",
+      "source": "A25 record: signature 88 chars, 3 fingerprints",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c53",
+      "claim": "This licence is perpetual for the version you receive. It does not expire.",
+      "pages": [
+        "terms.html",
+        "pricing.html"
+      ],
+      "kind": "legal",
+      "source": "certificate_window_end + offline verification",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c54",
+      "claim": "Updates released after that are not included and can be bought separately",
+      "pages": [
+        "terms.html",
+        "pricing.html"
+      ],
+      "kind": "legal",
+      "source": "model only",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c55",
+      "claim": "We check it again only when you install a new version.",
+      "pages": [
+        "terms.html",
+        "pricing.html",
+        "install.html"
+      ],
+      "kind": "feature",
+      "source": "single validate() call site",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c56",
+      "claim": "If the store disables your key, it is noticed at your next update, not before.",
+      "pages": [
+        "terms.html"
+      ],
+      "kind": "feature",
+      "source": "offline design; no license.* webhook",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c57",
+      "claim": "You may not share, resell or publish your licence key.",
+      "pages": [
+        "terms.html"
+      ],
+      "kind": "legal",
+      "source": "licence terms",
+      "status": "external",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c58",
+      "claim": "Review the generated tests before you rely on them.",
+      "pages": [
+        "terms.html"
+      ],
+      "kind": "legal",
+      "source": "policy",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c59",
+      "claim": "Our total liability for any claim is limited to the amount you paid us in the 12 months before the claim.",
+      "pages": [
+        "terms.html"
+      ],
+      "kind": "legal",
+      "source": "contract",
+      "status": "external",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c60",
+      "claim": "We aim to reply within two working days, Monday to Friday, UK business hours.",
+      "pages": [
+        "terms.html",
+        "trust.html",
+        "pricing.html"
+      ],
+      "kind": "support",
+      "source": "policy",
+      "status": "external",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c61",
+      "claim": "A contractual service level is available on request.",
+      "pages": [
+        "terms.html"
+      ],
+      "kind": "support",
+      "source": "policy",
+      "status": "external",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c62",
+      "claim": "contact us within 30 days of purchase and we will arrange a full refund",
+      "pages": [
+        "terms.html"
+      ],
+      "kind": "legal",
+      "source": "store/Creem policy",
+      "status": "external",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c63",
+      "claim": "It contacts our licence service twice in a licence's life (once when you activate ... once when you install an update)",
+      "pages": [
+        "privacy.html",
+        "terms.html",
+        "pricing.html",
+        "install.html"
+      ],
+      "kind": "feature",
+      "source": "one validate() site",
+      "status": "verified",
+      "verified": "2026-12-14",
+      "priority": 7
+    },
+    {
+      "id": "c64",
+      "claim": "between those moments it makes no licensing call and works offline",
+      "pages": [
+        "privacy.html",
+        "terms.html"
+      ],
+      "kind": "feature",
+      "source": "offline signature check",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c65",
+      "claim": "It also makes a version check at most once a day, off if you say so",
+      "pages": [
+        "privacy.html",
+        "pricing.html",
+        "terms.html"
+      ],
+      "kind": "feature",
+      "source": "src/version_check.py, update_check setting",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c66",
+      "claim": "There are no forms, no cookies, no analytics, and no advertising trackers on this site",
+      "pages": [
+        "privacy.html",
+        "dpa.html"
+      ],
+      "kind": "feature",
+      "source": "no analytics/cookie strings in landing/*.html",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c67",
+      "claim": "the fonts are served from this site rather than from a third party",
+      "pages": [
+        "privacy.html"
+      ],
+      "kind": "feature",
+      "source": "landing/fonts/",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c68",
+      "claim": "GitHub Pages hosts this site and keeps request logs",
+      "pages": [
+        "privacy.html",
+        "trust.html",
+        "dpa.html"
+      ],
+      "kind": "legal",
+      "source": "hosting",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c69",
+      "claim": "Zoho ... Its mailbox data is held in its EU data centre.",
+      "pages": [
+        "privacy.html",
+        "dpa.html"
+      ],
+      "kind": "legal",
+      "source": "operations",
+      "status": "external",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c70",
+      "claim": "Creem ... Your card details never reach us.",
+      "pages": [
+        "privacy.html",
+        "terms.html",
+        "pricing.html"
+      ],
+      "kind": "legal",
+      "source": "MoR",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c71",
+      "claim": "\"We answer within one month.\" (subject access)",
+      "pages": [
+        "privacy.html",
+        "dpa.html"
+      ],
+      "kind": "legal",
+      "source": "operations",
+      "status": "external",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c72",
+      "claim": "Email inquiries: up to 24 months after the last reply.",
+      "pages": [
+        "privacy.html",
+        "dpa.html"
+      ],
+      "kind": "number",
+      "source": "operations",
+      "status": "external",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c73",
+      "claim": "Licence and invoice records: ... currently 6 years",
+      "pages": [
+        "privacy.html",
+        "dpa.html"
+      ],
+      "kind": "number",
+      "source": "tax law",
+      "status": "external",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c74",
+      "claim": "Under the UK GDPR you can ask for a copy of your data...",
+      "pages": [
+        "privacy.html"
+      ],
+      "kind": "legal",
+      "source": "legislation",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c75",
+      "claim": "you are the controller and we are not a processor, because the software runs on your own machine and sends us nothing",
+      "pages": [
+        "dpa.html",
+        "privacy.html",
+        "trust.html"
+      ],
+      "kind": "legal",
+      "source": "egress design",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c76",
+      "claim": "There is no customer account, no telemetry, and no analytics.",
+      "pages": [
+        "dpa.html",
+        "privacy.html"
+      ],
+      "kind": "feature",
+      "source": "no account system; no analytics strings",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c77",
+      "claim": "We tell you without undue delay if a breach affects it.",
+      "pages": [
+        "dpa.html"
+      ],
+      "kind": "legal",
+      "source": "policy",
+      "status": "external",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c78",
+      "claim": "This page does not exist.\" / \"Nothing is broken on your side.",
+      "pages": [
+        "404.html"
+      ],
+      "kind": "feature",
+      "source": "static page",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c79",
+      "claim": "\"Email hello@tancat.dev\" (404 contact)",
+      "pages": [
+        "404.html"
+      ],
+      "kind": "support",
+      "source": "mailbox exists per terms",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c80",
+      "claim": "\u00a9 2026 Cat Tan Operations Ltd, company number 17576111.",
+      "pages": [
+        "404.html"
+      ],
+      "kind": "legal",
+      "source": "Companies House",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c81",
+      "claim": "Self-healing locators, remembers your site's DOM",
+      "pages": [
+        "pricing.html"
+      ],
+      "kind": "feature",
+      "source": "src/self_healing.py; src/stateful_scraper.py",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c82",
+      "claim": "Your own LLM, bounded egress",
+      "pages": [
+        "pricing.html"
+      ],
+      "kind": "feature",
+      "source": "src/llm_client.py; scripts/audit_egress.py; landing/trust.html",
+      "status": "verified",
+      "verified": "2026-12-14",
+      "match": [
+        {
+          "file": ".github/workflows/ci.yml",
+          "contains": "scripts/audit_egress.py"
+        }
+      ]
+    },
+    {
+      "id": "c83",
+      "claim": "Playwright Pytest test generator",
+      "pages": [
+        "pricing.html"
+      ],
+      "kind": "feature",
+      "source": "src/test_generator.py",
+      "status": "verified",
+      "verified": "2026-12-14"
+    },
+    {
+      "id": "c84",
+      "claim": "Perpetual licence - one licence key, activated once - 12 months of updates included",
+      "pages": [
+        "pricing.html"
+      ],
+      "kind": "feature",
+      "source": "src/licensing/pricing.py (UPDATES_INCLUDED_MONTHS); src/licensing/",
+      "status": "verified",
+      "verified": "2026-12-14",
+      "match": [
+        {
+          "file": "src/licensing/pricing.py",
+          "contains": "UPDATES_INCLUDED_MONTHS = 12"
+        }
+      ]
+    }
+  ],
+  "pricing_bullets": {
+    "5 test runs per 30 days": "c20",
+    "3 evidence exports per 30 days": "c20",
+    "Self-healing locators, remembers your site's DOM": "c81",
+    "Your own LLM, bounded egress": "c82",
+    "Playwright Pytest test generator": "c83",
+    "Unlimited test runs & evidence exports": "c26",
+    "Jira evidence export": "c27",
+    "Email support - direct from the developer": "c28",
+    "Perpetual licence - one licence key, activated once - 12 months of updates included": "c84"
+  }
+}
