@@ -68,11 +68,16 @@ class PipelineArtifactWriter:
         # the page bounds live in the wheel, so the conftest is written beside the packages in
         # whatever storage root this run uses - not read from a repository path a buyer does not
         # have. An existing conftest is the buyer's own and is left alone.
-        installed = install_into(self.output_dir)
-        if installed != "written":
-            logger.info("conftest.py in %s: %s", self.output_dir, installed)
-
+        # t-1881 (d-0300): the storage-root copy is not part of the package - a package copied
+        # elsewhere, or run from its own folder, lost the fixture. The package gets its own
+        # conftest beside its test file too, through the one install_into writer; the root copy
+        # stays so a run over generated_tests/ as a whole keeps its fixture.
         package_dir = self._build_package_dir(story_text)
+        for directory in (self.output_dir, package_dir):
+            installed = install_into(directory)
+            if installed != "written":
+                logger.info("conftest.py in %s: %s", directory, installed)
+
         pages_dir = package_dir / "pages"
         pages_dir.mkdir(parents=True, exist_ok=True)
         (pages_dir / "__init__.py").write_text("", encoding="utf-8")

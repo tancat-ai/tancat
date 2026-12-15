@@ -209,3 +209,47 @@ def test_the_built_wheel_contains_the_template(tmp_path: Path) -> None:
     assert shipped.replace("\r\n", "\n") == TEMPLATE.read_text(encoding="utf-8"), (
         "the wheel's copy is not the file this repository runs"
     )
+
+
+def test_the_default_workspace_package_carries_its_own_conftest(tmp_path: Path) -> None:
+    """d-0300: a package generated into the default workspace has no conftest of its own.
+
+    The CLI's default workspace is ``<root>/ci-workspace/generated_tests`` and the
+    writer was reached with no ``output_dir``. The conftest landed in the workspace
+    folder only, so the package copied to a buyer's machine (or run from its own
+    folder) failed with ``fixture 'evidence_tracker' not found``.
+    """
+    from src.orchestrator import PipelineRunResult
+    from src.pipeline_writer import PipelineArtifactWriter
+    from src.storage import init_storage, reset_storage
+
+    storage_root = tmp_path / "repo"
+    try:
+        init_storage(root=storage_root, workspace="ci-workspace")
+        writer = PipelineArtifactWriter()
+        artifact_set = writer.write_run_artifacts(
+            run_result=PipelineRunResult(
+                skeleton_code="def test_demo(page, evidence_tracker):\n    assert evidence_tracker is not None\n",
+                final_code="def test_demo(page, evidence_tracker):\n    assert evidence_tracker is not None\n",
+            ),
+            story_text="a visitor opens the products page",
+            base_url="https://example.com/",
+        )
+    finally:
+        reset_storage()
+
+    package = Path(artifact_set.test_file_path).parent
+    assert package.parent == storage_root / "ci-workspace" / "generated_tests"
+    assert (package / "conftest.py").is_file(), (
+        "the package in the default workspace has no conftest.py beside its test file"
+    )
+
+    # Moved away from the workspace, the package still resolves its fixture.
+    moved = tmp_path / "buyer" / "package"
+    shutil.copytree(package, moved)
+    config = tmp_path / "child-pytest.ini"
+    config.write_text("[pytest]\n", encoding="utf-8")
+    result = _plan(moved.parent, moved, config)
+    assert result.returncode == 0, f"the copied package cannot resolve its fixture:\n{result.stdout[:1200]}"
+    assert "evidence_tracker" in result.stdout
+    assert "fixture 'evidence_tracker' not found" not in result.stdout
