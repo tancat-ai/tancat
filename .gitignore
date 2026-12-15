@@ -36,7 +36,6 @@ ENV/
 
 # ── IDE ───────────────────────────────────────────────────────────────────────
 .vscode/
-!.vscode/launch.json
 .idea/
 *.swp
 *.swo
@@ -181,3 +180,7 @@ services/licence-relay/.wrangler/
 # the viewer. Not committed - the committed map holds the file list only, so a merge
 # conflicts on it only when files are added or removed (d-0234, owner 2026-12-10).
 scripts/3d_map_sizes.json
+
+# j-0435: working files kept on a developer's disk, not part of the product
+notebook_upload.md
+SHARED_TASK_NOTES.md
