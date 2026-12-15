@@ -43,7 +43,15 @@ def load_evidence_for_package(package_dir: str) -> dict[str, dict[str, Any]]:
                 }
             }
     """
-    evidence_dir = Path(package_dir) / "evidence"
+    return load_evidence_from_dir(Path(package_dir) / "evidence")
+
+
+def load_evidence_from_dir(evidence_dir: Path) -> dict[str, dict[str, Any]]:
+    """Load ``*.evidence.json`` sidecars from any evidence directory (j-0439).
+
+    A run package keeps its evidence in the run's ``evidence/`` folder beside ``package/``
+    (j-0430); this is the one loader for both layouts.
+    """
     if not evidence_dir.is_dir():
         logger.debug("No evidence directory at %s", evidence_dir)
         return {}

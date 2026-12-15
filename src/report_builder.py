@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import html as _html
 import re
+from pathlib import Path
 from typing import Any
 
 from src.coverage_utils import RequirementCoverage
@@ -20,6 +21,7 @@ from src.evidence_loader import (
     get_screenshot_paths,
     get_verification,
     load_evidence_for_package,
+    load_evidence_from_dir,
     match_evidence_to_test,
 )
 from src.pytest_output_parser import RunResult, TestResult, is_run_result
@@ -63,6 +65,7 @@ def build_report_dicts(
     coverage_analysis: dict | None,
     run_result: RunResult | None,
     package_dir: str = "",
+    evidence_dir: str = "",
 ) -> list[dict]:
     """Convert RequirementCoverage + RunResult to the dict format used by report_utils.
 
@@ -94,7 +97,9 @@ def build_report_dicts(
 
     # Load evidence data if package_dir is provided
     evidence_map: dict[str, dict[str, Any]] = {}
-    if package_dir:
+    if evidence_dir:
+        evidence_map = load_evidence_from_dir(Path(evidence_dir))
+    elif package_dir:
         evidence_map = load_evidence_for_package(package_dir)
 
     results: list[dict] = []

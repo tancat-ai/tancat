@@ -1006,6 +1006,7 @@ label,group,color
 ./src/navigation_target.py,Other,#AEB6BF
 ./src/ocr_backends.py,intelligence,#45B7D1
 ./src/orchestrator.py,orchestration,#4ECDC4
+./src/package_report.py,Other,#AEB6BF
 ./src/page_identity.py,Other,#AEB6BF
 ./src/page_object_builder.py,refinement,#FFEAA7
 ./src/paths.py,Other,#AEB6BF
@@ -1349,6 +1350,7 @@ label,group,color
 ./tests/test_release_date_record.py,Other,#AEB6BF
 ./tests/test_release_guards.py,Other,#AEB6BF
 ./tests/test_release_workflows.py,Other,#AEB6BF
+./tests/test_report_after_run.py,Other,#AEB6BF
 ./tests/test_report_parity.py,Other,#AEB6BF
 ./tests/test_report_utils.py,Other,#AEB6BF
 ./tests/test_resolver_observed_scope.py,Other,#AEB6BF
