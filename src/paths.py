@@ -59,14 +59,24 @@ def default_workspace() -> str:
     return os.environ.get(ENV_WORKSPACE, "").strip() or "default"
 
 
+def _active_storage() -> object | None:
+    """The explicitly initialised storage singleton, if any (never creates the lazy one)."""
+    from src import storage as _storage_module
+
+    return getattr(_storage_module, "_storage", None)
+
+
 def storage_root(explicit: str | Path | None = None) -> Path:
-    """Resolve the storage root - explicit, then env, then the user data folder.
+    """Resolve the storage root - explicit, then the initialised storage, then env, then user data.
 
     Never ``Path.cwd()``. ``TANCAT_DEV_STORAGE=1`` is the repository's own dev/test escape hatch
     and points at the checkout that holds this module.
     """
     if explicit is not None and str(explicit).strip():
         return Path(explicit)
+    active = _active_storage()
+    if active is not None:
+        return Path(active.root)  # type: ignore[attr-defined]
     for name in (ENV_ROOT, ENV_ROOT_LEGACY):
         value = os.environ.get(name, "").strip()
         if value:
@@ -178,9 +188,12 @@ def run_paths(
     create: bool = False,
 ) -> RunPaths:
     """Return the paths of one run, creating its folders (and run.json) when *create*."""
+    active = _active_storage() if (workspace or "").strip() == "" else None
     paths = RunPaths(
         root=storage_root(root),
-        workspace=(workspace or "").strip() or default_workspace(),
+        workspace=(workspace or "").strip()
+        or (str(getattr(active, "workspace", "")) if active is not None else "")
+        or default_workspace(),
         run_id=run_id or make_run_id(kind, slug),
         kind=kind,
     )
