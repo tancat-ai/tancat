@@ -47,17 +47,17 @@ def format_run_history_table(
     lines.append("")
 
     # Header row
-    header = f"{'Date':<16} {'Package':<20} {'Pass':>5} {'Fail':>5} {'Skip':>5} {'Err':>5} {'Rate':>7}"
+    header = f"{'Date':<16} {'Package':<28} {'Pass':>5} {'Fail':>5} {'Skip':>5} {'Err':>5} {'Rate':>7}"
     lines.append(header)
     lines.append("-" * len(header))
 
     for run in displayed:
         date_str = _format_run_date(run.run_id)
-        pkg = _truncate(run.test_package, 19)
+        pkg = _truncate(_package_label(run), 27)
         total = run.passed + run.failed + run.skipped + run.errors
         rate = (run.passed / total * 100) if total > 0 else 0.0
         line = (
-            f"{date_str:<16} {pkg:<20} {run.passed:>5} {run.failed:>5} {run.skipped:>5} {run.errors:>5} {rate:>6.1f}%"
+            f"{date_str:<16} {pkg:<28} {run.passed:>5} {run.failed:>5} {run.skipped:>5} {run.errors:>5} {rate:>6.1f}%"
         )
         lines.append(line)
 
@@ -224,20 +224,35 @@ def format_full_history_summary(
 
 
 def _format_run_date(run_id: str) -> str:
-    """Format a run_id (ISO timestamp) as a readable date string.
+    """Format a run_id or ISO timestamp as a readable date string."""
+    import re
 
-    Args:
-        run_id: ISO format timestamp (e.g., "2026-06-11T20:30:00").
-
-    Returns:
-        Formatted date string (e.g., "2026-06-11 20:30").
-    """
     if "T" in run_id:
-        date_part, time_part = run_id.split("T")
-        # Truncate time to HH:MM
+        date_part, time_part = run_id.split("T", 1)
         time_short = time_part[:5] if len(time_part) >= 5 else time_part
         return f"{date_part} {time_short}"
+    # New run ids: YYYYMMDD-HHMMSS-<slug> (e.g. 20261216-133759-generate)
+    match = re.match(r"^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})", run_id)
+    if match:
+        y, mo, d, hh, mm = match.groups()
+        return f"{y}-{mo}-{d} {hh}:{mm}"
     return run_id
+
+
+def _package_label(run: PersistedRunResult) -> str:
+    """A readable package/run name instead of a truncated absolute path."""
+    raw = str(run.test_package or "").strip()
+    if not raw:
+        return run.run_id
+    path = Path(raw)
+    parts = path.parts
+    if "runs" in parts:
+        index = parts.index("runs")
+        if index + 1 < len(parts):
+            return parts[index + 1]
+    if path.name and path.name != "package":
+        return path.name
+    return run.run_id
 
 
 def _truncate(text: str, max_width: int) -> str:

@@ -5,6 +5,7 @@ import re
 import sys
 import time
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urljoin, urlparse
@@ -430,6 +431,10 @@ class EvidenceTracker:
 
         self.evidence_dir.mkdir(parents=True, exist_ok=True)
         self.sidecar_path = self.evidence_dir / f"{self.test_name}.evidence.json"
+        self.run_id = run_paths.run_id if run_paths is not None else ""
+        self.started_at = datetime.now(UTC).isoformat()
+        self.finished_at = ""
+        self.skip_reason = ""
 
         # B-100: stamp the emit-time verification verdict into the sidecar, so
         # the evidence bundle itself says what this test provably checked. The
@@ -891,7 +896,8 @@ class EvidenceTracker:
                         # and test doubles that return a sentinel — write through
                         # Playwright instead.
                         self.page.screenshot(path=str(screenshot_full_path), full_page=True)
-                screenshot_path = f"evidence/{screenshot_name}"
+                # Relative to the sidecar's own evidence folder (legacy and run layout).
+                screenshot_path = screenshot_name
             except Exception as exc:
                 # Evidence collection must never break test execution, but a
                 # missing screenshot should not be silent — it is the most
@@ -1356,6 +1362,28 @@ class EvidenceTracker:
         # later write() must never be the only place the record exists.
         self._persist_sidecar("running")
 
+    def _run_verdict(self, status: str) -> dict[str, Any]:
+        """The run-level verdict for this test (not the generation-time check)."""
+        if status == "passed":
+            checked = str((self.verification or {}).get("checked") or "")
+            return {"status": "passed", "label": "passed", "checked": checked, "reason": ""}
+        if status == "skipped":
+            reason = self.skip_reason or str((self.verification or {}).get("reason") or "")
+            return {"status": "skipped", "label": "skipped", "checked": "", "reason": reason}
+        reason = ""
+        for step in self.steps:
+            result = step.get("result") if isinstance(step, dict) else None
+            if isinstance(result, dict) and result.get("status") == "failed":
+                reason = str(result.get("error") or result.get("failure_note") or "")
+                if reason:
+                    break
+        return {
+            "status": status,
+            "label": "failed - not verified" if status == "failed" else status,
+            "checked": "",
+            "reason": reason,
+        }
+
     def _persist_sidecar(self, status: str) -> None:
         """Write the current steps + run history to the sidecar JSON.
 
@@ -1378,6 +1406,12 @@ class EvidenceTracker:
                 journey=self.journey_record(),
                 criterion=self.criterion,
                 criterion_expected=self.criterion_expected,
+                run_id=self.run_id,
+                started_at=self.started_at,
+                finished_at=self.finished_at or datetime.now(UTC).isoformat(),
+                skip_reason=self.skip_reason,
+                outcome=status,
+                verdict=self._run_verdict(status),
             )
             self.sidecar_path.write_text(json_content, encoding="utf-8")
         except Exception as exc:
@@ -2955,14 +2989,18 @@ class EvidenceTracker:
             )
             raise
 
-    def write(self, status: str = "passed") -> str:
+    def write(self, status: str = "passed", skip_reason: str = "") -> str:
         """Writes the sidecar and updates history."""
         self._mark_off_course_steps()
-        self.run_history["total_runs"] += 1
+        self.skip_reason = str(skip_reason or getattr(self, "skip_reason", "") or "")
+        self.finished_at = datetime.now(UTC).isoformat()
+        self.run_history["total_runs"] = int(self.run_history.get("total_runs", 0)) + 1
         if status == "passed":
-            self.run_history["passed_runs"] += 1
+            self.run_history["passed_runs"] = int(self.run_history.get("passed_runs", 0)) + 1
+        elif status == "skipped":
+            self.run_history["skipped_runs"] = int(self.run_history.get("skipped_runs", 0)) + 1
         else:
-            self.run_history["failed_runs"] += 1
+            self.run_history["failed_runs"] = int(self.run_history.get("failed_runs", 0)) + 1
 
         self._persist_sidecar(status)
         return str(self.sidecar_path)

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -130,10 +130,10 @@ class PipelineArtifactWriter:
                 self._build_manifest_dict(
                     run_result=run_result,
                     base_url=base_url,
-                    page_object_paths=page_object_paths,
-                    test_file_path=str(test_file_path.absolute()),
-                    coverage_summary_path=str(coverage_summary_path.absolute()),
-                    verification_strength_path=str(verification_strength_path.absolute()),
+                    page_object_paths=[f"pages/{Path(path).name}" for path in page_object_paths],
+                    test_file_path=test_file_path.name,
+                    coverage_summary_path=coverage_summary_path.name,
+                    verification_strength_path=verification_strength_path.name,
                     records=records,
                 ),
                 indent=2,
@@ -184,9 +184,10 @@ class PipelineArtifactWriter:
         test_files = [Path(f).name for f in [str(test_file_path)]]
         po_files = [Path(f).name for f in page_object_paths]
 
+        run_id_value = self._run_paths.run_id if self._run_paths is not None else ""
         manifest = PackageManifest(
-            package_name=package_dir.name,
-            run_id=self._run_paths.run_id if self._run_paths is not None else "",
+            package_name=run_id_value if package_dir.name == "package" and run_id_value else package_dir.name,
+            run_id=run_id_value,
             created_at=datetime.now().isoformat(),
             source_story=story_text,
             starting_url=base_url,
@@ -318,15 +319,32 @@ Base URL:  {base_url or "Not specified"}
         }
 
     @staticmethod
+    def _placeholder_name(raw: str) -> str:
+        """A placeholder's human name, not the raw pytest.skip(...) code line."""
+        import re
+
+        text = str(raw or "")
+        match = re.search(r"unresolved[^:]*:\s*'([^']+)'", text)
+        if not match:
+            match = re.search(r"for:\s*'([^']+)'", text)
+        if not match:
+            match = re.search(r"'([^']+)'", text)
+        if match:
+            return match.group(1).strip()
+        return re.sub(r"^pytest\.skip\(['\"]?|['\"]?\)$", "", text).strip()
+
+    @staticmethod
     def _build_coverage_summary_dict(run_result: PipelineRunResult) -> dict[str, Any]:
         """Return a lightweight package coverage summary."""
         return {
-            "generated_at": datetime.now().isoformat(),
+            "generated_at": datetime.now(UTC).isoformat(),
             "journey_count": len(run_result.journeys),
             "page_count": len(run_result.scraped_page_records),
             "page_object_count": len(run_result.generated_page_objects),
             "unresolved_placeholder_count": len(run_result.unresolved_placeholders),
-            "unresolved_placeholders": list(run_result.unresolved_placeholders),
+            "unresolved_placeholders": [
+                PipelineArtifactWriter._placeholder_name(item) for item in run_result.unresolved_placeholders
+            ],
             "tests": [journey.test_name for journey in run_result.journeys],
             # B-097: a test skipped as a whole still resolves most of its steps;
             # carry the resolved/unresolved split beside the test list.
@@ -350,7 +368,8 @@ Base URL:  {base_url or "Not specified"}
         the artifact they keep.
         """
         return {
-            "generated_at": datetime.now().isoformat(),
+            "generated_at": datetime.now(UTC).isoformat(),
+            "scope": "generation-time",
             "verdicts": [verdict.to_dict() for verdict in run_result.test_verification_verdicts],
             # t-1656: written beside the verdicts so the evidence sidecar, which
             # reads this file at run time, can carry the reuse to the report.

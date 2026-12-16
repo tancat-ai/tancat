@@ -70,6 +70,20 @@ def single_condition_warning(spec_text: str, conditions: list[TestCondition]) ->
     )
 
 
+def expected_from_criterion(text: str) -> str:
+    """Return the criterion's expected result, never the generic placeholder."""
+    raw = re.sub(r"^\d+[.)]\s*", "", str(text or "")).strip()
+    if not raw:
+        return ""
+    match = re.search(r"(?:->\s*)?expected\s*[:\-]\s*(.+)$", raw, re.IGNORECASE)
+    if match:
+        return match.group(1).strip().rstrip(".")
+    match = re.match(r"^(?:verify|check|ensure|confirm)\s+(.+)$", raw, re.IGNORECASE)
+    if match:
+        return match.group(1).strip().rstrip(".")
+    return raw.rstrip(".")
+
+
 @dataclass
 class TestCondition:
     """A single verifiable condition derived from spec analysis."""
@@ -181,7 +195,7 @@ CRITICAL: Do NOT output trailing commas. The JSON must be strictly valid."""
                         id=f"TC01.{idx:02d}",
                         type="happy_path",
                         text=text,
-                        expected="Meets acceptance criteria.",
+                        expected=expected_from_criterion(text),
                         source=f"Acceptance Criteria {idx}",
                         flagged=False,
                         src="manual",
@@ -302,7 +316,7 @@ CRITICAL: Do NOT output trailing commas. The JSON must be strictly valid."""
                     id=f"TC01.{idx:02d}",
                     type=ctype,
                     text=sentence,
-                    expected="Meets acceptance criteria.",
+                    expected=expected_from_criterion(sentence),
                     source=f"Concern {idx}",
                     flagged=False,
                     src="manual",

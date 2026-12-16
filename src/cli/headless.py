@@ -574,6 +574,24 @@ def run(args: argparse.Namespace) -> int:
         "duration_s": duration_s,
         **license_section,
     }
+    # The plan the run used, written beside the package so a headless run leaves
+    # the same plan artefact as the surfaces that show one.
+    try:
+        plan_rows = [c.to_dict() if hasattr(c, "to_dict") else c for c in conditions]
+        from src.test_plan import build_story_ref
+
+        plan_payload = {
+            "story_ref": build_story_ref(story_text),
+            "story": story_text,
+            "url": args.url,
+            "conditions": plan_rows,
+        }
+        (package_dir / "test_plan.json").write_text(
+            json.dumps(plan_payload, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+    except OSError, TypeError, ValueError:
+        pass
+
     # j-0286: a run that leaves no report cannot be checked afterwards.
     criteria_text = str(session.get("pipeline_criteria", "") or args.criteria or "")
     if not criteria_text.strip():

@@ -739,8 +739,9 @@ def _export_evidence_formats(package_dir: Path, index: Any | None = None) -> dic
     """
     from src.evidence_export import export_evidence
     from src.evidence_index import EvidenceIndex
+    from src.paths import evidence_dir_for_package, run_id_for_package
 
-    evidence_dir = package_dir / "evidence"
+    evidence_dir = evidence_dir_for_package(package_dir)
     if not evidence_dir.exists():
         print(yellow("  CSV / NDJSON / JUnit: not produced - no evidence yet (run the generated tests first)"))
         return {}
@@ -751,7 +752,7 @@ def _export_evidence_formats(package_dir: Path, index: Any | None = None) -> dic
         if indexed:
             print(green(f"  Indexed {indexed} new/updated evidence sidecar(s)"))
 
-    package = package_dir.name
+    package = run_id_for_package(package_dir) or package_dir.name
     written: dict[str, str] = {}
     for key, filename in (
         ("csv", "report_evidence.csv"),

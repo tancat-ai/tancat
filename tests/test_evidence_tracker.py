@@ -178,6 +178,21 @@ def test_evidence_tracker_increment_history(tmp_path: Any, monkeypatch: Any) -> 
     assert tracker.run_history["failed_runs"] == 0
 
 
+def test_evidence_tracker_skipped_is_not_counted_failed(tmp_path: Any) -> None:
+    page_mock = MagicMock()
+    page_mock.url = "http://localhost"
+    tracker = EvidenceTracker(page_mock, "test_skip", evidence_root=Path(tmp_path))
+    tracker.write("skipped", skip_reason="no page recorded")
+
+    assert tracker.run_history["total_runs"] == 1
+    assert tracker.run_history["failed_runs"] == 0
+    assert tracker.run_history["skipped_runs"] == 1
+    payload = tracker.sidecar_path.read_text(encoding="utf-8")
+    assert "no page recorded" in payload
+    assert '"verdict"' in payload
+    assert '"run_id"' in payload
+
+
 def test_evidence_tracker_assert_visible_uses_first_locator(tmp_path: Any) -> None:
     page_mock = MagicMock()
     tracker = EvidenceTracker(page_mock, "test_assert", evidence_root=Path(tmp_path))

@@ -65,6 +65,7 @@ def build_pytest_run_command(
     ``tancat run-tests --test NAME`` path needs one named test without inventing
     a second pytest command line.
     """
+    package_path_for_config = Path(saved_path) if Path(saved_path).is_dir() else Path(saved_path).parent
     command = [
         "pytest",
         "-o",
@@ -72,7 +73,9 @@ def build_pytest_run_command(
         "-o",
         "norecursedirs=.git .venv",
         "-o",
-        f"pythonpath={str(Path(saved_path).parent)}",
+        f"pythonpath={str(package_path_for_config)}",
+        "--confcutdir",
+        str(package_path_for_config),
         "--browser=chromium",
         "--screenshot=only-on-failure",
         "--durations=0",
@@ -86,4 +89,15 @@ def build_pytest_run_command(
         command.append(saved_path)
     if match:
         command.extend(["-k", match])
+    # A run package writes pytest's own junit.xml into the run's report/ folder.
+    from src.paths import run_paths_for_package
+
+    package_path = Path(saved_path) if Path(saved_path).is_dir() else Path(saved_path).parent
+    run_paths = run_paths_for_package(package_path)
+    if run_paths is not None:
+        try:
+            run_paths.report_dir.mkdir(parents=True, exist_ok=True)
+            command.extend(["--junitxml", str(run_paths.junit_path)])
+        except OSError:
+            pass
     return command

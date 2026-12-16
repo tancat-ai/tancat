@@ -1411,6 +1411,7 @@ source,target,type
 ./src/cli/headless.py,./src/pytest_output_parser.py,import
 ./src/cli/headless.py,./src/settings_store.py,import
 ./src/cli/headless.py,./src/storage.py,import
+./src/cli/headless.py,./src/test_plan.py,import
 ./src/cli/headless.py,./src/ui_pipeline.py,import
 ./src/cli/headless.py,./src/url_guard.py,import
 ./src/cli/headless.py,./src/usage_meter.py,import
@@ -1445,6 +1446,7 @@ source,target,type
 ./src/cli/pipeline_runner.py,./src/gantt_utils.py,import
 ./src/cli/pipeline_runner.py,./src/heatmap_utils.py,import
 ./src/cli/pipeline_runner.py,./src/locator_repair.py,import
+./src/cli/pipeline_runner.py,./src/paths.py,import
 ./src/cli/pipeline_runner.py,./src/pipeline_artifact_manager.py,import
 ./src/cli/pipeline_runner.py,./src/pipeline_models.py,import
 ./src/cli/pipeline_runner.py,./src/pipeline_report_service.py,import
@@ -1502,11 +1504,13 @@ source,target,type
 ./src/element_matcher.py,./src/role_mapper.py,import
 ./src/element_matcher.py,./src/semantic_candidate_ranker.py,import
 ./src/element_matcher.py,./src/semantic_matcher.py,import
+./src/evidence_bundle.py,./src/paths.py,import
 ./src/evidence_export.py,./src/evidence_index.py,import
 ./src/evidence_export.py,./src/usage_meter.py,import
 ./src/evidence_image.py,./src/config.py,import
 ./src/evidence_index.py,./src/sqlite_persistence.py,import
 ./src/evidence_index.py,./src/storage.py,import
+./src/evidence_loader.py,./src/paths.py,import
 ./src/evidence_report.py,./src/evidence_image.py,import
 ./src/evidence_report.py,./src/report_builder.py,import
 ./src/evidence_tracker.py,./src/browser_utils.py,import
@@ -1635,10 +1639,13 @@ source,target,type
 ./src/pdf_ingest.py,./src/rag_store.py,import
 ./src/pipeline_artifact_manager.py,./src/run_result_persistence.py,import
 ./src/pipeline_report_service.py,./src/coverage_utils.py,import
+./src/pipeline_report_service.py,./src/paths.py,import
 ./src/pipeline_report_service.py,./src/pytest_output_parser.py,import
 ./src/pipeline_report_service.py,./src/report_utils.py,import
 ./src/pipeline_report_service.py,./src/usage_meter.py,import
 ./src/pipeline_run_service.py,./src/flow_memory.py,import
+./src/pipeline_run_service.py,./src/package_report.py,import
+./src/pipeline_run_service.py,./src/paths.py,import
 ./src/pipeline_run_service.py,./src/pipeline_artifact_manager.py,import
 ./src/pipeline_run_service.py,./src/pytest_output_parser.py,import
 ./src/pipeline_run_service.py,./src/run_result_persistence.py,import
@@ -1713,6 +1720,7 @@ source,target,type
 ./src/report_formatters.py,./src/evidence_image.py,import
 ./src/report_formatters.py,./src/evidence_report.py,import
 ./src/report_formatters.py,./src/heatmap_utils.py,import
+./src/report_formatters.py,./src/paths.py,import
 ./src/report_formatters.py,./src/report_builder.py,import
 ./src/report_utils.py,./src/evidence_report.py,import
 ./src/report_utils.py,./src/heatmap_utils.py,import
@@ -1723,6 +1731,7 @@ source,target,type
 ./src/run_result_persistence.py,./src/paths.py,import
 ./src/run_result_persistence.py,./src/pytest_output_parser.py,import
 ./src/run_result_persistence.py,./src/sqlite_persistence.py,import
+./src/run_utils.py,./src/paths.py,import
 ./src/scraper.py,./src/accessibility_enricher.py,import
 ./src/scraper.py,./src/aria_parser.py,import
 ./src/scraper.py,./src/browser_utils.py,import
@@ -2132,6 +2141,15 @@ source,target,type
 ./tests/test_evidence_tracker.py,./src/evidence_tracker.py,import
 ./tests/test_evidence_viewer_scoping.py,./src/ui/ui_evidence.py,import
 ./tests/test_expected_page_annotation.py,./src/code_postprocessor.py,import
+./tests/test_exports_after_run.py,./src/evidence_bundle.py,import
+./tests/test_exports_after_run.py,./src/evidence_export.py,import
+./tests/test_exports_after_run.py,./src/evidence_index.py,import
+./tests/test_exports_after_run.py,./src/generated_conftest.py,import
+./tests/test_exports_after_run.py,./src/pipeline_run_service.py,import
+./tests/test_exports_after_run.py,./src/run_history_cli.py,import
+./tests/test_exports_after_run.py,./src/sqlite_persistence.py,import
+./tests/test_exports_after_run.py,./src/storage.py,import
+./tests/test_exports_after_run.py,./src/usage_meter.py,import
 ./tests/test_failure_classifier.py,./src/failure_classifier.py,import
 ./tests/test_failure_classifier.py,./src/self_healing.py,import
 ./tests/test_failure_reporter.py,./src/failure_reporter.py,import
