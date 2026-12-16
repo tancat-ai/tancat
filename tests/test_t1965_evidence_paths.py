@@ -153,7 +153,10 @@ def _evidence_dir(package: Path) -> Path:
 
 
 def test_the_resolver_prefers_the_sibling_run_evidence_then_the_package(package: Path) -> None:
-    assert _evidence_dir(package) == package.parent / "evidence" if package.name == "package" else package / "evidence"
+    if package.name == "package":
+        assert _evidence_dir(package) == package.parent / "evidence"
+    else:
+        assert _evidence_dir(package) == package / "evidence"
     assert (_evidence_dir(package) / SIDECAR_NAME).is_file()
 
 
