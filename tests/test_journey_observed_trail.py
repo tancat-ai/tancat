@@ -389,7 +389,6 @@ def test_click_selector_looks_once_when_the_address_did_not_change(monkeypatch: 
     looks: list[str] = []
     landing = [{"selector": "p.text-center", "text": "added", "is_visible": True}]
 
-    monkeypatch.setattr(JourneyScraper, "_reveal_hidden_sections", staticmethod(lambda _page: None))
     monkeypatch.setattr(JourneyScraper, "_dismiss_consent_overlays", staticmethod(lambda _page: None))
     monkeypatch.setattr(JourneyScraper, "_dismiss_modals", staticmethod(lambda _page: None))
 

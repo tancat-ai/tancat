@@ -1279,7 +1279,6 @@ source,target,type
 ./scripts/eval/learning_impact.py,./src/learning_metrics.py,import
 ./scripts/eval/learning_impact.py,./src/rag_store.py,import
 ./scripts/eval/refresh_lv_capture.py,./scripts/mock_server.py,import
-./scripts/eval/refresh_lv_capture.py,./src/journey_scraper.py,import
 ./scripts/eval/refresh_lv_capture.py,./src/scraper.py,import
 ./scripts/eval/revalidate_goldens.py,./scripts/mock_server.py,import
 ./scripts/eval/uat_tstring_prototype.py,./src/llm_client.py,import
@@ -2363,6 +2362,9 @@ source,target,type
 ./tests/test_rag_switches.py,./src/rag_retriever.py,import
 ./tests/test_rag_switches.py,./src/rag_store.py,import
 ./tests/test_rag_switches.py,./src/rag_switches.py,import
+./tests/test_refresh_lv_capture.py,./scripts/mock_server.py,import
+./tests/test_refresh_lv_capture.py,./src/journey_scraper.py,import
+./tests/test_refresh_lv_capture.py,./src/scraper.py,import
 ./tests/test_release_date_record.py,./src/licensing/window.py,import
 ./tests/test_release_date_record.py,./src/version_info.py,import
 ./tests/test_report_after_run.py,./src/generated_conftest.py,import
@@ -2559,6 +2561,16 @@ source,target,type
 ./tests/test_t1917_heading_producer.py,./src/scraper.py,import
 ./tests/test_t1917_heading_producer.py,./src/spec_analyzer.py,import
 ./tests/test_t1917_heading_producer.py,./src/verification_strength.py,import
+./tests/test_t1929_assertion_generator_faults.py,./scripts/mock_server.py,import
+./tests/test_t1929_assertion_generator_faults.py,./src/code_postprocessor.py,import
+./tests/test_t1929_assertion_generator_faults.py,./src/evidence_tracker.py,import
+./tests/test_t1929_assertion_generator_faults.py,./src/journey_enrichment.py,import
+./tests/test_t1929_assertion_generator_faults.py,./src/journey_scraper.py,import
+./tests/test_t1929_assertion_generator_faults.py,./src/pipeline_models.py,import
+./tests/test_t1929_assertion_generator_faults.py,./src/placeholder_orchestrator.py,import
+./tests/test_t1929_assertion_generator_faults.py,./src/scraper.py,import
+./tests/test_t1929_assertion_generator_faults.py,./src/spec_analyzer.py,import
+./tests/test_t1929_assertion_generator_faults.py,./src/verification_strength.py,import
 ./tests/test_tancat_name.py,./src/licensing/license.py,import
 ./tests/test_tancat_name.py,./tests/licence_signing.py,import
 ./tests/test_terms_and_dpa.py,./src/licensing/pricing.py,import

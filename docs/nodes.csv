@@ -1349,6 +1349,7 @@ label,group,color
 ./tests/test_rag_retriever.py,Other,#AEB6BF
 ./tests/test_rag_store.py,Other,#AEB6BF
 ./tests/test_rag_switches.py,Other,#AEB6BF
+./tests/test_refresh_lv_capture.py,Other,#AEB6BF
 ./tests/test_relay_reachability_gate.py,Other,#AEB6BF
 ./tests/test_release_date_record.py,Other,#AEB6BF
 ./tests/test_release_guards.py,Other,#AEB6BF
@@ -1425,6 +1426,7 @@ label,group,color
 ./tests/test_t1914_structure_aware_verdict.py,Other,#AEB6BF
 ./tests/test_t1915_walk_robustness.py,Other,#AEB6BF
 ./tests/test_t1917_heading_producer.py,Other,#AEB6BF
+./tests/test_t1929_assertion_generator_faults.py,Other,#AEB6BF
 ./tests/test_tancat_name.py,Other,#AEB6BF
 ./tests/test_terminal_adapter_injection.py,Other,#AEB6BF
 ./tests/test_terms_and_dpa.py,Other,#AEB6BF

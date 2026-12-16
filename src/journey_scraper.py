@@ -797,12 +797,20 @@ class JourneyScraper:
 
         html = page.content()
         elements = self._html_scraper._extract_elements_from_html(html, base_url=page.url)  # noqa: SLF001
+        try:
+            elements = capture_element_visibility_sync(page, elements)
+        except Exception:
+            pass
 
         norm_desc = re.sub(r"[^\w\s]", " ", description).lower().split()
         if not norm_desc:
             return None
 
         for element in elements:
+            # t-1929: a relaxed match is still a real click/fill — never a
+            # control the page hides from a person.
+            if action.upper() in ("CLICK", "FILL") and element.get("is_visible") is False:
+                continue
             raw = (element.get("accessible_name") or element.get("aria_label") or element.get("text", "")).strip()
             norm_text = re.sub(r"[^\x00-\x7f]", "", raw).strip().lower()
             if len(norm_text) < 2:
@@ -1268,9 +1276,6 @@ class JourneyScraper:
             self._debug(f"Click failed: Locator {selector} not found on page.")
             return None
 
-        # Reveal hidden SPA sections before interacting
-        self._reveal_hidden_sections(page)
-
         try:
             locator.scroll_into_view_if_needed(timeout=min(2000, timeout_ms))
         except Exception as e:
@@ -1309,9 +1314,6 @@ class JourneyScraper:
         if locator.count() == 0:
             self._debug(f"Fill failed: Locator {selector} not found on page.")
             return
-
-        # Reveal hidden SPA sections before interacting
-        self._reveal_hidden_sections(page)
 
         try:
             locator.fill(text)
@@ -1364,14 +1366,12 @@ class JourneyScraper:
     def _scrape_current_page(self, page: Any, url: str, context: Any | None = None) -> list[dict[str, Any]]:
         """Scrape elements from the current page state.
 
-        Mirrors the frozen-capture methodology (``refresh_lv_capture.py``):
-        reveal hidden SPA sections before capturing visibility. Multi-step
-        single-page forms keep all sections in the DOM with ``display:none``
-        toggled by JS — without reveal, every element in a non-active section
-        is marked ``is_visible=False`` and the resolver's Pass 3 hard-skips
-        hidden CLICK/FILL targets, so SPA pages can never resolve.
+        t-1929: the record carries the page's TRUE visibility. The walk used to
+        force hidden single-page-form sections visible (``_reveal_hidden_sections``)
+        before scraping and clicking; every element then read ``is_visible=True``
+        and the walk clicked a submit the real page hides (lv_insurance 10/10
+        failed on a hidden #quoteSubmit). The walk now sees what a person sees.
         """
-        self._reveal_hidden_sections(page)
         html = page.content()
         elements = self._html_scraper._extract_elements_from_html(html, base_url=url)  # noqa: SLF001
 
@@ -1386,64 +1386,6 @@ class JourneyScraper:
             pass
 
         return elements
-
-    @staticmethod
-    def _reveal_hidden_sections(page: Any) -> None:
-        """Reveal hidden SPA form sections by making all sections visible.
-
-        On multi-step single-page forms (e.g. the LV Insurance mock site),
-        sections are hidden behind JavaScript section toggles (showPage()).
-        Elements in hidden sections exist in the DOM but Playwright cannot
-        interact with them because they have display:none.
-
-        This method forces all hidden sections to become visible so that
-        placeholder resolution can click/fill elements in any section.
-        Best-effort — non-destructive if no section pattern is detected.
-        """
-        # Local import keeps the playwright-typed module out of the scraper's
-        # import graph for callers that never touch a browser.
-        from src.browser_utils import OVERLAY_CONTAINER_SELECTOR
-
-        try:
-            page.evaluate(
-                """
-                (overlaySelector) => {
-                    // t-0881: never reveal an overlay. A modal the journey just
-                    // dismissed is inline ``display:none``, and pattern 2 below
-                    // would set it back to ``block`` - resurrecting the very
-                    // overlay that intercepts the next click.
-                    const isOverlay = (el) => el.matches(overlaySelector) || el.closest(overlaySelector) !== null;
-
-                    // Pattern 1: .page { display:none } / .page.active { display:block }
-                    const pages = document.querySelectorAll('.page');
-                    pages.forEach(el => {
-                        if (isOverlay(el)) { return; }
-                        el.style.display = 'block';
-                        el.classList.add('active');
-                    });
-
-                    // Pattern 2: sections hidden via display:none in inline styles
-                    document.querySelectorAll('[style*="display: none"], [style*="display:none"]').forEach(el => {
-                        if (isOverlay(el)) { return; }
-                        el.style.display = 'block';
-                    });
-
-                    // Pattern 3: Any section/div that is a direct child of the form
-                    // and is not visible, but has interactive elements
-                    document.querySelectorAll('section, .section, [class*="Section"]').forEach(el => {
-                        if (isOverlay(el)) { return; }
-                        const style = window.getComputedStyle(el);
-                        if (style.display === 'none') {
-                            el.style.display = 'block';
-                        }
-                    });
-                }
-                """,
-                OVERLAY_CONTAINER_SELECTOR,
-            )
-            page.wait_for_timeout(200)
-        except Exception:
-            pass
 
     @staticmethod
     def _dismiss_consent_overlays(page: Any) -> None:
