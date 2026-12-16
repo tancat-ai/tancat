@@ -196,6 +196,77 @@ def test_ci_report_carries_product_facts_in_json_markdown_and_html(tmp_path: Pat
     assert html == product_html, "CI report.html and the package report.html must tell the same story"
 
 
+def test_ci_fallback_html_carries_the_product_facts_without_an_absolute_title(tmp_path: Path) -> None:
+    """d-0328: the fallback HTML must tell the same story as the product report.
+
+    It uses the product's HTML writer, so it must show the criterion reference
+    and verdict, the criterion text, the pytest wall-clock run id, and never an
+    absolute package path as its title.
+    """
+    package, _run_dir = _run_package(tmp_path)
+    (package / "report.html").unlink()  # force the fallback path
+    out = tmp_path / "results"
+    assert (
+        ci_report.main(
+            [
+                "--mode",
+                "run-existing",
+                "--junit",
+                str(_junit(tmp_path)),
+                "--package",
+                str(package),
+                "--output",
+                str(out),
+            ]
+        )
+        == 0
+    )
+    report = json.loads((out / "report.json").read_text(encoding="utf-8"))
+    by_name = {row["test"]: row for row in report["results"]}
+    assert by_name["test_01_pass[chromium]"]["test_name"] == "TC01.01"
+    assert by_name["test_02_fail[chromium]"]["criterion"] == "Add the Blue Top product to the cart"
+    assert by_name["test_02_fail[chromium]"]["verification"]["label"] == "failed - not verified"
+
+    html = (out / "report.html").read_text(encoding="utf-8")
+    assert "TC01.01" in html, "fallback HTML heading must use the product criterion reference"
+    assert "Navigate to the products page and verify the list" in html
+    assert "Add the Blue Top product to the cart" in html
+    assert "Verify the cart shows Blue Top" in html
+    assert "failed - not verified" in html
+    assert "Run: <code>run-0452</code>" in html
+    assert str(tmp_path) not in html, "fallback HTML title must not be an absolute path"
+
+
+def test_ci_report_duration_uses_the_product_pytest_wall_clock(tmp_path: Path) -> None:
+    """The CI report and product report use one duration convention (pytest wall)."""
+    package, _run_dir = _run_package(tmp_path)
+    payload = json.loads((package / "report_local.json").read_text(encoding="utf-8"))
+    payload["duration_s"] = 10.76
+    payload["summary"]["duration_s"] = 10.76
+    (package / "report_local.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
+
+    out = tmp_path / "results"
+    assert (
+        ci_report.main(
+            [
+                "--mode",
+                "run-existing",
+                "--junit",
+                str(_junit(tmp_path)),  # JUnit suite time is 4.25
+                "--package",
+                str(package),
+                "--output",
+                str(out),
+            ]
+        )
+        == 0
+    )
+    report = json.loads((out / "report.json").read_text(encoding="utf-8"))
+    assert report["tests"]["duration_s"] == 10.76
+    assert report["summary"]["duration_s"] == 10.76
+    assert "| Duration | 10.76s |" in (out / "report.md").read_text(encoding="utf-8")
+
+
 def test_ci_report_without_product_html_renders_all_rows(tmp_path: Path) -> None:
     """The fallback HTML carries passed/skipped/failed rows, not only failures."""
     junit = _junit(tmp_path)
@@ -221,6 +292,7 @@ def test_ci_run_package_routes_through_pipeline_run_service_and_records_run(tmp_
     workspace_root = tmp_path / "ws-root"
     package = workspace_root / "ai-test-workspace" / "runs" / "run-ci" / "package"
     package.mkdir(parents=True)
+    (package.parent / "run.json").write_text(json.dumps({"run_id": "run-ci", "kind": "run"}), encoding="utf-8")
     (package / "test_fixture.py").write_text("def test_01_ok():\n    assert True\n", encoding="utf-8")
     (package / "packages.json").write_text("{}", encoding="utf-8")
     result_dir = workspace_root / "ai-test-workspace" / "results"
@@ -257,6 +329,12 @@ def test_ci_run_package_routes_through_pipeline_run_service_and_records_run(tmp_
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
     assert (result_dir / "junit.xml").is_file()
+    # d-0329: a run-layout package keeps pytest's own JUnit and log too, even
+    # when the caller asked for the JUnit in an explicit result directory.
+    run_junit = package.parent / "report" / "junit.xml"
+    assert run_junit.is_file(), "run-layout package did not get report/junit.xml"
+    assert run_junit.read_bytes() == (result_dir / "junit.xml").read_bytes()
+    assert (package.parent / "logs" / "run.log").is_file()
 
     import sqlite3
 
@@ -276,3 +354,4 @@ def test_the_ci_parity_docs_name_the_deliberate_differences() -> None:
     assert "PipelineRunService" in text
     assert "never auto-fixes" in text
     assert "No Jira format" in text
+    assert "One duration convention" in text

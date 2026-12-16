@@ -234,6 +234,19 @@ class PipelineRunService:
                 run_paths.log_file.write_text(raw_output, encoding="utf-8")
             except OSError:
                 pass
+            # docs/parity.md promises a run-layout package keeps pytest's own
+            # JUnit at <run>/report/junit.xml. An explicit --junitxml target
+            # (the CI action's $RESULT_DIR/junit.xml) moves pytest's output, so
+            # copy it into the run folder as well: both promised files exist.
+            if junit_path is not None:
+                try:
+                    source = Path(junit_path)
+                    target = run_paths.junit_path
+                    if source.is_file() and source.resolve() != target.resolve():
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        target.write_bytes(source.read_bytes())
+                except OSError:
+                    pass
 
         # Pytest's own parse can miss the failure text, and a skip has no
         # error_message; fill them from the run's evidence sidecars so the

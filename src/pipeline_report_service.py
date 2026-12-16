@@ -95,16 +95,6 @@ class PipelineReportService:
         # so a saved report.html says which run it belongs to.
         screenshots_dir = Path(package_dir) if package_dir else None
         package_title = Path(package_dir).name if package_dir else ""
-        html_report = generate_html_report(
-            coverage_rows,
-            screenshots_dir=screenshots_dir,
-            evidence_dir=evidence_dir,
-            title=package_title,
-        )
-
-        local_report_path = ""
-        jira_report_path = ""
-        html_report_path = ""
         from src.paths import run_id_for_package
 
         manifest_payload: dict[str, object] = {}
@@ -118,6 +108,17 @@ class PipelineReportService:
         run_id = str(manifest_payload.get("run_id") or "")
         if not run_id and package_dir:
             run_id = run_id_for_package(package_dir) or ""
+        html_report = generate_html_report(
+            coverage_rows,
+            screenshots_dir=screenshots_dir,
+            evidence_dir=evidence_dir,
+            title=package_title,
+            run_id=run_id,
+        )
+
+        local_report_path = ""
+        jira_report_path = ""
+        html_report_path = ""
         summary = {
             "total": len(coverage_rows),
             "passed": sum(1 for row in coverage_rows if row.get("status") == "passed"),

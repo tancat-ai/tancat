@@ -106,6 +106,12 @@ refreshed `report.html`, CI emits that same file as `$RESULT_DIR/report.html`; o
 renders from the same rows with the product's HTML writer. `failed_tests`, `repair_candidates` and
 `skipped_tests` are derived from those rows.
 
+One duration convention: when the package's refreshed product report is present,
+CI uses its pytest wall-clock total (`summary.duration_s`, the same number as
+`report_local.md`) for the CI report's `tests.duration_s` / `summary.duration_s`.
+If there is no product package (JUnit only), the JUnit suite time is the only
+available source and is used as the fallback.
+
 Deliberate CI differences, recorded rather than gaps:
 
 - **CI never auto-fixes by default.** `adapt` defaults to false; verified adaptation runs only on

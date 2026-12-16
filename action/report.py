@@ -308,6 +308,16 @@ def _build_results(stats: JunitStats, product: dict[str, Any]) -> list[dict[str,
             verdict_raw = test_block.get("verdict")
         if status in ("failed", "error") and str(_verdict_text(verdict_raw, status)).startswith("verified"):
             verdict_raw = "failed - not verified"
+        verdict_text = _verdict_text(verdict_raw, status)
+        raw_verification = row.get("verification")
+        verification: dict[str, Any] = dict(raw_verification) if isinstance(raw_verification, dict) else {}
+        if not verification:
+            verification = {
+                "status": status,
+                "label": verdict_text,
+                "checked": "",
+                "reason": reason,
+            }
         criterion = str(row.get("criterion") or test_block.get("criterion") or row.get("test_name") or "")
         duration = row.get("duration")
         if duration is None:
@@ -320,6 +330,13 @@ def _build_results(stats: JunitStats, product: dict[str, Any]) -> list[dict[str,
             {
                 "test": name,
                 "name": name,
+                "test_name": str(
+                    row.get("test_name")
+                    or row.get("tc_id")
+                    or row.get("condition_ref")
+                    or test_block.get("test_name")
+                    or ""
+                ),
                 "test_id": str(row.get("test_id") or name),
                 "test_file": str(row.get("test_file") or ""),
                 "condition_ref": str(
@@ -332,7 +349,8 @@ def _build_results(stats: JunitStats, product: dict[str, Any]) -> list[dict[str,
                 "reason": reason,
                 "failure_reason": failure_reason,
                 "skip_reason": skip_reason,
-                "verdict": _verdict_text(verdict_raw, status),
+                "verdict": verdict_text,
+                "verification": verification,
                 "page_url": str(row.get("page_url") or page_block.get("url") or ""),
             }
         )
@@ -462,10 +480,25 @@ def _coverage_rows_for_html(report: dict[str, object]) -> list[dict[str, Any]]:
             if not isinstance(row, dict):
                 continue
             status = str(row.get("status") or "unknown")
+            verification = row.get("verification")
+            if not isinstance(verification, dict) or not verification:
+                verification = {
+                    "status": status,
+                    "label": str(row.get("verdict") or status),
+                    "checked": "",
+                    "reason": str(row.get("failure_reason") or row.get("skip_reason") or row.get("reason") or ""),
+                }
             rows.append(
                 {
-                    "test_name": str(row.get("test") or row.get("name") or "unknown"),
-                    "test_id": str(row.get("test_id") or row.get("name") or ""),
+                    "test_name": str(
+                        row.get("test_name")
+                        or row.get("tc_id")
+                        or row.get("condition_ref")
+                        or row.get("test")
+                        or row.get("name")
+                        or "unknown"
+                    ),
+                    "test_id": str(row.get("test_id") or row.get("name") or row.get("test") or ""),
                     "test_file": str(row.get("test_file") or ""),
                     "story_ref": str(row.get("story_ref") or ""),
                     "status": status,
@@ -475,6 +508,7 @@ def _coverage_rows_for_html(report: dict[str, object]) -> list[dict[str, Any]]:
                     "skip_reason": str(row.get("skip_reason") or ""),
                     "page_url": str(row.get("page_url") or ""),
                     "criterion": str(row.get("criterion") or ""),
+                    "verification": verification,
                 }
             )
         return rows
@@ -505,13 +539,35 @@ def _report_totals(report: dict[str, object]) -> tuple[int, int, int, int, int]:
     return passed, failed, 0, skipped, 0
 
 
+def _report_title(report: dict[str, object]) -> str:
+    """A display title for the HTML report - never an absolute filesystem path."""
+    raw_package = str(report.get("package") or "").strip()
+    if raw_package:
+        try:
+            name = Path(raw_package).name
+        except OSError, ValueError:
+            name = ""
+        if name and name not in (".", ".."):
+            return name
+    story = str(report.get("story") or "").strip()
+    if story:
+        return story.splitlines()[0][:120]
+    return str(report.get("mode") or "CI run")
+
+
 def render_report_html(report: dict[str, object]) -> str:
     """Render the report as self-contained HTML with the product's own writer."""
     _ensure_repo_on_path()
     from src.report_formatters import generate_html_report
 
-    title = str(report.get("story") or report.get("package") or report.get("mode") or "CI run")
-    return generate_html_report(_coverage_rows_for_html(report), title=title, totals=_report_totals(report))
+    title = _report_title(report)
+    run_id = str(report.get("run_id") or "").strip()
+    return generate_html_report(
+        _coverage_rows_for_html(report),
+        title=title,
+        totals=_report_totals(report),
+        run_id=run_id,
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -556,13 +612,25 @@ def main(argv: list[str] | None = None) -> int:
         flaky_path = Path(args.flaky)
         flaky_block = flaky_path.read_text(encoding="utf-8") if flaky_path.exists() else args.flaky
 
+    # One duration convention with the product: when the package's refreshed
+    # product report is present, use its pytest wall-clock summary value (the
+    # same number in report_local.json/md); the JUnit suite time is only the
+    # fallback when there is no product package to read.
+    duration_s = stats["duration_s"]
+    product_summary = product.get("summary") or {}
+    product_payload = product.get("payload") or {}
+    product_duration = product_summary.get("duration_s") if isinstance(product_summary, dict) else None
+    if not isinstance(product_duration, (int, float)) and isinstance(product_payload, dict):
+        product_duration = product_payload.get("duration_s")
+    if isinstance(product_duration, (int, float)):
+        duration_s = round(float(product_duration), 3)
     counts = {
         "total": stats["total"],
         "passed": stats["passed"],
         "failed": stats["failed"],
         "errors": stats["errors"],
         "skipped": stats["skipped"],
-        "duration_s": stats["duration_s"],
+        "duration_s": duration_s,
     }
     summary = {
         **counts,
