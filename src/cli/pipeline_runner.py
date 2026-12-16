@@ -752,6 +752,8 @@ def _export_evidence_formats(package_dir: Path, index: Any | None = None) -> dic
         if indexed:
             print(green(f"  Indexed {indexed} new/updated evidence sidecar(s)"))
 
+    # t-1965: the evidence index labels a run package by its run id, not the
+    # literal folder name "package", so the export filter matches the rows.
     package = run_id_for_package(package_dir) or package_dir.name
     written: dict[str, str] = {}
     for key, filename in (
@@ -1213,7 +1215,7 @@ def show_scrape_summary(session: Any) -> None:
 def view_saved_package_diagnostics(package_dir: str | Path) -> None:
     """View failure diagnostics for a loaded saved package (AI-026 Step 6).
 
-    Loads evidence JSON from the package's evidence/ directory and displays
+    Loads evidence JSON from the package's evidence directory and displays
     failure diagnostics along with report paths from the package manifest.
     This extends view_failure_diagnostics() to work with persisted packages
     rather than only the current session.
@@ -1255,7 +1257,7 @@ def view_saved_package_diagnostics(package_dir: str | Path) -> None:
     # Load evidence JSON files
     evidence_map = load_evidence_for_package(str(pkg_path))
     if not evidence_map:
-        print(yellow("  No evidence files found in package evidence/ directory."))
+        print(yellow("  No evidence files found in the package evidence directory."))
         return
 
     print(green(f"  Found {len(evidence_map)} evidence file(s)"))
@@ -1388,8 +1390,14 @@ def generate_evidence_html(session: Any) -> None:
         pause_nav()
         return
 
+    from src.paths import evidence_dir_for_package
+
     pkg_dir = Path(str(session.pipeline_saved_path))
-    evidence_dir = pkg_dir / "evidence"
+    if pkg_dir.is_file():
+        # A fresh generation stores the test FILE path; the package is its folder.
+        pkg_dir = pkg_dir.parent
+    # t-1965: sibling runs/<id>/evidence for a run package, <package>/evidence otherwise.
+    evidence_dir = evidence_dir_for_package(pkg_dir)
     if not evidence_dir.exists():
         print(yellow("  No evidence directory found. Run generated tests first to produce evidence."))
         pause_nav()
@@ -1450,6 +1458,9 @@ def bundle_evidence_zip(session: Any) -> None:
         return
 
     pkg_dir = Path(session.pipeline_saved_path)
+    if pkg_dir.is_file():
+        # A fresh generation stores the test FILE path; the bundle takes the package dir.
+        pkg_dir = pkg_dir.parent
 
     try:
         zip_path, files = create_evidence_bundle(pkg_dir)

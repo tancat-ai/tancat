@@ -279,8 +279,10 @@ class PipelineRunService:
             # runs). Best-effort — never breaks the run.
             try:
                 from src.flow_memory import FlowMemoryStore
+                from src.paths import evidence_dir_for_package
 
-                FlowMemoryStore().learn_suite_flows(Path(package_dir) / "evidence")
+                # t-1965: runs/<id>/evidence for a run package, <package>/evidence otherwise.
+                FlowMemoryStore().learn_suite_flows(evidence_dir_for_package(package_dir))
             except Exception:
                 pass
 

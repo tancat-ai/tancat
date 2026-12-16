@@ -1517,6 +1517,7 @@ source,target,type
 ./src/evidence_index.py,./src/storage.py,import
 ./src/evidence_loader.py,./src/paths.py,import
 ./src/evidence_report.py,./src/evidence_image.py,import
+./src/evidence_report.py,./src/paths.py,import
 ./src/evidence_report.py,./src/report_builder.py,import
 ./src/evidence_tracker.py,./src/browser_utils.py,import
 ./src/evidence_tracker.py,./src/config.py,import
@@ -1530,6 +1531,7 @@ source,target,type
 ./src/evidence_tracker.py,./src/page_identity.py,import
 ./src/evidence_tracker.py,./src/paths.py,import
 ./src/evidence_tracker.py,./src/storage.py,import
+./src/export_service.py,./src/paths.py,import
 ./src/failure_reporter.py,./src/locator_scorer.py,import
 ./src/file_utils.py,./src/code_validator.py,import
 ./src/flow_memory.py,./src/rag_learn.py,import
@@ -1596,6 +1598,7 @@ source,target,type
 ./src/llm_providers/__init__.py,./src/llm_headers.py,import
 ./src/locator_fallback.py,./src/locator_scorer.py,import
 ./src/locator_repair.py,./src/gantt_utils.py,import
+./src/locator_repair.py,./src/paths.py,import
 ./src/locator_repair.py,./src/rag_learn.py,import
 ./src/model_probe.py,./src/llm_client.py,import
 ./src/ocr_backends.py,./src/pdf_ingest.py,import
@@ -1642,6 +1645,7 @@ source,target,type
 ./src/paths.py,./src/secure_config.py,import
 ./src/paths.py,./src/storage.py,import
 ./src/pdf_ingest.py,./src/rag_store.py,import
+./src/pipeline_artifact_manager.py,./src/paths.py,import
 ./src/pipeline_artifact_manager.py,./src/run_result_persistence.py,import
 ./src/pipeline_report_service.py,./src/coverage_utils.py,import
 ./src/pipeline_report_service.py,./src/paths.py,import
@@ -1746,6 +1750,7 @@ source,target,type
 ./src/scraper.py,./src/vision_enricher.py,import
 ./src/self_healing.py,./src/failure_classifier.py,import
 ./src/self_healing.py,./src/llm_client.py,import
+./src/self_healing.py,./src/paths.py,import
 ./src/self_healing.py,./src/pipeline_run_service.py,import
 ./src/self_healing.py,./src/pytest_output_parser.py,import
 ./src/self_healing.py,./src/rag_learn.py,import
@@ -1781,6 +1786,7 @@ source,target,type
 ./src/ui/streamlit_app.py,./src/llm_discovery.py,import
 ./src/ui/streamlit_app.py,./src/llm_health.py,import
 ./src/ui/streamlit_app.py,./src/model_probe.py,import
+./src/ui/streamlit_app.py,./src/paths.py,import
 ./src/ui/streamlit_app.py,./src/pipeline_artifact_manager.py,import
 ./src/ui/streamlit_app.py,./src/pipeline_models.py,import
 ./src/ui/streamlit_app.py,./src/project.py,import
@@ -2608,6 +2614,19 @@ source,target,type
 ./tests/test_t1951_evidence_visuals.py,./src/sqlite_persistence.py,import
 ./tests/test_t1951_evidence_visuals.py,./src/ui/ui_evidence.py,import
 ./tests/test_t1951_evidence_visuals.py,./src/ui_pipeline.py,import
+./tests/test_t1965_evidence_paths.py,./src/cli/pipeline_runner.py,import
+./tests/test_t1965_evidence_paths.py,./src/evidence_index.py,import
+./tests/test_t1965_evidence_paths.py,./src/evidence_report.py,import
+./tests/test_t1965_evidence_paths.py,./src/export_service.py,import
+./tests/test_t1965_evidence_paths.py,./src/locator_repair.py,import
+./tests/test_t1965_evidence_paths.py,./src/paths.py,import
+./tests/test_t1965_evidence_paths.py,./src/pipeline_artifact_manager.py,import
+./tests/test_t1965_evidence_paths.py,./src/pipeline_models.py,import
+./tests/test_t1965_evidence_paths.py,./src/pipeline_run_service.py,import
+./tests/test_t1965_evidence_paths.py,./src/self_healing.py,import
+./tests/test_t1965_evidence_paths.py,./src/sqlite_persistence.py,import
+./tests/test_t1965_evidence_paths.py,./src/ui/streamlit_app.py,import
+./tests/test_t1965_evidence_paths.py,./src/usage_meter.py,import
 ./tests/test_tancat_name.py,./src/licensing/license.py,import
 ./tests/test_tancat_name.py,./tests/licence_signing.py,import
 ./tests/test_terms_and_dpa.py,./src/licensing/pricing.py,import

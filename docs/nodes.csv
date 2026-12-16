@@ -1431,6 +1431,7 @@ label,group,color
 ./tests/test_t1917_heading_producer.py,Other,#AEB6BF
 ./tests/test_t1929_assertion_generator_faults.py,Other,#AEB6BF
 ./tests/test_t1951_evidence_visuals.py,Other,#AEB6BF
+./tests/test_t1965_evidence_paths.py,Other,#AEB6BF
 ./tests/test_tancat_name.py,Other,#AEB6BF
 ./tests/test_terminal_adapter_injection.py,Other,#AEB6BF
 ./tests/test_terms_and_dpa.py,Other,#AEB6BF
