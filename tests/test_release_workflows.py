@@ -106,13 +106,49 @@ def test_release_requires_the_full_six_mode_self_test() -> None:
     assert "schedule" in caller["if"]
 
 
-def test_mypy_parity_uses_the_pr_base_and_full_history() -> None:
+def test_mypy_parity_uses_the_merge_base_and_full_history() -> None:
+    """t-1924: compare against the merge-base, not the moved base branch tip."""
     doc = _load("ci.yml")
     steps = doc["jobs"]["type-check"]["steps"]
     body = "\n".join(str(step.get("run", "")) for step in steps)
-    assert "github.event.pull_request.base.sha" in body
+    assert "mypy_changed_files.py" in body
+    assert '--base "$BASE" --head HEAD' in body
+    assert "github.event.pull_request.base.ref" in body
     checkout = next(step for step in steps if str(step.get("uses", "")).startswith("actions/checkout"))
     assert checkout["with"]["fetch-depth"] == 0
+
+
+def test_licence_record_autofix_is_guarded_and_never_force_pushes() -> None:
+    """The record refreshes itself on schedule/manual runs, with plain push."""
+    doc = _load("licence-record-autofix.yml")
+    triggers = _triggers(doc)
+    assert "schedule" in triggers
+    assert "workflow_dispatch" in triggers
+    assert "pull_request_target" not in triggers
+    assert "pull_request" not in triggers
+    assert "pull_request_target" not in (WORKFLOWS / "licence-record-autofix.yml").read_text(encoding="utf-8")
+    assert "0 6 * * *" in str(triggers["schedule"])
+    assert doc["permissions"] == {"contents": "read"}
+
+    job = doc["jobs"]["refresh-licence-records"]
+    assert job["permissions"] == {"contents": "write", "actions": "write", "pull-requests": "read"}
+    steps = job["steps"]
+    names = [str(step.get("name", "")) for step in steps]
+    body = "\n".join(str(step.get("run", "")) for step in steps)
+
+    assert '--author "app/dependabot"' in body
+    assert "git worktree add" in body
+    assert "TANCAT_REPO_ROOT" in body
+    assert "licence_autofix.py path-guard" in body
+    assert "licence_record.py --write" in body
+    assert "licence_autofix.py verify-worktree" in body
+    assert "git push origin" in body
+    assert "--force" not in body
+    assert "gh workflow run ci.yml" in body
+
+    guard_index = next(i for i, name in enumerate(names) if "Check out the default branch" in name)
+    refresh_index = next(i for i, name in enumerate(names) if "Refresh eligible Dependabot PR branches" in name)
+    assert guard_index < refresh_index
 
 
 def test_the_adapt_gate_reports_before_it_asserts() -> None:
