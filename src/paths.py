@@ -261,7 +261,17 @@ def evidence_dir_for_package(package_dir: str | Path) -> Path:
     A run package keeps evidence in ``<run>/evidence/`` (sibling of ``package/``);
     a day-one package keeps it in ``<package>/evidence/``. Every report/renderer
     path uses this one resolver instead of joining ``"evidence"`` itself.
+
+    t-1965: the sibling run folder wins when it exists; else the package's own
+    ``evidence/`` is used when it exists (an old run whose evidence sits inside
+    the package); else the run's sibling path is returned (the place that run
+    will write to).
     """
     package = Path(package_dir).resolve()
     run = run_paths_for_package(package)
-    return run.evidence_dir if run is not None else package / "evidence"
+    if run is not None and run.evidence_dir.is_dir():
+        return run.evidence_dir
+    legacy = package / "evidence"
+    if legacy.is_dir() or run is None:
+        return legacy
+    return run.evidence_dir

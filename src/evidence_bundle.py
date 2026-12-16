@@ -62,13 +62,26 @@ def create_evidence_bundle(
             folder is empty, or the zip cannot be written. The message is one
             sentence naming the thing that is wrong.
     """
-    package = Path(package_dir)
-    if not package.is_dir():
-        raise EvidenceBundleError(f"The package folder {package} does not exist.")
-    evidence = package / "evidence"
+    from src.paths import evidence_dir_for_package
+
+    given = Path(package_dir)
+    if given.is_file():
+        # A test file belongs to its package folder.
+        given = given.parent
+    if not given.is_dir():
+        raise EvidenceBundleError(f"The package folder {given} does not exist.")
+    # t-1965: accept the package folder, or the run folder that holds package/
+    # and evidence/ beside each other.
+    if given.name != "package" and (given / "package").is_dir() and (given / "evidence").is_dir():
+        package = given / "package"
+    else:
+        package = given
+    # The evidence folder for this package: sibling runs/<id>/evidence for a run
+    # package, <package>/evidence for a legacy one (one resolver for both).
+    evidence = evidence_dir_for_package(package)
     if not evidence.is_dir():
         raise EvidenceBundleError(
-            f"No evidence folder in {package} - run the package's tests first, then bundle again."
+            f"No evidence folder for {package} - run the package's tests first, then bundle again."
         )
 
     target = Path(output) if output else bundle_path_for(package)
@@ -79,9 +92,12 @@ def create_evidence_bundle(
     target.parent.mkdir(parents=True, exist_ok=True)
     partial = target.with_name(target.name + ".part")
     try:
+        base = evidence.parent
         with zipfile.ZipFile(partial, "w", zipfile.ZIP_DEFLATED) as archive:
             for path in files:
-                archive.write(path, path.relative_to(package).as_posix())
+                # Arcname always starts at evidence/, relative to the folder
+                # that holds the evidence dir (package for legacy, run for new).
+                archive.write(path, path.relative_to(base).as_posix())
         partial.replace(target)
     except OSError as exc:
         try:
