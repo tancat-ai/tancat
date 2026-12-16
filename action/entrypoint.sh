@@ -229,18 +229,20 @@ run_pytest() { # $1 = tests path (dir or file), $2 = optional -k filter
   log "pytest $TESTS_PATH -> $RESULT_DIR/junit.xml"${FILTER:+" (filter: $FILTER)"}
   local PYTEST_ARGS
   PYTEST_ARGS="$(get_input PYTEST-ARGS)"
-  local -a EXTRA_ARGS=()
-  [ -n "$PYTEST_ARGS" ] && read -r -a EXTRA_ARGS <<< "$PYTEST_ARGS"
-  [ -n "$FILTER" ] && EXTRA_ARGS+=(-k "$FILTER")
+  local -a SERVICE_ARGS=()
+  [ -n "$PYTEST_ARGS" ] && SERVICE_ARGS+=(--pytest-args "$PYTEST_ARGS")
+  [ -n "$FILTER" ] && SERVICE_ARGS+=(--match "$FILTER")
 
+  # j-0452: run through the product's PipelineRunService (the one gate/run/
+  # recorder) so CI keeps the same pytest command, run row and product reports.
   set +e
-  python -m pytest "$TESTS_PATH" \
-    -o addopts= \
-    -o pythonpath="$WORKSPACE_ROOT" \
-    --browser=chromium --screenshot=only-on-failure --timeout=120 \
-    -q --tb=short --no-header -p no:cacheprovider \
-    --junitxml="$RESULT_DIR/junit.xml" \
-    "${EXTRA_ARGS[@]}" 2>&1 | tee "$RESULT_DIR/pytest.out"
+  python action/run_package.py \
+    --tests "$TESTS_PATH" \
+    --result-dir "$RESULT_DIR" \
+    --workspace-root "$WORKSPACE_ROOT" \
+    --workspace "$WS_NAME" \
+    --junit "$RESULT_DIR/junit.xml" \
+    "${SERVICE_ARGS[@]}" 2>&1 | tee "$RESULT_DIR/pytest.out"
   PYTEST_RC=${PIPESTATUS[0]}
   set -e
   log "pytest exit $PYTEST_RC"

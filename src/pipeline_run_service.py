@@ -152,6 +152,9 @@ class PipelineRunService:
         cwd: str | None = None,
         persist: bool = True,
         match: str = "",
+        junit_path: str | Path | None = None,
+        extra_args: Sequence[str] | None = None,
+        pythonpath: str | Path | None = None,
     ) -> PipelineExecutionResult:
         """Run a saved generated test file and return parsed results.
 
@@ -176,6 +179,9 @@ class PipelineRunService:
             saved_path,
             failed_nodeids=failed_nodeids or None,
             match=match,
+            junit_path=junit_path,
+            extra_args=extra_args,
+            pythonpath=pythonpath,
         )
         command = [sys.executable, "-m", *pytest_command]
 

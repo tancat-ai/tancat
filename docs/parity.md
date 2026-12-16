@@ -85,10 +85,42 @@ MUST NOT be compared:
 - anything rendered in the UI as presentation;
 - timing.
 
-**Status: not implemented yet.** This is step 2. The shape is: drive the CLI through `cli/main.py`,
-the Streamlit path through its service layer (`src/pipeline_run_service.py`, not a browser), and CI
-through `action.yml` plus the workflow, all on the same recorded input. It stays scoped to the
-package and the verdicts, never to the text.
+**Status: the shared gate is step 2; the CI surface facts are implemented (j-0452).** The gate
+still drives CLI through `cli/main.py`, the Streamlit path through its service layer
+(`src/pipeline_run_service.py`, not a browser), and CI through `action.yml` plus the workflow on
+one recorded input. It stays scoped to the package and the verdicts, never to the text.
+
+### CI surface - facts and deliberate differences (j-0452)
+
+The CI action's run now goes through `PipelineRunService` (`action/run_package.py`, called by
+`action/entrypoint.sh`), the same one gate/command/recorder the CLI, menu and Streamlit use. A CI
+run therefore writes the same pytest command, the same run row into the workspace
+`evidence/run_results.sqlite`, the same run counter/free-tier check, the same conftest-refreshed
+package reports, and - for a run-layout package - `report/junit.xml` and `logs/run.log`.
+
+`$RESULT_DIR/report.json`, `report.md` and `report.html` carry the same fact set S as the product:
+`schema_version`, `run_id`, totals (total/passed/failed/errors/skipped and duration), and one
+`results` row per executed test with test name, condition_ref, criterion, story_ref, status,
+duration, failure/skip reason, run-level verdict and page URL. When the package has the product's
+refreshed `report.html`, CI emits that same file as `$RESULT_DIR/report.html`; otherwise it
+renders from the same rows with the product's HTML writer. `failed_tests`, `repair_candidates` and
+`skipped_tests` are derived from those rows.
+
+Deliberate CI differences, recorded rather than gaps:
+
+- **CI never auto-fixes by default.** `adapt` defaults to false; verified adaptation runs only on
+  the opt-in `adapt: true` or a PR `/adapt` comment. Local surfaces may repair interactively.
+- **CI wrapper files and comment/issue surface.** `$RESULT_DIR` holds `generate.json`,
+  `summary.json`, `report.*`, `junit.xml`, `junit-evidence.xml` and the action-state file. The PR
+  comment (`report.md` header + repair-candidate / `/adapt` text) and nightly issue body
+  (`action/issue_body.py`, read from `report.json`) exist only in CI; no local tracker is called.
+- **No Jira format in the declared CI set.** `SURFACE_FORMATS["ci_action"]` is markdown/json/html;
+  nothing in CI consumes Jira and CI files an issue instead.
+- **Cache copies keep the CI shape.** A generate-and-run cache hit runs the cached package copy
+  (`<workspace>/cache/packages/<key>`, no `run.json`), so its evidence stays beside the package
+  rather than in a run folder - the documented CI cache mechanism, not a workspace run layout.
+- **No interactive plan review.** Headless and CI generate from criteria without the UI/menu
+  Living Test Plan sign-off; the package differs by the absence of the review record.
 
 ## What exists, and what this adds
 
