@@ -1349,6 +1349,7 @@ label,group,color
 ./tests/test_rag_retriever.py,Other,#AEB6BF
 ./tests/test_rag_store.py,Other,#AEB6BF
 ./tests/test_rag_switches.py,Other,#AEB6BF
+./tests/test_refresh_lv_capture.py,Other,#AEB6BF
 ./tests/test_relay_reachability_gate.py,Other,#AEB6BF
 ./tests/test_release_date_record.py,Other,#AEB6BF
 ./tests/test_release_guards.py,Other,#AEB6BF

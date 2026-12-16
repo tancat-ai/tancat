@@ -5,6 +5,13 @@ updateExtrasPage() after vehicle submission). This capture drives the real
 quote flow (account → product → policy → drivers → vehicles → extras) so the
 frozen eval data reflects what the real pipeline's journey scrape produces.
 
+t-1942: the capture follows the walk as it is now. The walk no longer forces
+hidden SPA sections visible (``JourneyScraper._reveal_hidden_sections`` was
+removed in t-1929): it records the page's true visibility, so an element on a
+non-active section is captured with ``is_visible=False`` and a disabled
+control with ``disabled=True``. The quote flow still runs so the JS-populated
+state (``#excessInfo``, the quote reference) exists in the captured HTML.
+
 Usage:
     uv run python scripts/eval/refresh_lv_capture.py
 """
@@ -20,7 +27,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 from scripts.mock_server import MockServer  # noqa: E402
-from src.journey_scraper import JourneyScraper  # noqa: E402
 from src.scraper import PageScraper  # noqa: E402
 
 URL = "http://localhost:8781/generated_tests/mock_insurance_site.html"
@@ -35,7 +41,6 @@ def drive_quote_flow(page: object) -> None:
     """Walk the mock quote flow so populated pages are in post-interaction state."""
     page.goto(URL, wait_until="networkidle")
     page.wait_for_timeout(400)
-    JourneyScraper._reveal_hidden_sections(page)  # type: ignore[attr-defined]
 
     def step(label: str, fn: object) -> None:
         try:
@@ -136,8 +141,9 @@ def main() -> int:
         page = context.new_page()
         drive_quote_flow(page)
 
-        # Keep all sections revealed so elements on every page are captured.
-        JourneyScraper._reveal_hidden_sections(page)  # type: ignore[attr-defined]
+        # True visibility, as the new walk records it: extract every element
+        # from the HTML (all .page sections are in the DOM), then mark the
+        # active ones visible and the hidden/disabled ones as they really are.
         page.wait_for_timeout(200)
         html = page.content()
         bs4 = scraper._extract_elements_from_html(html, base_url=URL)
