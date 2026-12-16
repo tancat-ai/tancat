@@ -114,6 +114,7 @@ def _init_session_state() -> None:
         "pipeline_run_return_code": None,
         "pipeline_local_report": "",
         "pipeline_jira_report": "",
+        "pipeline_jira_blocked": "",
         "pipeline_html_report": "",
         "pipeline_local_report_path": "",
         "pipeline_jira_report_path": "",
@@ -857,6 +858,7 @@ def generator_page() -> None:
                         "pipeline_run_return_code",
                         "pipeline_local_report",
                         "pipeline_jira_report",
+                        "pipeline_jira_blocked",
                         "pipeline_html_report",
                         "pipeline_local_report_path",
                         "pipeline_jira_report_path",
@@ -1063,7 +1065,12 @@ def run_fix_page() -> None:
             # B-036 Phase 4: Jira project key is an export-time field —
             # persisted, default "TEST". It feeds Jira test-case IDs and the
             # exported Jira report header (``PipelineReportService``).
-            _stored_jira_key = str(load_setting(SETTING_JIRA_PROJECT_KEY, "TEST") or "TEST")
+            from src.report_formats import DEFAULT_JIRA_PROJECT_KEY, normalise_jira_project_key
+
+            _stored_jira_key = (
+                normalise_jira_project_key(str(load_setting(SETTING_JIRA_PROJECT_KEY, DEFAULT_JIRA_PROJECT_KEY) or ""))
+                or DEFAULT_JIRA_PROJECT_KEY
+            )
             jira_project_key = st.text_input(
                 "Jira Project Key",
                 value=_stored_jira_key,
@@ -1071,8 +1078,9 @@ def run_fix_page() -> None:
                 help="Prefix used for Jira test-case IDs and the Jira report header (default TEST).",
                 key="jira_project_key",
             )
-            if (jira_project_key or "TEST").strip().upper() != _stored_jira_key.strip().upper():
-                save_setting(SETTING_JIRA_PROJECT_KEY, (jira_project_key or "TEST").strip().upper())
+            _edited_jira_key = normalise_jira_project_key(jira_project_key) or DEFAULT_JIRA_PROJECT_KEY
+            if _edited_jira_key != _stored_jira_key:
+                save_setting(SETTING_JIRA_PROJECT_KEY, _edited_jira_key)
 
             if st.button("Export Clean Package", type="primary", key="export_button"):
                 from src.export_service import export_clean_suite

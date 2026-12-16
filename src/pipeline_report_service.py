@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from src.coverage_utils import build_coverage_analysis
 from src.pytest_output_parser import RunResult
 from src.report_utils import build_report_dicts, generate_html_report, generate_jira_report, generate_local_report
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -77,16 +81,29 @@ class PipelineReportService:
         # free deployment that has spent its export cap is refused the Jira
         # report, while the free reports (local markdown, HTML, JSON) are still
         # produced. Everything else (HTML, CSV, NDJSON, JUnit) stays free.
+        #
+        # t-1970 (G4): the project key follows one rule on every surface
+        # (explicit flag, then the saved setting, then TEST) - resolving it here
+        # means a caller that passes no key (the UI) gets the same header as the
+        # menu and headless. AITEST_JIRA_EXPORT=0 (the CI action) writes no
+        # Jira file and raises no refusal at all.
+        from src.report_formats import jira_export_enabled, resolve_jira_project_key
         from src.usage_meter import FreeTierLimitError, UsageMeter
 
         jira_report = ""
         jira_blocked = ""
-        try:
-            UsageMeter().assert_export_allowed("jira")
-        except FreeTierLimitError as exc:
-            jira_blocked = str(exc)
-        else:
-            jira_report = generate_jira_report(coverage_rows, project_key=jira_project_key)
+        jira_meter: Any = None
+        if jira_export_enabled():
+            jira_meter = UsageMeter()
+            try:
+                jira_meter.assert_export_allowed("jira")
+            except FreeTierLimitError as exc:
+                jira_blocked = str(exc)
+            else:
+                jira_report = generate_jira_report(
+                    coverage_rows,
+                    project_key=resolve_jira_project_key(jira_project_key),
+                )
         # Embed failed-step screenshots (base64) so the HTML report carries
         # diagnostic images without depending on the evidence folder. Passing
         # tests' full screenshot galleries stay on the Evidence & Reports page
@@ -159,6 +176,15 @@ class PipelineReportService:
             if jira_report:
                 jira_path.write_text(jira_report, encoding="utf-8")
                 jira_report_path = str(jira_path.absolute())
+                # t-1970: a written Jira report is one export in the ledger, the
+                # same as CSV/NDJSON/JUnit. The gate above allows only tiers that
+                # grant jira_export (Pro, no export cap); recording keeps the
+                # ledger complete and must never break the export.
+                if jira_meter is not None:
+                    try:
+                        jira_meter.record_export("jira", jira_report_path)
+                    except Exception as exc:  # pragma: no cover - defensive
+                        logger.warning("Could not record the Jira export: %s", exc)
             html_path.write_text(html_report, encoding="utf-8")
             json_path.write_text(local_json, encoding="utf-8")
             local_report_path = str(local_path.absolute())

@@ -30,6 +30,7 @@ PIPELINE_KEYS: set[str] = {
     "pipeline_run_return_code",
     "pipeline_local_report",
     "pipeline_jira_report",
+    "pipeline_jira_blocked",
     "pipeline_html_report",
     "pipeline_local_report_path",
     "pipeline_jira_report_path",
