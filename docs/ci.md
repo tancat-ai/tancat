@@ -44,6 +44,13 @@ engine, cache-key formula, slash-command parser) behind a thin platform seam
 0 green, non-zero when any test fails. Failures are *your change*, not the
 tool's opinion. CI never mutates silently.
 
+**No Jira report in CI.** The action exports `AITEST_JIRA_EXPORT=0`, so `tancat run`
+does not write `report_jira.md` into the package. The formats CI declares are the
+ones it writes: `report.md`, `report.json`, `report.html` (plus the PR/MR comment
+and the issue body). The Jira export exists on the local surfaces (menu, Streamlit,
+`tancat run` run by hand), where its project key is the saved setting or
+`--jira-project-key`. The parity rule and the metering are in `docs/parity.md` (G4).
+
 ## 2. GitHub Action
 
 ```yaml
