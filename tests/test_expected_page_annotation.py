@@ -18,6 +18,7 @@ def _emit(
     *,
     expected_page: str = "",
     assertion_type: str = "toBeVisible",
+    expected_value: object | None = None,
 ) -> str:
     token = f"{{{{{action}:x}}}}"
     return replace_token_in_line(
@@ -30,6 +31,7 @@ def _emit(
         fill_value="v",
         assertion_type=assertion_type,
         expected_page=expected_page,
+        expected_value=expected_value,
     )
 
 
@@ -65,7 +67,9 @@ def test_no_expected_page_emits_unchanged_call() -> None:
 def test_only_supported_methods_are_annotated() -> None:
     """``assert_count`` does not accept ``expected_page`` — emitting it would be
     a TypeError in the generated test, so the annotation must be skipped."""
-    emitted = _emit("ASSERT", "#rows", expected_page="http://a/cart.html", assertion_type="toHaveCount")
+    emitted = _emit(
+        "ASSERT", "#rows", expected_page="http://a/cart.html", assertion_type="toHaveCount", expected_value=3
+    )
     assert "evidence_tracker.assert_count(" in emitted
     assert "expected_page" not in emitted
 

@@ -23,6 +23,7 @@ from src.cart_seeding_scraper import CartSeedingScraper
 from src.code_postprocessor import (
     count_assertion_from_description,
     document_assertion_from_description,
+    hidden_action_reason,
     page_fact_from_description,
     replace_token_in_line,
     section_contains_from_description,
@@ -1532,8 +1533,9 @@ class PlaceholderOrchestrator:
                     fill_value = parts[1]
 
                 if matched is not None:
-                    if action == "ASSERT":
-                        resolved_elements[(use.line_number, use.token)] = matched
+                    # t-1929: keep the matched element for every action, so the
+                    # emitter sees a recorded hidden/disabled target too.
+                    resolved_elements[(use.line_number, use.token)] = matched
                     selector = matched.get("selector", "")
                     at = matched.get("assertion_type")
                     # B-069: fallback-resolved assertions are not trustworthy. Emit an honest skip
@@ -1599,8 +1601,14 @@ class PlaceholderOrchestrator:
         for omitted_line, omitted_token in omitted_keys:
             omitted_tokens_by_line.setdefault(omitted_line, set()).add(omitted_token)
         final_lines: list[str] = []
+        # t-1936: a CLICK/FILL refused because its control was recorded hidden or
+        # disabled is a reason for the verdict too, not only an emitted skip line.
+        refused_actions: dict[str, list[str]] = {}
         for line_number, line in enumerate(lines, start=1):
             updated_line = line
+            owner = self._find_journey_for_line(line_number, journeys)
+            line_criterion = criteria_by_test.get(owner) if owner else None
+            criterion_text = str(getattr(line_criterion, "text", "") or "") if line_criterion else ""
             for (
                 token,
                 action,
@@ -1611,7 +1619,20 @@ class PlaceholderOrchestrator:
                 assertion_type,
             ) in line_resolutions.get(line_number, []):
                 must_move = (line_number, token) in click_must_move
-                if self._pom_mode and action in {"CLICK", "FILL"}:
+                element = resolved_elements.get((line_number, token)) or {}
+                element_visibility = element.get("is_visible")
+                element_disabled = element.get("disabled")
+                element_visible = element_visibility if isinstance(element_visibility, bool) else None
+                element_is_disabled = bool(element_disabled) if element_disabled is not None else None
+                refused = action in {"CLICK", "FILL"} and (element_visible is False or element_is_disabled is True)
+                if refused and owner:
+                    refused_state = "hidden" if element_visible is False else "disabled"
+                    refused_actions.setdefault(owner, []).append(
+                        hidden_action_reason(action, description, resolved_value, refused_state)
+                    )
+                # t-1936: the refusal applies on EVERY emit path - POM mode must
+                # not bypass it and emit the action the flat path refuses.
+                if not refused and self._pom_mode and action in {"CLICK", "FILL"}:
                     instance_name = get_pom_instance_name(current_url, self._generated_page_objects)
                     if instance_name:
                         pom_call = get_pom_method_call(
@@ -1647,6 +1668,10 @@ class PlaceholderOrchestrator:
                     assertion_type=assertion_type or "toBeVisible",
                     expected_page=current_url or "",
                     must_move=must_move,
+                    criterion=criterion_text,
+                    expected_value=element.get("expected_value"),
+                    element_visible=element_visible,
+                    element_disabled=element_is_disabled,
                 )
             omitted_here = omitted_tokens_by_line.get(line_number)
             if omitted_here:
@@ -1725,6 +1750,7 @@ class PlaceholderOrchestrator:
             journey_unresolved,
             counts_by_test,
             omitted_checks=omitted_checks,
+            refused_actions=refused_actions,
         )
         final_lines = insert_consolidated_skips(
             final_lines,

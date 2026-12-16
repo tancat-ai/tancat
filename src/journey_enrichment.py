@@ -19,6 +19,8 @@ def capture_element_visibility_sync(
     Records, per element:
 
     - ``is_visible`` - Playwright's answer for the element itself;
+    - ``disabled`` - Playwright's answer for ``is_disabled()`` (t-1936): a
+      disabled control is refused at generation like a hidden one;
     - ``overlay_container`` - a stable key for the nearest overlay container, or
       None. Empty when the element is page content;
     - ``overlay_kind`` - ``"dialog"`` or ``"banner"`` for an overlay container;
@@ -46,6 +48,7 @@ def capture_element_visibility_sync(
         try:
             loc = page.locator(selector).first
             elem["is_visible"] = loc.is_visible()
+            elem["disabled"] = bool(loc.is_disabled())
         except Exception:
             pass  # Keep default is_visible value on lookup failure
     return elements
