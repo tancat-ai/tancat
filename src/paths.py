@@ -232,3 +232,15 @@ def run_paths_for_package(package_dir: str | Path) -> RunPaths | None:
         return None
     workspace = "default" if str(relative) in ("", ".") else relative.as_posix()
     return RunPaths(root=root, workspace=workspace, run_id=run_id, kind="")
+
+
+def evidence_dir_for_package(package_dir: str | Path) -> Path:
+    """The evidence folder for a package, through the run-path resolver.
+
+    A run package keeps evidence in ``<run>/evidence/`` (sibling of ``package/``);
+    a day-one package keeps it in ``<package>/evidence/``. Every report/renderer
+    path uses this one resolver instead of joining ``"evidence"`` itself.
+    """
+    package = Path(package_dir).resolve()
+    run = run_paths_for_package(package)
+    return run.evidence_dir if run is not None else package / "evidence"

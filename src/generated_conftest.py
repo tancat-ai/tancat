@@ -255,8 +255,22 @@ def evidence_tracker(page: Page, request: pytest.FixtureRequest) -> Iterator[Evi
             pass
 
 
-def _item_outcome(item: Any) -> tuple[str, float, str]:
-    """(status, duration, error text) for one pytest item, from this run's reports."""
+def _skip_reason(rep: Any) -> str:
+    """The pytest skip reason from a call report, as plain text."""
+    longrepr = getattr(rep, "longrepr", None)
+    if isinstance(longrepr, tuple) and len(longrepr) >= 3:
+        reason = str(longrepr[2]).strip()
+    else:
+        reason = str(getattr(rep, "longreprtext", "") or longrepr or "")
+        lines = [line.strip() for line in reason.splitlines() if line.strip()]
+        reason = lines[-1] if lines else ""
+    if reason.startswith("Skipped:"):
+        reason = reason.split("Skipped:", 1)[1].strip()
+    return reason
+
+
+def _item_outcome(item: Any) -> tuple[str, float, str, str]:
+    """(status, duration, error text, skip reason) for one pytest item."""
     reps = {when: getattr(item, f"rep_{when}", None) for when in ("setup", "call", "teardown")}
     duration = sum(float(getattr(rep, "duration", 0.0) or 0.0) for rep in reps.values() if rep is not None)
     error = ""
@@ -267,14 +281,14 @@ def _item_outcome(item: Any) -> tuple[str, float, str]:
             break
     setup, call, teardown = reps["setup"], reps["call"], reps["teardown"]
     if setup is not None and getattr(setup, "failed", False):
-        return "error", duration, error
+        return "error", duration, error, ""
     if call is not None and getattr(call, "skipped", False):
-        return "skipped", duration, error
+        return "skipped", duration, error, _skip_reason(call)
     if call is not None and getattr(call, "failed", False):
-        return "failed", duration, error
+        return "failed", duration, error, ""
     if teardown is not None and getattr(teardown, "failed", False):
-        return "error", duration, error
-    return "passed", duration, error
+        return "error", duration, error, ""
+    return "passed", duration, error, ""
 
 
 def pytest_sessionfinish(session: Any, exitstatus: int) -> None:
@@ -299,7 +313,7 @@ def pytest_sessionfinish(session: Any, exitstatus: int) -> None:
             return
         results = []
         for item in items:
-            status, duration, error = _item_outcome(item)
+            status, duration, error, skip_reason = _item_outcome(item)
             file_path = getattr(getattr(item, "path", None), "name", "") or ""
             results.append(
                 {
@@ -308,6 +322,7 @@ def pytest_sessionfinish(session: Any, exitstatus: int) -> None:
                     "duration": duration,
                     "error_message": error,
                     "file_path": file_path,
+                    "skip_reason": skip_reason,
                 }
             )
         from src.package_report import refresh_package_after_run

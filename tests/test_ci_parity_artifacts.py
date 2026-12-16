@@ -162,7 +162,8 @@ def test_the_html_totals_agree_with_the_report_it_was_built_from(tmp_path: Path)
     assert _html_stat(html, "Total Tests") == tests["total"], "the HTML total disagrees with report.json"
     assert _html_stat(html, "Passed") == tests["passed"], "the HTML passed count disagrees with report.json"
     assert _html_stat(html, "Failed") == tests["failed"] + tests["errors"]
-    assert _html_stat(html, "Pending") == tests["skipped"]
+    assert _html_stat(html, "Skipped") == tests["skipped"]
+    assert _html_stat(html, "Pending") == 0
     # The named failures are still listed, so the HTML is not only counts.
     assert "test_03_checkout[chromium]" in html
 

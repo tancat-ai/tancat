@@ -13,6 +13,7 @@ from typing import Any
 from src.evidence_image import EMBED_PREVIEW_MAX_WIDTH, embed_preview_data_uri
 from src.evidence_report import generate_annotated_screenshot, overlay_counts
 from src.heatmap_utils import generate_suite_heatmap, list_evidence_urls
+from src.paths import evidence_dir_for_package
 from src.report_builder import _status_icon, _status_summary, escape_html
 
 
@@ -171,11 +172,83 @@ def verification_line(test: dict[str, Any]) -> str:
     return label
 
 
-def generate_local_report(coverage: list[dict[str, Any]]) -> str:
+def intended_check_line(test: dict[str, Any]) -> str:
+    """What a failed/skipped row was meant to check, without calling it verified.
+
+    A failed test did not earn its emit-time ``verified by element`` verdict.
+    The row still tells the reader what the check targeted, but words it as an
+    intent whose outcome failed, never as a pass.
+    """
+    verification = test.get("verification") or {}
+    if not isinstance(verification, dict) or not verification:
+        return ""
+    label = str(verification.get("label") or verification.get("status") or "unverified")
+    reason = str(verification.get("reason") or "")
+    checked = str(verification.get("checked") or "")
+    if label == "unverified" or str(verification.get("status") or "") == "unverified":
+        return f"unverified - {reason}" if reason else "unverified"
+    if "element" in label:
+        kind = "element check"
+    elif "page" in label:
+        kind = "page-arrival check"
+    else:
+        kind = label.replace("verified by ", "").strip() + " check"
+    target = f" ({checked})" if checked else ""
+    return f"intended {kind}{target} - the run failed, so this check was not proven"
+
+
+def _verification_render_pair(test: dict[str, Any]) -> tuple[str, str]:
+    """Label and wording for a row's verdict: earned only where the run earned it."""
+    value = verification_line(test)
+    if not value:
+        return "", ""
+    status = str(test.get("status", ""))
+    if status == "failed" or (status == "skipped" and value.startswith("verified by ")):
+        return "Intended check:", intended_check_line(test)
+    return "Verification:", value
+
+
+def _local_screenshot_label(
+    screenshot_path: str,
+    package_dir: Path | None,
+    evidence_dir: Path | None,
+) -> str:
+    """A screenshot path written in report_local.md that resolves from package_dir."""
+    raw = Path(screenshot_path)
+    if raw.is_absolute():
+        return raw.name
+    if package_dir is None:
+        return screenshot_path
+    package_resolved = Path(package_dir).resolve()
+    posix = str(screenshot_path).replace("\\", "/")
+    candidate: Path | None = None
+    if evidence_dir is not None:
+        ev = Path(evidence_dir).resolve()
+        candidate = (ev.parent / raw) if posix.startswith("evidence/") else (ev / raw)
+    if candidate is None or not candidate.exists():
+        candidate = (package_resolved / raw).resolve()
+    if not candidate.exists():
+        return screenshot_path
+    try:
+        return candidate.relative_to(package_resolved).as_posix()
+    except ValueError:
+        import os
+
+        return Path(os.path.relpath(candidate, package_resolved)).as_posix()
+
+
+def generate_local_report(
+    coverage: list[dict[str, Any]],
+    *,
+    package_dir: Path | None = None,
+    evidence_dir: Path | None = None,
+) -> str:
     """Generate markdown report with relative screenshot paths.
 
     Args:
         coverage: List of test coverage dictionaries with test_name, status, screenshots, duration
+        package_dir: Package directory the report is written beside (for resolving evidence paths)
+        evidence_dir: The evidence folder, through src.paths when the caller has it
 
     Returns:
         Markdown formatted report string
@@ -189,11 +262,12 @@ def generate_local_report(coverage: list[dict[str, Any]]) -> str:
         "",
     ]
 
-    passed_count, failed_count, pending_count, unknown_count = _status_summary(coverage)
+    passed_count, failed_count, pending_count, skipped_count, unknown_count = _status_summary(coverage)
 
     lines.append(f"- **Total Tests:** {len(coverage)}")
     lines.append(f"- **Passed:** {passed_count}")
     lines.append(f"- **Failed:** {failed_count}")
+    lines.append(f"- **Skipped:** {skipped_count}")
     lines.append(f"- **Pending:** {pending_count}")
     lines.append(f"- **Unknown:** {unknown_count}")
     lines.append("")
@@ -226,9 +300,12 @@ def generate_local_report(coverage: list[dict[str, Any]]) -> str:
         lines.append(f"- **Status:** {status}")
         lines.append(f"- **Duration:** {duration:.2f}s")
 
-        verification = verification_line(test)
+        verification_label, verification = _verification_render_pair(test)
         if verification:
-            lines.append(f"- **Verification:** {verification}")
+            lines.append(f"- **{verification_label}** {verification}")
+        skip_reason = str(test.get("skip_reason") or "")
+        if status == "skipped" and skip_reason:
+            lines.append(f"- **Skip reason:** {skip_reason}")
 
         if error_message:
             lines.append(f"- **Error:** {error_message[:200]}")
@@ -270,7 +347,7 @@ def generate_local_report(coverage: list[dict[str, Any]]) -> str:
                 lines.append("")
                 lines.append("**Failure Screenshots:**")
                 for sp in screenshot_paths:
-                    rel = Path(sp).name if Path(sp).is_absolute() else sp
+                    rel = _local_screenshot_label(sp, package_dir, evidence_dir)
                     lines.append(f"- `{rel}`")
 
         if screenshots:
@@ -279,8 +356,7 @@ def generate_local_report(coverage: list[dict[str, Any]]) -> str:
             for screenshot in screenshots:
                 path = screenshot.get("path", "")
                 description = screenshot.get("description", "No description")
-                # Use relative path from generated_tests directory
-                rel_path = Path(path).name if Path(path).is_absolute() else path
+                rel_path = _local_screenshot_label(str(path), package_dir, evidence_dir)
                 lines.append(f"- `{rel_path}` - {description}")
 
         lines.append("")
@@ -322,7 +398,7 @@ def generate_jira_report(
         lines.extend([f"Project: {project_key.strip().upper()}", ""])
     lines.extend(["## Summary", ""])
 
-    passed_count, failed_count, pending_count, unknown_count = _status_summary(coverage)
+    passed_count, failed_count, pending_count, skipped_count, unknown_count = _status_summary(coverage)
 
     lines.append(
         " | ".join(
@@ -330,6 +406,7 @@ def generate_jira_report(
                 f"Total Tests: {len(coverage)}",
                 f"Passed: {passed_count}",
                 f"Failed: {failed_count}",
+                f"Skipped: {skipped_count}",
                 f"Pending: {pending_count}",
                 f"Unknown: {unknown_count}",
             ]
@@ -365,9 +442,12 @@ def generate_jira_report(
         lines.append(f"*Status:* {status}")
         lines.append(f"*Duration:* {duration:.2f}s")
 
-        verification = verification_line(test)
+        verification_label, verification = _verification_render_pair(test)
         if verification:
-            lines.append(f"*Verification:* {verification}")
+            lines.append(f"*{verification_label}* {verification}")
+        skip_reason = str(test.get("skip_reason") or "")
+        if status == "skipped" and skip_reason:
+            lines.append(f"*Skip reason:* {skip_reason}")
 
         if error_message:
             lines.append(f"*Error:* {error_message[:200]}")
@@ -418,7 +498,8 @@ def generate_html_report(
     coverage: list[dict[str, Any]],
     screenshots_dir: Path | None = None,
     title: str = "",
-    totals: tuple[int, int, int, int] | None = None,
+    totals: tuple[int, ...] | None = None,
+    evidence_dir: Path | None = None,
 ) -> str:
     """Generate self-contained HTML report with base64 embedded screenshots.
 
@@ -431,17 +512,20 @@ def generate_html_report(
     ``EMBED_PREVIEW_MAX_WIDTH`` pixels wide. Evidence frames are full-page
     captures (~8,000-9,000 px tall, ~2.5 MB each); embedding them whole made
     the report unsendable. The full-resolution lossless captures stay in the
-    package's ``evidence/`` folder and every preview names its source file.
+    run's ``evidence/`` folder and every preview names its source file.
 
     Args:
         coverage: List of test coverage dictionaries with test_name, status, screenshots, duration
         screenshots_dir: Directory containing screenshot files (optional, used for embedding)
         title: Optional package/story name shown under the heading so a report
             saved on its own says which run it belongs to.
-        totals: Optional (passed, failed, pending, unknown) for the summary line.
-            A caller whose rows are not one-per-test - the CI report names only
-            the failures - must pass the real counts here, or the summary would
-            count rows and contradict its own report (j-0296).
+        totals: Optional (passed, failed, pending, skipped, unknown) for the
+            summary line; a legacy 4-tuple is read as (passed, failed, pending,
+            unknown). A caller whose rows are not one-per-test - the CI report
+            names only the failures - must pass the real counts here, or the
+            summary would count rows and contradict its own report (j-0296).
+        evidence_dir: The evidence folder, resolved through src.paths when not
+            supplied (sibling of package/ for a run, package/evidence/ day one).
 
     Returns:
         HTML formatted report string as a complete standalone document
@@ -450,15 +534,24 @@ def generate_html_report(
         # j-0296: the caller's rows may name only the failures, so the summary
         # must use the caller's real counts - a total counted from rows would
         # contradict the report this file was built from.
-        passed_count, failed_count, pending_count, unknown_count = totals
-        total_tests = sum(totals)
+        if len(totals) == 4:
+            passed_count, failed_count, pending_count, unknown_count = totals
+            skipped_count = 0
+        else:
+            passed_count, failed_count, pending_count, skipped_count, unknown_count = totals[:5]
+        total_tests = passed_count + failed_count + pending_count + skipped_count + unknown_count
     else:
-        passed_count, failed_count, pending_count, unknown_count = _status_summary(coverage)
+        passed_count, failed_count, pending_count, skipped_count, unknown_count = _status_summary(coverage)
         total_tests = len(coverage)
 
-    evidence_dir = (Path(screenshots_dir) / "evidence") if screenshots_dir else None
-    sidecar_index = _index_sidecars(evidence_dir)
-    evidence_urls = list_evidence_urls(evidence_dir) if evidence_dir is not None else []
+    resolved_evidence: Path | None = None
+    if evidence_dir is not None:
+        resolved_evidence = Path(evidence_dir)
+    elif screenshots_dir is not None:
+        candidate = evidence_dir_for_package(screenshots_dir)
+        resolved_evidence = candidate if candidate.is_dir() else None
+    sidecar_index = _index_sidecars(resolved_evidence)
+    evidence_urls = list_evidence_urls(resolved_evidence) if resolved_evidence is not None else []
 
     def embed_screenshot(screenshot_path: str) -> tuple[str, str]:
         """Embed screenshot as base64 data URI or return placeholder.
@@ -474,14 +567,29 @@ def generate_html_report(
         Returns:
             Tuple of (image_html, alt_text)
         """
-        if not screenshots_dir or not Path(screenshots_dir).exists():
+        if (not screenshots_dir or not Path(screenshots_dir).exists()) and (
+            resolved_evidence is None or not resolved_evidence.exists()
+        ):
             # No directory provided, use placeholder
             return (
                 '<div style="background:#f0f0f0;padding:20px;text-align:center;color:#666;">⚠️ Screenshot unavailable</div>',
                 "Screenshot unavailable",
             )
 
-        full_path = Path(screenshots_dir) / screenshot_path
+        raw = Path(screenshot_path)
+        if raw.is_absolute():
+            candidates = [raw]
+        else:
+            candidates = []
+            posix = str(screenshot_path).replace("\\", "/")
+            if resolved_evidence is not None:
+                if posix.startswith("evidence/"):
+                    candidates.append(resolved_evidence.parent / raw)
+                else:
+                    candidates.append(resolved_evidence / raw)
+            if screenshots_dir is not None:
+                candidates.append(Path(screenshots_dir) / raw)
+        full_path = next((path for path in candidates if path.exists()), candidates[0] if candidates else raw)
         if not full_path.exists():
             return (
                 '<div style="background:#f0f0f0;padding:20px;text-align:center;color:#666;">⚠️ File not found</div>',
@@ -517,11 +625,12 @@ def generate_html_report(
         "        .container { max-width: 1200px; margin: auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }",
         "        h1 { color: #333; border-bottom: 2px solid #007bff; padding-bottom: 10px; }",
         "        h2 { color: #555; margin-top: 30px; }",
-        "        .summary { display: grid; grid-template-columns: repeat(5, 1fr); gap: 20px; margin: 20px 0; }",
+        "        .summary { display: grid; grid-template-columns: repeat(6, 1fr); gap: 20px; margin: 20px 0; }",
         "        .stat { text-align: center; padding: 20px; border-radius: 8px; }",
         "        .stat.total { background: #e3f2fd; }",
         "        .stat.passed { background: #e8f5e9; }",
         "        .stat.failed { background: #ffebee; }",
+        "        .stat.skipped { background: #ede7f6; }",
         "        .stat.pending { background: #fff8e1; }",
         "        .stat.unknown { background: #eceff1; }",
         "        .stat-value { font-size: 36px; font-weight: bold; }",
@@ -532,6 +641,7 @@ def generate_html_report(
         "        .status-badge { padding: 5px 12px; border-radius: 4px; font-size: 14px; font-weight: 500; }",
         "        .status-passed { background: #4caf50; color: white; }",
         "        .status-failed { background: #f44336; color: white; }",
+        "        .status-skipped { background: #607d8b; color: white; }",
         "        .status-pending { background: #f9a825; color: white; }",
         "        .status-partial_pass { background: #fb8c00; color: white; }",
         "        .status-unknown { background: #9e9e9e; color: white; }",
@@ -545,8 +655,8 @@ def generate_html_report(
         "        .detail-label { font-weight: bold; width: 120px; color: #555; }",
         "        .screenshot-container { margin-top: 15px; padding: 10px; background: #fafafa; border-radius: 4px; }",
         "        .timestamp { color: #888; font-size: 12px; margin-top: 30px; padding-top: 15px; border-top: 1px solid #eee; }",
-        "        @media (max-width: 900px) { .summary { grid-template-columns: repeat(2, 1fr); } }",
-        "        @media (max-width: 600px) { .summary { grid-template-columns: 1fr; } }",
+        "        @media (max-width: 900px) { .summary { grid-template-columns: repeat(3, 1fr); } }",
+        "        @media (max-width: 600px) { .summary { grid-template-columns: repeat(2, 1fr); } }",
         "    </style>",
         "</head>",
         "<body>",
@@ -560,19 +670,20 @@ def generate_html_report(
         f"            <div class='stat total'><div class='stat-value'>{total_tests}</div><div class='stat-label'>Total Tests</div></div>",
         f"            <div class='stat passed'><div class='stat-value'>{passed_count}</div><div class='stat-label'>Passed</div></div>",
         f"            <div class='stat failed'><div class='stat-value'>{failed_count}</div><div class='stat-label'>Failed</div></div>",
+        f"            <div class='stat skipped'><div class='stat-value'>{skipped_count}</div><div class='stat-label'>Skipped</div></div>",
         f"            <div class='stat pending'><div class='stat-value'>{pending_count}</div><div class='stat-label'>Pending</div></div>",
         f"            <div class='stat unknown'><div class='stat-value'>{unknown_count}</div><div class='stat-label'>Unknown</div></div>",
         "        </div>",
         "",
         "        <p class='timestamp'>Every image in this report is a preview scaled to "
         f"{EMBED_PREVIEW_MAX_WIDTH}px wide, so the file stays small enough to send. The full-resolution "
-        "lossless captures are the files in the package's <code>evidence/</code> folder, named under each image. "
+        "lossless captures are the files in the run's <code>evidence/</code> folder, named under each image. "
         "Each test below carries an annotated overlay: every step's marker sits on the frame that step was "
         "measured in.</p>",
         "",
     ]
 
-    lines.extend(_suite_heatmap_lines(evidence_dir, evidence_urls))
+    lines.extend(_suite_heatmap_lines(resolved_evidence, evidence_urls))
     if evidence_urls:
         lines.append("")
 
@@ -599,7 +710,9 @@ def generate_html_report(
         error_message = test.get("error_message", "")
 
         status_class = (
-            f"status-{status}" if status in ["passed", "failed", "pending", "partial_pass"] else "status-unknown"
+            f"status-{status}"
+            if status in ["passed", "failed", "skipped", "pending", "partial_pass"]
+            else "status-unknown"
         )
         status_icon = _status_icon(status)
 
@@ -627,15 +740,21 @@ def generate_html_report(
                 f"<code>{escape_html(test_id)}</code>{where}</span></div>"
             )
 
-        verification = verification_line(test)
+        verification_label, verification = _verification_render_pair(test)
         if verification:
             # On a failed test the emit-time verdict reads like a pass
-            # ("verified by element"). Frame it as what the test was meant to
-            # check, so a red row cannot be skimmed as a green one.
-            label = "Intended check:" if status == "failed" else "Verification:"
+            # ("verified by element"). Show what the test was meant to check
+            # without calling it verified, so a red row cannot be skimmed green.
             lines.append(
-                f"                <div class='detail-row'><span class='detail-label'>{label}</span>"
+                f"                <div class='detail-row'><span class='detail-label'>{verification_label}</span>"
                 f"<span>{escape_html(verification)}</span></div>"
+            )
+
+        skip_reason = str(test.get("skip_reason") or "")
+        if status == "skipped" and skip_reason:
+            lines.append(
+                "                <div class='detail-row'><span class='detail-label'>Skip reason:</span>"
+                f"<span>{escape_html(skip_reason)}</span></div>"
             )
 
         if error_message:
