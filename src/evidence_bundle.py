@@ -65,13 +65,19 @@ def create_evidence_bundle(
     from src.paths import evidence_dir_for_package
 
     given = Path(package_dir)
+    if given.is_file():
+        # A test file belongs to its package folder.
+        given = given.parent
     if not given.is_dir():
         raise EvidenceBundleError(f"The package folder {given} does not exist.")
-    # Accept either the package folder or the run folder that holds package/ and evidence/.
+    # Accept the package folder, the run folder (package/ + evidence/ beside
+    # each other), or a test file inside the package.
     if given.name != "package" and (given / "package").is_dir() and (given / "evidence").is_dir():
         package = given / "package"
     else:
         package = given
+    # The evidence folder for this package: sibling runs/<id>/evidence for a run
+    # package, <package>/evidence for a legacy one (one resolver for both).
     evidence = evidence_dir_for_package(package)
     if not evidence.is_dir():
         raise EvidenceBundleError(
@@ -86,10 +92,10 @@ def create_evidence_bundle(
     target.parent.mkdir(parents=True, exist_ok=True)
     partial = target.with_name(target.name + ".part")
     try:
+        # Arcname always starts at evidence/, relative to the folder that holds
+        # the evidence dir (package for legacy, run for the new layout).
+        base = evidence.parent
         with zipfile.ZipFile(partial, "w", zipfile.ZIP_DEFLATED) as archive:
-            # Arcname always starts at evidence/, relative to whichever folder
-            # holds the evidence dir (package for legacy, run for the new layout).
-            base = evidence.parent
             for path in files:
                 archive.write(path, path.relative_to(base).as_posix())
         partial.replace(target)

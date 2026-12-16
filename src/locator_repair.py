@@ -453,7 +453,12 @@ def repair_step_context(test_file: str | Path, test_name: str) -> tuple[str, str
     if not test_file or not test_name:
         return "", "", ""
 
-    evidence_dir = Path(test_file).parent / "evidence"
+    from src.paths import evidence_dir_for_package
+
+    test_path = Path(test_file)
+    package_dir = test_path if test_path.is_dir() else test_path.parent
+    # t-1965: sibling run evidence for a run package, <package>/evidence otherwise.
+    evidence_dir = evidence_dir_for_package(package_dir)
     if not evidence_dir.is_dir():
         return "", "", ""
 

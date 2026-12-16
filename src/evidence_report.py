@@ -1087,11 +1087,15 @@ class TestPackageEvidence:
 def list_evidence_from_package(package_dir: Path) -> TestPackageEvidence | None:
     """Scan a test package directory for evidence sidecars and return aggregated data.
 
-    Looks for ``*.evidence.json`` files in ``package_dir/evidence/``.
+    Looks for ``*.evidence.json`` files in the package's evidence folder
+    (``runs/<id>/evidence/`` for a run package, ``<package>/evidence/`` for a
+    legacy one) through the one resolver.
 
     Returns None if no evidence is found.
     """
-    evidence_dir = package_dir / "evidence"
+    from src.paths import evidence_dir_for_package
+
+    evidence_dir = evidence_dir_for_package(package_dir)
     if not evidence_dir.exists():
         return None
 
