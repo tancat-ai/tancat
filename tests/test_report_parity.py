@@ -189,6 +189,9 @@ def test_run_writes_the_reports_and_puts_their_paths_in_the_payload(
         assert Path(payload["reports"][key]).is_file(), f"{key} path in payload does not exist"
     assert (package / "report_local.json").is_file()
     assert (package / "report.html").is_file()
+    assert (package / "test_plan.json").is_file()
+    plan = json.loads((package / "test_plan.json").read_text(encoding="utf-8"))
+    assert plan["conditions"] == ["1. Backpack in cart"]
 
 
 def test_a_report_failure_does_not_fail_the_run(

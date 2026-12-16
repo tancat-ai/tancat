@@ -31,9 +31,15 @@ def _match_sidecar(row: dict[str, Any], sidecar_index: dict[str, Path]) -> Path 
     the test name, with the pytest parameterisation suffix (``[chromium]``)
     on one side or the other.
     """
-    names = row.get("expected_locators") or []
-    if isinstance(names, str):
-        names = [names]
+    names: list[str] = []
+    test_id = str(row.get("test_id") or "")
+    if test_id:
+        names.append(test_id)
+    expected = row.get("expected_locators") or []
+    if isinstance(expected, str):
+        names.append(expected)
+    else:
+        names.extend(str(value) for value in expected)
     for raw in names:
         name = str(raw)
         base = name.split("[", 1)[0]
@@ -242,6 +248,8 @@ def generate_local_report(
     *,
     package_dir: Path | None = None,
     evidence_dir: Path | None = None,
+    total_duration: float | None = None,
+    run_meta: dict[str, Any] | None = None,
 ) -> str:
     """Generate markdown report with relative screenshot paths.
 
@@ -258,9 +266,20 @@ def generate_local_report(
         "",
         f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
         "",
-        "## Summary",
-        "",
     ]
+    if run_meta:
+        for key, label in (
+            ("run_id", "Run"),
+            ("story", "Story"),
+            ("url", "URL"),
+            ("provider", "Provider"),
+            ("model", "Model"),
+        ):
+            value = str(run_meta.get(key) or "").strip()
+            if value:
+                lines.append(f"- **{label}:** {value}")
+        lines.append("")
+    lines.extend(["## Summary", ""])
 
     passed_count, failed_count, pending_count, skipped_count, unknown_count = _status_summary(coverage)
 
@@ -273,8 +292,10 @@ def generate_local_report(
     lines.append("")
 
     if coverage:
-        total_duration = sum(float(t.get("duration", 0)) for t in coverage)
-        lines.append(f"- **Total Duration:** {total_duration:.2f}s")
+        duration_total = (
+            float(total_duration) if total_duration is not None else sum(float(t.get("duration", 0)) for t in coverage)
+        )
+        lines.append(f"- **Total Duration:** {duration_total:.2f}s")
         lines.append("")
 
     lines.extend(["## Details", ""])
@@ -299,6 +320,14 @@ def generate_local_report(
         lines.append("")
         lines.append(f"- **Status:** {status}")
         lines.append(f"- **Duration:** {duration:.2f}s")
+        test_id = str(test.get("test_id") or "")
+        if test_id:
+            test_file = str(test.get("test_file") or "")
+            where = f" in {test_file}" if test_file else ""
+            lines.append(f"- **Test:** `{test_id}`{where}")
+        story_ref = str(test.get("story_ref") or "")
+        if story_ref:
+            lines.append(f"- **Story ref:** {story_ref}")
 
         verification_label, verification = _verification_render_pair(test)
         if verification:

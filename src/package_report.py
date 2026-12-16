@@ -85,9 +85,197 @@ def _failed_step_evidence(evidence: dict[str, Any] | None) -> bool:
     return False
 
 
+def _resolve_screenshot_label(raw: str, package: Path, evidence_dir: Path) -> str:
+    """Screenshot path relative to package/ that actually resolves."""
+    if not raw:
+        return raw
+    candidate_path = Path(raw)
+    if candidate_path.is_absolute():
+        candidate = candidate_path
+    else:
+        posix = str(raw).replace("\\", "/")
+        if posix.startswith("evidence/"):
+            candidate = (evidence_dir.parent / candidate_path).resolve()
+        elif posix.startswith("../evidence/") or posix.startswith("./evidence/"):
+            candidate = (package / candidate_path).resolve()
+        else:
+            candidate = (evidence_dir / candidate_path).resolve()
+        if not candidate.exists():
+            fallback = (package / candidate_path).resolve()
+            if fallback.exists():
+                candidate = fallback
+    if not candidate.exists():
+        return raw
+    return _relative_posix(candidate, package)
+
+
+def _finalize_run_json(run_paths: Any, run_result: RunResult, manifest: PackageManifest) -> None:
+    path = run_paths.run_json
+    try:
+        data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    except OSError, ValueError:
+        data = {}
+    data.update(
+        {
+            "finished_at": datetime.now(UTC).isoformat(),
+            "outcome": {
+                "total": run_result.total,
+                "passed": run_result.passed,
+                "failed": run_result.failed,
+                "skipped": run_result.skipped,
+                "errors": run_result.errors,
+                "duration_s": round(run_result.duration, 3),
+            },
+        }
+    )
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def _base_name(name: str) -> str:
+    return str(name or "").split("[", 1)[0]
+
+
+def _relative_posix(path: Path, base: Path) -> str:
+    import os
+
+    return Path(os.path.relpath(path.resolve(), base.resolve())).as_posix()
+
+
+def _reason_from_record_record(record: dict[str, Any]) -> str:
+    return str(record.get("skip_reason") or record.get("error_message") or "").strip()
+
+
+def _finalize_sidecars(
+    evidence_dir: Path,
+    results: Sequence[dict[str, Any]],
+    run_id: str,
+    run_result: RunResult,
+) -> None:
+    """Stamp each sidecar with run id/timestamps/outcome and the run-level verdict."""
+    if not evidence_dir.is_dir():
+        return
+    by_base = {_base_name(str(r.get("name", ""))): r for r in results}
+    now = datetime.now(UTC).isoformat()
+    for path in sorted(evidence_dir.glob("*.evidence.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except OSError, ValueError:
+            continue
+        test = data.setdefault("test", {})
+        record = by_base.get(_base_name(str(test.get("name", ""))))
+        if record is None:
+            continue
+        status = str(record.get("status", test.get("status", "unknown")))
+        skip_reason = str(record.get("skip_reason") or "").strip()
+        error = str(record.get("error_message") or "").strip()
+        if run_id and not data.get("run_id"):
+            data["run_id"] = run_id
+        data.setdefault("started_at", now)
+        data.setdefault("finished_at", now)
+        data["run_duration_s"] = round(run_result.duration, 3)
+        for step in data.get("steps", []) or []:
+            if isinstance(step, dict) and isinstance(step.get("screenshot"), str):
+                shot = step["screenshot"].replace("\\", "/")
+                if shot.startswith("evidence/"):
+                    step["screenshot"] = shot.split("/", 1)[1]
+        test["status"] = status
+        test["outcome"] = status
+        test.setdefault("verification_scope", "generation-time")
+        if skip_reason:
+            test["skip_reason"] = skip_reason
+        verdict = test.get("verdict") if isinstance(test.get("verdict"), dict) else {}
+        if status == "passed":
+            checked = str((test.get("verification") or {}).get("checked") or "")
+            test["verdict"] = {"status": "passed", "label": "passed", "checked": checked, "reason": ""}
+        elif status == "skipped":
+            reason = skip_reason or str((test.get("verification") or {}).get("reason") or "")
+            test["skip_reason"] = reason
+            test["verdict"] = {"status": "skipped", "label": "skipped", "checked": "", "reason": reason}
+        else:
+            reason = (
+                error or str(verdict.get("reason") or "") or str((test.get("verification") or {}).get("reason") or "")
+            )
+            test["verdict"] = {
+                "status": status,
+                "label": "failed - not verified" if status == "failed" else status,
+                "checked": "",
+                "reason": reason,
+            }
+        path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def _finalize_verification_strength(package: Path, results: Sequence[dict[str, Any]], run_result: RunResult) -> None:
+    """A failed test must never still read verified_by_element in this file."""
+    path = package / "verification_strength.json"
+    if not path.is_file():
+        return
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return
+    by_base = {_base_name(str(r.get("name", ""))): r for r in results}
+    for verdict in payload.get("verdicts", []) or []:
+        if not isinstance(verdict, dict):
+            continue
+        record = by_base.get(_base_name(str(verdict.get("test_name", ""))))
+        if record is None:
+            continue
+        status = str(record.get("status", ""))
+        verdict["run_outcome"] = status
+        verdict["scope"] = "generation-time"
+        if status in ("failed", "error"):
+            verdict["status"] = "failed"
+            verdict["label"] = "failed - not verified"
+            verdict["checked"] = ""
+            verdict["reason"] = str(
+                record.get("error_message") or verdict.get("reason") or "the test failed at run time"
+            )[:2000]
+        elif status == "skipped":
+            verdict["status"] = "skipped"
+            verdict["label"] = "skipped"
+            verdict["reason"] = str(record.get("skip_reason") or verdict.get("reason") or "")
+    payload["run_id"] = payload.get("run_id") or ""
+    payload["run_duration_s"] = round(run_result.duration, 3)
+    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def _finalize_coverage_summary(package: Path, run_result: RunResult) -> None:
+    """Name unresolved placeholders, not the raw pytest.skip code line."""
+    path = package / "coverage_summary.json"
+    if not path.is_file():
+        return
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return
+    placeholders: list[str] = []
+    for raw in payload.get("unresolved_placeholders", []) or []:
+        text = str(raw)
+        match = re.search(r"unresolved[^:]*:\s*'([^']+)'", text)
+        if not match:
+            match = re.search(r"for:\s*'([^']+)'", text)
+        placeholder = match.group(1) if match else re.sub(r"^pytest\.skip\(['\"]?|['\"]?\)$", "", text)
+        if placeholder:
+            placeholders.append(placeholder)
+    if "unresolved_placeholders" in payload:
+        payload["unresolved_placeholders"] = placeholders
+    payload["run_outcome"] = {
+        "total": run_result.total,
+        "passed": run_result.passed,
+        "failed": run_result.failed,
+        "skipped": run_result.skipped,
+        "errors": run_result.errors,
+        "duration_s": round(run_result.duration, 3),
+    }
+    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
 def refresh_package_after_run(
     package_dir: str | Path,
     results: Sequence[dict[str, Any]],
+    *,
+    wall_duration_s: float | None = None,
+    count_run: bool = True,
 ) -> dict[str, Any]:
     """Rewrite report.html / report_local.* and update package_manifest.json from a run.
 
@@ -124,7 +312,8 @@ def refresh_package_after_run(
         failed=sum(1 for r in test_results if r.status == "failed"),
         skipped=sum(1 for r in test_results if r.status == "skipped"),
         errors=sum(1 for r in test_results if r.status == "error"),
-        duration=sum(r.duration for r in test_results),
+        # One convention everywhere: pytest's wall duration when the caller has it.
+        duration=float(wall_duration_s) if wall_duration_s is not None else sum(r.duration for r in test_results),
     )
 
     evidence_dir = _evidence_dir_for(package)
@@ -180,6 +369,53 @@ def refresh_package_after_run(
                 reason = str(verification.get("reason") or "") if isinstance(verification, dict) else ""
             row["skip_reason"] = reason
 
+    # Run-level verdict fields and truthful JSON verification: a failed test
+    # never carries "verified_by_element" into report_local.json.
+    for row in rows:
+        row_status = str(row.get("run_status") or row.get("status") or "unknown")
+        row["verdict"] = {
+            "status": row_status,
+            "label": (
+                "failed - not verified"
+                if row_status == "failed"
+                else ("skipped" if row_status == "skipped" else row_status)
+            ),
+            "reason": str(row.get("skip_reason") or row.get("run_result") or ""),
+        }
+        verification = row.get("verification")
+        if isinstance(verification, dict) and row_status in ("failed", "skipped"):
+            verification = dict(verification)
+            verification["generation_status"] = verification.get("status", "")
+            verification["status"] = row_status
+            verification["label"] = "failed - not verified" if row_status == "failed" else "skipped"
+            verification["reason"] = str(
+                row.get("skip_reason") or row.get("run_result") or verification.get("reason") or ""
+            )
+            row["verification"] = verification
+        if row_status == "skipped" and not row.get("run_result"):
+            row["run_result"] = str(row.get("skip_reason") or "")
+
+    from src.paths import run_paths_for_package
+
+    run_paths = run_paths_for_package(package)
+    run_id = run_paths.run_id if run_paths is not None else ""
+    manifest: PackageManifest = load_package_manifest(package) or PackageManifest(package_name=package.name)
+    manifest.run_id = manifest.run_id or run_id
+
+    # Screenshot paths in the JSON report resolve from package/ like report_local.md.
+    for row in rows:
+        normalized: list[dict[str, Any]] = []
+        for shot in row.get("screenshots", []) or []:
+            if isinstance(shot, dict):
+                shot = dict(shot)
+                shot["path"] = _resolve_screenshot_label(str(shot.get("path") or ""), package, evidence_dir)
+            normalized.append(shot)
+        row["screenshots"] = normalized
+        row["screenshot_paths"] = [
+            _resolve_screenshot_label(str(path), package, evidence_dir)
+            for path in row.get("screenshot_paths", []) or []
+        ]
+
     # Write the report files beside the package (same names the generation report uses).
     html = generate_html_report(
         rows,
@@ -187,23 +423,74 @@ def refresh_package_after_run(
         evidence_dir=evidence_dir,
         title=package.name,
     )
-    markdown = generate_local_report(rows, package_dir=package, evidence_dir=evidence_dir)
-    payload = {"generated_at": datetime.now(UTC).isoformat(), "coverage": rows}
+    markdown = generate_local_report(
+        rows,
+        package_dir=package,
+        evidence_dir=evidence_dir,
+        total_duration=run_result.duration,
+        run_meta={
+            "run_id": manifest.run_id,
+            "story": manifest.source_story,
+            "url": manifest.starting_url,
+            "provider": manifest.provider,
+            "model": manifest.model,
+        },
+    )
+    summary = {
+        "total": run_result.total,
+        "passed": run_result.passed,
+        "failed": run_result.failed,
+        "skipped": run_result.skipped,
+        "errors": run_result.errors,
+        "pending": sum(1 for r in rows if r.get("status") == "pending"),
+        "unknown": sum(1 for r in rows if r.get("status") not in ("passed", "failed", "skipped", "pending")),
+        "duration_s": round(run_result.duration, 3),
+    }
+    payload = {
+        "schema_version": "1.0",
+        "generated_at": datetime.now(UTC).isoformat(),
+        "run_id": manifest.run_id,
+        "package": str(package.name),
+        "story": manifest.source_story,
+        "url": manifest.starting_url,
+        "provider": manifest.provider,
+        "model": manifest.model,
+        **summary,
+        "summary": summary,
+        "coverage": rows,
+    }
     (package / "report.html").write_text(html, encoding="utf-8")
     (package / "report_local.md").write_text(markdown, encoding="utf-8")
     (package / "report_local.json").write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    # Manifest: the run's evidence, count, time, reports.
-    manifest: PackageManifest = load_package_manifest(package) or PackageManifest(package_name=package.name)
-    sidecars = sorted(str(p) for p in evidence_dir.glob("*.evidence.json")) if evidence_dir.is_dir() else []
-    manifest.evidence_paths = sidecars
-    update_last_run_at(manifest)
-    written_reports = [("html", "report.html"), ("local", "report_local.md"), ("json", "report_local.json")]
-    keep = [r for r in manifest.reports if r.get("format") not in {"html", "local", "json"}]
+    # Manifest: relative paths, outcome counts, markdown format label.
+    sidecars = sorted(evidence_dir.glob("*.evidence.json")) if evidence_dir.is_dir() else []
+    relative_evidence = [_relative_posix(path, package) for path in sidecars]
+    manifest.evidence_paths = relative_evidence
+    if count_run:
+        update_last_run_at(manifest)
+    elif not manifest.last_run_at:
+        manifest.last_run_at = datetime.now(UTC).isoformat()
+    manifest.total = run_result.total
+    manifest.passed = run_result.passed
+    manifest.failed = run_result.failed
+    manifest.skipped = run_result.skipped
+    manifest.duration_s = round(run_result.duration, 3)
+    if package.name == "package" and manifest.run_id:
+        manifest.package_name = manifest.run_id
+    written_reports = [("html", "report.html"), ("markdown", "report_local.md"), ("json", "report_local.json")]
+    keep = [r for r in manifest.reports if r.get("format") not in {"html", "markdown", "local", "json"}]
     manifest.reports = keep
     for fmt, name in written_reports:
-        add_report_to_manifest(manifest, fmt, str((package / name).absolute()))
+        add_report_to_manifest(manifest, fmt, name)
     save_package_manifest(package_root=package, manifest=manifest)
+
+    # Run-level truth in the sibling sidecars, verification and coverage files.
+    _finalize_sidecars(evidence_dir, results, manifest.run_id, run_result)
+    _finalize_verification_strength(package, results, run_result)
+    _finalize_coverage_summary(package, run_result)
+    if run_paths is not None:
+        _finalize_run_json(run_paths, run_result, manifest)
 
     return {
         "written": True,

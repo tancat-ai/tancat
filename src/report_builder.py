@@ -105,6 +105,7 @@ def build_report_dicts(
     results: list[dict] = []
     for req in requirements:
         # Handle both RequirementCoverage objects and dicts
+        req_story_ref = ""
         if isinstance(req, RequirementCoverage):
             tc_id = req.id
             # The criterion text carries its own enumeration ("6. [T06] …") and
@@ -113,6 +114,7 @@ def build_report_dicts(
             description = re.sub(r"^\d+\.\s+", "", req.description)
             cov_status = req.status
             linked_tests = req.linked_tests
+            req_story_ref = str(getattr(req, "story_ref", "") or "")
         elif isinstance(req, dict):
             tc_id = str(req.get("id", req.get("tc_id", "")))
             description = re.sub(r"^\d+\.\s+", "", str(req.get("description", req.get("test_name", "unknown"))))
@@ -121,6 +123,7 @@ def build_report_dicts(
             linked_tests = list(_lt) if _lt is not None else []  # type: ignore[no-redef]
             if isinstance(linked_tests, str):
                 linked_tests = [linked_tests]
+            req_story_ref = str(req.get("story_ref", "") or "")
         else:
             continue
 
@@ -154,13 +157,29 @@ def build_report_dicts(
         # evidence sidecar. Empty when the package predates the field.
         verification: dict[str, Any] = {}
         journey: dict[str, Any] = {}
+        screenshots: list[dict[str, Any]] = []
+        evidence_story_ref = ""
+        evidence_test: dict[str, Any] = {}
 
         if evidence_map and run is not None:
             evidence = match_evidence_to_test(evidence_map, run.name)
             if evidence:
+                evidence_test = evidence.get("test", {}) if isinstance(evidence.get("test"), dict) else {}
+                evidence_story_ref = str(evidence_test.get("story_ref", "") or "")
                 verification = get_verification(evidence)
                 diag = get_failure_diagnostics(evidence)
                 failed = diag.get("failed_steps", [])
+                page_url = str(diag.get("page_url", "") or page_url)
+                page_title = str(diag.get("page_title", "") or page_title)
+                # Every step's screenshot belongs to the row, not only a failure's.
+                for step in evidence.get("steps", []) or []:
+                    if isinstance(step, dict) and step.get("screenshot"):
+                        screenshots.append(
+                            {
+                                "path": str(step["screenshot"]),
+                                "description": str(step.get("label") or step.get("type") or "step"),
+                            }
+                        )
 
                 # Extract real duration from evidence (pytest_output_parser hardcodes 0.0)
                 evidence_duration = diag.get("test_duration_s")
@@ -194,6 +213,14 @@ def build_report_dicts(
         test_id = run.name if run is not None else (str(linked_list[0]) if linked_list and linked_list[0] else "")
         test_file = run.file_path if run is not None else ""
 
+        checked_locator = ""
+        if isinstance(verification, dict):
+            checked_locator = str(verification.get("checked") or "").strip().strip("'\"")
+        if not checked_locator and evidence_test:
+            checked_locator = str(evidence_test.get("checked") or "").strip().strip("'\"")
+        expected_locators: list[str] = []
+        if checked_locator:
+            expected_locators.append(checked_locator)
         results.append(
             {
                 "test_name": description,
@@ -203,16 +230,17 @@ def build_report_dicts(
                 "status": status,
                 "icon": icon,
                 "tc_id": tc_id_display,
-                "story_ref": "",
-                "expected_locators": linked_tests if isinstance(linked_tests, list) else [linked_tests],
+                "story_ref": req_story_ref or evidence_story_ref,
+                "expected_locators": expected_locators,
                 "actual_locators": [],
                 "matched_locators": [],
                 "run_status": run.status if run is not None else None,
                 "run_result": run.error_message if run is not None else None,
+                "error_message": run.error_message if run is not None else "",
                 "duration": evidence_duration
                 if evidence_duration is not None
                 else (run.duration if run is not None else 0.0),
-                "screenshots": [],
+                "screenshots": screenshots,
                 # Failure diagnostics (new)
                 "failure_note": failure_note,
                 "suggested_locators": suggested_locators,

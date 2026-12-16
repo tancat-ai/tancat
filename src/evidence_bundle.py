@@ -62,13 +62,20 @@ def create_evidence_bundle(
             folder is empty, or the zip cannot be written. The message is one
             sentence naming the thing that is wrong.
     """
-    package = Path(package_dir)
-    if not package.is_dir():
-        raise EvidenceBundleError(f"The package folder {package} does not exist.")
-    evidence = package / "evidence"
+    from src.paths import evidence_dir_for_package
+
+    given = Path(package_dir)
+    if not given.is_dir():
+        raise EvidenceBundleError(f"The package folder {given} does not exist.")
+    # Accept either the package folder or the run folder that holds package/ and evidence/.
+    if given.name != "package" and (given / "package").is_dir() and (given / "evidence").is_dir():
+        package = given / "package"
+    else:
+        package = given
+    evidence = evidence_dir_for_package(package)
     if not evidence.is_dir():
         raise EvidenceBundleError(
-            f"No evidence folder in {package} - run the package's tests first, then bundle again."
+            f"No evidence folder for {package} - run the package's tests first, then bundle again."
         )
 
     target = Path(output) if output else bundle_path_for(package)
@@ -80,8 +87,11 @@ def create_evidence_bundle(
     partial = target.with_name(target.name + ".part")
     try:
         with zipfile.ZipFile(partial, "w", zipfile.ZIP_DEFLATED) as archive:
+            # Arcname always starts at evidence/, relative to whichever folder
+            # holds the evidence dir (package for legacy, run for the new layout).
+            base = evidence.parent
             for path in files:
-                archive.write(path, path.relative_to(package).as_posix())
+                archive.write(path, path.relative_to(base).as_posix())
         partial.replace(target)
     except OSError as exc:
         try:

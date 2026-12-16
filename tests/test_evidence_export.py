@@ -337,14 +337,14 @@ class TestExportJunitXml:
         cases = suite.findall("testcase")
         assert len(cases) == 4
 
-    def test_classname_derived_from_url(self, index: EvidenceIndex) -> None:
+    def test_classname_is_the_package_not_the_page_url(self, index: EvidenceIndex) -> None:
         xml_text = export_evidence(index, "junit")
         root = ET.fromstring(xml_text)
         suite = root.find("testsuite")
         assert suite is not None
         classnames = {tc.get("classname") for tc in suite.findall("testcase")}
-        assert "automationexercise.view_cart" in classnames
-        assert "saucedemo.inventory" in classnames
+        assert classnames == {"test_pkg_1", "test_pkg_2"}
+        assert "automationexercise.view_cart" not in classnames
 
     def test_name_includes_condition_ref(self, index: EvidenceIndex) -> None:
         xml_text = export_evidence(index, "junit")

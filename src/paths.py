@@ -10,12 +10,14 @@ Now one function decides: :func:`run_paths` returns the paths of one run, and ev
 that record instead of building a path itself:
 
 ``<root>/<workspace>/runs/<run-id>/``
-    ``run.json``        the run's identity: run_id, kind, story, url, created_at, commit
+    ``run.json``        the run's identity: run_id, kind, workspace, story, url,
+                        provider, model, created_at
     ``package/``        the generated tests, pages/, conftest.py, package_manifest.json,
-                        scrape_manifest.json, verification_strength.json
-    ``evidence/``       per-test evidence sidecars and screenshots (may be cleared, j-0430 later)
-    ``report/``         report.html, report_local.md/json, coverage_summary.json, junit.xml
-    ``logs/``           run.log
+                        scrape_manifest.json, coverage_summary.json, verification_strength.json,
+                        report.html, report_local.md/json
+    ``evidence/``       per-test evidence sidecars and screenshots (sibling of package/)
+    ``report/``         junit.xml (pytest's own run JUnit)
+    ``logs/``           run.log (the run's captured pytest output)
 
 ``<root>/<workspace>/evidence/run_results.sqlite`` holds the run results and the eval history and
 is never inside a run folder - clearing a run's evidence leaves the results table alone.
