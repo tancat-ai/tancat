@@ -98,6 +98,11 @@ class ResolvedAssertion:
     element_tag: str = ""
     element_section: str = ""
     element_visible: bool | None = None
+    #: j-0440: the nearest section heading the element sits under, and the action that preceded
+    #: this check in the same test ("CLICK Add to cart"), so the gate compares the criterion
+    #: with the element's neighbourhood and not only with its own name.
+    element_heading: str = ""
+    element_action: str = ""
 
     @property
     def is_skip(self) -> bool:
@@ -245,17 +250,59 @@ def _words(text: str) -> frozenset[str]:
     )
 
 
-def _element_words(element: ResolvedAssertion) -> frozenset[str]:
-    """The words the chosen element offers for comparison with the criterion."""
+#: Presentation words: they name the KIND of UI evidence (a message, a toast, the word
+#: "success"), not its subject. The gate compares SUBJECTS: a "success message" about a
+#: newsletter and one about a cart share every one of these and nothing that matters.
+_EVIDENCE_KIND_WORDS: frozenset[str] = frozenset(
+    {
+        "success",
+        "successful",
+        "successfully",
+        "message",
+        "messages",
+        "confirmation",
+        "confirm",
+        "notice",
+        "alert",
+        "toast",
+        "banner",
+        "text",
+        "label",
+        "visible",
+        "displayed",
+        "appears",
+        "appear",
+        "present",
+        "added",
+    }
+)
+
+
+def _own_words(element: ResolvedAssertion) -> frozenset[str]:
+    """Words from the element itself: its text, id, aria label, tag and selector."""
     parts = [
         element.element_text,
         element.element_id,
         element.element_label,
         element.element_tag,
-        element.element_section,
         _unwrap_selector(element.resolved_value),
     ]
     return _words(" ".join(str(part or "") for part in parts))
+
+
+def _section_words(element: ResolvedAssertion) -> frozenset[str]:
+    """Words from the section the element sits in: its container text and nearest heading."""
+    return _words(" ".join(str(part or "") for part in (element.element_section, element.element_heading)))
+
+
+def _action_words(element: ResolvedAssertion) -> frozenset[str]:
+    """Words from the action that preceded the check ("click Add to cart")."""
+    return _words(element.element_action)
+
+
+def _element_words(element: ResolvedAssertion) -> frozenset[str]:
+    """Every word the element's neighbourhood offers for comparison with the criterion."""
+    return _own_words(element) | _section_words(element) | _action_words(element)
 
 
 def criterion_mismatch_reason(element: ResolvedAssertion) -> str | None:
@@ -264,16 +311,45 @@ def criterion_mismatch_reason(element: ResolvedAssertion) -> str | None:
     t-1908: text overlap is blunt, so this is a suspect state (unverified, with
     the reason), never a hard failure of the test. An empty criterion - an
     older package or a direct caller that passed no condition - skips the check.
+
+    j-0440: the comparison is STRUCTURED, not only the element's own name:
+
+    1. **Section contradiction** - when the element's section (container text and heading)
+       names its own subject, and that subject shares none of the criterion's subject words
+       (presentation words like "message" or "success" excluded), the element is refused
+       even if its own id or label echoes such a word: a newsletter box under a newsletter
+       heading never satisfies "added to cart", whatever its class name says.
+    2. **Neighbourhood overlap** - the criterion's words are looked for across the element's
+       own words, its section, and the action that preceded the check (click Add to cart ->
+       cart count / cart page / toast). A term found there satisfies the gate.
+    3. **No overlap at all** - refused with the old reason (and "recorded hidden" when it
+       is hidden), never a silent green.
+
+    A model judgement is never called here: every input is a recorded fact.
     """
     criterion_words = _words(element.criterion + " " + element.expected)
     if not criterion_words:
         return None
-    element_words = _element_words(element)
-    if not element_words:
-        return None
-    if criterion_words & element_words:
+    own = _own_words(element)
+    section = _section_words(element)
+    action = _action_words(element)
+    neighbourhood = own | section | action
+    if not neighbourhood:
         return None
     shown = _unwrap_selector(element.resolved_value)
+    topics = criterion_words - _EVIDENCE_KIND_WORDS
+
+    # 1. The section names its own subject, and it is not the criterion's.
+    if section and topics and not (section & topics) and not (own & topics):
+        return (
+            f"element may not match the criterion: '{shown}' sits in a section that does not "
+            f"match the criterion ({element.criterion!r}): section words "
+            f"{sorted(section - _EVIDENCE_KIND_WORDS) or sorted(section)} share nothing with "
+            f"{sorted(topics)}"
+        )
+    # 2. The criterion's words, anywhere in the neighbourhood or the preceding action.
+    if criterion_words & neighbourhood:
+        return None
     if element.element_visible is False and not any(
         term in (element.criterion + " " + element.description).lower() for term in _ABSENCE_TERMS
     ):
