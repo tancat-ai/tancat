@@ -581,7 +581,13 @@ def test_suite_heatmap_attributes_each_step_to_its_own_page(tmp_path: Path) -> N
     assert _data_uri(products) in products_html
 
 
-def test_suite_heatmap_does_not_draw_a_point_from_another_page_layout(tmp_path: Path) -> None:
+def test_suite_heatmap_draws_each_layout_on_its_own_frame(tmp_path: Path) -> None:
+    """t-1951: a page with two document layouts gets one block per layout.
+
+    The old code picked ONE frame for the page and dropped every point measured
+    on another layout ("Not drawn: 1"). Both points are now drawn, each on a
+    block for its own layout, and the validator certifies it.
+    """
     evidence = tmp_path / "evidence"
     evidence.mkdir()
     _write_image(evidence / "shot.png")
@@ -598,7 +604,7 @@ def test_suite_heatmap_does_not_draw_a_point_from_another_page_layout(tmp_path: 
                 "url": "https://example.com/products",
                 "frame_url": "https://example.com/products",
                 "frame_doc_width": 1280,
-                "frame_doc_height": 8000,
+                "frame_doc_height": 4000,
                 "element": {
                     "viewport_pct": {"x": 10.0, "y": 20.0},
                     "doc_width": 1280,
@@ -629,10 +635,11 @@ def test_suite_heatmap_does_not_draw_a_point_from_another_page_layout(tmp_path: 
     html = generate_suite_heatmap(evidence_dir=evidence, page_url="https://example.com/products")
 
     plotted = _payload(html, "plottedPoints")
-    assert len(plotted) == 1
-    assert plotted[0]["label"] == "in the modal"
-    assert "Not drawn: 1" in html
-    # The validator must not certify a heatmap that dropped a point.
+    assert len(plotted) == 2
+    assert [p["label"] for p in plotted] == ["before the modal", "in the modal"]
+    assert "Not drawn" not in html
+    assert html.count('class="suite-heatmap-layout"') == 2
+    # The validator must not certify a heatmap that dropped a layout.
     assert validate_suite_heatmap(evidence, "https://example.com/products") == []
 
 

@@ -32,8 +32,8 @@ COLOR_BAR_FILL = "#5b6abf"  # subtle slate-blue for total-test bars
 COLOR_BAR_LINE = "#3f4a8a"
 COLOR_LINE = COLOR_BAR_FILL  # pass-rate line matches the bar accent
 COLOR_RANGE_100 = "rgba(39, 174, 96, 0.2)"  # transparent green for area fill
-COLOR_GRID = "#eaeef2"
-COLOR_TEXT = "#2c3e50"
+COLOR_GRID = "#2a2f3a"  # t-1951: subtle grid on dark surfaces
+COLOR_TEXT = "#e2e8f0"  # t-1951: readable on the dark Evidence page
 
 # Health thresholds
 THRESHOLD_GREEN = 90.0  # >= 90% → green markers
@@ -43,6 +43,80 @@ THRESHOLD_AMBER = 70.0  # >= 70% → amber markers
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+
+def pass_rate_percent(passed: int, failed: int, skipped: int = 0, errors: int = 0) -> float:
+    """The ONE pass-rate definition (t-1951): passed / all tests the run recorded.
+
+    Skipped tests are part of the run's tests, so they sit in the denominator:
+    1 passed, 2 failed, 1 skipped is 25.0%, not 33.3%. The chart, the dashboard
+    metric and the history summaries all call this (or the same SQL formula).
+    """
+    total = passed + failed + skipped + errors
+    if total <= 0:
+        return 0.0
+    return round(passed / total * 100, 1)
+
+
+def _apply_history_layout(fig: go.Figure, n_runs: int) -> None:
+    """t-1951 (d-0188): one readable theme on the dark Evidence page.
+
+    The chart used to force white plot/paper backgrounds with 10 px ticks, and
+    the UI shrank it to 280 px with zero left/right margins - clipping the
+    right-hand Pass Rate axis. It is now transparent with light text, 12 px
+    ticks and room on both sides for the dual axes.
+    """
+    fig.update_layout(
+        title={
+            "text": "Test Suite Health Trend",
+            "font": {"size": 18, "color": COLOR_TEXT},
+        },
+        font={"color": COLOR_TEXT},
+        xaxis={
+            "title": "Run Timestamp",
+            "title_font": {"size": 13, "color": COLOR_TEXT},
+            "tickfont": {"size": 12, "color": COLOR_TEXT},
+            "gridcolor": COLOR_GRID,
+            "showgrid": True,
+            "linecolor": COLOR_GRID,
+            "zerolinecolor": COLOR_GRID,
+        },
+        yaxis={
+            "title": "Total Test Count",
+            "title_font": {"size": 13, "color": COLOR_TEXT},
+            "tickfont": {"size": 12, "color": COLOR_TEXT},
+            "gridcolor": COLOR_GRID,
+            "showgrid": True,
+            "side": "left",
+            "linecolor": COLOR_GRID,
+            "zerolinecolor": COLOR_GRID,
+        },
+        yaxis2={
+            "title": "Pass Rate (%)",
+            "title_font": {"size": 13, "color": COLOR_TEXT},
+            "tickfont": {"size": 12, "color": COLOR_TEXT},
+            "overlaying": "y",
+            "side": "right",
+            "range": [0, 105],
+            "gridcolor": COLOR_GRID,
+            "showgrid": False,
+        },
+        legend={
+            "orientation": "h",
+            "yanchor": "bottom",
+            "y": 1.02,
+            "xanchor": "right",
+            "x": 1,
+            "font": {"size": 12, "color": COLOR_TEXT},
+        },
+        hovermode="x unified",
+        hoverlabel={"font": {"size": 12}},
+        height=max(340, 280 + n_runs * 20),
+        margin={"t": 70, "b": 50, "l": 70, "r": 70},
+        plot_bgcolor="rgba(0,0,0,0)",
+        paper_bgcolor="rgba(0,0,0,0)",
+        barmode="overlay",  # bars sit behind the line
+    )
 
 
 def _parse_run_id(run_id: str) -> datetime:
@@ -140,12 +214,8 @@ def build_run_history_chart(
     pass_rates: list[float] = []
     pass_details: list[str] = []
     for r in sorted_runs:
-        total = r.passed + r.failed + r.errors
-        if total > 0:
-            rate = round(r.passed / total * 100, 1)
-        else:
-            rate = 0.0
-        pass_rates.append(rate)
+        # t-1951: ONE pass-rate definition - passed / all tests (skipped included).
+        pass_rates.append(pass_rate_percent(r.passed, r.failed, r.skipped, r.errors))
         pass_details.append(
             f"✅ Passed: {r.passed}  ❌ Failed: {r.failed}  ⏭️ Skipped: {r.skipped}  ⚠️ Errors: {r.errors}"
         )
@@ -237,53 +307,8 @@ def build_run_history_chart(
                     yref="y2",
                 )
 
-    # --- Layout ---
-    fig.update_layout(
-        title={
-            "text": "Test Suite Health Trend",
-            "font": {"size": 18, "color": COLOR_TEXT},
-        },
-        xaxis={
-            "title": "Run Timestamp",
-            "title_font": {"size": 12},
-            "tickfont": {"size": 10},
-            "gridcolor": COLOR_GRID,
-            "showgrid": True,
-        },
-        yaxis={
-            "title": "Total Test Count",
-            "title_font": {"size": 12},
-            "tickfont": {"size": 10},
-            "gridcolor": COLOR_GRID,
-            "showgrid": True,
-            "side": "left",
-        },
-        yaxis2={
-            "title": "Pass Rate (%)",
-            "title_font": {"size": 12, "color": COLOR_LINE},
-            "tickfont": {"size": 10, "color": COLOR_LINE},
-            "overlaying": "y",
-            "side": "right",
-            "range": [0, 105],
-            "gridcolor": COLOR_GRID,
-            "showgrid": False,
-        },
-        legend={
-            "orientation": "h",
-            "yanchor": "bottom",
-            "y": 1.02,
-            "xanchor": "right",
-            "x": 1,
-            "font": {"size": 11},
-        },
-        hovermode="x unified",
-        hoverlabel={"font": {"size": 12}},
-        height=max(400, 250 + len(sorted_runs) * 20),
-        margin={"t": 60, "b": 40, "l": 60, "r": 60},
-        plot_bgcolor="#ffffff",
-        paper_bgcolor="#ffffff",
-        barmode="overlay",  # bars sit behind the line
-    )
+    # --- Layout (t-1951: dark-theme readable, room for both axes) ---
+    _apply_history_layout(fig, len(sorted_runs))
 
     return fig
 
@@ -444,51 +469,6 @@ def build_chart_from_db(
                     yref="y2",
                 )
 
-    fig.update_layout(
-        title={
-            "text": "Test Suite Health Trend",
-            "font": {"size": 18, "color": COLOR_TEXT},
-        },
-        xaxis={
-            "title": "Run Timestamp",
-            "title_font": {"size": 12},
-            "tickfont": {"size": 10},
-            "gridcolor": COLOR_GRID,
-            "showgrid": True,
-        },
-        yaxis={
-            "title": "Total Test Count",
-            "title_font": {"size": 12},
-            "tickfont": {"size": 10},
-            "gridcolor": COLOR_GRID,
-            "showgrid": True,
-            "side": "left",
-        },
-        yaxis2={
-            "title": "Pass Rate (%)",
-            "title_font": {"size": 12, "color": COLOR_LINE},
-            "tickfont": {"size": 10, "color": COLOR_LINE},
-            "overlaying": "y",
-            "side": "right",
-            "range": [0, 105],
-            "gridcolor": COLOR_GRID,
-            "showgrid": False,
-        },
-        legend={
-            "orientation": "h",
-            "yanchor": "bottom",
-            "y": 1.02,
-            "xanchor": "right",
-            "x": 1,
-            "font": {"size": 11},
-        },
-        hovermode="x unified",
-        hoverlabel={"font": {"size": 12}},
-        height=max(400, 250 + len(stats_rows) * 20),
-        margin={"t": 60, "b": 40, "l": 60, "r": 60},
-        plot_bgcolor="#ffffff",
-        paper_bgcolor="#ffffff",
-        barmode="overlay",
-    )
+    _apply_history_layout(fig, len(stats_rows))
 
     return fig

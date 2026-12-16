@@ -1300,14 +1300,16 @@ class TestOrchestrator:
                 elif condition_idx < len(conditions):
                     # Inject the decorator
                     condition = conditions[condition_idx]
-                    decorator = (
-                        f'@pytest.mark.evidence(condition_ref="{condition.id}", story_ref="S{condition_idx + 1:02d}")'
-                    )
+                    # t-1951: one run is ONE story - every condition's test is
+                    # tagged with the same story_ref. The old code tagged each
+                    # condition S01, S02, ... which split one story into four
+                    # in the coverage heatmap.
+                    decorator = f'@pytest.mark.evidence(condition_ref="{condition.id}", story_ref="S01")'
                     new_lines.append(decorator)
                     condition_idx += 1
                 else:
                     # More tests than conditions — use a default
-                    decorator = f'@pytest.mark.evidence(condition_ref="TC{condition_idx + 1:02d}", story_ref="S{condition_idx + 1:02d}")'
+                    decorator = f'@pytest.mark.evidence(condition_ref="TC{condition_idx + 1:02d}", story_ref="S01")'
                     new_lines.append(decorator)
                     condition_idx += 1
 

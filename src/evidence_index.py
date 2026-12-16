@@ -209,7 +209,16 @@ class EvidenceIndex:
         now = datetime.now(UTC).isoformat()
         indexed = 0
 
-        for sidecar_path in self._find_sidecars(base_dir):
+        sidecar_paths = self._find_sidecars(base_dir)
+        # t-1951: the run layout keeps sidecars in runs/<run-id>/evidence/.
+        # Those are absolute paths; base_dir / absolute is the absolute path.
+        from src.paths import list_run_evidence_dirs
+
+        if base_dir.name == "generated_tests":
+            for evidence_dir in list_run_evidence_dirs(base_dir.parent):
+                sidecar_paths.extend(str(p) for p in sorted(evidence_dir.glob("*.evidence.json")))
+
+        for sidecar_path in sidecar_paths:
             abs_path = base_dir / sidecar_path
             try:
                 file_mtime = abs_path.stat().st_mtime
@@ -465,14 +474,17 @@ class EvidenceIndex:
         step_locators = "|".join(s.get("locator", "") or "" for s in steps)
         step_values = "|".join(str(s.get("value", "") or "") for s in steps)
 
-        # Derive the package/run name from the sidecar path:
-        # legacy: <package>/evidence/file -> <package>
-        # run layout: runs/<run-id>/evidence/file -> <run-id>
-        parts = Path(sidecar_path).parts if sidecar_path else ()
-        if len(parts) >= 3 and parts[0] == "runs":
-            test_package = parts[1]
-        else:
-            test_package = parts[0] if parts else ""
+        # Keep both intents: origin/main's path scan handles absolute run-layout
+        # sidecar paths too, and our run_at reads the sidecar's own run time.
+        parts = Path(sidecar_path).parts
+        test_package = ""
+        if sidecar_path:
+            if "runs" in parts:
+                run_idx = len(parts) - 1 - parts[::-1].index("runs")
+                if run_idx + 2 < len(parts) and parts[run_idx + 2] == "evidence":
+                    test_package = parts[run_idx + 1]
+            if not test_package:
+                test_package = parts[0]
         run_at = ""
         for key in ("finished_at", "run_at", "timestamp", "started_at"):
             value = data.get(key)

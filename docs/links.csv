@@ -1508,6 +1508,7 @@ source,target,type
 ./src/evidence_export.py,./src/evidence_index.py,import
 ./src/evidence_export.py,./src/usage_meter.py,import
 ./src/evidence_image.py,./src/config.py,import
+./src/evidence_index.py,./src/paths.py,import
 ./src/evidence_index.py,./src/sqlite_persistence.py,import
 ./src/evidence_index.py,./src/storage.py,import
 ./src/evidence_loader.py,./src/paths.py,import
@@ -1849,6 +1850,7 @@ source,target,type
 ./src/ui_pipeline.py,./src/journey_models.py,import
 ./src/ui_pipeline.py,./src/llm_client.py,import
 ./src/ui_pipeline.py,./src/orchestrator.py,import
+./src/ui_pipeline.py,./src/paths.py,import
 ./src/ui_pipeline.py,./src/pipeline_report_service.py,import
 ./src/ui_pipeline.py,./src/pipeline_run_service.py,import
 ./src/ui_pipeline.py,./src/pipeline_writer.py,import
@@ -2589,6 +2591,18 @@ source,target,type
 ./tests/test_t1929_assertion_generator_faults.py,./src/scraper.py,import
 ./tests/test_t1929_assertion_generator_faults.py,./src/spec_analyzer.py,import
 ./tests/test_t1929_assertion_generator_faults.py,./src/verification_strength.py,import
+./tests/test_t1951_evidence_visuals.py,./src/artifact_validation.py,import
+./tests/test_t1951_evidence_visuals.py,./src/evidence_index.py,import
+./tests/test_t1951_evidence_visuals.py,./src/gantt_utils.py,import
+./tests/test_t1951_evidence_visuals.py,./src/heatmap_utils.py,import
+./tests/test_t1951_evidence_visuals.py,./src/orchestrator.py,import
+./tests/test_t1951_evidence_visuals.py,./src/paths.py,import
+./tests/test_t1951_evidence_visuals.py,./src/run_history_chart.py,import
+./tests/test_t1951_evidence_visuals.py,./src/run_result_persistence.py,import
+./tests/test_t1951_evidence_visuals.py,./src/spec_analyzer.py,import
+./tests/test_t1951_evidence_visuals.py,./src/sqlite_persistence.py,import
+./tests/test_t1951_evidence_visuals.py,./src/ui/ui_evidence.py,import
+./tests/test_t1951_evidence_visuals.py,./src/ui_pipeline.py,import
 ./tests/test_tancat_name.py,./src/licensing/license.py,import
 ./tests/test_tancat_name.py,./tests/licence_signing.py,import
 ./tests/test_terms_and_dpa.py,./src/licensing/pricing.py,import

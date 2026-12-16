@@ -220,6 +220,27 @@ def run_id_for_package(package_dir: str | Path) -> str | None:
     return value or None
 
 
+def list_run_evidence_dirs(workspace_dir: str | Path) -> list[Path]:
+    """Every run-layout evidence directory under one workspace, newest run id first (t-1951).
+
+    A run lives at ``<workspace>/runs/<run-id>/`` (see :func:`run_paths`) and its
+    sidecars are in ``<run>/evidence/`` - beside the package, not inside
+    ``generated_tests/<package>/evidence``. ``workspace_dir`` is the storage's
+    workspace directory (``<root>`` for the default workspace). Each directory
+    is built through :class:`RunPaths`, the one place that knows the shape.
+    """
+    folder = Path(workspace_dir)
+    runs_dir = folder / RUNS_DIRNAME
+    if not runs_dir.is_dir():
+        return []
+    dirs: list[Path] = []
+    for run_dir in sorted((p for p in runs_dir.iterdir() if p.is_dir()), key=lambda p: p.name, reverse=True):
+        evidence_dir = RunPaths(root=folder, workspace="default", run_id=run_dir.name).evidence_dir
+        if evidence_dir.is_dir():
+            dirs.append(evidence_dir)
+    return dirs
+
+
 def run_paths_for_package(package_dir: str | Path) -> RunPaths | None:
     """The RunPaths a generated package belongs to (None for a package outside a run folder)."""
     package = Path(package_dir).resolve()

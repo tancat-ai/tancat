@@ -557,8 +557,9 @@ class SQLitePersistence:
             skipped,
             errors,
             total,
-            CASE WHEN (passed + failed + errors) > 0
-                 THEN ROUND(CAST(passed AS REAL) / (passed + failed + errors) * 100, 1)
+            -- t-1951: ONE pass-rate definition - passed / all tests (skipped included)
+            CASE WHEN (passed + failed + errors + skipped) > 0
+                 THEN ROUND(CAST(passed AS REAL) / (passed + failed + errors + skipped) * 100, 1)
                  ELSE 0.0
             END AS pass_rate,
             duration,

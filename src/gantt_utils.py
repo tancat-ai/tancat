@@ -72,7 +72,13 @@ def load_gantt_entries(evidence_dir: Path) -> list[GanttEntry]:
 def build_gantt_summary_sentences(
     entries: list[GanttEntry], *, total_expected: int | None = None
 ) -> tuple[str, str, str]:
-    """Return (fastest, slowest, coverage) summary sentences."""
+    """Return (fastest, slowest, coverage) summary sentences.
+
+    t-1951: a skipped test is not a run's fastest test - skipped entries are
+    left out of the fastest/slowest pick (they are still drawn as bars). The
+    coverage sentence drops the "total expected unknown" clause when no
+    expected count is known, and reports N/total when the test plan supplies one.
+    """
     if not entries:
         return (
             "Fastest test: n/a (no evidence sidecars found).",
@@ -80,14 +86,15 @@ def build_gantt_summary_sentences(
             "Automation coverage: n/a (no evidence sidecars found).",
         )
 
-    fastest = min(entries, key=lambda e: e.duration_s)
-    slowest = max(entries, key=lambda e: e.duration_s)
+    executed = [e for e in entries if e.status != "skipped"] or entries
+    fastest = min(executed, key=lambda e: e.duration_s)
+    slowest = max(executed, key=lambda e: e.duration_s)
 
     fastest_sentence = f"Fastest test: {fastest.condition_ref} ({fastest.duration_s:.2f}s)."
     slowest_sentence = f"Slowest test: {slowest.condition_ref} ({slowest.duration_s:.2f}s)."
 
     if total_expected is None or total_expected <= 0:
-        coverage_sentence = f"Automation coverage: {len(entries)} executed test(s) (total expected unknown)."
+        coverage_sentence = f"Automation coverage: {len(entries)} test(s) in this run."
     else:
         pct = (len(entries) / total_expected) * 100
         coverage_sentence = f"Automation coverage: {len(entries)}/{total_expected} ({pct:.0f}%)."
@@ -119,10 +126,48 @@ def group_gantt_entries(
             key = str(meta.get("source", "unknown"))
         grouped.setdefault(key, []).append(entry)
 
-    # stable sorting within each group for consistent UI
+    # t-1951: order inside a group by recorded duration, longest first (there
+    # is no start timestamp recorded, so no order can be called "real start").
     for key in list(grouped.keys()):
-        grouped[key] = sorted(grouped[key], key=lambda e: (e.status, -e.duration_s, e.condition_ref))
+        grouped[key] = sorted(grouped[key], key=lambda e: (-e.duration_s, e.condition_ref))
     return grouped
+
+
+def build_gantt_rows(
+    entries: list[GanttEntry],
+    grouping_mode: GroupingMode = "condition_type",
+    condition_meta: dict[str, dict[str, str]] | None = None,
+) -> tuple[list[dict[str, Any]], str]:
+    """Return (ordered bar rows, chart title) for the duration chart (t-1951).
+
+    One bar per condition, x = that test's recorded call duration (the sidecar
+    ``duration_s``); every bar starts at zero. The sidecar records no start
+    time and no setup/teardown, so the chart is NOT a wall-clock timeline and
+    does not invent starts or a total. Order: longest first, or grouped by the
+    test plan's metadata when a plan is present.
+    """
+    if condition_meta:
+        grouped = group_gantt_entries(entries, grouping_mode, condition_meta=condition_meta)
+        title = f"Test durations (call time) — grouped by {grouping_mode.replace('_', ' ')}"
+        ordered = [(group_name, entry) for group_name, items in grouped.items() for entry in items]
+    else:
+        title = "Test durations (call time)"
+        ordered = [("All tests", entry) for entry in sorted(entries, key=lambda e: (-e.duration_s, e.condition_ref))]
+
+    rows: list[dict[str, Any]] = []
+    for group_name, entry in ordered:
+        rows.append(
+            {
+                "Task": entry.condition_ref,
+                "Duration_Numeric": entry.duration_s,
+                "Status": entry.status,
+                "Group": group_name,
+                "Duration": f"{entry.duration_s:.2f}s",
+                "Story": entry.story_ref,
+                "Test": entry.test_name,
+            }
+        )
+    return rows, title
 
 
 def build_gantt_chart(
@@ -130,35 +175,14 @@ def build_gantt_chart(
     grouping_mode: GroupingMode = "condition_type",
     condition_meta: dict[str, dict[str, str]] | None = None,
 ) -> go.Figure:
-    """Build a Plotly Gantt chart from entries."""
+    """Build the duration-bar chart from entries (t-1951: no fabricated timeline)."""
     if not entries:
         fig = go.Figure()
         fig.update_layout(title="No Gantt data available")
         return fig
 
-    # Group data
-    grouped = group_gantt_entries(entries, grouping_mode, condition_meta=condition_meta)
-
-    # Flatten grouped data for Plotly
-    plot_data = []
-    current_start = 0.0
-    for group_name, group_entries in grouped.items():
-        for entry in group_entries:
-            plot_data.append(
-                {
-                    "Task": entry.condition_ref,
-                    "Start": current_start,
-                    "Finish": current_start + entry.duration_s,
-                    "Duration_Numeric": entry.duration_s,
-                    "Status": entry.status,
-                    "Group": group_name,
-                    "Duration": f"{entry.duration_s:.2f}s",
-                    "Story": entry.story_ref,
-                }
-            )
-            current_start += entry.duration_s
-
-    df = pd.DataFrame(plot_data)
+    rows, title = build_gantt_rows(entries, grouping_mode, condition_meta)
+    df = pd.DataFrame(rows)
 
     # Color mapping
     colors = {
@@ -169,24 +193,24 @@ def build_gantt_chart(
         "unknown": "#17a2b8",
     }
 
-    # Use a horizontal bar chart instead of px.timeline to avoid date-casting issues
-    # with relative numeric durations.
+    # Horizontal bars from zero: width = duration. No ``base`` - the old chart
+    # stacked the bars cumulatively in the wrong order and presented the sum
+    # as an "execution timeline".
     fig = px.bar(
         df,
         x="Duration_Numeric",
         y="Task",
-        base="Start",
         color="Status",
         orientation="h",
-        hover_data=["Duration", "Group", "Story"],
+        hover_data=["Duration", "Group", "Story", "Test"],
         color_discrete_map=colors,
         category_orders={"Task": df["Task"].tolist()},
-        title=f"Test Execution Timeline (Grouped by {grouping_mode.replace('_', ' ').title()})",
+        title=title,
     )
 
     fig.update_layout(
-        xaxis_title="Relative Execution Time (s)",
-        yaxis_title="Test Condition",
+        xaxis_title="Duration (s) — call time recorded by the test's sidecar",
+        yaxis_title="Test condition",
         showlegend=True,
         height=min(800, 300 + (len(entries) * 25)),
     )
