@@ -579,6 +579,7 @@ class PageScraper:
             try:
                 loc = page.locator(selector).first
                 element["is_visible"] = loc.is_visible()
+                element["disabled"] = bool(loc.is_disabled())
             except Exception:
                 # If visibility check fails (e.g., invalid selector), default to True
                 # rather than blocking the pipeline. The resolver's scoring still applies.

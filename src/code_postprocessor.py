@@ -1021,6 +1021,20 @@ def is_outcome_statement(value: str) -> bool:
     return value.lstrip().startswith(_OUTCOME_PREFIXES)
 
 
+def hidden_action_reason(action: str, description: str, resolved_value: str, state: str) -> str:
+    """Why a CLICK/FILL was refused: its target was recorded hidden/disabled (t-1929).
+
+    Shared by the emitted skip line and the test verdict, so both say the same.
+    """
+    shown = resolved_value.strip("'\"")
+    label = description or shown
+    verb = "click" if action == "CLICK" else "fill"
+    return (
+        f"action not emitted: {verb} on '{label}' targets '{shown}', "
+        f"which the scrape recorded {state} - a hidden or disabled control is not actionable"
+    ).replace('"', "'")
+
+
 def hidden_action_refusal(action: str, description: str, resolved_value: str, state: str) -> str:
     """The emitted line for a CLICK/FILL whose target the scrape recorded hidden/disabled (t-1929).
 
@@ -1028,14 +1042,7 @@ def hidden_action_refusal(action: str, description: str, resolved_value: str, st
     not clickable on the real page; emitting the action made the generated test
     wait 5 s and fail at a step the page never offered (lv_insurance 10 of 10).
     """
-    shown = resolved_value.strip("'\"")
-    label = description or shown
-    verb = "click" if action == "CLICK" else "fill"
-    message = (
-        f"action not emitted: {verb} on '{label}' targets '{shown}', "
-        f"which the scrape recorded {state} - a hidden or disabled control is not actionable"
-    ).replace('"', "'")
-    return f'pytest.skip("{message}")'
+    return f'pytest.skip("{hidden_action_reason(action, description, resolved_value, state)}")'
 
 
 def replace_token_in_line(

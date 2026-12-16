@@ -383,6 +383,7 @@ def compute_test_verification_verdicts(
     unresolved_descriptions: Mapping[str, Sequence[str]],
     counts_by_test: Mapping[str, TestResolutionCounts],
     omitted_checks: Mapping[str, Sequence[str]] | None = None,
+    refused_actions: Mapping[str, Sequence[str]] | None = None,
 ) -> list[TestVerificationVerdict]:
     """Return one verdict per journey, in journey order.
 
@@ -396,6 +397,10 @@ def compute_test_verification_verdicts(
             not emitted at all (its landing page was never observed). The test
             still runs its observed steps; the verdict says unverified and names
             the reason, instead of skipping the whole test.
+        refused_actions: t-1936 - test name -> why a CLICK/FILL was refused
+            because its control was recorded hidden or disabled. The emitted
+            test skips at that step, so the check after it never ran: the
+            verdict is ``unverified`` with that reason, never ``verified``.
 
     Returns:
         One :class:`TestVerificationVerdict` per journey. An ``unverified``
@@ -408,6 +413,19 @@ def compute_test_verification_verdicts(
         unresolved = counts.unresolved if counts is not None else 0
         total = counts.total if counts is not None else len(journey.placeholders)
         omitted = [str(reason) for reason in (omitted_checks or {}).get(name, ()) if str(reason).strip()]
+        refused = [str(reason) for reason in (refused_actions or {}).get(name, ()) if str(reason).strip()]
+
+        if refused:
+            # t-1936: the check after a refused action never runs. Name that
+            # reason instead of reading verified_by_element off a dead check.
+            verdicts.append(
+                TestVerificationVerdict(
+                    test_name=name,
+                    status=VerificationStatus.UNVERIFIED,
+                    reason="; ".join(dict.fromkeys(refused)),
+                )
+            )
+            continue
 
         if unresolved > 0:
             reason_text = (

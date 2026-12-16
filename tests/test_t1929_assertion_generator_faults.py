@@ -34,9 +34,18 @@ from src.code_postprocessor import (
     replace_token_in_line,
 )
 from src.evidence_tracker import EvidenceTracker
-from src.pipeline_models import PageRequirement, PlaceholderUse, TestJourney, TestStep
+from src.pipeline_models import (
+    GeneratedPageObject,
+    PageRequirement,
+    PlaceholderUse,
+    TestJourney,
+    TestResolutionCounts,
+    TestStep,
+    VerificationStatus,
+)
 from src.placeholder_orchestrator import PlaceholderOrchestrator
 from src.spec_analyzer import TestCondition
+from src.verification_strength import ResolvedAssertion, compute_test_verification_verdicts
 
 
 def _emit_assert(
@@ -179,11 +188,62 @@ class TestFault2EveryGeneratedCallBinds:
         "toBeHidden": None,
     }
 
+    #: One emitted call for EVERY EvidenceTracker assert_* helper (t-1936):
+    #: helper name -> (description, resolved value, _emit_assert kwargs).
+    HELPER_TEMPLATES: dict[str, tuple[str, str, dict[str, Any]]] = {
+        "assert_visible": ("the field shows the value", "'#field'", {}),
+        "assert_hidden": ("popup closed", "'#field'", {"assertion_type": "toBeHidden"}),
+        "assert_text": (
+            "the field shows the value",
+            "'#field'",
+            {"assertion_type": "toHaveText", "expected_value": "Welcome"},
+        ),
+        "assert_text_contains": (
+            "the field shows the value",
+            "'#field'",
+            {"assertion_type": "toContainText", "expected_value": "Welcome"},
+        ),
+        "assert_disabled": ("the field shows the value", "'#field'", {"assertion_type": "toBeDisabled"}),
+        "assert_enabled": ("the field shows the value", "'#field'", {"assertion_type": "toBeEnabled"}),
+        "assert_checked": ("the field shows the value", "'#field'", {"assertion_type": "toBeChecked"}),
+        "assert_empty": ("the field shows the value", "'#field'", {"assertion_type": "toBeEmpty"}),
+        "assert_count": (
+            "the field shows the value",
+            "'#field'",
+            {"assertion_type": "toHaveCount", "expected_value": 3},
+        ),
+        "assert_count_at_least": ("at least four capability cards", "'#field'", {}),
+        "assert_value": (
+            "the field shows the value",
+            "'#field'",
+            {"assertion_type": "toHaveValue", "expected_value": "saved@example.com"},
+        ),
+        "assert_attribute": ("the field shows the value", "'#field'", {"assertion_type": "toHaveAttribute"}),
+        "assert_no_forbidden": ("no TBD in links", "'#field'", {}),
+        "assert_attribute_all": ("all images have alt", "'#field'", {}),
+        "assert_contains": ("contact link inside Air-Gap tier", "'#field'", {}),
+        "assert_no_broken_images": ("no broken images", "'#field'", {}),
+        "assert_natural_width": ("hero product screenshot natural width", "'#view-product-ui img'", {}),
+        "assert_no_horizontal_scroll": ("no horizontal scroll at 375px", "'#field'", {}),
+        "assert_anchor_targets_exist": ("anchor links resolve", "'#field'", {}),
+        "assert_section_has_price": ("Pro Deployment price", "'#field'", {}),
+    }
+
     def test_the_template_table_covers_every_assertion_type(self) -> None:
         assert set(self.EXPECTED) == set(_ASSERTION_TO_ET_METHOD)
 
-    def test_every_assertion_template_binds_to_the_evidence_tracker_signature(self) -> None:
-        emitted_methods: set[str] = set()
+    def test_the_template_table_covers_every_evidence_tracker_assert_helper(self) -> None:
+        helpers = {name for name in dir(EvidenceTracker) if name.startswith("assert_")}
+        assert helpers, "no assert_* helpers found on EvidenceTracker"
+        assert set(self.HELPER_TEMPLATES) == helpers
+
+    def test_every_assert_helper_template_binds_to_the_evidence_tracker_signature(self) -> None:
+        for helper, (description, resolved, kwargs) in self.HELPER_TEMPLATES.items():
+            out = _emit_assert(description, resolved, **kwargs)
+            assert out.startswith(f"evidence_tracker.{helper}("), (helper, out)
+            _bind_emitted(out)
+
+    def test_every_assertion_type_emits_a_call_that_binds(self) -> None:
         for assertion_type, expected_value in self.EXPECTED.items():
             out = _emit_assert(
                 "the field shows the value",
@@ -193,23 +253,6 @@ class TestFault2EveryGeneratedCallBinds:
                 expected_value=expected_value,
             )
             _bind_emitted(out)
-            emitted_methods.add(out.split("(", 1)[0])
-        # The two templates that used to lack a required argument really ran.
-        assert "evidence_tracker.assert_value" in emitted_methods
-        assert "evidence_tracker.assert_count" in emitted_methods
-
-    def test_every_page_fact_template_binds_to_the_evidence_tracker_signature(self) -> None:
-        cases = [
-            ("no broken images", "'#x'"),
-            ("hero product screenshot natural width", "'#view-product-ui img'"),
-            ("at least four capability cards", "'#x'"),
-            ("no horizontal scroll at 375px", "'#x'"),
-            ("anchor links resolve", "'#x'"),
-            ("git clone https://github.com/tancat-ai/tancat", "'#x'"),
-            ("Pro Deployment price", "'#x'"),
-        ]
-        for description, resolved in cases:
-            _bind_emitted(_emit_assert(description, resolved))
 
     def test_assert_value_passes_the_resolvers_expected_value(self) -> None:
         out = _emit_assert(
@@ -378,6 +421,11 @@ def test_e2e_a_click_on_a_recorded_hidden_element_is_not_emitted() -> None:
     assert "evidence_tracker.click(" not in emitted, emitted
     assert 'pytest.skip("action not emitted:' in emitted, emitted
     assert "#quoteSubmit" in emitted and "hidden" in emitted, emitted
+    # t-1936: the verdict carries the same skip reason, never verified_by_element.
+    verdict = orch.test_verification_verdicts[0]
+    assert verdict.status == VerificationStatus.UNVERIFIED, verdict
+    assert verdict.reason.startswith("action not emitted: click on 'Submit'"), verdict.reason
+    assert "hidden" in verdict.reason and "#quoteSubmit" in verdict.reason, verdict.reason
 
 
 def test_e2e_a_visible_click_is_emitted_as_before() -> None:
@@ -450,3 +498,171 @@ def test_the_walk_records_a_hidden_spa_section_as_hidden(tmp_path: Path) -> None
             # discovery skips hidden candidates, so the hidden submit can never be picked
             assert scraper._discover_selector(page, "click", "Submit") != "#quoteSubmit"
             browser.close()
+
+
+# ---------------------------------------------------------------------------
+# t-1936 review fixes: POM path, disabled recording, verdict reason
+# ---------------------------------------------------------------------------
+
+
+def _pom_orchestrator(matched: dict[str, Any]) -> PlaceholderOrchestrator:
+    orch = _orchestrator(matched)
+    orch._pom_mode = True
+    orch._generated_page_objects = [
+        GeneratedPageObject(
+            class_name="HomePage",
+            module_name="home_page",
+            file_path="home_page.py",
+            url=URL,
+        )
+    ]
+    return orch
+
+
+def test_e2e_pom_mode_also_refuses_a_recorded_hidden_click() -> None:
+    """Review 1: the POM emit path must not bypass the hidden/disabled refusal."""
+    skeleton = "def test_submit(page):\n    page.click('{{CLICK:Submit}}')\n"
+    element: dict[str, Any] = {
+        "selector": "#quoteSubmit",
+        "tag": "button",
+        "role": "button",
+        "text": "Submit & Get Quote",
+        "is_visible": False,
+    }
+    orch = _pom_orchestrator(element)
+    emitted = asyncio.run(
+        orch._replace_placeholders_sequentially(
+            skeleton_code=skeleton,
+            journeys=[_journey("test_submit", [("CLICK", "Submit")])],
+            page_requirements=[PageRequirement(keyword="home")],
+            seed_urls=[URL],
+            scraped_data={URL: [element]},
+            scraped_errors={},
+        )
+    )
+    assert "home_page.click(" not in emitted, emitted
+    assert "evidence_tracker.click(" not in emitted, emitted
+    assert 'pytest.skip("action not emitted:' in emitted, emitted
+    assert "hidden" in emitted and "#quoteSubmit" in emitted, emitted
+    verdict = orch.test_verification_verdicts[0]
+    assert verdict.status == VerificationStatus.UNVERIFIED, verdict
+    assert "action not emitted" in verdict.reason and "hidden" in verdict.reason, verdict.reason
+
+
+def test_e2e_pom_mode_still_emits_a_visible_click_through_the_page_object() -> None:
+    skeleton = "def test_submit(page):\n    page.click('{{CLICK:Submit}}')\n"
+    element: dict[str, Any] = {
+        "selector": "#quoteSubmit",
+        "tag": "button",
+        "role": "button",
+        "text": "Submit & Get Quote",
+        "is_visible": True,
+    }
+    orch = _pom_orchestrator(element)
+    emitted = asyncio.run(
+        orch._replace_placeholders_sequentially(
+            skeleton_code=skeleton,
+            journeys=[_journey("test_submit", [("CLICK", "Submit")])],
+            page_requirements=[PageRequirement(keyword="home")],
+            seed_urls=[URL],
+            scraped_data={URL: [element]},
+            scraped_errors={},
+        )
+    )
+    assert "home_page.click(" in emitted, emitted
+
+
+def test_e2e_a_click_on_a_recorded_disabled_element_is_refused_with_its_reason() -> None:
+    """Review 2/3: a disabled target is refused, and the verdict names that reason."""
+    skeleton = "def test_submit(page):\n    page.click('{{CLICK:Submit}}')\n"
+    element: dict[str, Any] = {
+        "selector": "#quoteSubmit",
+        "tag": "button",
+        "role": "button",
+        "text": "Submit & Get Quote",
+        "is_visible": True,
+        "disabled": True,
+    }
+    orch = _orchestrator(element)
+    emitted = asyncio.run(
+        orch._replace_placeholders_sequentially(
+            skeleton_code=skeleton,
+            journeys=[_journey("test_submit", [("CLICK", "Submit")])],
+            page_requirements=[PageRequirement(keyword="home")],
+            seed_urls=[URL],
+            scraped_data={URL: [element]},
+            scraped_errors={},
+        )
+    )
+    assert "evidence_tracker.click(" not in emitted, emitted
+    assert 'pytest.skip("action not emitted:' in emitted, emitted
+    assert "disabled" in emitted, emitted
+    verdict = orch.test_verification_verdicts[0]
+    assert verdict.status == VerificationStatus.UNVERIFIED, verdict
+    assert "recorded disabled" in verdict.reason, verdict.reason
+
+
+def test_the_journey_scrape_records_the_disabled_state() -> None:
+    """Review 2: the scrape reads disabled via Playwright's locator.is_disabled()."""
+    from playwright.sync_api import sync_playwright
+
+    from src.journey_enrichment import capture_element_visibility_sync
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page()
+        page.set_content('<button id="go" disabled>Go</button><button id="ok">OK</button><div id="box">x</div>')
+        elements: list[dict[str, Any]] = [
+            {"selector": "#go"},
+            {"selector": "#ok"},
+            {"selector": "#box"},
+        ]
+        enriched = capture_element_visibility_sync(page, elements)
+        by_selector = {str(e.get("selector", "")): e for e in enriched}
+        assert by_selector["#go"]["disabled"] is True
+        assert by_selector["#ok"]["disabled"] is False
+        assert by_selector["#box"]["disabled"] is False
+        browser.close()
+
+
+def test_the_static_scrape_records_the_disabled_state() -> None:
+    from unittest.mock import MagicMock
+
+    from src.scraper import PageScraper
+
+    page = MagicMock()
+    loc = MagicMock()
+    loc.is_visible.return_value = True
+    loc.is_disabled.return_value = True
+    page.locator.return_value.first = loc
+    out = PageScraper()._capture_element_visibility(page, [{"selector": "#go"}])
+    assert out[0]["is_visible"] is True
+    assert out[0]["disabled"] is True
+
+
+def test_a_refused_action_makes_the_verdict_unverified_with_that_reason() -> None:
+    """Review 3: a check after a refused action never ran - the verdict says so."""
+    reason = (
+        "action not emitted: click on 'Submit' targets '#quoteSubmit', "
+        "which the scrape recorded hidden - a hidden or disabled control is not actionable"
+    )
+    journey = _journey("test_submit", [("CLICK", "Submit"), ("ASSERT", "confirmation")])
+    assertions = {
+        "test_submit": [
+            ResolvedAssertion(
+                description="confirmation",
+                resolved_value="'#quoteSuccess'",
+                page_url=URL,
+            )
+        ]
+    }
+    counts = {"test_submit": TestResolutionCounts(test_name="test_submit", resolved=2, unresolved=0)}
+
+    plain = compute_test_verification_verdicts([journey], assertions, {}, counts)
+    assert plain[0].status == VerificationStatus.VERIFIED_BY_ELEMENT
+
+    with_refusal = compute_test_verification_verdicts(
+        [journey], assertions, {}, counts, refused_actions={"test_submit": [reason]}
+    )
+    assert with_refusal[0].status == VerificationStatus.UNVERIFIED
+    assert with_refusal[0].reason == reason
