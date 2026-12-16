@@ -782,8 +782,11 @@ Analyze this failure and suggest a fix."""
         to the site domain. Falls back to the package manifest's
         ``starting_url`` when no sidecar exists. Never raises.
         """
+        from src.paths import evidence_dir_for_package
+
         package_dir = test_path.parent
-        evidence_dir = package_dir / "evidence"
+        # t-1965: runs/<id>/evidence for a run package, <package>/evidence otherwise.
+        evidence_dir = evidence_dir_for_package(package_dir)
 
         def _try_read(sidecar: Path) -> tuple[list[dict[str, Any]], str] | None:
             try:

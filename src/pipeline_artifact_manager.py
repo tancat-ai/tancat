@@ -339,10 +339,15 @@ def _count_run_results(package_root: Path) -> int:
     data, return the count from there. Otherwise fall back to counting
     legacy JSON files.
     """
+    from src.paths import evidence_dir_for_package
+
+    # t-1965: the package's evidence folder via the one resolver (sibling
+    # runs/<id>/evidence for a run package, <package>/evidence for a legacy one).
+    package_evidence = evidence_dir_for_package(package_root)
     # Check for SQLite database first (AI-012). B-032: the current DB name is
     # run_results.sqlite; playwright_tests.db is the legacy pre-AI-012 name.
     for db_name in ("run_results.sqlite", "playwright_tests.db"):
-        for db_location in (package_root / "evidence" / db_name, package_root / db_name):
+        for db_location in (package_evidence / db_name, package_root / db_name):
             if db_location.exists():
                 try:
                     conn = sqlite3.connect(str(db_location))
@@ -357,7 +362,7 @@ def _count_run_results(package_root: Path) -> int:
 
     # Fallback: count JSON files (legacy packages)
     direct = list(package_root.glob("run_results_*.json"))
-    evidence_dir = package_root / "evidence"
+    evidence_dir = package_evidence
     if evidence_dir.is_dir():
         evidence_dir_results = list(evidence_dir.glob("run_results_*.json"))
         return len(direct) + len(evidence_dir_results)

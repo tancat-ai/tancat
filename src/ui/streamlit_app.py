@@ -914,13 +914,18 @@ def _render_run_evidence(package_root: str) -> None:
     """Render this run's evidence (sidecars + screenshots) for the current package.
 
     The sidecars are written fresh on every test run, so the files present in
-    ``<package>/evidence/`` are by construction the current run's evidence.
+    the package's evidence folder (``runs/<id>/evidence`` for a run package,
+    ``<package>/evidence`` for a legacy one) are the current run's evidence.
     Screenshot paths inside the sidecar steps reference this run's PNGs.
     """
+    from src.paths import evidence_dir_for_package
+
     pkg = Path(package_root)
     if pkg.is_file():
         pkg = pkg.parent
-    evidence_dir = pkg / "evidence"
+    # t-1965: a run package keeps its evidence beside package/ (runs/<id>/evidence);
+    # the resolver prefers that sibling folder, else the legacy <package>/evidence.
+    evidence_dir = evidence_dir_for_package(pkg)
     if not evidence_dir.exists():
         return
     sidecars = sorted(evidence_dir.glob("*.evidence.json"))
