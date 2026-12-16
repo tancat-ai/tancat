@@ -78,9 +78,10 @@ def test_chart_single_run() -> None:
     bar_y = fig.data[0].y  # type: ignore[attr-defined]
     assert bar_y[0] == 10 + 2 + 1 + 0  # total = 13
 
-    # Trace 1 = Pass Rate % line
+    # Trace 1 = Pass Rate % line. t-1951: ONE definition - passed / all tests,
+    # skipped included: 10 / (10 + 2 + 1) = 76.9%.
     line_y = fig.data[1].y  # type: ignore[attr-defined]
-    assert line_y[0] == round(10 / 12 * 100, 1)  # 83.3
+    assert line_y[0] == round(10 / 13 * 100, 1)  # 76.9
 
 
 def test_chart_multiple_runs() -> None:
@@ -99,9 +100,10 @@ def test_chart_multiple_runs() -> None:
 
     # Line: pass rate per run
     line_y = fig.data[1].y  # type: ignore[attr-defined]
+    # t-1951: skipped is in the denominator (14/18, 15/18).
     expected_rates = [
-        round(14 / (14 + 3) * 100, 1),
-        round(15 / (15 + 2) * 100, 1),
+        round(14 / (14 + 3 + 1) * 100, 1),
+        round(15 / (15 + 2 + 1) * 100, 1),
     ]
     assert list(line_y) == expected_rates
 

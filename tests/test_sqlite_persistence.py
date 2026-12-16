@@ -588,9 +588,9 @@ class TestGetRunStatsForChart:
     def test_includes_pass_rate(self, db: SQLitePersistence, sample_run_result: RunResult) -> None:
         db.persist_run_result(sample_run_result)
         stats = db.get_run_stats_for_chart()
-        # pass_rate = passed / (passed + failed + errors) * 100
-        # = 1 / (1 + 1 + 0) * 100 = 50.0
-        assert stats[0]["pass_rate"] == 50.0
+        # t-1951: ONE pass_rate definition - passed / all tests (skipped included):
+        # 1 / (1 + 1 + 1 + 0) * 100 = 33.3
+        assert stats[0]["pass_rate"] == 33.3
 
     def test_zero_total_gives_zero_pass_rate(self, db: SQLitePersistence) -> None:
         db.persist_run_result(RunResult())

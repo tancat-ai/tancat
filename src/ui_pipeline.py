@@ -519,69 +519,70 @@ def safe_read_text(path: str) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _run_layout_evidence_dirs(base_dir: Path) -> list[Path]:
+    """Run-layout evidence dirs when *base_dir* is a workspace's generated_tests dir.
+
+    t-1951 (the blocker from the t-1939 review): a fresh run writes its package
+    and sidecars to ``runs/<run-id>/package`` + ``runs/<run-id>/evidence`` (see
+    src/paths.py), not under ``generated_tests``. The Evidence page passed
+    ``generated_tests`` and found nothing. The run-layout dirs come from the
+    run-paths resolver (:func:`src.paths.list_run_evidence_dirs`).
+    """
+    from src.paths import list_run_evidence_dirs
+
+    if base_dir.name != "generated_tests":
+        return []
+    return list_run_evidence_dirs(base_dir.parent)
+
+
 def find_evidence_sidecars(base_dir: Path) -> list[Path]:
-    """Find all evidence sidecars under the generated_tests directory or a specific test package."""
+    """Find all evidence sidecars under generated_tests, a package, or the run layout.
+
+    Covers both storage layouts: legacy ``generated_tests/<pkg>/evidence/`` and
+    run-layout ``runs/<run-id>/evidence/`` (t-1951) when *base_dir* is the
+    storage's generated_tests directory.
+    """
     sidecars: list[Path] = []
     if not base_dir.exists():
+        # A workspace can have a runs/ layout and no generated_tests/ dir.
+        for evidence_dir in _run_layout_evidence_dirs(base_dir):
+            sidecars.extend(evidence_dir.glob("*.evidence.json"))
+        sidecars.sort(key=lambda p: p.stat().st_mtime, reverse=True)
         return sidecars
     if base_dir.is_file():
         base_dir = base_dir.parent
-
-    # Check for evidence in the base_dir itself (when viewing a single test package)
-    if base_dir.name.startswith("test_"):
-        pkg_evidence = base_dir / "evidence"
-        if pkg_evidence.exists():
-            sidecars.extend(pkg_evidence.glob("*.evidence.json"))
-    # Always search sub-packages — evidence lives inside each test_*/evidence/
-    for test_pkg in sorted(base_dir.iterdir()):
-        if test_pkg.is_dir():
-            pkg_evidence = test_pkg / "evidence"
-            if pkg_evidence.exists():
-                sidecars.extend(pkg_evidence.glob("*.evidence.json"))
+    for evidence_dir in find_all_evidence_dirs(base_dir):
+        sidecars.extend(evidence_dir.glob("*.evidence.json"))
     sidecars.sort(key=lambda p: p.stat().st_mtime, reverse=True)
     return sidecars
 
 
 def find_all_evidence_dirs(base_dir: Path) -> list[Path]:
-    """Return all evidence directories under generated_tests/ or a specific test package."""
+    """Return all evidence directories under generated_tests/, a package, or the run layout."""
     dirs: list[Path] = []
-    if not base_dir.exists():
-        return dirs
-    if base_dir.is_file():
-        base_dir = base_dir.parent
-
-    # Check for evidence in the base_dir itself (when viewing a single test package)
-    if base_dir.name.startswith("test_"):
-        pkg_evidence = base_dir / "evidence"
-        if pkg_evidence.exists():
-            dirs.append(pkg_evidence)
-    # Always search sub-packages
-    for test_pkg in sorted(base_dir.iterdir()):
-        if test_pkg.is_dir():
-            pkg_evidence = test_pkg / "evidence"
+    if base_dir.exists():
+        if base_dir.is_file():
+            base_dir = base_dir.parent
+        # Check for evidence in the base_dir itself (when viewing a single test package)
+        if base_dir.name.startswith("test_"):
+            pkg_evidence = base_dir / "evidence"
             if pkg_evidence.exists():
                 dirs.append(pkg_evidence)
+        # Always search legacy sub-packages — evidence lives inside each test_*/evidence/
+        if base_dir.is_dir():
+            for test_pkg in sorted(base_dir.iterdir()):
+                if test_pkg.is_dir():
+                    pkg_evidence = test_pkg / "evidence"
+                    if pkg_evidence.exists():
+                        dirs.append(pkg_evidence)
+    # t-1951: the run layout's evidence dirs, newest run first.
+    dirs.extend(_run_layout_evidence_dirs(base_dir))
     return dirs
 
 
 def find_sidecar_for_test(base_dir: Path, test_name: str) -> Path | None:
-    """Find a sidecar by test name across all test package evidence directories or a specific test package."""
-    if not base_dir.exists():
-        return None
-    if base_dir.is_file():
-        base_dir = base_dir.parent
-
-    if (base_dir / "evidence").exists() or base_dir.name.startswith("test_"):
-        evidence_dir = base_dir / "evidence"
-        if evidence_dir.exists():
-            for candidate in evidence_dir.glob(f"{test_name}*.evidence.json"):
-                return candidate
-    else:
-        for test_pkg in sorted(base_dir.iterdir()):
-            if test_pkg.is_dir():
-                evidence_dir = test_pkg / "evidence"
-                if not evidence_dir.exists():
-                    continue
-                for candidate in evidence_dir.glob(f"{test_name}*.evidence.json"):
-                    return candidate
+    """Find a sidecar by test name across every evidence directory (both layouts)."""
+    for evidence_dir in find_all_evidence_dirs(base_dir):
+        for candidate in evidence_dir.glob(f"{test_name}*.evidence.json"):
+            return candidate
     return None

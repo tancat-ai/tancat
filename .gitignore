@@ -184,3 +184,9 @@ scripts/3d_map_sizes.json
 # j-0435: working files kept on a developer's disk, not part of the product
 notebook_upload.md
 SHARED_TASK_NOTES.md
+
+# t-1951: the evidence-visuals fixture is a run-layout evidence directory (a test
+# input, not a runtime artifact) - listed last so it wins over evidence/ and *.png.
+!fixtures/evidence_visuals_fresh_run/runs/*/evidence/
+!fixtures/evidence_visuals_fresh_run/runs/*/evidence/*
+!fixtures/evidence_visuals_fresh_run/runs/*/evidence/*.png
