@@ -10,7 +10,6 @@ the engine patched the wrong element, re-ran, failed and reverted.
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 import pytest
@@ -19,7 +18,6 @@ import action.adapt as adapt
 from action.adapt import adapt_package
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "scripts"))
 
 
 def _cart_package(tmp_path: Path, url: str) -> Path:
@@ -56,7 +54,7 @@ def _cart_package(tmp_path: Path, url: str) -> Path:
 
 
 def test_the_cart_link_repair_picks_the_cart_anchor(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from mock_server import MockServer
+    from scripts.mock_server import MockServer
 
     port = 8813
     with MockServer.start(port=port, directory=str(ROOT / "mock_sites" / "ecommerce")):

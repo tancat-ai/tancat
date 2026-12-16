@@ -7,7 +7,10 @@ on:
     branches: [main]
   # Reusable: .github/workflows/release.yml calls this exact gate chain on a
   # v* tag, so a released version is gated by the same jobs as main and PRs.
+  # workflow_dispatch lets the licence-record autofix workflow start CI on the
+  # commit it pushes with GITHUB_TOKEN (that push does not trigger pull_request).
   workflow_call:
+  workflow_dispatch:
 
 # Auto-cancel stale runs when a newer commit lands on the same branch/PR
 concurrency:
@@ -418,7 +421,10 @@ jobs:
       - name: Run mypy (changed files, pre-commit parity)
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            BASE="${{ github.event.pull_request.base.sha }}"
+            BASE="origin/${{ github.event.pull_request.base.ref }}"
+            if ! git rev-parse --verify --quiet "$BASE^{commit}" >/dev/null; then
+              BASE="${{ github.event.pull_request.base.sha }}"
+            fi
           else
             BASE="${{ github.event.before }}"
           fi
@@ -444,15 +450,15 @@ jobs:
               exit 1
             fi
           fi
-          echo "Parity diff base: $BASE"
-          # --diff-filter=d: a DELETED file cannot be type-checked, and asking mypy to
-          # read it fails the job with "Cannot read file" - which says nothing about
-          # the types in the change (t-1474: activation.py and two test files were
-          # deleted on this branch and the job died on the first of them).
-          CHANGED=$(git diff --name-only --diff-filter=d "$BASE" HEAD -- '*.py' \
-            | grep -vE '^(scripts/|fixtures/|generated_tests/|exported_tests/|scratch/|notebooks/)' || true)
+          echo "Parity base: $BASE"
+          # Compare against the MERGE-BASE of HEAD and the base, not the base tip:
+          # an old branch compared with a moved base saw every file main gained
+          # since it branched (82 unrelated files on a Dependabot bump, including
+          # scripts/mock_server.py imported under two module names). The script
+          # also applies the scope filter and drops deleted files (t-1474).
+          CHANGED=$(python3 scripts/maintenance/mypy_changed_files.py --base "$BASE" --head HEAD)
           if [ -z "$CHANGED" ]; then
-            echo "No in-scope .py files changed between $BASE and HEAD — parity pass skipped."
+            echo "No in-scope .py files changed since the merge-base with $BASE - parity pass skipped."
             exit 0
           fi
           echo "Parity-checking: $CHANGED"

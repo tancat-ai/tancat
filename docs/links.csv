@@ -2008,6 +2008,7 @@ source,target,type
 ./tests/test_ci_adapt.py,./action/adapt.py,import
 ./tests/test_ci_adapt_bounds.py,./action/adapt.py,import
 ./tests/test_ci_adapt_cart_regression.py,./action/adapt.py,import
+./tests/test_ci_adapt_cart_regression.py,./scripts/mock_server.py,import
 ./tests/test_ci_cache_key.py,./action/cache_key.py,import
 ./tests/test_ci_export_junit.py,./action/export_evidence_junit.py,import
 ./tests/test_ci_flaky_history.py,./action/flaky_history.py,import
