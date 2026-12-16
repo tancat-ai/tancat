@@ -508,8 +508,17 @@ def check(text: str | None = None, path: Path = OUTPUT) -> list[str]:
 
 
 def write(path: Path = OUTPUT) -> Path:
-    """Refresh the licence metadata and rewrite the document."""
-    meta = _collect_metadata()
+    """Refresh the licence metadata and rewrite the document.
+
+    The fresh ``pip-licenses`` output is merged over the metadata already in the
+    committed record: a host only sees the packages that install on its platform,
+    so platform-gated rows the host cannot see keep their recorded facts instead
+    of becoming UNKNOWN. Known platform-gated packages still have overrides so a
+    new checkout can regenerate without a prior record.
+    """
+    recorded = parse_appendix_metadata(path.read_text(encoding="utf-8")) if path.exists() else {}
+    meta = dict(recorded)
+    meta.update(_collect_metadata())
     for key, value in METADATA_OVERRIDES.items():
         meta.setdefault(key, value)
     path.write_text(render(meta), encoding="utf-8")

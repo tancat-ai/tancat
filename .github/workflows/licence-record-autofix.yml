@@ -1,0 +1,113 @@
+# Automated refresh of the dependency licence record on dependency-only PRs.
+#
+# Trigger: pull_request_target (opened, synchronize, reopened) targeting main,
+# paths uv.lock / pyproject.toml / docs/licenses/DEPENDENCIES.md.
+#
+# Why pull_request_target rather than pull_request: a workflow triggered by
+# pull_request on a Dependabot PR receives a read-only GITHUB_TOKEN, so it
+# cannot push the regenerated record back to the PR branch. pull_request_target
+# runs from the base branch with a write token. To keep that safe:
+#   1. the workflow file itself comes from the base branch;
+#   2. the path guard runs from the base checkout BEFORE the PR head is checked
+#      out, and refuses any PR whose changed files go beyond uv.lock,
+#      pyproject.toml and the licence record (so no PR code is ever run);
+#   3. fork PRs are skipped (same-repo only);
+#   4. after the generator runs, the worktree is checked to contain only the
+#      record, and the push is a plain push (never --force).
+#
+# The push uses GITHUB_TOKEN, which does not trigger a new pull_request run, so
+# the last step dispatches ci.yml on the PR branch to put checks on the commit.
+name: Licence Record Autofix
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - uv.lock
+      - pyproject.toml
+
+permissions:
+  contents: read
+
+jobs:
+  refresh-licence-record:
+    name: Refresh the dependency licence record
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Check out the base branch (trusted guard code)
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Fetch the pull request head
+        run: >-
+          git fetch --no-tags origin
+          "pull/${{ github.event.pull_request.number }}/head:refs/remotes/origin/pr-head"
+
+      - name: Guard - dependency files only, before checking out the PR head
+        id: guard
+        run: >-
+          python3 scripts/maintenance/licence_autofix.py path-guard
+          --base "${{ github.event.pull_request.base.sha }}"
+          --head "refs/remotes/origin/pr-head"
+          --github-output "$GITHUB_OUTPUT"
+
+      - name: Check out the pull request head
+        if: steps.guard.outputs.eligible == 'true'
+        run: git checkout --detach "refs/remotes/origin/pr-head"
+
+      - name: Decide whether only the licence record is stale
+        id: decide
+        if: steps.guard.outputs.eligible == 'true'
+        run: >-
+          python3 scripts/maintenance/licence_autofix.py decide
+          --base "${{ github.event.pull_request.base.sha }}"
+          --head HEAD
+          --github-output "$GITHUB_OUTPUT"
+
+      - name: Set up Python 3.14
+        if: steps.decide.outputs.fix == 'true'
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Install uv
+        if: steps.decide.outputs.fix == 'true'
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Regenerate the licence record with the documented generator
+        if: steps.decide.outputs.fix == 'true'
+        run: python3 scripts/maintenance/licence_record.py --write
+
+      - name: Confirm the record check now passes
+        if: steps.decide.outputs.fix == 'true'
+        run: python3 scripts/maintenance/licence_record.py --check
+
+      - name: Refuse if the generator changed anything besides the record
+        if: steps.decide.outputs.fix == 'true'
+        run: python3 scripts/maintenance/licence_autofix.py verify-worktree
+
+      - name: Commit and push the regenerated record (no force)
+        if: steps.decide.outputs.fix == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898218+github-actions[bot]@users.noreply.github.com"
+          git add -- docs/licenses/DEPENDENCIES.md
+          git commit -m "chore(deps): regenerate the dependency licence record" \
+            -m "Automated fix: this pull request changed dependency metadata and the dependency licence record was stale. Regenerated with scripts/maintenance/licence_record.py --write."
+          git push origin "HEAD:${{ github.event.pull_request.head.ref }}"
+
+      - name: Start CI for the regenerated commit
+        if: steps.decide.outputs.fix == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run ci.yml --ref "${{ github.event.pull_request.head.ref }}"

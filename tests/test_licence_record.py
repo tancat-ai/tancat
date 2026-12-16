@@ -17,6 +17,7 @@ from typing import Any
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 GUARD_SCRIPT = PROJECT_ROOT / "scripts" / "maintenance" / "licence_record.py"
+AUTOFIX_SCRIPT = PROJECT_ROOT / "scripts" / "maintenance" / "licence_autofix.py"
 
 
 def _load_guard() -> Any:
@@ -27,8 +28,30 @@ def _load_guard() -> Any:
     return module
 
 
+def _load_autofix() -> Any:
+    spec = importlib.util.spec_from_file_location("licence_autofix", AUTOFIX_SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def _record_text() -> str:
     return (PROJECT_ROOT / "docs" / "licenses" / "DEPENDENCIES.md").read_text(encoding="utf-8")
+
+
+def test_write_preserves_metadata_for_platform_gated_packages(tmp_path: Path, monkeypatch: Any) -> None:
+    """--write on a host that cannot see colorama/tzdata must not erase their facts."""
+    guard = _load_guard()
+    target = tmp_path / "DEPENDENCIES.md"
+    target.write_text(_record_text(), encoding="utf-8")
+    monkeypatch.setattr(guard, "_collect_metadata", lambda: {})
+
+    guard.write(target)
+
+    written = target.read_text(encoding="utf-8")
+    assert written == _record_text(), "write with no fresh metadata should preserve the committed facts"
+    assert guard.check(written, path=target) == []
 
 
 def test_committed_record_matches_uv_lock() -> None:
@@ -104,3 +127,61 @@ def test_wrong_appendix_count_is_detected() -> None:
     problems = guard.check(stale)
 
     assert any(wrong in p and actual in p for p in problems), problems
+
+
+def test_autofix_allows_a_dependency_metadata_only_pr() -> None:
+    """A lock bump (with pyproject/record) is the only shape that may be auto-fixed."""
+    autofix = _load_autofix()
+
+    ok, reason = autofix.eligible(["uv.lock", "pyproject.toml", "docs/licenses/DEPENDENCIES.md"])
+
+    assert ok, reason
+    assert "every changed file is dependency metadata" in reason
+
+
+def test_autofix_refuses_a_pr_that_changes_code() -> None:
+    """Never commit to a PR that touches source or test code."""
+    autofix = _load_autofix()
+
+    ok, reason = autofix.eligible(["uv.lock", "src/orchestrator.py"])
+
+    assert not ok
+    assert "src/orchestrator.py" in reason
+
+
+def test_autofix_refuses_when_the_lockfile_did_not_change() -> None:
+    autofix = _load_autofix()
+
+    ok, reason = autofix.eligible(["pyproject.toml", "docs/licenses/DEPENDENCIES.md"])
+
+    assert not ok
+    assert "uv.lock did not change" in reason
+
+
+def test_autofix_accepts_only_the_record_changed_by_the_generator() -> None:
+    autofix = _load_autofix()
+
+    ok, reason = autofix.only_record_changed(["docs/licenses/DEPENDENCIES.md"])
+
+    assert ok, reason
+    assert "only docs/licenses/DEPENDENCIES.md changed" in reason
+
+
+def test_autofix_refuses_generator_changes_beyond_the_record() -> None:
+    """If --write touches another file, the workflow must not commit it."""
+    autofix = _load_autofix()
+
+    ok, reason = autofix.only_record_changed(["docs/licenses/DEPENDENCIES.md", "uv.lock"])
+
+    assert not ok
+    assert "uv.lock" in reason
+    assert "refusing" in reason or "other than" in reason
+
+
+def test_autofix_refuses_an_empty_generator_diff() -> None:
+    autofix = _load_autofix()
+
+    ok, reason = autofix.only_record_changed([])
+
+    assert not ok
+    assert "did not change" in reason

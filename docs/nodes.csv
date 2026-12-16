@@ -858,9 +858,11 @@ label,group,color
 ./scripts/maintenance/cli_e2e_validation.py,Other,#AEB6BF
 ./scripts/maintenance/kanban.py,Other,#AEB6BF
 ./scripts/maintenance/landing_assets_guard.py,Other,#AEB6BF
+./scripts/maintenance/licence_autofix.py,Other,#AEB6BF
 ./scripts/maintenance/licence_record.py,Other,#AEB6BF
 ./scripts/maintenance/make_landing_assets.py,Other,#AEB6BF
 ./scripts/maintenance/make_ocr_scanned_fixture.py,Other,#AEB6BF
+./scripts/maintenance/mypy_changed_files.py,Other,#AEB6BF
 ./scripts/maintenance/project_sanitizer.py,Other,#AEB6BF
 ./scripts/maintenance/publish_site.py,Other,#AEB6BF
 ./scripts/maintenance/sync_and_refresh.py,Other,#AEB6BF
@@ -1287,6 +1289,7 @@ label,group,color
 ./tests/test_map_3d_indexes.py,Other,#AEB6BF
 ./tests/test_model_probe.py,Other,#AEB6BF
 ./tests/test_multi_model_providers.py,Other,#AEB6BF
+./tests/test_mypy_changed_files.py,Other,#AEB6BF
 ./tests/test_navigation_target.py,Other,#AEB6BF
 ./tests/test_no_live_network_in_default_suite.py,Other,#AEB6BF
 ./tests/test_normalise_code_newlines.py,Other,#AEB6BF

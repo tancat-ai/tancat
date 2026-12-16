@@ -106,13 +106,47 @@ def test_release_requires_the_full_six_mode_self_test() -> None:
     assert "schedule" in caller["if"]
 
 
-def test_mypy_parity_uses_the_pr_base_and_full_history() -> None:
+def test_mypy_parity_uses_the_merge_base_and_full_history() -> None:
+    """t-1924: compare against the merge-base, not the moved base branch tip."""
     doc = _load("ci.yml")
     steps = doc["jobs"]["type-check"]["steps"]
     body = "\n".join(str(step.get("run", "")) for step in steps)
-    assert "github.event.pull_request.base.sha" in body
+    assert "mypy_changed_files.py" in body
+    assert '--base "$BASE" --head HEAD' in body
+    assert "github.event.pull_request.base.ref" in body
     checkout = next(step for step in steps if str(step.get("uses", "")).startswith("actions/checkout"))
     assert checkout["with"]["fetch-depth"] == 0
+
+
+def test_licence_record_autofix_is_guarded_and_never_force_pushes() -> None:
+    """The record refreshes itself only on metadata-only PRs, with plain push."""
+    doc = _load("licence-record-autofix.yml")
+    triggers = _triggers(doc)
+    assert "pull_request_target" in triggers
+    pr = triggers["pull_request_target"]
+    assert "main" in pr["branches"]
+    assert {"opened", "synchronize", "reopened"} <= set(pr["types"])
+    assert "uv.lock" in pr["paths"]
+    assert "pyproject.toml" in pr["paths"]
+    assert doc["permissions"] == {"contents": "read"}
+
+    job = doc["jobs"]["refresh-licence-record"]
+    assert job["permissions"] == {"contents": "write", "actions": "write"}
+    assert job["if"] == "github.event.pull_request.head.repo.full_name == github.repository"
+    steps = job["steps"]
+    names = [str(step.get("name", "")) for step in steps]
+    body = "\n".join(str(step.get("run", "")) for step in steps)
+
+    assert "licence_autofix.py path-guard" in body
+    assert "licence_record.py --write" in body
+    assert "licence_autofix.py verify-worktree" in body
+    assert "git push origin" in body
+    assert "--force" not in body
+    assert "gh workflow run ci.yml" in body
+
+    guard_index = next(i for i, name in enumerate(names) if "Guard - dependency files only" in name)
+    checkout_pr_index = next(i for i, name in enumerate(names) if name == "Check out the pull request head")
+    assert guard_index < checkout_pr_index, "the path guard must run before PR code is checked out"
 
 
 def test_the_adapt_gate_reports_before_it_asserts() -> None:
