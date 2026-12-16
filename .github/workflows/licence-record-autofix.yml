@@ -1,103 +1,124 @@
 # Automated refresh of the dependency licence record on dependency-only PRs.
 #
-# Trigger: pull_request (opened, synchronize, reopened) targeting main, paths
-# uv.lock / pyproject.toml.
+# Trigger: schedule (daily) and workflow_dispatch. It scans open Dependabot PRs
+# targeting main. This deliberately avoids a pull_request trigger: GitHub gives
+# Dependabot-triggered pull_request runs a read-only GITHUB_TOKEN and no ordinary
+# secrets, so that run cannot push the regenerated record back or re-run checks.
+# A schedule/workflow_dispatch run has the normal workflow token and the job's
+# declared write permissions. This also keeps the repo rule from docs/ci.md
+# section 10 and the Phase 7 spec section 9.2: fork PRs are unsupported and the
+# base-branch-target trigger is never used.
 #
-# Follows the repo rule in docs/ci.md section 10 and the Phase 7 spec section
-# 9.2: fork PRs are unsupported and the base-branch-target trigger is never
-# used. This runs on pull_request, same-repo only, with least-privilege
-# permissions.
-# The path guard inspects every changed file (added, modified and deleted) and
-# refuses any PR that touches anything beyond the lockfile, pyproject.toml and
-# the generated record; only then does the generator run and only
-# docs/licenses/DEPENDENCIES.md may change. The push is plain (never --force).
-#
-# The push uses GITHUB_TOKEN, which does not trigger a new pull_request run, so
-# the last step dispatches ci.yml on the PR branch to put checks on the commit.
+# For each same-repo Dependabot PR branch:
+#   1. the trusted default-branch guard checks every changed file (added,
+#      modified, renamed and deleted); only lockfile/pyproject/record changes are
+#      eligible, and the generator runs only when the record is stale;
+#   2. the generator (scripts/maintenance/licence_record.py --write) runs against
+#      a linked worktree of the PR branch, using the trusted script from the
+#      default branch via TANCAT_REPO_ROOT;
+#   3. the worktree check refuses any changed file other than the record;
+#   4. a plain push (never a forced push) updates the PR branch;
+#   5. ci.yml is dispatched on that branch so checks run on the new commit
+#      (a GITHUB_TOKEN push does not start a new pull_request run).
 name: Licence Record Autofix
 
 on:
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened]
-    paths:
-      - uv.lock
-      - pyproject.toml
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  refresh-licence-record:
-    name: Refresh the dependency licence record
+  refresh-licence-records:
+    name: Refresh licence records on open Dependabot PRs
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    # Fork PRs are unsupported (docs/ci.md section 10): same-repo branches only.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    timeout-minutes: 30
     permissions:
       contents: write
       actions: write
+      pull-requests: read
     steps:
-      - name: Check out the pull request head branch
+      - name: Check out the default branch (trusted scripts)
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.head.ref }}
+          ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
 
-      - name: Guard - dependency metadata only, including deleted files
-        id: guard
-        run: >-
-          python3 scripts/maintenance/licence_autofix.py path-guard
-          --base "origin/${{ github.event.pull_request.base.ref }}"
-          --head HEAD
-          --github-output "$GITHUB_OUTPUT"
-
-      - name: Decide whether only the licence record is stale
-        id: decide
-        if: steps.guard.outputs.eligible == 'true'
-        run: >-
-          python3 scripts/maintenance/licence_autofix.py decide
-          --base "origin/${{ github.event.pull_request.base.ref }}"
-          --head HEAD
-          --github-output "$GITHUB_OUTPUT"
-
       - name: Set up Python 3.14
-        if: steps.decide.outputs.fix == 'true'
         uses: actions/setup-python@v7
         with:
           python-version: "3.14"
 
       - name: Install uv
-        if: steps.decide.outputs.fix == 'true'
         uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
           cache-dependency-glob: "uv.lock"
 
-      - name: Regenerate the licence record with the documented generator
-        if: steps.decide.outputs.fix == 'true'
-        run: python3 scripts/maintenance/licence_record.py --write
-
-      - name: Confirm the record check now passes
-        if: steps.decide.outputs.fix == 'true'
-        run: python3 scripts/maintenance/licence_record.py --check
-
-      - name: Refuse if the generator changed anything besides the record
-        if: steps.decide.outputs.fix == 'true'
-        run: python3 scripts/maintenance/licence_autofix.py verify-worktree
-
-      - name: Commit and push the regenerated record (no force)
-        if: steps.decide.outputs.fix == 'true'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898218+github-actions[bot]@users.noreply.github.com"
-          git add -- docs/licenses/DEPENDENCIES.md
-          git commit -m "chore(deps): regenerate the dependency licence record" \
-            -m "Automated fix: this pull request changed dependency metadata and the dependency licence record was stale. Regenerated with scripts/maintenance/licence_record.py --write."
-          git push origin "HEAD:${{ github.event.pull_request.head.ref }}"
-
-      - name: Start CI for the regenerated commit
-        if: steps.decide.outputs.fix == 'true'
+      - name: Refresh eligible Dependabot PR branches
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh workflow run ci.yml --ref "${{ github.event.pull_request.head.ref }}"
+          REPO_OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin '+refs/heads/*:refs/remotes/origin/*'
+          branches=$(gh pr list --state open --author "app/dependabot" --base main --limit 100 \
+            --json headRefName,headRepositoryOwner \
+            | python3 -c 'import json, os, sys; owner = os.environ["REPO_OWNER"]; print("\n".join(pr["headRefName"] for pr in json.load(sys.stdin) if (pr.get("headRepositoryOwner") or {}).get("login") == owner))')
+          if [ -z "$branches" ]; then
+            echo "No open same-repo Dependabot PRs."
+            exit 0
+          fi
+          while IFS= read -r branch; do
+            [ -n "$branch" ] || continue
+            echo "::group::Dependabot PR branch $branch"
+            worktree=$(mktemp -d)
+            rmdir "$worktree"
+            git worktree add --detach "$worktree" "origin/$branch"
+            export TANCAT_REPO_ROOT="$worktree"
+
+            guard_out=$(mktemp)
+            python3 scripts/maintenance/licence_autofix.py path-guard \
+              --base origin/main --head HEAD --github-output "$guard_out"
+            if ! grep -q '^eligible=true$' "$guard_out"; then
+              echo "Skipping $branch: path guard refused."
+              rm -rf "$worktree"
+              git worktree prune
+              unset TANCAT_REPO_ROOT
+              echo "::endgroup::"
+              continue
+            fi
+
+            decide_out=$(mktemp)
+            python3 scripts/maintenance/licence_autofix.py decide \
+              --base origin/main --head HEAD --github-output "$decide_out"
+            if ! grep -q '^fix=true$' "$decide_out"; then
+              echo "Skipping $branch: licence record is current or not fixable."
+              rm -rf "$worktree"
+              git worktree prune
+              unset TANCAT_REPO_ROOT
+              echo "::endgroup::"
+              continue
+            fi
+
+            python3 scripts/maintenance/licence_record.py --write
+            python3 scripts/maintenance/licence_record.py --check
+            python3 scripts/maintenance/licence_autofix.py verify-worktree
+
+            (
+              cd "$worktree"
+              git config user.name "github-actions[bot]"
+              git config user.email "41898218+github-actions[bot]@users.noreply.github.com"
+              git add -- docs/licenses/DEPENDENCIES.md
+              git commit -m "chore(deps): regenerate the dependency licence record" \
+                -m "Automated fix: this pull request changed dependency metadata and the dependency licence record was stale. Regenerated with scripts/maintenance/licence_record.py --write."
+              git push origin "HEAD:$branch"
+            )
+            gh workflow run ci.yml --ref "$branch"
+            rm -rf "$worktree"
+            git worktree prune
+            unset TANCAT_REPO_ROOT
+            echo "::endgroup::"
+          done <<< "$branches"

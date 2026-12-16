@@ -26,6 +26,7 @@ Usage (called by ``.github/workflows/licence-record-autofix.yml``):
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -37,7 +38,9 @@ if TYPE_CHECKING:
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import licence_record
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+#: ``TANCAT_REPO_ROOT`` lets the schedule workflow run these trusted scripts
+#: against a linked worktree of a Dependabot PR branch.
+REPO_ROOT = Path(os.environ.get("TANCAT_REPO_ROOT", Path(__file__).resolve().parents[2])).resolve()
 
 LOCKFILE = "uv.lock"
 RECORD = "docs/licenses/DEPENDENCIES.md"

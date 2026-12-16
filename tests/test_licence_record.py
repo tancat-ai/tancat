@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import importlib.util
 import re
+import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -63,6 +64,22 @@ def test_write_preserves_metadata_for_platform_gated_packages(tmp_path: Path, mo
     written = target.read_text(encoding="utf-8")
     assert written == _record_text(), "write with no fresh metadata should preserve the committed facts"
     assert guard.check(written, path=target) == []
+
+
+def test_guard_can_target_a_worktree_via_env_root(tmp_path: Path, monkeypatch: Any) -> None:
+    """The scheduled workflow runs trusted scripts against a PR worktree."""
+    root = tmp_path / "pr-worktree"
+    (root / "docs" / "licenses").mkdir(parents=True)
+    shutil.copy(PROJECT_ROOT / "uv.lock", root / "uv.lock")
+    shutil.copy(PROJECT_ROOT / "pyproject.toml", root / "pyproject.toml")
+    shutil.copy(PROJECT_ROOT / "docs" / "licenses" / "DEPENDENCIES.md", root / "docs" / "licenses" / "DEPENDENCIES.md")
+    monkeypatch.setenv("TANCAT_REPO_ROOT", str(root))
+
+    guard = _load_guard()
+
+    assert guard.REPO_ROOT == root.resolve()
+    assert guard.OUTPUT == root.resolve() / "docs" / "licenses" / "DEPENDENCIES.md"
+    assert guard.check() == []
 
 
 def test_committed_record_matches_uv_lock() -> None:

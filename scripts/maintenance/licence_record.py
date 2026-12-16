@@ -36,6 +36,7 @@ licence name would pass. Only ``--write`` reads them fresh from ``pip-licenses``
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
@@ -48,7 +49,9 @@ if TYPE_CHECKING:
 
 __all__ = ["OUTPUT", "check", "main", "render", "write"]
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+#: The workflow runs this generator from a trusted checkout while pointing it at a
+#: PR worktree; ``TANCAT_REPO_ROOT`` selects that tree. Normal CLI use leaves it unset.
+REPO_ROOT = Path(os.environ.get("TANCAT_REPO_ROOT", Path(__file__).resolve().parents[2])).resolve()
 LOCK = REPO_ROOT / "uv.lock"
 PYPROJECT = REPO_ROOT / "pyproject.toml"
 OUTPUT = REPO_ROOT / "docs" / "licenses" / "DEPENDENCIES.md"

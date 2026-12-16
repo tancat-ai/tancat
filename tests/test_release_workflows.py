@@ -119,26 +119,26 @@ def test_mypy_parity_uses_the_merge_base_and_full_history() -> None:
 
 
 def test_licence_record_autofix_is_guarded_and_never_force_pushes() -> None:
-    """The record refreshes itself only on metadata-only PRs, with plain push."""
+    """The record refreshes itself on schedule/manual runs, with plain push."""
     doc = _load("licence-record-autofix.yml")
     triggers = _triggers(doc)
-    assert "pull_request" in triggers
+    assert "schedule" in triggers
+    assert "workflow_dispatch" in triggers
     assert "pull_request_target" not in triggers
-    pr = triggers["pull_request"]
-    assert "main" in pr["branches"]
-    assert {"opened", "synchronize", "reopened"} <= set(pr["types"])
-    assert "uv.lock" in pr["paths"]
-    assert "pyproject.toml" in pr["paths"]
-    assert doc["permissions"] == {"contents": "read"}
+    assert "pull_request" not in triggers
     assert "pull_request_target" not in (WORKFLOWS / "licence-record-autofix.yml").read_text(encoding="utf-8")
+    assert "0 6 * * *" in str(triggers["schedule"])
+    assert doc["permissions"] == {"contents": "read"}
 
-    job = doc["jobs"]["refresh-licence-record"]
-    assert job["permissions"] == {"contents": "write", "actions": "write"}
-    assert job["if"] == "github.event.pull_request.head.repo.full_name == github.repository"
+    job = doc["jobs"]["refresh-licence-records"]
+    assert job["permissions"] == {"contents": "write", "actions": "write", "pull-requests": "read"}
     steps = job["steps"]
     names = [str(step.get("name", "")) for step in steps]
     body = "\n".join(str(step.get("run", "")) for step in steps)
 
+    assert '--author "app/dependabot"' in body
+    assert "git worktree add" in body
+    assert "TANCAT_REPO_ROOT" in body
     assert "licence_autofix.py path-guard" in body
     assert "licence_record.py --write" in body
     assert "licence_autofix.py verify-worktree" in body
@@ -146,9 +146,9 @@ def test_licence_record_autofix_is_guarded_and_never_force_pushes() -> None:
     assert "--force" not in body
     assert "gh workflow run ci.yml" in body
 
-    guard_index = next(i for i, name in enumerate(names) if "Guard - dependency metadata only" in name)
-    generate_index = next(i for i, name in enumerate(names) if "Regenerate the licence record" in name)
-    assert guard_index < generate_index, "the path guard must run before the generator"
+    guard_index = next(i for i, name in enumerate(names) if "Check out the default branch" in name)
+    refresh_index = next(i for i, name in enumerate(names) if "Refresh eligible Dependabot PR branches" in name)
+    assert guard_index < refresh_index
 
 
 def test_the_adapt_gate_reports_before_it_asserts() -> None:
