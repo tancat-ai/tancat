@@ -122,13 +122,15 @@ def test_licence_record_autofix_is_guarded_and_never_force_pushes() -> None:
     """The record refreshes itself only on metadata-only PRs, with plain push."""
     doc = _load("licence-record-autofix.yml")
     triggers = _triggers(doc)
-    assert "pull_request_target" in triggers
-    pr = triggers["pull_request_target"]
+    assert "pull_request" in triggers
+    assert "pull_request_target" not in triggers
+    pr = triggers["pull_request"]
     assert "main" in pr["branches"]
     assert {"opened", "synchronize", "reopened"} <= set(pr["types"])
     assert "uv.lock" in pr["paths"]
     assert "pyproject.toml" in pr["paths"]
     assert doc["permissions"] == {"contents": "read"}
+    assert "pull_request_target" not in (WORKFLOWS / "licence-record-autofix.yml").read_text(encoding="utf-8")
 
     job = doc["jobs"]["refresh-licence-record"]
     assert job["permissions"] == {"contents": "write", "actions": "write"}
@@ -144,9 +146,9 @@ def test_licence_record_autofix_is_guarded_and_never_force_pushes() -> None:
     assert "--force" not in body
     assert "gh workflow run ci.yml" in body
 
-    guard_index = next(i for i, name in enumerate(names) if "Guard - dependency files only" in name)
-    checkout_pr_index = next(i for i, name in enumerate(names) if name == "Check out the pull request head")
-    assert guard_index < checkout_pr_index, "the path guard must run before PR code is checked out"
+    guard_index = next(i for i, name in enumerate(names) if "Guard - dependency metadata only" in name)
+    generate_index = next(i for i, name in enumerate(names) if "Regenerate the licence record" in name)
+    assert guard_index < generate_index, "the path guard must run before the generator"
 
 
 def test_the_adapt_gate_reports_before_it_asserts() -> None:

@@ -10,7 +10,8 @@ This module holds the guards that decide whether that is allowed:
 
 - **dependency metadata only** - ``uv.lock`` must have changed, and every
   changed file must be one of ``uv.lock``, ``pyproject.toml`` or the record
-  itself. A pull request that touches code is refused.
+  itself. The diff includes added, modified, renamed and deleted files, so a PR
+  that removes code is refused as firmly as one that edits or adds it.
 - **the record is actually stale** - ``licence_record.py --check`` must report
   drift; a current record needs no commit.
 - **only the record may change** - after the generator runs, the working tree
@@ -58,9 +59,14 @@ def _git(args: Sequence[str], repo: Path = REPO_ROOT) -> str:
 
 
 def changed_between(base: str, head: str = "HEAD", repo: Path = REPO_ROOT) -> list[str]:
-    """Files changed on *head* since the merge-base with *base*."""
+    """Every file changed on *head* since the merge-base with *base*.
+
+    No ``--diff-filter`` and ``--no-renames`` on purpose: deleted files and both
+    sides of a rename must be seen by the path guard. A PR that deletes code is
+    still a PR that changes code.
+    """
     ancestor = _git(["merge-base", head, base], repo).strip()
-    output = _git(["diff", "--name-only", "--diff-filter=d", ancestor, head], repo)
+    output = _git(["diff", "--name-only", "--no-renames", ancestor, head], repo)
     return [line.strip() for line in output.splitlines() if line.strip()]
 
 

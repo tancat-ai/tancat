@@ -1,26 +1,23 @@
 # Automated refresh of the dependency licence record on dependency-only PRs.
 #
-# Trigger: pull_request_target (opened, synchronize, reopened) targeting main,
-# paths uv.lock / pyproject.toml / docs/licenses/DEPENDENCIES.md.
+# Trigger: pull_request (opened, synchronize, reopened) targeting main, paths
+# uv.lock / pyproject.toml.
 #
-# Why pull_request_target rather than pull_request: a workflow triggered by
-# pull_request on a Dependabot PR receives a read-only GITHUB_TOKEN, so it
-# cannot push the regenerated record back to the PR branch. pull_request_target
-# runs from the base branch with a write token. To keep that safe:
-#   1. the workflow file itself comes from the base branch;
-#   2. the path guard runs from the base checkout BEFORE the PR head is checked
-#      out, and refuses any PR whose changed files go beyond uv.lock,
-#      pyproject.toml and the licence record (so no PR code is ever run);
-#   3. fork PRs are skipped (same-repo only);
-#   4. after the generator runs, the worktree is checked to contain only the
-#      record, and the push is a plain push (never --force).
+# Follows the repo rule in docs/ci.md section 10 and the Phase 7 spec section
+# 9.2: fork PRs are unsupported and the base-branch-target trigger is never
+# used. This runs on pull_request, same-repo only, with least-privilege
+# permissions.
+# The path guard inspects every changed file (added, modified and deleted) and
+# refuses any PR that touches anything beyond the lockfile, pyproject.toml and
+# the generated record; only then does the generator run and only
+# docs/licenses/DEPENDENCIES.md may change. The push is plain (never --force).
 #
 # The push uses GITHUB_TOKEN, which does not trigger a new pull_request run, so
 # the last step dispatches ci.yml on the PR branch to put checks on the commit.
 name: Licence Record Autofix
 
 on:
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [opened, synchronize, reopened]
     paths:
@@ -35,39 +32,32 @@ jobs:
     name: Refresh the dependency licence record
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Fork PRs are unsupported (docs/ci.md section 10): same-repo branches only.
     if: github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       contents: write
       actions: write
     steps:
-      - name: Check out the base branch (trusted guard code)
+      - name: Check out the pull request head branch
         uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.pull_request.head.ref }}
           fetch-depth: 0
 
-      - name: Fetch the pull request head
-        run: >-
-          git fetch --no-tags origin
-          "pull/${{ github.event.pull_request.number }}/head:refs/remotes/origin/pr-head"
-
-      - name: Guard - dependency files only, before checking out the PR head
+      - name: Guard - dependency metadata only, including deleted files
         id: guard
         run: >-
           python3 scripts/maintenance/licence_autofix.py path-guard
-          --base "${{ github.event.pull_request.base.sha }}"
-          --head "refs/remotes/origin/pr-head"
+          --base "origin/${{ github.event.pull_request.base.ref }}"
+          --head HEAD
           --github-output "$GITHUB_OUTPUT"
-
-      - name: Check out the pull request head
-        if: steps.guard.outputs.eligible == 'true'
-        run: git checkout --detach "refs/remotes/origin/pr-head"
 
       - name: Decide whether only the licence record is stale
         id: decide
         if: steps.guard.outputs.eligible == 'true'
         run: >-
           python3 scripts/maintenance/licence_autofix.py decide
-          --base "${{ github.event.pull_request.base.sha }}"
+          --base "origin/${{ github.event.pull_request.base.ref }}"
           --head HEAD
           --github-output "$GITHUB_OUTPUT"
 

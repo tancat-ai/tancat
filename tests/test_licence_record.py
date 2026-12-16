@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import importlib.util
 import re
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +35,16 @@ def _load_autofix() -> Any:
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def _git(repo: Path, *args: str) -> str:
+    result = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, check=True, timeout=60)
+    return result.stdout
+
+
+def _commit(repo: Path, message: str) -> None:
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-m", message)
 
 
 def _record_text() -> str:
@@ -139,7 +150,15 @@ def test_autofix_allows_a_dependency_metadata_only_pr() -> None:
     assert "every changed file is dependency metadata" in reason
 
 
-def test_autofix_refuses_a_pr_that_changes_code() -> None:
+def test_autofix_allows_a_pr_that_only_bumps_the_lock() -> None:
+    autofix = _load_autofix()
+
+    ok, reason = autofix.eligible(["uv.lock"])
+
+    assert ok, reason
+
+
+def test_autofix_refuses_a_pr_that_edits_code_alongside_a_bump() -> None:
     """Never commit to a PR that touches source or test code."""
     autofix = _load_autofix()
 
@@ -147,6 +166,32 @@ def test_autofix_refuses_a_pr_that_changes_code() -> None:
 
     assert not ok
     assert "src/orchestrator.py" in reason
+
+
+def test_autofix_sees_a_deleted_source_file_in_the_git_diff(tmp_path: Path) -> None:
+    """A PR that deletes code must not slip past the guard as a lock-only diff."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-b", "main")
+    _git(repo, "config", "user.email", "test@example.com")
+    _git(repo, "config", "user.name", "Test")
+    (repo / "src").mkdir()
+    (repo / "src" / "app.py").write_text("VALUE = 1\n", encoding="utf-8")
+    (repo / "uv.lock").write_text("version = 1\n", encoding="utf-8")
+    _commit(repo, "base")
+
+    _git(repo, "checkout", "-b", "feature")
+    (repo / "src" / "app.py").unlink()
+    (repo / "uv.lock").write_text("version = 2\n", encoding="utf-8")
+    _commit(repo, "lock bump that also deletes code")
+
+    autofix = _load_autofix()
+    changed = autofix.changed_between("main", "feature", repo)
+    assert "src/app.py" in changed, changed
+    assert "uv.lock" in changed, changed
+    ok, reason = autofix.eligible(changed)
+    assert not ok
+    assert "src/app.py" in reason
 
 
 def test_autofix_refuses_when_the_lockfile_did_not_change() -> None:
