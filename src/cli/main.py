@@ -319,14 +319,16 @@ async def interactive_session() -> int:
                     pause_nav()
                 elif menu_items[idx] == "Jira Project Key":
                     render_nav()
+                    from src.report_formats import DEFAULT_JIRA_PROJECT_KEY, normalise_jira_project_key
+
                     new_key = (
-                        read_optional(
-                            f"  Jira project key (current: {session.jira_project_key or 'TEST'})",
-                            default=session.jira_project_key or "TEST",
+                        normalise_jira_project_key(
+                            read_optional(
+                                f"  Jira project key (current: {session.jira_project_key or 'TEST'})",
+                                default=session.jira_project_key or "TEST",
+                            )
                         )
-                        .strip()
-                        .upper()
-                        or "TEST"
+                        or DEFAULT_JIRA_PROJECT_KEY
                     )
                     session.jira_project_key = new_key
                     save_setting("jira_project_key", new_key)  # B-036 Phase 4: persist
@@ -1058,7 +1060,31 @@ def _config_command(argv: list[str]) -> int:
     """
     from src import version_check
     from src.llm_headers import HEADERS_ENV, HeaderError, parse_env_value
+    from src.report_formats import (
+        JIRA_PROJECT_KEY_SETTING,
+        normalise_jira_project_key,
+        resolve_jira_project_key,
+    )
     from src.settings_store import load_setting, save_setting
+
+    if len(argv) >= 2 and argv[1] == JIRA_PROJECT_KEY_SETTING:
+        # t-1970 (G4): the same setting the menu field and the UI field edit.
+        if argv[0] == "get":
+            print(
+                f"jira_project_key = {resolve_jira_project_key()} "
+                "(report_jira.md header; --jira-project-key overrides it)"
+            )
+            return 0
+        if argv[0] != "set":
+            print("Usage: tancat config set jira_project_key PAY | tancat config get jira_project_key", file=sys.stderr)
+            return 2
+        value = normalise_jira_project_key(" ".join(argv[2:]))
+        if not value:
+            print("Use a Jira project key of 1-10 letters or digits (e.g. PAY).", file=sys.stderr)
+            return 2
+        save_setting(JIRA_PROJECT_KEY_SETTING, value)
+        print(f"jira_project_key = {value}")
+        return 0
 
     if len(argv) >= 2 and argv[1] == "llm_headers":
         # t-1790: the saved setting is the middle rank of the extra-header precedence
@@ -1081,7 +1107,8 @@ def _config_command(argv: list[str]) -> int:
     if len(argv) < 2 or argv[0] not in ("set", "get") or argv[1] != version_check.UPDATE_CHECK_SETTING:
         print(
             "Usage: tancat config set update_check on|off | tancat config get update_check\n"
-            '       tancat config set llm_headers "KEY:VALUE;KEY2:VALUE2" | tancat config get llm_headers',
+            '       tancat config set llm_headers "KEY:VALUE;KEY2:VALUE2" | tancat config get llm_headers\n'
+            "       tancat config set jira_project_key PAY | tancat config get jira_project_key",
             file=sys.stderr,
         )
         return 2

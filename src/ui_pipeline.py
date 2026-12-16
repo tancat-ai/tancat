@@ -396,8 +396,9 @@ async def run_pipeline(
         "pipeline_local_report_path",
         "pipeline_jira_report_path",
         "pipeline_html_report_path",
+        "pipeline_jira_blocked",
     ):
-        session.set(key, "" if key.endswith(("_output", "_report")) else None)
+        session.set(key, "" if key.endswith(("_output", "_report", "_blocked")) else None)
 
     # Validate generated code
     syntax_error = validate_python_syntax(final_code)
@@ -495,6 +496,8 @@ def store_report_bundle(report_bundle: PipelineReportBundle, session: PipelineSe
     """Persist report content and file paths in session state."""
     session.set("pipeline_local_report", report_bundle.local_report)
     session.set("pipeline_jira_report", report_bundle.jira_report)
+    # t-1970: the refusal sentence (empty when Jira was produced or switched off).
+    session.set("pipeline_jira_blocked", report_bundle.jira_blocked)
     session.set("pipeline_html_report", report_bundle.html_report)
     session.set("pipeline_local_report_path", report_bundle.local_report_path)
     session.set("pipeline_jira_report_path", report_bundle.jira_report_path)

@@ -16,6 +16,7 @@ from src.journey_scraper import CredentialProfile, JourneyStep
 from src.pipeline_artifact_manager import PackageManifest
 from src.provider_config import DEFAULT_PROVIDER, get_provider_defaults, resolve_provider, validate_provider
 from src.pytest_output_parser import RunResult
+from src.report_formats import resolve_jira_project_key
 from src.run_result_persistence import PersistedRunResult
 from src.settings_store import load_setting
 from src.spec_analyzer import TestCondition
@@ -309,5 +310,5 @@ def create_session(provider: str | None = None) -> Session:
         model_name=str(load_setting("model_name", "") or defaults["model_name"]),
         consent_mode=consent_mode,
         pom_mode=bool(load_setting("pom_mode", False)),
-        jira_project_key=str(load_setting("jira_project_key", "") or "TEST"),
+        jira_project_key=resolve_jira_project_key(),
     )

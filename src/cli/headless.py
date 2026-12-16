@@ -28,6 +28,7 @@ import os
 import sys
 import time
 from collections.abc import Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -292,6 +293,15 @@ def _add_run_arguments(parser: argparse.ArgumentParser) -> None:
         "(printed as 'ignores loaded'); it does not gate generation yet.",
     )
     parser.add_argument(
+        "--jira-project-key",
+        default="",
+        help=(
+            "Jira project key the report_jira.md header names (max 10 chars, upper-cased). "
+            "Precedence: --jira-project-key, then the saved setting jira_project_key (what the "
+            "menu and the UI edit), then TEST."
+        ),
+    )
+    parser.add_argument(
         "--skeleton-file",
         default="",
         help=(
@@ -348,12 +358,40 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _write_reports(saved_path: str, criteria_text: str, code: str) -> dict[str, str]:
+@dataclass(frozen=True)
+class WrittenReports:
+    """The report files a headless run wrote, and any format it was refused.
+
+    ``paths`` maps the written formats to their paths; ``blocked`` maps a
+    refused format to the refusal sentence (t-1970: a refusal is said, never
+    just an absent path). ``get`` keeps the old dict-style read for callers
+    that only need a path.
+    """
+
+    paths: dict[str, str] = field(default_factory=dict)
+    blocked: dict[str, str] = field(default_factory=dict)
+
+    def get(self, name: str, default: str = "") -> str:
+        return self.paths.get(name, default)
+
+    def __getitem__(self, name: str) -> str:
+        return self.paths.get(name, "")
+
+
+def _write_reports(
+    saved_path: str,
+    criteria_text: str,
+    code: str,
+    *,
+    jira_project_key: str = "",
+) -> WrittenReports:
     """Write the JSON and HTML reports the other surfaces write (j-0286).
 
     Reuses ``PipelineReportService`` - the same service the menu and Streamlit
     call - so a headless run leaves the same evidence, and the format contents
-    cannot drift from the other surfaces. Returns the paths it wrote.
+    cannot drift from the other surfaces. Returns the paths it wrote and any
+    refusal sentence (t-1970: the Jira project key follows one rule, and a
+    blocked Jira export is reported as a sentence).
 
     A report failure is reported and does not fail the run: the tests are still
     generated and saved, and the caller keeps its exit code.
@@ -369,17 +407,19 @@ def _write_reports(saved_path: str, criteria_text: str, code: str) -> dict[str, 
             # service renders that honestly (no pass/fail column invented).
             run_result=RunResult(),
             package_dir=str(Path(saved_path).resolve().parent),
-            jira_project_key="",
+            jira_project_key=jira_project_key,
         )
     except Exception as exc:  # never turn a saved run into a failed one
         print(f"WARNING: reports not written: {exc}", file=sys.stderr)
-        return {}
-    return {
+        return WrittenReports()
+    paths = {
         "markdown": bundle.local_report_path,
         "json": bundle.local_json_path,
         "html": bundle.html_report_path,
         "jira": bundle.jira_report_path,
     }
+    blocked = {"jira": bundle.jira_blocked} if bundle.jira_blocked else {}
+    return WrittenReports(paths=paths, blocked=blocked)
 
 
 def _apply_extra_headers(flag_pairs: list[str]) -> str:
@@ -645,8 +685,11 @@ def run(args: argparse.Namespace) -> int:
     criteria_text = str(session.get("pipeline_criteria", "") or args.criteria or "")
     if not criteria_text.strip():
         criteria_text = "\n".join(str(item) for item in conditions)
-    reports = _write_reports(saved_path, criteria_text, code)
-    result["reports"] = {name: path for name, path in reports.items() if path}
+    written_reports = _write_reports(
+        saved_path, criteria_text, code, jira_project_key=str(getattr(args, "jira_project_key", "") or "")
+    )
+    result["reports"] = {name: path for name, path in written_reports.paths.items() if path}
+    result["reports_blocked"] = dict(written_reports.blocked)
 
     if args.json:
         print(json.dumps(result))
@@ -665,6 +708,10 @@ def run(args: argparse.Namespace) -> int:
             path = result["reports"].get(name)
             if path:
                 print(f"   {name} report: {path}")
+        # t-1970: the same refusal sentence the menu prints, so a headless run
+        # never just leaves the Jira report path out silently.
+        for name, sentence in written_reports.blocked.items():
+            print(f"   {name.capitalize()} report: not produced - {sentence}")
     return EXIT_OK
 
 

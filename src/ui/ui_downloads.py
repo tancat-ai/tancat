@@ -43,6 +43,11 @@ class RenderDownloads:
         )
 
         # Report paths
+        blocked = str(st.session_state.get("pipeline_jira_blocked", "") or "")
+        if blocked:
+            # t-1970: a refusal is always said in a sentence on screen, not only
+            # a dead download button (the menu prints the same sentence).
+            st.warning(f"Jira report: not produced - {blocked}")
         if st.session_state.get("pipeline_local_report_path"):
             st.caption(f"Local report: {st.session_state.pipeline_local_report_path}")
         if st.session_state.get("pipeline_jira_report_path"):

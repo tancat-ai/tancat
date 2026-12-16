@@ -117,6 +117,36 @@ MUST NOT be compared:
   `C:/Users/l_a_c/llama.ccp config/launch_qwen3.8.ps1` (add `-Rocm` on this machine; set
   `PARITY_LLM_LAUNCHER` to name another launcher in the record).
 
+### G4 - the issue (Jira) export (t-1970)
+
+Same run, same issue export, whichever surface produced it. Facts that MUST agree:
+
+- **Project key.** One rule everywhere: an explicit key (headless `--jira-project-key`), then the
+  saved setting `jira_project_key` (what the menu field and the Streamlit field edit), then
+  `TEST`. The key is trimmed, upper-cased and capped at 10 characters before it reaches
+  `report_jira.md`; the `Project: KEY` header in that file is the same on the menu, the UI and
+  `tancat run` for the same inputs. `PipelineReportService.build_reports` applies the rule, so a
+  caller that passes no key (the UI) cannot drift to a blank header.
+- **Refusal is a sentence.** On the free tier the Jira export is refused (Pro-only). The service
+  returns the refusal in `PipelineReportBundle.jira_blocked`. The menu prints
+  `Jira report:   not produced - <sentence>`, headless prints the same sentence and puts it in the
+  JSON payload as `reports_blocked.jira`, and the UI stores `pipeline_jira_blocked` and shows it
+  as a warning above the download buttons. No surface only drops the download silently.
+- **CI writes no Jira report.** `action/entrypoint.sh` exports `AITEST_JIRA_EXPORT=0`. That makes
+  the report service skip the gate, the generation and the file: the inner `tancat run` drops no
+  incidental `report_jira.md` into the package. This matches `SURFACE_FORMATS["ci_action"] =
+  ("markdown", "json", "html")` - CI's issue body and PR/MR comment are the artefacts, and a
+  Jira markdown is not declared because nothing consumes it and CI never charged for it (A8/A16).
+  `docs/ci.md` says the same.
+- **Metering.** A Jira report that is actually written is recorded as one export in the ledger
+  (`UsageMeter.record_export("jira", path)`), like CSV, NDJSON and JUnit. A refusal is recorded as
+  nothing. Only a tier that grants `jira_export` passes the gate (Pro has no export cap), so
+  recording changes no refusal; it keeps the ledger's export count truthful and makes the
+  "exports used" figure the same story as the other metered exports.
+
+Deliberate differences that stay: CI writes no Jira markdown (above); the local surfaces do not
+write the CI issue body or the PR/MR comment (those belong to the action).
+
 ## What exists, and what this adds
 
 | script | covers | gap this check fills |
