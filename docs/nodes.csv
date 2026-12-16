@@ -1224,6 +1224,7 @@ label,group,color
 ./tests/test_evidence_viewer_scoping.py,Other,#AEB6BF
 ./tests/test_expected_page_annotation.py,Other,#AEB6BF
 ./tests/test_export_single_path.py,Other,#AEB6BF
+./tests/test_exports_after_run.py,Other,#AEB6BF
 ./tests/test_failure_classifier.py,Other,#AEB6BF
 ./tests/test_failure_reporter.py,Other,#AEB6BF
 ./tests/test_flow_memory.py,Other,#AEB6BF

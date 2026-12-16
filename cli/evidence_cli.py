@@ -100,7 +100,7 @@ def _print_search_table(
         if len(url) > max_url:
             url = url[: max_url - 3] + "..."
 
-        ts = _format_timestamp(r.indexed_at)
+        ts = _format_timestamp(getattr(r, "run_at", "") or r.indexed_at)
 
         if verbose:
             print(f"{i:<4} {icon:<3} {r.condition_ref:<12} {name:<50} {r.story_ref:<8} {ts:<17} {url}")
@@ -179,11 +179,15 @@ def _rerun_tests(results: list) -> int:
 
     from src.storage import get_storage
 
-    gen_dir = get_storage().generated_tests_dir()
+    storage = get_storage()
+    gen_dir = storage.generated_tests_dir()
+    workspace_dir = getattr(storage, "workspace_dir", lambda: gen_dir.parent)()
     test_files: list[str] = []
     for pkg_name in packages:
-        pkg_dir = gen_dir / pkg_name
-        if pkg_dir.exists():
+        pkg_dir = workspace_dir / pkg_name
+        if not pkg_dir.is_dir():
+            pkg_dir = gen_dir / pkg_name
+        if pkg_dir.is_dir():
             test_files.extend(str(f) for f in pkg_dir.glob("test_*.py") if f.name != "conftest.py")
 
     if not test_files:

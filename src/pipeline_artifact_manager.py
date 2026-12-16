@@ -47,6 +47,12 @@ class PackageManifest:
     evidence_paths: list[str] = field(default_factory=list)
     run_results_count: int = 0
     last_run_at: str = ""  # ISO-8601, updated by run_result_persistence on each run
+    #: Outcome of the latest recorded run (j-0447): counts and pytest wall time.
+    total: int = 0
+    passed: int = 0
+    failed: int = 0
+    skipped: int = 0
+    duration_s: float = 0.0
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-friendly representation."""
@@ -71,6 +77,11 @@ class PackageManifest:
             evidence_paths=data.get("evidence_paths", []),
             run_results_count=data.get("run_results_count", 0),
             last_run_at=data.get("last_run_at", ""),
+            total=data.get("total", 0),
+            passed=data.get("passed", 0),
+            failed=data.get("failed", 0),
+            skipped=data.get("skipped", 0),
+            duration_s=data.get("duration_s", 0.0),
         )
 
 

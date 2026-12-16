@@ -29,6 +29,12 @@ class EvidenceSerializer:
         journey: dict[str, Any] | None = None,
         criterion: str = "",
         criterion_expected: str = "",
+        run_id: str = "",
+        started_at: str = "",
+        finished_at: str = "",
+        skip_reason: str = "",
+        outcome: str = "",
+        verdict: dict[str, Any] | None = None,
     ) -> str:
         """Return JSON payload for an evidence sidecar.
 
@@ -44,15 +50,23 @@ class EvidenceSerializer:
         return json.dumps(
             {
                 "schema_version": SCHEMA_VERSION,
+                "run_id": run_id,
+                "started_at": started_at,
+                "finished_at": finished_at,
+                "timestamp": finished_at or started_at,
                 "test": {
                     "name": test_name,
                     "condition_ref": condition_ref,
                     "story_ref": story_ref,
                     "status": status,
+                    "outcome": outcome or status,
                     "duration_s": round(duration_s, 3),
                     "criterion": criterion,
                     "expected": criterion_expected,
+                    "skip_reason": skip_reason,
+                    "verdict": verdict or {},
                     "verification": verification or {},
+                    "verification_scope": "generation-time",
                     "selector_reuses": selector_reuses or [],
                 },
                 "page": {"url": page_url},

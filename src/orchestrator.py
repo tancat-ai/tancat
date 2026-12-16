@@ -945,11 +945,11 @@ class TestOrchestrator:
             if bracket_match:
                 condition_id = bracket_match.group(1).strip()
                 condition_text = bracket_match.group(2).strip()
-                expected = (bracket_match.group(3) or "Meets acceptance criteria.").strip()
+                expected = (bracket_match.group(3) or condition_text).strip()
             else:
                 stripped_line = re.sub(r"^\d+[.)]\s*", "", raw_line).strip()
-                expected = "Meets acceptance criteria."
                 condition_text = stripped_line
+                expected = stripped_line
 
             inferred_conditions.append(
                 TestCondition(

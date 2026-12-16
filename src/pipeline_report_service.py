@@ -71,6 +71,7 @@ class PipelineReportService:
             coverage_rows,
             package_dir=Path(package_dir) if package_dir else None,
             evidence_dir=evidence_dir,
+            total_duration=run_result.duration if run_result.duration else None,
         )
         # Phase 6e — Jira is the one metered, Pro-gated export. Gate it here so a
         # free deployment that has spent its export cap is refused the Jira
@@ -104,9 +105,42 @@ class PipelineReportService:
         local_report_path = ""
         jira_report_path = ""
         html_report_path = ""
+        from src.paths import run_id_for_package
+
+        manifest_payload: dict[str, object] = {}
+        if package_dir:
+            manifest_file = Path(package_dir) / "package_manifest.json"
+            if manifest_file.is_file():
+                try:
+                    manifest_payload = json.loads(manifest_file.read_text(encoding="utf-8"))
+                except OSError, ValueError:
+                    manifest_payload = {}
+        run_id = str(manifest_payload.get("run_id") or "")
+        if not run_id and package_dir:
+            run_id = run_id_for_package(package_dir) or ""
+        summary = {
+            "total": len(coverage_rows),
+            "passed": sum(1 for row in coverage_rows if row.get("status") == "passed"),
+            "failed": sum(1 for row in coverage_rows if row.get("status") == "failed"),
+            "skipped": sum(1 for row in coverage_rows if row.get("status") == "skipped"),
+            "pending": sum(1 for row in coverage_rows if row.get("status") == "pending"),
+            "unknown": sum(
+                1 for row in coverage_rows if row.get("status") not in ("passed", "failed", "skipped", "pending")
+            ),
+            "duration_s": round(float(run_result.duration or 0.0), 3),
+        }
         local_json = json.dumps(
             {
+                "schema_version": "1.0",
                 "generated_at": datetime.now().isoformat(),
+                "run_id": run_id,
+                "package": Path(package_dir).name if package_dir else "",
+                "story": manifest_payload.get("source_story", ""),
+                "url": manifest_payload.get("starting_url", ""),
+                "provider": manifest_payload.get("provider", ""),
+                "model": manifest_payload.get("model", ""),
+                **summary,
+                "summary": summary,
                 "coverage": coverage_rows,
             },
             indent=2,

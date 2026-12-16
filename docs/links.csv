@@ -1411,6 +1411,7 @@ source,target,type
 ./src/cli/headless.py,./src/pytest_output_parser.py,import
 ./src/cli/headless.py,./src/settings_store.py,import
 ./src/cli/headless.py,./src/storage.py,import
+./src/cli/headless.py,./src/test_plan.py,import
 ./src/cli/headless.py,./src/ui_pipeline.py,import
 ./src/cli/headless.py,./src/url_guard.py,import
 ./src/cli/headless.py,./src/usage_meter.py,import
@@ -1648,6 +1649,7 @@ source,target,type
 ./src/pipeline_report_service.py,./src/report_utils.py,import
 ./src/pipeline_report_service.py,./src/usage_meter.py,import
 ./src/pipeline_run_service.py,./src/flow_memory.py,import
+./src/pipeline_run_service.py,./src/package_report.py,import
 ./src/pipeline_run_service.py,./src/paths.py,import
 ./src/pipeline_run_service.py,./src/pipeline_artifact_manager.py,import
 ./src/pipeline_run_service.py,./src/pytest_output_parser.py,import
@@ -1734,6 +1736,7 @@ source,target,type
 ./src/run_result_persistence.py,./src/paths.py,import
 ./src/run_result_persistence.py,./src/pytest_output_parser.py,import
 ./src/run_result_persistence.py,./src/sqlite_persistence.py,import
+./src/run_utils.py,./src/paths.py,import
 ./src/scraper.py,./src/accessibility_enricher.py,import
 ./src/scraper.py,./src/aria_parser.py,import
 ./src/scraper.py,./src/browser_utils.py,import
@@ -2146,6 +2149,15 @@ source,target,type
 ./tests/test_evidence_tracker.py,./src/evidence_tracker.py,import
 ./tests/test_evidence_viewer_scoping.py,./src/ui/ui_evidence.py,import
 ./tests/test_expected_page_annotation.py,./src/code_postprocessor.py,import
+./tests/test_exports_after_run.py,./src/evidence_bundle.py,import
+./tests/test_exports_after_run.py,./src/evidence_export.py,import
+./tests/test_exports_after_run.py,./src/evidence_index.py,import
+./tests/test_exports_after_run.py,./src/generated_conftest.py,import
+./tests/test_exports_after_run.py,./src/pipeline_run_service.py,import
+./tests/test_exports_after_run.py,./src/run_history_cli.py,import
+./tests/test_exports_after_run.py,./src/sqlite_persistence.py,import
+./tests/test_exports_after_run.py,./src/storage.py,import
+./tests/test_exports_after_run.py,./src/usage_meter.py,import
 ./tests/test_failure_classifier.py,./src/failure_classifier.py,import
 ./tests/test_failure_classifier.py,./src/self_healing.py,import
 ./tests/test_failure_reporter.py,./src/failure_reporter.py,import

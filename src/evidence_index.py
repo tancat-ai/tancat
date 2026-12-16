@@ -50,6 +50,7 @@ class EvidenceSearchResult:
     test_package: str
     matched_field: str  # which column contained the search query
     indexed_at: str = ""  # ISO-8601 when this row was last indexed
+    run_at: str = ""  # ISO-8601 when the run itself finished (sidecar timestamp)
 
 
 @dataclass
@@ -199,7 +200,9 @@ class EvidenceIndex:
         if base_dir is None:
             from src.storage import get_storage
 
-            base_dir = get_storage().generated_tests_dir()
+            # The one workspace root contains both layouts: day-one
+            # generated_tests/<pkg>/evidence and runs/<run-id>/evidence.
+            base_dir = get_storage().workspace_dir()
 
         self._base_dir = base_dir  # remember for path resolution
 
@@ -328,6 +331,7 @@ class EvidenceIndex:
                 page_url=row["page_url"] or "",
                 test_package=row["test_package"],
                 indexed_at=row["indexed_at"] or "",
+                run_at=(row["run_at"] or "") if "run_at" in row.keys() else "",
                 matched_field=self._resolve_matched_field(query, row) if query else "",
             )
             for row in rows
@@ -470,8 +474,8 @@ class EvidenceIndex:
         step_locators = "|".join(s.get("locator", "") or "" for s in steps)
         step_values = "|".join(str(s.get("value", "") or "") for s in steps)
 
-        # Derive test_package from the sidecar path: legacy layout = the package
-        # dir (first part); run layout = the run id (runs/<run-id>/evidence/...).
+        # Keep both intents: origin/main's path scan handles absolute run-layout
+        # sidecar paths too, and our run_at reads the sidecar's own run time.
         parts = Path(sidecar_path).parts
         test_package = ""
         if sidecar_path:
@@ -481,14 +485,20 @@ class EvidenceIndex:
                     test_package = parts[run_idx + 1]
             if not test_package:
                 test_package = parts[0]
+        run_at = ""
+        for key in ("finished_at", "run_at", "timestamp", "started_at"):
+            value = data.get(key)
+            if value:
+                run_at = str(value)
+                break
 
         self._execute(
             """
             INSERT INTO evidence_index
                 (sidecar_path, test_name, condition_ref, story_ref, status,
                  page_url, step_labels, step_types, step_locators, step_values,
-                 test_package, file_mtime, indexed_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 test_package, file_mtime, indexed_at, run_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(sidecar_path) DO UPDATE SET
                 test_name     = excluded.test_name,
                 condition_ref = excluded.condition_ref,
@@ -501,7 +511,8 @@ class EvidenceIndex:
                 step_values   = excluded.step_values,
                 test_package  = excluded.test_package,
                 file_mtime    = excluded.file_mtime,
-                indexed_at    = excluded.indexed_at
+                indexed_at    = excluded.indexed_at,
+                run_at        = excluded.run_at
             """,
             (
                 sidecar_path,
@@ -517,6 +528,7 @@ class EvidenceIndex:
                 test_package,
                 file_mtime,
                 indexed_at,
+                run_at,
             ),
         )
         self._commit()

@@ -93,6 +93,53 @@ class PipelineExecutionResult:
     return_code: int
 
 
+def _enrich_errors_from_evidence(run_result: RunResult, package_path: Path) -> None:
+    """Fill missing error_message (failure reason or skip reason) from sidecars."""
+    import json
+
+    from src.paths import evidence_dir_for_package
+
+    evidence_dir = evidence_dir_for_package(package_path)
+    if not evidence_dir.is_dir():
+        return
+    by_base: dict[str, dict] = {}
+    for sidecar_path in evidence_dir.glob("*.evidence.json"):
+        try:
+            by_base[sidecar_path.name.replace(".evidence.json", "").split("[", 1)[0]] = json.loads(
+                sidecar_path.read_text(encoding="utf-8")
+            )
+        except OSError, ValueError:
+            continue
+    for result in run_result.results:
+        if result.error_message:
+            continue
+        sidecar = by_base.get(result.name.split("[", 1)[0])
+        if not sidecar:
+            continue
+        test = sidecar.get("test", {}) or {}
+        if result.status == "skipped":
+            verdict = test.get("verdict") or {}
+            reason = (
+                test.get("skip_reason")
+                or (verdict.get("reason") if isinstance(verdict, dict) else "")
+                or (test.get("verification") or {}).get("reason", "")
+            )
+            if reason:
+                result.error_message = str(reason)
+        elif result.status in ("failed", "error"):
+            verdict = test.get("verdict") or {}
+            reason = verdict.get("reason") if isinstance(verdict, dict) else ""
+            if not reason:
+                for step in sidecar.get("steps", []) or []:
+                    step_result = step.get("result") if isinstance(step, dict) else None
+                    if isinstance(step_result, dict) and step_result.get("status") == "failed":
+                        reason = step_result.get("error") or step_result.get("failure_note")
+                        if reason:
+                            break
+            if reason:
+                result.error_message = str(reason)[:2000]
+
+
 class PipelineRunService:
     """Execute saved generated tests via pytest and parse the output."""
 
@@ -170,6 +217,48 @@ class PipelineRunService:
 
         raw_output = "\n".join(part for part in [completed.stdout, completed.stderr] if part).strip()
         run_result = parse_pytest_output(raw_output)
+
+        # One guide for every run artefact: the run's logs/ folder gets the pytest output.
+        from src.paths import run_paths_for_package
+
+        run_paths = run_paths_for_package(package_path)
+        if run_paths is not None:
+            try:
+                run_paths.logs_dir.mkdir(parents=True, exist_ok=True)
+                run_paths.log_file.write_text(raw_output, encoding="utf-8")
+            except OSError:
+                pass
+
+        # Pytest's own parse can miss the failure text, and a skip has no
+        # error_message; fill them from the run's evidence sidecars so the
+        # history DB answers "why did it fail/skip".
+        _enrich_errors_from_evidence(run_result, package_path)
+
+        # The parent knows pytest's summary duration; use that one convention in
+        # the report, manifest and sidecars too (the conftest refresh runs first).
+        if run_paths is not None and (package_path / "package_manifest.json").is_file():
+            try:
+                from src.package_report import refresh_package_after_run
+
+                records = [
+                    {
+                        "name": item.name,
+                        "status": item.status,
+                        "duration": item.duration,
+                        "error_message": "" if item.status == "skipped" else item.error_message,
+                        "file_path": item.file_path,
+                        "skip_reason": item.error_message if item.status == "skipped" else "",
+                    }
+                    for item in run_result.results
+                ]
+                refresh_package_after_run(
+                    package_path,
+                    records,
+                    wall_duration_s=run_result.duration,
+                    count_run=False,
+                )
+            except Exception:
+                pass
 
         # Persist run result to disk: this row is BOTH the run history and what the usage
         # meter counts (``count_runs_this_month`` reads this table), which is why the

@@ -161,7 +161,7 @@ def test_a_run_refreshes_the_report_and_the_manifest(tmp_path: Path) -> None:
     assert manifest["evidence_paths"], "evidence_paths is still empty after a run"
     assert any(p.endswith(".evidence.json") for p in manifest["evidence_paths"])
     formats = {r["format"] for r in manifest["reports"]}
-    assert {"html", "local", "json"} <= formats
+    assert {"html", "markdown", "json"} <= formats
 
 
 def test_the_status_helper_says_failed_whenever_a_step_failed() -> None:
@@ -370,4 +370,6 @@ def test_a_run_package_report_finds_sibling_evidence_overlays_heatmap_and_truthf
     manifest = json.loads((package / "package_manifest.json").read_text(encoding="utf-8"))
     assert len(manifest["evidence_paths"]) == 3
     assert manifest["run_results_count"] == 1
-    assert all(str(evidence) in path for path in manifest["evidence_paths"])
+    assert all((package / path).resolve().parent == evidence.resolve() for path in manifest["evidence_paths"])
+    assert all(not Path(path).is_absolute() for path in manifest["evidence_paths"])
+    assert all(not Path(r["path"]).is_absolute() for r in manifest["reports"])

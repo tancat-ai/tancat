@@ -286,7 +286,10 @@ def test_suite_flow_learning_reads_the_resolved_evidence_dir(
         seen.append(Path(evidence_dir))
         return 0
 
+    from src.usage_meter import UsageMeter
+
     monkeypatch.setattr(flow_memory.FlowMemoryStore, "learn_suite_flows", record)
+    monkeypatch.setattr(UsageMeter, "assert_run_allowed", lambda self: None)
     monkeypatch.setattr("src.pipeline_run_service.persist_run_result", lambda *a, **k: None)
     monkeypatch.setattr(
         subprocess,

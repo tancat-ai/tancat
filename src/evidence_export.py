@@ -118,6 +118,10 @@ def _csv_text(
             "duration_s",
             "test_package",
             "sidecar_path",
+            "reason",
+            "criterion",
+            "verdict",
+            "run_time",
         ]
     )
 
@@ -140,6 +144,10 @@ def _csv_text(
                 # on Windows), but consumers (pandas/Splunk/Excel on any OS) get
                 # one portable form.
                 str(r.sidecar_path).replace("\\", "/"),
+                _reason_for(sidecar, r.status),
+                str((sidecar or {}).get("test", {}).get("criterion", "") or ""),
+                _verdict_for(sidecar, r.status),
+                _run_time_for(sidecar),
             ]
         )
 
@@ -265,6 +273,7 @@ def _junit_text(
     errors = sum(1 for r in results if r.status == "error")
     skipped = sum(1 for r in results if r.status == "skipped")
     total_time = 0.0
+    wall_time: float | None = None
 
     testsuites = Element("testsuites")
     suite = SubElement(
@@ -283,8 +292,16 @@ def _junit_text(
         sidecar = _load_sidecar(index, r.sidecar_path)
         duration = sidecar.get("test", {}).get("duration_s", 0.0) if sidecar else 0.0
         total_time += float(duration)
+        if wall_time is None and sidecar:
+            raw_wall = sidecar.get("run_duration_s") or sidecar.get("test", {}).get("run_duration_s")
+            if raw_wall:
+                try:
+                    wall_time = float(raw_wall)
+                except TypeError, ValueError:
+                    wall_time = None
 
-        classname = _classname_from_url(r.page_url)
+        # One classname per package/run, not per page URL.
+        classname = _slug(str(r.test_package or "tancat")) or "tancat"
 
         testcase = SubElement(
             suite,
@@ -297,23 +314,24 @@ def _junit_text(
         )
 
         if r.status in ("failed", "error", "partial_pass"):
-            failure_msg = _first_step_error(sidecar) if sidecar else ""
+            failure_msg = _reason_for(sidecar, r.status)
             if not failure_msg and r.status == "partial_pass":
                 failure_msg = "Partial verification: the assertion was resolved by a fallback, not by its condition"
-            SubElement(
+            failure_elem = SubElement(
                 testcase,
                 "failure",
-                {"message": failure_msg[:200] if failure_msg else "Test failed"},
+                {"message": failure_msg if failure_msg else "Test failed"},
             )
             if failure_msg:
-                failure_elem = testcase.find("failure")
-                if failure_elem is not None:
-                    failure_elem.text = failure_msg
+                failure_elem.text = failure_msg
 
         elif r.status == "skipped":
-            SubElement(testcase, "skipped")
+            reason = _reason_for(sidecar, "skipped")
+            skipped_elem = SubElement(testcase, "skipped", {"message": reason} if reason else {})
+            if reason:
+                skipped_elem.text = reason
 
-    suite.set("time", f"{total_time:.3f}")
+    suite.set("time", f"{(wall_time if wall_time is not None else total_time):.3f}")
 
     xml_text = '<?xml version="1.0" encoding="UTF-8"?>\n'
     xml_text += tostring(testsuites, encoding="unicode")
@@ -324,6 +342,69 @@ def _junit_text(
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+
+def _reason_for(sidecar: dict | None, status: str) -> str:
+    """Why a test skipped or failed, from the sidecar's own fields."""
+    if not sidecar:
+        return ""
+    test = sidecar.get("test", {}) or {}
+    if status == "skipped":
+        reason = str(test.get("skip_reason") or "").strip()
+        if reason:
+            return reason
+        verdict = test.get("verdict") or {}
+        if isinstance(verdict, dict) and verdict.get("reason"):
+            return str(verdict["reason"])
+        verification = test.get("verification") or {}
+        if isinstance(verification, dict) and verification.get("reason"):
+            return str(verification["reason"])
+        return ""
+    if status in ("failed", "error", "partial_pass"):
+        error = _first_step_error(sidecar)
+        if error:
+            return error
+        for step in sidecar.get("steps", []) or []:
+            result = step.get("result") if isinstance(step, dict) else None
+            if isinstance(result, dict) and result.get("failure_note"):
+                return str(result["failure_note"])
+        verdict = test.get("verdict") or {}
+        if isinstance(verdict, dict) and verdict.get("reason"):
+            return str(verdict["reason"])
+    return ""
+
+
+def _verdict_for(sidecar: dict | None, status: str) -> str:
+    """The run-level verdict (not the generation-time verification strength)."""
+    if not sidecar:
+        return status
+    test = sidecar.get("test", {}) or {}
+    verdict = test.get("verdict")
+    if isinstance(verdict, dict):
+        label = str(verdict.get("label") or verdict.get("status") or "")
+        if label:
+            return label
+    elif verdict:
+        return str(verdict)
+    verification = test.get("verification") or {}
+    if status == "failed":
+        return "failed - not verified"
+    if status == "skipped":
+        return "skipped"
+    if isinstance(verification, dict) and verification.get("label"):
+        return str(verification["label"])
+    return str(status)
+
+
+def _run_time_for(sidecar: dict | None) -> str:
+    """The wall-clock time the run finished, from the sidecar."""
+    if not sidecar:
+        return ""
+    for key in ("finished_at", "run_at", "timestamp", "started_at"):
+        value = sidecar.get(key)
+        if value:
+            return str(value)
+    return ""
 
 
 #: The formats this module can produce, by the name the meter and the CLI use.

@@ -79,7 +79,8 @@ _SCHEMA_SQL: list[str] = [
         step_values     TEXT,
         test_package    TEXT    NOT NULL,
         file_mtime      REAL    NOT NULL,
-        indexed_at      TEXT    NOT NULL
+        indexed_at      TEXT    NOT NULL,
+        run_at          TEXT
     )
     """,
     "CREATE INDEX IF NOT EXISTS idx_evidence_status ON evidence_index(status)",
@@ -175,12 +176,12 @@ class SQLitePersistence:
         self._conn.commit()
 
         # Schema Migration: Add step_locators and step_values if missing
-        try:
-            self._conn.execute("ALTER TABLE evidence_index ADD COLUMN step_locators TEXT")
-            self._conn.execute("ALTER TABLE evidence_index ADD COLUMN step_values TEXT")
-            self._conn.commit()
-        except sqlite3.OperationalError:
-            pass  # Columns likely already exist
+        for column in ("step_locators TEXT", "step_values TEXT", "run_at TEXT"):
+            try:
+                self._conn.execute(f"ALTER TABLE evidence_index ADD COLUMN {column}")
+            except sqlite3.OperationalError:
+                pass  # Column likely already exists
+        self._conn.commit()
 
     # ------------------------------------------------------------------
     # CRUD — persist run result

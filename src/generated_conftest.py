@@ -22,6 +22,7 @@ gets its own evidence folder alongside its tests.
 from __future__ import annotations
 
 import os
+import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -217,7 +218,8 @@ def evidence_tracker(page: Page, request: pytest.FixtureRequest) -> Iterator[Evi
 
     rep_call = getattr(request.node, "rep_call", None)
     status = _test_status(tracker, rep_call)
-    tracker.write(status=status)
+    skip_reason = _skip_reason(rep_call) if status == "skipped" else ""
+    tracker.write(status=status, skip_reason=skip_reason)
 
     # B-036 Phase 3 (AI-035): learn from a fully-passing run. The resolved
     # (action, description, locator, site) pairs are verified by execution —
@@ -291,6 +293,15 @@ def _item_outcome(item: Any) -> tuple[str, float, str, str]:
     return "passed", duration, error, ""
 
 
+_SESSION_STARTED_AT: float | None = None
+
+
+def pytest_sessionstart(session: Any) -> None:
+    """Wall-clock start of this pytest run, for one duration convention."""
+    global _SESSION_STARTED_AT
+    _SESSION_STARTED_AT = time.monotonic()
+
+
 def pytest_sessionfinish(session: Any, exitstatus: int) -> None:
     """j-0439: after a run, the package's report and manifest tell the truth.
 
@@ -327,7 +338,8 @@ def pytest_sessionfinish(session: Any, exitstatus: int) -> None:
             )
         from src.package_report import refresh_package_after_run
 
-        refresh_package_after_run(package_dir, results)
+        wall_duration = time.monotonic() - _SESSION_STARTED_AT if _SESSION_STARTED_AT is not None else None
+        refresh_package_after_run(package_dir, results, wall_duration_s=wall_duration)
     except Exception:
         # The report is a courtesy after the run; the run's own result is what counts.
         pass
@@ -379,4 +391,5 @@ __all__ = [
     "install_into",
     "pytest_runtest_makereport",
     "pytest_sessionfinish",
+    "pytest_sessionstart",
 ]

@@ -151,6 +151,7 @@ def parse_pytest_output(raw: str) -> RunResult:
     in_failures_block = False
     in_durations_block = False
     current_failed_name: str | None = None
+    failure_lines: dict[str, list[str]] = {}
 
     # Accumulate per-test durations from the --durations section
     durations_accum: dict[str, float] = {}
@@ -201,6 +202,8 @@ def parse_pytest_output(raw: str) -> RunResult:
                     continue
 
                 if current_failed_name and current_failed_name in results_by_name:
+                    if line.strip():
+                        failure_lines.setdefault(current_failed_name, []).append(line.strip())
                     assertion_match = _ASSERTION_RE.match(line)
                     if assertion_match:
                         existing = results_by_name[current_failed_name].error_message
@@ -289,6 +292,14 @@ def parse_pytest_output(raw: str) -> RunResult:
         base_name = name.split("[")[0]
         if base_name in results_by_name:
             results_by_name[base_name].duration = dur
+
+    # A failed test whose traceback is plain prose (the generated conftest's
+    # journey summary, for example) has no AssertionError/E line. Keep its first
+    # non-empty failure line instead of losing the reason.
+    for failed_name, lines in failure_lines.items():
+        result = results_by_name.get(failed_name)
+        if result is not None and result.status == "failed" and not result.error_message and lines:
+            result.error_message = "\n".join(lines)[:2000]
 
     run.results = list(results_by_name.values())
     run.partial_pass = sum(1 for r in run.results if r.status == "partial_pass")
