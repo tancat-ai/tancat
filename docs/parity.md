@@ -85,10 +85,37 @@ MUST NOT be compared:
 - anything rendered in the UI as presentation;
 - timing.
 
-**Status: not implemented yet.** This is step 2. The shape is: drive the CLI through `cli/main.py`,
-the Streamlit path through its service layer (`src/pipeline_run_service.py`, not a browser), and CI
-through `action.yml` plus the workflow, all on the same recorded input. It stays scoped to the
-package and the verdicts, never to the text.
+**Status: the offline leg is in `scripts/parity_check.py` (every PR); the live leg is
+`scripts/parity_gate.py --live` (pre-launch, nightly or manual - not per PR).**
+
+- **Offline (t-1973).** The recorded run fixture is `fixtures/parity/run/` (a real t-1951 evidence
+  sidecar set in the run layout plus a package stub and `run.json`). The gate renders every format
+  through the product's own writers and extracts the facts set **S** from each: totals,
+  `run_id`/`schema_version`, per-test status, duration, criterion, `condition_ref`, `story_ref`,
+  step count/types, skip reason, failure reason/note, verdict, page URL and the full sidecar for
+  NDJSON. It also checks `SURFACE_FORMATS` against the artefacts each surface's writers actually
+  produce from that fixture, and runs the CI default no-fix check (`action.yml` `adapt` default is
+  false, `entrypoint.sh` never calls `action/adapt.py` unguarded, fixture package bytes unchanged,
+  no `adaptation.json`). Planted-diff tests in `tests/test_parity_check.py` prove the gate fails on
+  a format missing a fact, a surface table offering fewer formats, and an auto-fixing CI default.
+- **Live (t-1973).** `python scripts/parity_gate.py --live` runs one fixed story (3 criteria) on
+  `mock_sites/ecommerce` with one local model server at `127.0.0.1:8080` (one at a time; the gate
+  records the backend and launcher it found), generates ONE skeleton from ONE generation call and
+  hands that exact skeleton plus fixed conditions to every leg: headless flat, headless POM,
+  Streamlit via its service layer (`src.ui_pipeline.run_pipeline` +
+  `PipelineRunService.run_saved_test` + `store_run_report_in_session`, the steps behind
+  `_store_run_report`), the menu path (`pipeline_runner.run_pipeline` +
+  `run_generated_tests` + `generate_reports`) and the CI action (`action/entrypoint.sh`
+  generate-and-run with `INPUT_*` env; the skeleton/conditions reach the inner `tancat run` through
+  the parity seam flags/env `--skeleton-file` / `--conditions-file` /
+  `TANCAT_PARITY_SKELETON_FILE` / `TANCAT_PARITY_CONDITIONS_FILE`). It compares package shape,
+  outcomes, evidence step facts, S in every format each leg offers, formats offered and exit
+  codes, and runs the section 4 must-not checks. A DIFF opens a `BACKLOG.md` item named by that
+  cell and the rows JSON is recorded at `fixtures/parity/gates/<UTC-date>-live.json` (artefacts
+  under `scratch/parity/<run-id>/`, gitignored). It is not a per-PR job: roughly 15-25 minutes and
+  ~36 GB VRAM for the local 27B model. Documented launcher:
+  `C:/Users/l_a_c/llama.ccp config/launch_qwen3.8.ps1` (add `-Rocm` on this machine; set
+  `PARITY_LLM_LAUNCHER` to name another launcher in the record).
 
 ## What exists, and what this adds
 
@@ -120,23 +147,48 @@ this one never re-measures it.
 ## Running the check
 
 ```bash
-python scripts/parity_check.py              # both axes, fixed fixture, offline
-python scripts/parity_check.py --json        # machine-readable rows
-python scripts/parity_check.py --keep        # keep the temporary export dirs
+python scripts/parity_check.py                    # offline: mode, reports, S, surfaces, CI no-fix
+python scripts/parity_check.py --json             # JSON rows on stdout (summary on stderr)
+python scripts/parity_check.py --json-out rows.json  # same rows written as a valid JSON artifact
+python scripts/parity_check.py --keep             # keep the temporary export dirs
+
+# live leg (NOT per PR: needs the local model at 127.0.0.1:8080 + a browser)
+python scripts/parity_gate.py --live
+# optional: --model-url http://127.0.0.1:8080 --model <served-model-id>
+#           --mock-fixture mock_sites/ecommerce --provider openai-local
 ```
 
-It prints a table of `axis / artefact / expected / actual / verdict`, exits 1 on any unexpected
-difference, and its last line carries the counts (total, per axis, differences, allowed, pending).
-Quote that line rather than a number copied into prose. It lists the documented allowed differences
-separately so a reviewer can see that the
-difference was considered, not missed. CI runs it as the `parity-check` job beside `verify-baseline`.
+Offline, it prints a table of `axis / artefact / expected / actual / verdict`, exits 1 on any
+unexpected difference, and its last line is
+`N comparisons, X unexpected difference(s), Y allowed, Z pending`. Quote that line rather than a
+number copied into prose. It lists the documented allowed differences separately so a reviewer can
+see that the difference was considered, not missed. CI runs it as the `parity-check` job beside
+`verify-baseline`; the job writes `parity-rows.json` with `--json-out` and uploads it as the
+`parity-rows` artifact (even when the step fails).
 
-No model, no browser, no network: both axes read a fixed package and a fixed evidence set.
+No model, no browser, no network offline: the offline leg reads a fixed package, a fixed evidence
+set and a recorded run fixture. The live leg is the only one that talks to a model or a browser.
+
+## Latest live gate
+
+The table below is replaced by `scripts/parity_gate.py --live` on each live run (the record is
+`fixtures/parity/gates/<UTC-date>-live.json`). Until the first live run it says not run yet; a
+recorded run with 0 unexpected differences is the row named `Parity gate, live` in
+`docs/launch/PRE_V1_CHECKS.md`.
+
+<!-- LIVE-GATE:START -->
+| Field | Value |
+|---|---|
+| Status | Not run yet - run `python scripts/parity_gate.py --live` with the local model server up |
+<!-- LIVE-GATE:END -->
 
 ## Adding a comparison
 
 1. Decide the axis and say whether the artefact MUST agree or MAY differ - add it to this file
    first, with the reason.
-2. Add it to `check_mode` or `check_reports` in `scripts/parity_check.py`: `report.add(...)` for a
-   must, `report.allowed(...)` for a may.
-3. Make it fail on difference. A check that cannot fail is not a check.
+2. Add it to `check_mode`, `check_reports`, `check_run_fixture`, `check_surface_formats` or
+   `check_ci_no_fix` in `scripts/parity_check.py` (offline), or to `compare_legs` /
+   `check_must_not` in `scripts/parity_gate.py` (live): `report.add(...)` for a must,
+   `report.allowed(...)` for a may, `report.pending(...)` when the input cannot answer yet.
+3. Make it fail on difference, and add a planted-diff test to `tests/test_parity_check.py` or
+   `tests/test_t1973_parity_gate.py`. A check that cannot fail is not a check.

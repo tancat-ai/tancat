@@ -53,6 +53,7 @@ today; the row says what should happen, in plain words, and nothing confirms it 
 | A23 | Update path: previous release, then this one (moved from B5, t-1750) | `uv tool install tancat==<previous>`, activate, then `tancat update`, run the command it prints, `tancat --version`, `tancat licence status` | The version becomes v1.0.0; the licence is still there with the same tier and window; `tancat update --check` answers `You have the latest version, <v>.`; nothing asks to activate again | OWNER | The four command outputs |
 | A24 | Install page after the release moves (moved from B6, t-1750) | `python scripts/installer/write_fingerprint.py --from-release`, then `--check`, then load the install page | The page's version, date, size and SHA-256 are the served file's own; `--check` exits 0; `Get-FileHash .\TanCat-Setup.exe -Algorithm SHA256` matches the page | AGENT | `--check` output and the page's fingerprint block |
 | A25 | **The relay signs before the release that needs it (t-1753).** Without this row, a release shipped before the deploy refuses every new buyer's activation | `cd services/licence-relay && npx wrangler secret put SIGNING_KEY_JWK` (paste the P-256 JWK), `npx wrangler deploy`, then activate a **fresh** key on a machine with no licence: `tancat licence activate <NEW KEY>` and read the file at `%LOCALAPPDATA%\TanCat\licence.json` | The file carries `signature`, `fingerprint`, `release_date` and `certificate_window_end`; `tancat licence status` reads `Tier: pro`; a second `tancat licence status` after `tancat update` (the update check) still reads pro - the activate -> validate -> load path that bricks a licence if the relay signs an empty fingerprint set. **Runs before the tag**, not after: an unsigned certificate is refused by this build | OWNER | `wrangler secret list` (name and type only), the deploy's version id, the licence file's field names, and the two status outputs |
+| A26 | **Parity gate, live** - one fixed skeleton handed to every mode and surface (headless flat, headless POM, Streamlit service layer, menu, CI action), no unexpected difference | Start ONE local model server at `127.0.0.1:8080` (documented launcher `C:/Users/l_a_c/llama.ccp config/launch_qwen3.8.ps1 -Rocm`; record it), then `python scripts/parity_gate.py --live` | The last line is `N comparisons, 0 unexpected difference(s), Y allowed, Z pending`; rows are recorded at `fixtures/parity/gates/<UTC-date>-live.json` with base commit, model, provider, backend, launcher, story and wall time; the `Latest live gate` table in `docs/parity.md` matches; a DIFF opens a `BACKLOG.md` item named by the cell and the row fails. Not a per-PR job (about 15-25 minutes, ~36 GB VRAM) | AGENT | The rows record and the printed table; run artefacts under `scratch/parity/<run-id>/` (gitignored - quote the artefact paths) |
 
 ## Group B - should pass
 
@@ -68,7 +69,7 @@ today; the row says what should happen, in plain words, and nothing confirms it 
 
 ## Row counts
 
-Group A: 24 rows. Group B: 7 rows. Anything marked unproven is still a row: it is a
+Group A: 25 rows. Group B: 7 rows. Anything marked unproven is still a row: it is a
 question to answer, and its answer goes in the release record either way. A1 is the one
 check that needs hardware we do not have - it stays in Group A and names its substitutes.
 
@@ -110,6 +111,10 @@ gate that proves the Worker's store base is removed.
   `fixtures/heldout_runs/RUNS.md`.
 - Exports: `src/evidence_export.py` (CSV, NDJSON, JUnit), `src/pipeline_report_service.py`
   (HTML and Jira), `src/cli/pipeline_runner.py` (the evidence zip).
+- Parity gate: `scripts/parity_check.py` (offline: mode, reports, facts set S on
+  `fixtures/parity/run/`, surface format table, CI default no-fix), `scripts/parity_gate.py --live`
+  (live leg records under `fixtures/parity/gates/`), `docs/parity.md`, and
+  `tests/test_parity_check.py` / `tests/test_t1973_parity_gate.py`.
 - Update and fingerprint: `src/cli/main.py: _update_command`, `src/version_check.py`,
   `scripts/installer/write_fingerprint.py`, `scripts/installer/artifact.json`.
 - Repair engine: `action/adapt.py` (first failure only, keep-on-pass and revert-on-fail,

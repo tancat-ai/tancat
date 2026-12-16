@@ -458,6 +458,10 @@ label,group,color
 ./fixtures/heldout_runs/2026-12-08-qwen4-moe-ragon/verification_strength.json,Other,#AEB6BF
 ./fixtures/heldout_runs/README.md,Documentation,#F7DC6F
 ./fixtures/heldout_runs/RUNS.md,Documentation,#F7DC6F
+./fixtures/parity/run/README.md,Documentation,#F7DC6F
+./fixtures/parity/run/runs/20261216-133759-generate/package/package_manifest.json,Other,#AEB6BF
+./fixtures/parity/run/runs/20261216-133759-generate/package/test_ecommerce_flow.py,Other,#AEB6BF
+./fixtures/parity/run/runs/20261216-133759-generate/run.json,Other,#AEB6BF
 ./fixtures/parity/sidecars/test_t01_home_page_loads[chromium].evidence.json,Other,#AEB6BF
 ./fixtures/parity/sidecars/test_t02_navigate_to_cart[chromium].evidence.json,Other,#AEB6BF
 ./fixtures/report_golden/gantt_nan/test_nan.evidence.json,Other,#AEB6BF
@@ -874,6 +878,7 @@ label,group,color
 ./scripts/map_3d/viewer.html,Other,#AEB6BF
 ./scripts/mock_server.py,Other,#AEB6BF
 ./scripts/parity_check.py,Other,#AEB6BF
+./scripts/parity_gate.py,Other,#AEB6BF
 ./scripts/rag_ingest.py,Other,#AEB6BF
 ./scripts/rag_keepalive_probe.py,Other,#AEB6BF
 ./scripts/release_guards.py,Other,#AEB6BF
@@ -1430,6 +1435,7 @@ label,group,color
 ./tests/test_t1929_assertion_generator_faults.py,Other,#AEB6BF
 ./tests/test_t1951_evidence_visuals.py,Other,#AEB6BF
 ./tests/test_t1965_evidence_paths.py,Other,#AEB6BF
+./tests/test_t1973_parity_gate.py,Other,#AEB6BF
 ./tests/test_tancat_name.py,Other,#AEB6BF
 ./tests/test_terminal_adapter_injection.py,Other,#AEB6BF
 ./tests/test_terms_and_dpa.py,Other,#AEB6BF

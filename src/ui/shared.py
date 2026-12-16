@@ -53,6 +53,32 @@ def sync_pipeline_keys(session: PipelineSessionState) -> None:
             st.session_state[key] = value
 
 
+def store_run_report_in_session(
+    session: PipelineSessionState,
+    *,
+    criteria_text: str,
+    generated_code: str,
+    run_result: RunResult,
+    saved_path: str,
+) -> None:
+    """Build the report bundle for a finished run and store it in *session*.
+
+    This is the service steps behind the UI's ``_store_run_report`` without
+    Streamlit: the pipeline parity gate's Streamlit leg calls it on a
+    ``PipelineSessionState`` (t-1973).
+    """
+    from src.ui_pipeline import build_report_bundle, store_report_bundle
+
+    bundle = build_report_bundle(
+        criteria_text=criteria_text,
+        generated_code=generated_code,
+        run_result=run_result,
+        saved_path=saved_path,
+    )
+    store_report_bundle(bundle, session)
+    sync_pipeline_keys(session)
+
+
 def store_run_report(
     *,
     criteria_text: str,
@@ -63,17 +89,16 @@ def store_run_report(
     """Build and store the report bundle after a test run."""
     import streamlit as st
 
-    from src.ui_pipeline import PipelineSessionState, build_report_bundle, store_report_bundle
+    from src.ui_pipeline import PipelineSessionState
 
     # t-1783: the run is persisted by ``PipelineRunService.run_saved_test``, which is the
     # one place that decides and counts a run. Persisting here as well counted every UI
     # run twice, so the free-tier cap arrived in half the runs it promises.
     session = PipelineSessionState({str(k): v for k, v in st.session_state.items()})
-    bundle = build_report_bundle(
+    store_run_report_in_session(
+        session,
         criteria_text=criteria_text,
         generated_code=generated_code,
         run_result=run_result,
         saved_path=saved_path,
     )
-    store_report_bundle(bundle, session)
-    sync_pipeline_keys(session)

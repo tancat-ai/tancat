@@ -36,6 +36,7 @@ from src.ci_ignore import load_ignore_spec
 from src.journey_models import CredentialProfile
 from src.llm_headers import HEADERS_ENV, reset_session
 from src.provider_config import SUPPORTED_PROVIDERS
+from src.spec_analyzer import TestCondition
 from src.storage import init_storage
 from src.ui_pipeline import PipelineSessionState, run_pipeline
 from src.url_guard import UrlGuard
@@ -194,6 +195,8 @@ async def _run_pipeline_async(
     pom_mode: bool,
     credential_profile: CredentialProfile | None,
     session: PipelineSessionState,
+    reviewed_conditions: list[TestCondition] | None = None,
+    prebuilt_skeleton: str | None = None,
 ) -> None:
     await run_pipeline(
         user_story=story,
@@ -206,6 +209,8 @@ async def _run_pipeline_async(
         credential_profile=credential_profile,
         pom_mode=pom_mode,
         session=session,
+        reviewed_conditions=reviewed_conditions,
+        prebuilt_skeleton=prebuilt_skeleton,
     )
 
 
@@ -285,6 +290,22 @@ def _add_run_arguments(parser: argparse.ArgumentParser) -> None:
         default="",
         help="Path to .ai-test-ignore.yml. Today run loads it and counts its entries "
         "(printed as 'ignores loaded'); it does not gate generation yet.",
+    )
+    parser.add_argument(
+        "--skeleton-file",
+        default="",
+        help=(
+            "Reuse a recorded skeleton instead of generating one (fixed-input parity runs). "
+            "Env parity seam: TANCAT_PARITY_SKELETON_FILE."
+        ),
+    )
+    parser.add_argument(
+        "--conditions-file",
+        default="",
+        help=(
+            "JSON list of fixed conditions [{id,text,expected,type?}] - skips spec analysis "
+            "(fixed-input parity runs). Env parity seam: TANCAT_PARITY_CONDITIONS_FILE."
+        ),
     )
     parser.add_argument(
         "--danger-zone", action="store_true", help="Allow a non-allow-listed URL (prod smoke/load testing only)"
@@ -484,6 +505,32 @@ def run(args: argparse.Namespace) -> int:
         print(f"ERROR: {exc}", file=sys.stderr)
         return EXIT_CONFIG_ERROR
 
+    # --- fixed-input parity seam (t-1973), CLI flags or env for the CI leg ----
+    skeleton_file = str(getattr(args, "skeleton_file", "") or os.environ.get("TANCAT_PARITY_SKELETON_FILE", ""))
+    conditions_file = str(getattr(args, "conditions_file", "") or os.environ.get("TANCAT_PARITY_CONDITIONS_FILE", ""))
+    prebuilt_skeleton: str | None = None
+    reviewed_conditions: list[TestCondition] | None = None
+    try:
+        if skeleton_file:
+            prebuilt_skeleton = Path(skeleton_file).read_text(encoding="utf-8")
+        if conditions_file:
+            raw_conditions = json.loads(Path(conditions_file).read_text(encoding="utf-8"))
+            if not isinstance(raw_conditions, list):
+                raise ValueError("conditions file must be a JSON list")
+            reviewed_conditions = [
+                TestCondition(
+                    id=str(item["id"]),
+                    type=item.get("type", "happy_path"),
+                    text=str(item["text"]),
+                    expected=str(item.get("expected", "Meets acceptance criteria.")),
+                    source=str(item.get("source", "parity_conditions_file")),
+                )
+                for item in raw_conditions
+            ]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print(f"ERROR: could not read the fixed-input parity files: {exc}", file=sys.stderr)
+        return EXIT_CONFIG_ERROR
+
     # --- run the production pipeline ---------------------------------------
     session = PipelineSessionState()
     start = time.monotonic()
@@ -500,6 +547,8 @@ def run(args: argparse.Namespace) -> int:
                 pom_mode=args.pom,
                 credential_profile=credential_profile,
                 session=session,
+                reviewed_conditions=reviewed_conditions,
+                prebuilt_skeleton=prebuilt_skeleton,
             )
         )
     except ProviderConfigError as exc:
