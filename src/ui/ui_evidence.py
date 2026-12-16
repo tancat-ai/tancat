@@ -21,6 +21,7 @@ from src.heatmap_utils import (
     build_story_confidence,
     generate_suite_heatmap,
     list_evidence_urls,
+    story_level_counts,
 )
 from src.report_utils import generate_annotated_journey, generate_annotated_screenshot
 from src.storage import get_storage
@@ -88,7 +89,15 @@ def _evidence_dir_for_root(root: str | Path | None) -> Path | None:
     if path.name == "evidence":
         return path if path.exists() else None
     candidate = path / "evidence"
-    return candidate if candidate.exists() else None
+    if candidate.exists():
+        return candidate
+    # Run layout (t-1951): runs/<run-id>/package has its sidecars in the
+    # sibling runs/<run-id>/evidence directory.
+    if path.name == "package":
+        sibling = path.parent / "evidence"
+        if sibling.exists():
+            return sibling
+    return None
 
 
 def _pick_current_evidence_dir(
@@ -187,6 +196,34 @@ def render_export_downloads(
     return True
 
 
+def coverage_ring(
+    stories: list[Any],
+    test_plan_state: dict[str, list[str]] | None,
+) -> tuple[list[str], list[int], list[str], str]:
+    """The dashboard ring's slices, each labelled by what it measures (t-1951).
+
+    "Confirmed" alone read as "all tests passing". The slices are: Tester
+    confirmed (signed off in the Living Test Plan), Failed / gaps, Passed, not
+    reviewed, and Skipped (not covered). Returns (labels, values, colors, caption).
+    """
+    counts = story_level_counts(stories)
+    labels = ["Tester confirmed", "Failed / gaps", "Passed, not reviewed", "Skipped (not covered)"]
+    values = [counts["confirmed"], counts["gaps"], counts["unreviewed"], counts["skipped"]]
+    colors = ["#1D9E75", "#F09595", "#9FE1CB", "#6B7280"]
+    if counts["pending"]:
+        labels.append("Partially covered")
+        values.append(counts["pending"])
+        colors.append("#FAC775")
+    caption = ""
+    if test_plan_state is None:
+        caption = (
+            "Tester confirmed = signed off in the Living Test Plan. No test plan is loaded "
+            "in this session, so nothing can be confirmed here (0% confirmed does not mean "
+            "no tests passed)."
+        )
+    return labels, values, colors, caption
+
+
 class EvidenceViewer:
     """Renders the redesigned evidence viewer section."""
 
@@ -199,9 +236,12 @@ class EvidenceViewer:
         sidecars = find_evidence_sidecars(self.base_dir)
         evidence_dirs = find_all_evidence_dirs(self.base_dir)
 
-        if not self.base_dir.exists() or not sidecars:
+        # t-1951: a fresh run keeps its evidence in runs/<run-id>/evidence; the
+        # generated_tests dir can be empty or absent while the run exists.
+        if not sidecars:
             st.info(
                 "No evidence sidecars found yet. Run generated tests to produce "
+                "`runs/<run-id>/evidence/*.evidence.json` or "
                 "`generated_tests/test_xxx/evidence/*.evidence.json`."
             )
             return
@@ -217,12 +257,16 @@ class EvidenceViewer:
             ],
         )
 
-        top_tabs = st.tabs(["📊 Dashboard & Search", "🎯 Suite Heatmap", "🌡️ Coverage Heatmap", "⏱️ Gantt Timeline"])
+        top_tabs = st.tabs(
+            ["📋 Per-Test Results & Overview", "🎯 Suite Heatmap", "🌡️ Coverage Heatmap", "⏱️ Test Durations"]
+        )
 
         with top_tabs[0]:
-            self._render_dashboard(current_dir)
-            st.divider()
+            # t-1951: the per-test record (search, per-test detail) is the
+            # reliable part, so it comes first; the overview charts sit below it.
             self._render_advanced_search(sidecars)
+            st.divider()
+            self._render_dashboard(current_dir)
 
         with top_tabs[1]:
             self._render_suite_heatmap(current_dir)
@@ -264,47 +308,52 @@ class EvidenceViewer:
 
         filtered_runs = self._filter_runs_by_package(runs, scope)
 
+        from src.run_history_chart import pass_rate_percent
+
         total_runs = len(filtered_runs)
         total_passed = sum(r.passed for r in filtered_runs)
         total_failed = sum(r.failed for r in filtered_runs)
-        total_tests = total_passed + total_failed
-        avg_pass_rate = (total_passed / total_tests * 100) if total_tests > 0 else 0.0
+        total_skipped = sum(r.skipped for r in filtered_runs)
+        total_errors = sum(r.errors for r in filtered_runs)
+        # t-1951: ONE pass-rate definition everywhere: passed / all tests
+        # (skipped included), the same formula the trend chart and CLI use.
+        avg_pass_rate = pass_rate_percent(total_passed, total_failed, total_skipped, total_errors)
 
         with col_metrics:
-            m1, m2, m3, m4 = st.columns(4)
+            m1, m2, m3, m4, m5 = st.columns(5)
             m1.metric("Total Runs", total_runs)
             m2.metric("Avg Pass Rate", f"{avg_pass_rate:.1f}%")
             m3.metric("Total Passed", total_passed)
             m4.metric("Total Failed", total_failed)
+            m5.metric("Total Skipped", total_skipped)
 
         col_trend, col_coverage = st.columns([2, 1])
         with col_trend:
             st.markdown("**Health Trend** — pass rate across runs over time")
+            st.caption("Pass rate = passed / all tests (skipped included).")
             if total_runs > 1:
                 chart = build_run_history_chart(filtered_runs, include_flaky_markers=False)
-                chart.update_layout(height=280, margin={"l": 0, "r": 0, "t": 20, "b": 0})
                 st.plotly_chart(chart, use_container_width=True)
             else:
                 st.info(
-                    "The trend chart appears once you have **2 or more** test runs recorded. "
-                    "Each time you run the test suite, a new data point is added here."
+                    f"1 run recorded: pass rate {avg_pass_rate:.1f}% "
+                    f"({total_passed} passed, {total_failed} failed, {total_skipped} skipped). "
+                    "The trend chart appears once you have **2 or more** test runs recorded."
                 )
 
         with col_coverage:
             st.markdown("**Coverage** — story confidence at a glance")
+            test_plan_state = self._get_test_plan_state()
             stories = build_story_confidence(
                 current_evidence_dir if current_evidence_dir else Path("."),
-                test_plan_state=self._get_test_plan_state(),
+                test_plan_state=test_plan_state,
             )
             if stories:
-                confirmed = len([s for s in stories if s.level == "tester_confirmed"])
-                gaps = len([s for s in stories if s.level == "gap_open_question"])
-                unreviewed = len([s for s in stories if s.level == "ai_covered_unreviewed"])
                 import plotly.graph_objects as go
 
-                pie_labels = ["Confirmed", "Gaps/Failures", "Unreviewed"]
-                pie_values = [confirmed, gaps, unreviewed]
-                pie_colors = ["#10b981", "#ef4444", "#94a3b8"]
+                pie_labels, pie_values, pie_colors, ring_caption = coverage_ring(stories, test_plan_state)
+                if ring_caption:
+                    st.caption(ring_caption)
                 fig = go.Figure(
                     data=[
                         go.Pie(
@@ -349,7 +398,7 @@ class EvidenceViewer:
     def _render_advanced_search(self, sidecars: list[Path]) -> None:
         st.subheader("🔍 Search Tests")
 
-        index = self._get_evidence_index_v2()
+        index = self._get_evidence_index_v2(str(self.base_dir))
         filter_opts = index.get_filter_options()
 
         # Always-visible controls
@@ -536,8 +585,9 @@ class EvidenceViewer:
         st.subheader("🎯 Suite Heatmap — Per-URL Element Coverage")
         st.caption(
             "Which elements each page of the product was exercised on, across the whole suite. "
-            "A circle's number is how many times that element was hit; its colour is the outcome. "
-            "Every marker sits on the frame the step was measured on."
+            "A circle's number is how many TESTS hit that element; its colour is the outcome. "
+            "Each document layout gets its own frame, and a failed or skipped check with no "
+            "element position is listed above the picture."
         )
 
         if evidence_dir is None:
@@ -629,15 +679,19 @@ class EvidenceViewer:
             return
 
         total = len(stories)
-        confirmed = len([s for s in stories if s.level == "tester_confirmed"])
-        gaps = len([s for s in stories if s.level == "gap_open_question"])
-        unreviewed = len([s for s in stories if s.level == "ai_covered_unreviewed"])
-
-        m1, m2, m3, m4 = st.columns(4)
+        counts = story_level_counts(stories)
+        test_plan_state = self._get_test_plan_state()
+        if test_plan_state is None:
+            st.caption(
+                "Tester confirmed = signed off in the Living Test Plan. No test plan is loaded in "
+                "this session, so nothing can be confirmed here."
+            )
+        m1, m2, m3, m4, m5 = st.columns(5)
         m1.metric("Total Stories", total)
-        m2.metric("✅ Confirmed", confirmed)
-        m3.metric("❌ Gaps / Failures", gaps)
-        m4.metric("🕐 Unreviewed", unreviewed)
+        m2.metric("✅ Tester Confirmed", counts["confirmed"])
+        m3.metric("❌ Gaps / Failures", counts["gaps"])
+        m4.metric("🟡 Passed, Not Reviewed", counts["unreviewed"])
+        m5.metric("⏭️ Skipped (Not Covered)", counts["skipped"])
 
         fig = build_confidence_heatmap(stories)
         st.plotly_chart(fig, use_container_width=True)
@@ -661,10 +715,16 @@ class EvidenceViewer:
     # ── Gantt Timeline tab ───────────────────────────────────────────────
 
     def _render_gantt_timeline(self, evidence_dir: Path | None) -> None:
-        st.subheader("⏱️ Gantt Timeline")
+        """Test durations (call time): one bar per test from its sidecar (t-1951).
+
+        Not a timeline: the sidecar records no start time and no setup/teardown,
+        so the old chart's cumulative starts and 'total' axis were invented.
+        """
+        st.subheader("⏱️ Test Durations (call time)")
         st.caption(
-            "Each bar represents one test condition. Width = duration. "
-            "Hover for details. Use Grouping to re-arrange by condition type, sprint, or source."
+            "Each bar is one test's recorded call duration from its sidecar. Bars start at zero "
+            "and are ordered longest first. No start time is recorded, so this is not a "
+            "wall-clock timeline; the run's wall time includes browser setup and teardown."
         )
 
         if evidence_dir is None:
@@ -674,36 +734,47 @@ class EvidenceViewer:
 
         entries = load_gantt_entries(evidence_dir)
         if not entries:
-            st.info("No Gantt data yet. Run generated tests to produce `.evidence.json` sidecars.")
+            st.info("No duration data yet. Run generated tests to produce `.evidence.json` sidecars.")
             return
 
-        col_group, col_summary = st.columns([1, 3])
-        with col_group:
-            group_mode = st.selectbox(
-                "Group by",
-                options=["condition_type", "sprint", "source"],
-                key="gantt_group_mode",
-                help="Re-arrange the chart rows by this attribute.",
-            )
-            fastest, slowest, coverage = build_gantt_summary_sentences(entries)
+        condition_meta: dict[str, dict[str, str]] = {}
+        plan = st.session_state.get("test_plan")
+        if plan is not None:
+            for c in plan.conditions:
+                condition_meta[c.id] = {
+                    "type": c.type,
+                    "sprint": getattr(plan, "sprint", "Backlog"),
+                    "source": c.src,
+                }
+        total_expected = len(plan.conditions) if plan is not None and condition_meta else None
+        fastest, slowest, coverage = build_gantt_summary_sentences(entries, total_expected=total_expected)
+
+        if condition_meta:
+            col_group, col_summary = st.columns([1, 3])
+            with col_group:
+                group_mode = st.selectbox(
+                    "Group by",
+                    options=["condition_type", "sprint", "source"],
+                    key="gantt_group_mode",
+                    help="Re-arrange the chart rows by this attribute.",
+                )
+                st.markdown(f"- {fastest}")
+                st.markdown(f"- {slowest}")
+                st.markdown(f"- {coverage}")
+            with col_summary:
+                fig = build_gantt_chart(
+                    entries,
+                    grouping_mode=group_mode,  # type: ignore[arg-type]
+                    condition_meta=condition_meta,
+                )
+                st.plotly_chart(fig, use_container_width=True)
+        else:
+            # No test plan in this session: there is nothing to group by, so the
+            # Group by control is not shown (it used to show one "unknown" row).
             st.markdown(f"- {fastest}")
             st.markdown(f"- {slowest}")
             st.markdown(f"- {coverage}")
-
-        with col_summary:
-            condition_meta: dict[str, dict[str, str]] = {}
-            if st.session_state.get("test_plan"):
-                for c in st.session_state.test_plan.conditions:
-                    condition_meta[c.id] = {
-                        "type": c.type,
-                        "sprint": getattr(st.session_state.test_plan, "sprint", "Backlog"),
-                        "source": c.src,
-                    }
-            fig = build_gantt_chart(
-                entries,
-                grouping_mode=group_mode,  # type: ignore[arg-type]
-                condition_meta=condition_meta,
-            )
+            fig = build_gantt_chart(entries)
             st.plotly_chart(fig, use_container_width=True)
 
         with st.expander("Raw timing data"):
@@ -729,10 +800,10 @@ class EvidenceViewer:
 
     @staticmethod
     @st.cache_resource
-    def _get_evidence_index_v2() -> EvidenceIndex:
-        """Return a cached EvidenceIndex, refreshed incrementally."""
+    def _get_evidence_index_v2(base_dir: str = "") -> EvidenceIndex:
+        """Return a cached EvidenceIndex for this viewer's base dir, refreshed incrementally."""
         index = EvidenceIndex()
-        index.build_or_refresh()
+        index.build_or_refresh(base_dir=Path(base_dir) if base_dir else None)
         return index
 
     @staticmethod

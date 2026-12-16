@@ -29,8 +29,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from src.gantt_utils import GanttEntry, build_gantt_chart, load_gantt_entries
-from src.heatmap_utils import generate_suite_heatmap
+from src.gantt_utils import GanttEntry, build_gantt_chart, build_gantt_rows, load_gantt_entries
+from src.heatmap_utils import (
+    _extract_step_points_by_url,
+    _normalise_url,
+    build_story_confidence,
+    generate_suite_heatmap,
+)
 
 #: Statuses the heatmap / gantt colour maps understand.
 KNOWN_STATUSES: frozenset[str] = frozenset({"passed", "partial_pass", "failed", "skipped", "pending", "unknown"})
@@ -96,7 +101,13 @@ def validate_step_points(points_by_url: dict[str, list[dict[str, Any]]]) -> list
     issues: list[ArtifactIssue] = []
     for url, points in points_by_url.items():
         for idx, point in enumerate(points):
+            if point.get("located") is False:
+                # t-1951: an unlocated outcome point (a failed/skipped check with
+                # no measurable element) has no coordinates by design.
+                continue
             x, y = point.get("x"), point.get("y")
+            if x is None and y is None:
+                continue
             if not _in_range(x, *_POINT_RANGE):
                 issues.append(
                     ArtifactIssue(
@@ -157,17 +168,37 @@ def _count_statuses(statuses: list[Any]) -> dict[str, int]:
     return counts
 
 
+def _sidecar_points_for_page(evidence_dir: Path, page_url: str) -> list[dict[str, Any]]:
+    """The truth from the sidecars: every point (located or not) for one page (t-1951)."""
+    target = _normalise_url(page_url)
+    points: list[dict[str, Any]] = []
+    for path in sorted(evidence_dir.glob("*.evidence.json")):
+        try:
+            sidecar = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(sidecar, dict):
+            continue
+        points_by_url, _frames = _extract_step_points_by_url(sidecar)
+        points.extend(points_by_url.get(target, []))
+    return points
+
+
 def validate_suite_heatmap(evidence_dir: Path, page_url: str) -> list[ArtifactIssue]:
-    """Render the suite heatmap for one URL and validate it end-to-end.
+    """Render the suite heatmap for one URL and validate it end-to-end (t-1951 extended).
 
-    Runs the real ``generate_suite_heatmap`` (the shipped artifact), extracts
-    the embedded ``allPoints`` / ``aggregated`` payloads and checks:
-
-    - payloads are present and parseable
-    - every rendered point has finite in-range % coordinates and a known status
-    - aggregated elements are internally consistent (counts add up, position
-      in range) and match the rendered summary stats
-    - a background screenshot is embedded whenever points exist
+    Checks, against the sidecars themselves:
+    - payloads are present and parseable; coordinates finite and in range
+    - NO non-passing check is missing: every failed/skipped/partial step (and a
+      failed/skipped test's outcome) the sidecars record for this page is in the
+      payload and counted in the rendered summary (the old heatmap showed
+      Failed 0 for two failed tests because a failed assertion had no bbox)
+    - NO layout is dropped: every located point is drawn, each layout has its
+      own block, and the aggregated counts cover every drawn point
+    - the rendered Total / Passed / Partial / Failed / Skipped / Tests-on-page
+      numbers equal the payload
+    - unlocated points are listed in the visible outcome box
+    - a background screenshot is embedded when located points exist (warning)
     """
     issues: list[ArtifactIssue] = []
     if not evidence_dir.exists():
@@ -187,7 +218,6 @@ def validate_suite_heatmap(evidence_dir: Path, page_url: str) -> list[ArtifactIs
 
     points = _extract_js_payload(html, "allPoints")
     plotted = _extract_js_payload(html, "plottedPoints")
-    aggregated = _extract_js_payload(html, "aggregated")
     if not isinstance(points, list):
         return [
             ArtifactIssue(
@@ -197,19 +227,7 @@ def validate_suite_heatmap(evidence_dir: Path, page_url: str) -> list[ArtifactIs
                 context={"url": page_url},
             )
         ]
-    if not isinstance(aggregated, list):
-        return [
-            ArtifactIssue(
-                artifact="heatmap",
-                severity="error",
-                message=f"aggregated payload unparseable for {page_url!r}",
-                context={"url": page_url},
-            )
-        ]
-
-    issues.extend(validate_step_points({"<html payload>": points}))
-
-    if plotted is None:
+    if plotted is None or not isinstance(plotted, list):
         issues.append(
             ArtifactIssue(
                 artifact="heatmap",
@@ -219,16 +237,27 @@ def validate_suite_heatmap(evidence_dir: Path, page_url: str) -> list[ArtifactIs
             )
         )
         plotted = []
-    elif not isinstance(plotted, list):
-        issues.append(
-            ArtifactIssue(
-                artifact="heatmap",
-                severity="error",
-                message=f"plottedPoints payload is not a list for {page_url!r}",
-                context={"url": page_url},
+
+    # Block payloads: one ``const aggregated = ...`` per layout block.
+    blocks: list[list[dict[str, Any]]] = []
+    raw_blocks = re.findall(r"const aggregated = (.*?);\n", html, re.DOTALL)
+    for raw in raw_blocks:
+        try:
+            parsed = json.loads(raw)
+        except Exception:
+            issues.append(
+                ArtifactIssue(
+                    artifact="heatmap",
+                    severity="error",
+                    message=f"aggregated payload unparseable for {page_url!r}",
+                    context={"url": page_url},
+                )
             )
-        )
-        plotted = []
+            continue
+        if isinstance(parsed, list):
+            blocks.append([e for e in parsed if isinstance(e, dict)])
+
+    issues.extend(validate_step_points({"<html payload>": points}))
 
     if len(plotted) > len(points):
         issues.append(
@@ -240,57 +269,125 @@ def validate_suite_heatmap(evidence_dir: Path, page_url: str) -> list[ArtifactIs
             )
         )
 
-    # I5: payload numbers must be finite (json.dumps emits NaN literals → broken JS).
-    if any(not _finite(v) for p in points for v in (p.get("x"), p.get("y"), p.get("run_count", 1))):
+    # I5: payload numbers must be finite (json.dumps emits NaN literals -> broken JS).
+    for p in points:
+        for value in (p.get("x"), p.get("y"), p.get("run_count", 1)):
+            if value is not None and not _finite(value):
+                issues.append(
+                    ArtifactIssue(
+                        artifact="heatmap",
+                        severity="error",
+                        message=f"non-finite number in allPoints payload for {page_url!r}",
+                        context={"url": page_url},
+                    )
+                )
+                break
+
+    non_arrival = [p for p in points if not p.get("arrival")]
+    located_payload = [p for p in non_arrival if p.get("located") is not False and p.get("x") is not None]
+    unlocated_payload = [p for p in non_arrival if p not in located_payload]
+
+    # --- Truth check: no failed/skipped/partial check may be missing ---------
+    truth_points = _sidecar_points_for_page(evidence_dir, page_url)
+    truth_counts = _count_statuses([p.get("status", "passed") for p in truth_points if not p.get("arrival")])
+    payload_counts = _count_statuses([p.get("status", "passed") for p in non_arrival])
+    for status in ("failed", "partial_pass", "skipped"):
+        expected = truth_counts.get(status, 0)
+        got = payload_counts.get(status, 0)
+        if got < expected:
+            issues.append(
+                ArtifactIssue(
+                    artifact="heatmap",
+                    severity="error",
+                    message=(
+                        f"missing {status} point(s) for {page_url!r}: the sidecars record {expected}, "
+                        f"the rendered heatmap carries {got}"
+                    ),
+                    context={"url": page_url, "status": status, "expected": expected, "got": got},
+                )
+            )
+
+    # --- Truth check: no located point (and so no layout) may be dropped -----
+    if len(plotted) != len(located_payload):
         issues.append(
             ArtifactIssue(
                 artifact="heatmap",
                 severity="error",
-                message=f"non-finite number in allPoints payload for {page_url!r}",
+                message=(
+                    f"dropped points for {page_url!r}: {len(located_payload)} located points exist, "
+                    f"{len(plotted)} are drawn (a layout was dropped)"
+                ),
+                context={"url": page_url, "located": len(located_payload), "plotted": len(plotted)},
+            )
+        )
+    expected_layouts = {
+        (int(p["doc_width"]), int(p["doc_height"]))
+        for p in located_payload
+        if isinstance(p.get("doc_width"), (int, float)) and isinstance(p.get("doc_height"), (int, float))
+    }
+    layout_blocks = html.count('class="suite-heatmap-layout"')
+    expected_blocks = max(1, len(expected_layouts)) if located_payload else 0
+    if layout_blocks < expected_blocks:
+        issues.append(
+            ArtifactIssue(
+                artifact="heatmap",
+                severity="error",
+                message=(
+                    f"a layout block is missing for {page_url!r}: {len(expected_layouts)} document "
+                    f"layout(s) among the points, {layout_blocks} block(s) rendered"
+                ),
                 context={"url": page_url},
             )
         )
 
-    # Aggregated-element internal consistency.
+    # Aggregated-element internal consistency, across every block.
     aggregated_total = 0
-    for elem in aggregated:
-        if not isinstance(elem, dict):
-            continue
-        statuses: list[Any] = elem.get("statuses", [])
-        total = elem.get("total")
-        counts = _count_statuses(statuses)
-        aggregated_total += len(statuses)
-        if total != len(statuses):
-            issues.append(
-                ArtifactIssue(
-                    artifact="heatmap",
-                    severity="error",
-                    message=f"aggregated element at {elem.get('x')},{elem.get('y')} total={total} != {len(statuses)} statuses",
+    for block in blocks:
+        for elem in block:
+            statuses: list[Any] = elem.get("statuses", [])
+            total = elem.get("total")
+            counts = _count_statuses(statuses)
+            aggregated_total += len(statuses)
+            if total != len(statuses):
+                issues.append(
+                    ArtifactIssue(
+                        artifact="heatmap",
+                        severity="error",
+                        message=(
+                            f"aggregated element at {elem.get('x')},{elem.get('y')} "
+                            f"total={total} != {len(statuses)} statuses"
+                        ),
+                    )
                 )
-            )
-        if counts.get("passed", 0) + counts.get("partial_pass", 0) + counts.get("failed", 0) + counts.get(
-            "skipped", 0
-        ) != len(statuses):
-            issues.append(
-                ArtifactIssue(
-                    artifact="heatmap",
-                    severity="error",
-                    message=f"aggregated element at {elem.get('x')},{elem.get('y')} status counts do not sum to total",
+            if counts.get("passed", 0) + counts.get("partial_pass", 0) + counts.get("failed", 0) + counts.get(
+                "skipped", 0
+            ) != len(statuses):
+                issues.append(
+                    ArtifactIssue(
+                        artifact="heatmap",
+                        severity="error",
+                        message=(
+                            f"aggregated element at {elem.get('x')},{elem.get('y')} status counts do not sum to total"
+                        ),
+                    )
                 )
-            )
-        if not _in_range(elem.get("x"), *_POINT_RANGE) or not _in_range(elem.get("y"), *_POINT_RANGE):
-            issues.append(
-                ArtifactIssue(
-                    artifact="heatmap",
-                    severity="error",
-                    message=f"aggregated element position out of range: x={elem.get('x')!r} y={elem.get('y')!r}",
+            if not _in_range(elem.get("x"), *_POINT_RANGE) or not _in_range(elem.get("y"), *_POINT_RANGE):
+                issues.append(
+                    ArtifactIssue(
+                        artifact="heatmap",
+                        severity="error",
+                        message=f"aggregated element position out of range: x={elem.get('x')!r} y={elem.get('y')!r}",
+                    )
                 )
-            )
+            if int(elem.get("test_count", 1) or 0) < 1:
+                issues.append(
+                    ArtifactIssue(
+                        artifact="heatmap",
+                        severity="error",
+                        message=f"aggregated element at {elem.get('x')},{elem.get('y')} counts no test",
+                    )
+                )
 
-    # I7 (B-105): every drawn point must be counted exactly once. The
-    # aggregation used to OVERWRITE the element it matched instead of merging
-    # into it, so the hits were lost and every element showed one hit — the
-    # shipped validator said "no issues" while the heatmap lied.
     if aggregated_total != len(plotted):
         issues.append(
             ArtifactIssue(
@@ -304,26 +401,28 @@ def validate_suite_heatmap(evidence_dir: Path, page_url: str) -> list[ArtifactIs
             )
         )
 
-    # The rendered status counts must match the drawn points.
-    drawn_counts = _count_statuses([p.get("status", "passed") for p in plotted if isinstance(p, dict)])
-    status_labels = {"passed": "Passed", "partial_pass": "Partial", "failed": "Failed", "skipped": "Skipped"}
-    for status, expected in drawn_counts.items():
-        label = status_labels.get(status)
-        if not label:
-            continue
-        match = re.search(rf"{re.escape(label)}: (\d+)", html)
+    # --- Rendered summary numbers must match the payload ----------------------
+    rendered_counts = {
+        "passed": re.search(r"Passed: (\d+)", html),
+        "partial_pass": re.search(r"Partial: (\d+)", html),
+        "failed": re.search(r"Failed: (\d+)", html),
+        "skipped": re.search(r"Skipped: (\d+)", html),
+    }
+    for status, match in rendered_counts.items():
+        expected = payload_counts.get(status, 0)
         if match and int(match.group(1)) != expected:
             issues.append(
                 ArtifactIssue(
                     artifact="heatmap",
                     severity="error",
-                    message=(f"rendered {status} count {match.group(1)} != {expected} drawn points for {page_url!r}"),
+                    message=(
+                        f"rendered {status} count {match.group(1)} != {expected} recorded points for {page_url!r}"
+                    ),
                     context={"url": page_url, "status": status},
                 )
             )
 
-    # Summary stats in the HTML must match the payload.
-    total_match = re.search(r"<strong>Total:</strong> (\d+) evidence points", html)
+    total_match = re.search(r"<strong>Total:</strong> (\d+) evidence points \((\d+) drawn\)", html)
     if total_match and int(total_match.group(1)) != len(points):
         issues.append(
             ArtifactIssue(
@@ -332,10 +431,59 @@ def validate_suite_heatmap(evidence_dir: Path, page_url: str) -> list[ArtifactIs
                 message=f"rendered total {total_match.group(1)} != payload points {len(points)}",
             )
         )
+    if total_match and int(total_match.group(2)) != len(plotted):
+        issues.append(
+            ArtifactIssue(
+                artifact="heatmap",
+                severity="error",
+                message=f"rendered drawn count {total_match.group(2)} != plotted points {len(plotted)}",
+            )
+        )
+
+    tests_summary = re.search(r"Tests on this page:</strong> (\d+) \(passed (\d+), failed (\d+), skipped (\d+)\)", html)
+    if tests_summary:
+        test_outcomes: dict[str, str] = {}
+        for point in points:
+            name = str(point.get("test_name") or "")
+            test_status = str(point.get("test_status") or "")
+            if name and test_status and name not in test_outcomes:
+                test_outcomes[name] = test_status
+        expected_tests = (
+            len(test_outcomes),
+            sum(1 for v in test_outcomes.values() if v == "passed"),
+            sum(1 for v in test_outcomes.values() if v == "failed"),
+            sum(1 for v in test_outcomes.values() if v == "skipped"),
+        )
+        got_tests = tuple(int(tests_summary.group(i)) for i in range(1, 5))
+        if got_tests != expected_tests:
+            issues.append(
+                ArtifactIssue(
+                    artifact="heatmap",
+                    severity="error",
+                    message=f"rendered test outcomes {got_tests} != sidecar outcomes {expected_tests} for {page_url!r}",
+                    context={"url": page_url},
+                )
+            )
+
+    # Unlocated points must be visible in the outcome list, not silently counted.
+    if unlocated_payload:
+        header = f"Checks with no element position ({len(unlocated_payload)})"
+        if header not in html:
+            issues.append(
+                ArtifactIssue(
+                    artifact="heatmap",
+                    severity="error",
+                    message=(
+                        f"{len(unlocated_payload)} failed/skipped/failed-to-locate check(s) for {page_url!r} "
+                        "are not listed in the outcome box"
+                    ),
+                    context={"url": page_url},
+                )
+            )
 
     # Background screenshot: points without a background render on a placeholder
-    # box — misleading (markers positioned against an imaginary 16:9 frame).
-    if points and "No screenshot available" in html:
+    # box - misleading (markers positioned against an imaginary 16:9 frame).
+    if located_payload and "No screenshot available" in html:
         issues.append(
             ArtifactIssue(
                 artifact="heatmap",
@@ -384,28 +532,53 @@ def validate_gantt_entries(entries: Iterable[GanttEntry]) -> list[ArtifactIssue]
 
 
 def validate_gantt_chart(entries: list[GanttEntry]) -> list[ArtifactIssue]:
-    """Build the real Gantt figure and validate its rendered data.
+    """Build the real duration chart and validate its rendered data (t-1951 extended).
 
-    Checks every bar's ``base`` (start) and ``x`` (duration) are finite and
-    non-negative — a NaN/negative anywhere means the sequential timeline is
-    broken.
+    Checks:
+    - every bar's ``x`` (duration) is finite and non-negative, and no trace
+      carries a non-zero ``base`` (the old chart stacked bars cumulatively in a
+      fabricated order and called the sum an execution timeline)
+    - the chart does not claim to be a timeline: no "timeline" / "Relative
+      Execution Time" in the title or x-axis (sum of call durations != the run's
+      wall time, so such a claim is a total-vs-run-duration lie)
+    - bars are ordered by recorded duration, longest first (in each group)
+    - the bars carry every entry's duration exactly once (no dropped or
+      duplicated test)
     """
     issues: list[ArtifactIssue] = []
     if not entries:
         return issues
     fig = build_gantt_chart(entries)
+    title_text = str(getattr(fig.layout.title, "text", "") or "")
+    xaxis = getattr(fig.layout, "xaxis", None)
+    xaxis_title = getattr(xaxis, "title", None) if xaxis is not None else None
+    x_title = str(getattr(xaxis_title, "text", "") or "") if xaxis_title is not None else ""
+    combined_label = (title_text + " " + x_title).lower()
+    if "timeline" in combined_label or "relative execution time" in combined_label:
+        issues.append(
+            ArtifactIssue(
+                artifact="gantt",
+                severity="error",
+                message=(
+                    "the chart claims an execution timeline, but no start time is recorded: "
+                    f"title={title_text!r} x={x_title!r}"
+                ),
+            )
+        )
+
+    rendered_durations: list[float] = []
     for trace in fig.data:
         base_raw = getattr(trace, "base", None)
         x_raw = getattr(trace, "x", None)
         base = list(base_raw) if base_raw is not None else []
         x = list(x_raw) if x_raw is not None else []
         for b in base:
-            if not _finite(b) or b < 0:
+            if not _finite(b) or abs(float(b)) > 1e-9:
                 issues.append(
                     ArtifactIssue(
                         artifact="gantt",
                         severity="error",
-                        message=f"bar start (base) out of range: {b!r}",
+                        message=f"bar has an invented start (base={b!r}); bars must start at zero",
                     )
                 )
         for v in x:
@@ -417,14 +590,189 @@ def validate_gantt_chart(entries: list[GanttEntry]) -> list[ArtifactIssue]:
                         message=f"bar duration out of range: {v!r}",
                     )
                 )
-        if not base or not x or len(base) != len(x):
+            else:
+                rendered_durations.append(float(v))
+        if not x:
             issues.append(
                 ArtifactIssue(
                     artifact="gantt",
                     severity="error",
-                    message="gantt trace has empty or mismatched base/x arrays",
+                    message="gantt trace has an empty duration array",
                 )
             )
+
+    expected_durations = sorted(float(e.duration_s) for e in entries)
+    if sorted(rendered_durations) != expected_durations:
+        issues.append(
+            ArtifactIssue(
+                artifact="gantt",
+                severity="error",
+                message=(
+                    f"rendered durations {sorted(rendered_durations)} do not match the entries "
+                    f"{expected_durations} (a test was dropped or duplicated)"
+                ),
+            )
+        )
+
+    rows, _title = build_gantt_rows(entries)
+    durations_in_order = [float(row["Duration_Numeric"]) for row in rows]
+    if durations_in_order != sorted(durations_in_order, reverse=True):
+        issues.append(
+            ArtifactIssue(
+                artifact="gantt",
+                severity="error",
+                message=f"gantt rows are not ordered by recorded duration, longest first: {durations_in_order}",
+            )
+        )
+    return issues
+
+
+# ---------------------------------------------------------------------------
+# Story-confidence + history-chart invariants (t-1951)
+# ---------------------------------------------------------------------------
+
+
+def validate_story_confidence(evidence_dir: Path) -> list[ArtifactIssue]:
+    """The coverage claim must match the run: ONE story, a skip is not covered.
+
+    t-1951: the marker injector tagged each condition S01, S02, ... and the old
+    coverage heatmap reported four stories for one run, with a skipped-only
+    story shown as "Covered (Not Yet Reviewed)".
+    """
+    issues: list[ArtifactIssue] = []
+    stories = build_story_confidence(evidence_dir)
+    if not stories:
+        return issues
+    if len(stories) != 1:
+        issues.append(
+            ArtifactIssue(
+                artifact="coverage",
+                severity="error",
+                message=f"one run is one story, but coverage reported {len(stories)} stories: "
+                f"{[s.story_ref for s in stories]}",
+            )
+        )
+    for story in stories:
+        skipped_only = story.passed_conditions == 0 and story.skipped_conditions > 0
+        if skipped_only and story.level in ("ai_covered_unreviewed", "tester_confirmed"):
+            issues.append(
+                ArtifactIssue(
+                    artifact="coverage",
+                    severity="error",
+                    message=(
+                        f"story {story.story_ref} has only skipped test(s) ({story.skipped_conditions}) "
+                        f"yet reads {story.level!r} - a skipped test is not covered"
+                    ),
+                )
+            )
+    return issues
+
+
+def _luminance(color: Any) -> float | None:
+    """Rough relative luminance (0 dark .. 1 light) of a CSS colour, or None."""
+    text = str(color or "").strip().lower()
+    if not text or text in ("transparent", "none"):
+        return None
+    rgb: tuple[int, int, int] | None = None
+    if text.startswith("#"):
+        hex_part = text[1:]
+        if len(hex_part) == 3:
+            hex_part = "".join(ch * 2 for ch in hex_part)
+        if len(hex_part) >= 6:
+            try:
+                rgb = (int(hex_part[0:2], 16), int(hex_part[2:4], 16), int(hex_part[4:6], 16))
+            except ValueError:
+                rgb = None
+    else:
+        match = re.match(r"rgba?\(([^)]+)\)", text)
+        if match:
+            bits = [b.strip() for b in match.group(1).split(",")]
+            if len(bits) >= 3:
+                try:
+                    rgb = (int(float(bits[0])), int(float(bits[1])), int(float(bits[2])))
+                except ValueError:
+                    rgb = None
+    if rgb is None:
+        if text in ("white", "#fff", "#ffffff"):
+            return 1.0
+        if text == "black":
+            return 0.0
+        return None
+    red, green, blue = (c / 255.0 for c in rgb)
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def validate_run_history_chart_theme(fig: Any) -> list[ArtifactIssue]:
+    """d-0188 (t-1951): the Health Trend must read on the dark Evidence page.
+
+    The chart used to force white plot/paper backgrounds with 10 px ticks, and
+    the UI shrank it to 280 px with zero left/right margins, clipping the
+    right-hand Pass Rate axis. Checks:
+    - no forced white (light) plot/paper background on the dark page
+    - left and right margins leave room for the dual axes (>= 20 each)
+    - tick label font >= 12 px
+    - text colour is light enough to read on the dark surface
+    """
+    issues: list[ArtifactIssue] = []
+    layout = fig.layout
+    for attr in ("plot_bgcolor", "paper_bgcolor"):
+        colour = getattr(layout, attr, None)
+        lum = _luminance(colour)
+        if lum is not None and lum > 0.85:
+            issues.append(
+                ArtifactIssue(
+                    artifact="history-trend",
+                    severity="error",
+                    message=f"{attr}={colour!r} is near-white: the chart renders as a white card on the dark page (d-0188)",
+                )
+            )
+    margin = getattr(layout, "margin", None)
+    if margin is not None:
+        left = getattr(margin, "l", None)
+        right = getattr(margin, "r", None)
+        if left is not None and int(left) < 20 or right is not None and int(right) < 20:
+            issues.append(
+                ArtifactIssue(
+                    artifact="history-trend",
+                    severity="error",
+                    message=f"margin l={left} r={right}: the right-hand axis is clipped without side margins (d-0188)",
+                )
+            )
+    for axis_name in ("xaxis", "yaxis", "yaxis2"):
+        axis = getattr(layout, axis_name, None)
+        if axis is None:
+            continue
+        tick_font = getattr(axis, "tickfont", None)
+        size = getattr(tick_font, "size", None) if tick_font is not None else None
+        if size is not None and float(size) < 12:
+            issues.append(
+                ArtifactIssue(
+                    artifact="history-trend",
+                    severity="error",
+                    message=f"{axis_name} tick font is {size}px - tick labels must be at least 12px",
+                )
+            )
+        colour = getattr(tick_font, "color", None) if tick_font is not None else None
+        lum = _luminance(colour)
+        if lum is not None and lum < 0.35:
+            issues.append(
+                ArtifactIssue(
+                    artifact="history-trend",
+                    severity="error",
+                    message=f"{axis_name} tick colour {colour!r} is dark: no contrast on the dark Evidence page",
+                )
+            )
+    title_font = getattr(getattr(layout, "title", None), "font", None)
+    title_colour = getattr(title_font, "color", None) if title_font is not None else None
+    title_lum = _luminance(title_colour)
+    if title_lum is not None and title_lum < 0.35:
+        issues.append(
+            ArtifactIssue(
+                artifact="history-trend",
+                severity="error",
+                message=f"title colour {title_colour!r} is dark: no contrast on the dark Evidence page",
+            )
+        )
     return issues
 
 
@@ -496,5 +844,6 @@ def validate_evidence_artifacts(evidence_dir: Path, page_urls: list[str]) -> Art
     entries = load_gantt_entries(evidence_dir)
     issues.extend(validate_gantt_entries(entries))
     issues.extend(validate_gantt_chart(entries))
+    issues.extend(validate_story_confidence(evidence_dir))
 
     return ArtifactValidationResult(issues=issues)
