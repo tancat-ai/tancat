@@ -211,6 +211,30 @@ def _is_page_level_assert(action: str, description: str) -> bool:
     )
 
 
+def _preceding_action_text(journey: Any, line_number: int) -> str:
+    """The action placeholder that came before *line_number* in the same test (j-0440).
+
+    "CLICK Add to cart" gives the correspondence gate the state the action should have
+    changed (a cart count, the cart page, a toast) without asking a model.
+    """
+    if journey is None:
+        return ""
+    best_line = -1
+    best_text = ""
+    for step in getattr(journey, "steps", []) or []:
+        for placeholder in getattr(step, "placeholders", []) or []:
+            action = str(getattr(placeholder, "action", "") or "").upper()
+            if action in ("", "ASSERT"):
+                continue
+            line = int(getattr(step, "line_number", 0) or 0)
+            if line >= int(line_number):
+                continue
+            if line > best_line:
+                best_line = line
+                best_text = f"{action} {getattr(placeholder, 'description', '') or ''}".strip()
+    return best_text
+
+
 class PlaceholderOrchestrator:
     """Coordinate placeholder resolution, scraping, and page artifact generation.
 
@@ -1647,6 +1671,7 @@ class PlaceholderOrchestrator:
             criterion = criteria_by_test.get(owner)
             crit_text = str(getattr(criterion, "text", "") or "")
             crit_expected = str(getattr(criterion, "expected", "") or "")
+            journey_owner = next((j for j in journeys if j.test_name == owner), None)
             for token, action, resolved_value, description, _fill, page_url, assertion_type in replacements:
                 if action != "ASSERT":
                     continue
@@ -1667,6 +1692,8 @@ class PlaceholderOrchestrator:
                         element_tag=str(element.get("tag", "") or ""),
                         element_section=str(element.get("parent_text", "") or element.get("section", "") or ""),
                         element_visible=visible if isinstance(visible, bool) else None,
+                        element_heading=str(element.get("heading", "") or element.get("section_heading", "") or ""),
+                        element_action=_preceding_action_text(journey_owner, line_number),
                     )
                 )
         self._test_verification_verdicts = compute_test_verification_verdicts(
