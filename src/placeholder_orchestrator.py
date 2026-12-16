@@ -696,6 +696,10 @@ class PlaceholderOrchestrator:
         # t-1908: element facts per resolved ASSERT occurrence, so the verification
         # verdict can compare what was chosen against the criterion it must prove.
         resolved_elements: dict[tuple[int, str], dict[str, Any]] = {}
+        # t-1915 (d-0305): checks whose landing page the walk never observed are
+        # not emitted at all; the reason is carried into the verification verdict.
+        omitted_checks: dict[str, list[str]] = {}
+        omitted_keys: set[tuple[int, str]] = set()
         criteria_by_test: dict[str, Any] = {}
         if conditions:
             for idx, journey in enumerate(journeys):
@@ -1462,6 +1466,8 @@ class PlaceholderOrchestrator:
                     journey_unresolved_keys=journey_unresolved_keys,
                     journey_name=journey.test_name,
                     strict_scope=bool(trail_steps),
+                    omitted_checks=omitted_checks,
+                    omitted_keys=omitted_keys,
                 )
 
         # 2. Resolve remaining placeholders using fallback context (batched Pass 3)
@@ -1479,6 +1485,11 @@ class PlaceholderOrchestrator:
             if use.token in resolved_tokens:
                 continue
             if use.token in strict_skipped_tokens:
+                continue
+            if (use.line_number, use.token) in omitted_keys:
+                # t-1915 (d-0305): the check was deliberately not emitted for a
+                # page the walk never observed; it must not fall into the
+                # all-pages fallback and become a skip or an invented match.
                 continue
             if use.action in ("GOTO", "URL"):
                 # GOTO/URL are URL resolution — handle per-use
@@ -1584,6 +1595,9 @@ class PlaceholderOrchestrator:
                 )
 
         # 3. Apply line-level replacements first.
+        omitted_tokens_by_line: dict[int, set[str]] = {}
+        for omitted_line, omitted_token in omitted_keys:
+            omitted_tokens_by_line.setdefault(omitted_line, set()).add(omitted_token)
         final_lines: list[str] = []
         for line_number, line in enumerate(lines, start=1):
             updated_line = line
@@ -1634,6 +1648,15 @@ class PlaceholderOrchestrator:
                     expected_page=current_url or "",
                     must_move=must_move,
                 )
+            omitted_here = omitted_tokens_by_line.get(line_number)
+            if omitted_here:
+                # t-1915 (d-0305): no check is emitted for a page the walk never
+                # observed - drop the placeholder and the empty call/line around it.
+                for omitted_token in omitted_here:
+                    updated_line = updated_line.replace(omitted_token, "")
+                stripped = updated_line.strip()
+                if not stripped or re.fullmatch(r"[\w.]+\(\s*['\"]{0,2}\s*['\"]{0,2}\s*\)", stripped):
+                    continue
             final_lines.append(updated_line)
 
         # 5. Insert consolidated pytest.skip() per journey.
@@ -1701,6 +1724,7 @@ class PlaceholderOrchestrator:
             assertions_by_test,
             journey_unresolved,
             counts_by_test,
+            omitted_checks=omitted_checks,
         )
         final_lines = insert_consolidated_skips(
             final_lines,
@@ -1730,6 +1754,8 @@ class PlaceholderOrchestrator:
         journey_name: str,
         strict_scope: bool = False,
         resolved_elements: dict[tuple[int, str], dict[str, Any]] | None = None,
+        omitted_checks: dict[str, list[str]] | None = None,
+        omitted_keys: set[tuple[int, str]] | None = None,
     ) -> None:
         """Batch-resolve deferred ASSERT placeholders grouped by page URL.
 
@@ -1814,6 +1840,19 @@ class PlaceholderOrchestrator:
                 if refusal is not None:
                     kind, reason = refusal
                     logger.info("t-1240: %s for '%s' - %s", kind, description, reason)
+                    if kind == self.LANDING_NO_EVIDENCE:
+                        # t-1915 (d-0305): the walk never observed the page this
+                        # check needs. Emit no check at all - the test's observed
+                        # steps still run, and the verdict says unverified with
+                        # this reason instead of refusing to run the whole test.
+                        if omitted_checks is not None:
+                            omitted_checks.setdefault(journey_name, []).append(reason)
+                        if omitted_keys is not None:
+                            omitted_keys.add((placeholder.line_number, placeholder.token))
+                        journey_unresolved_keys.setdefault(journey_name, set()).add(
+                            (placeholder.line_number, placeholder.token)
+                        )
+                        continue
                     line_resolutions.setdefault(placeholder.line_number, []).append(
                         (
                             placeholder.token,

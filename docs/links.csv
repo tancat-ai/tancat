@@ -2547,6 +2547,11 @@ source,target,type
 ./tests/test_t1914_structure_aware_verdict.py,./src/pipeline_models.py,import
 ./tests/test_t1914_structure_aware_verdict.py,./src/placeholder_orchestrator.py,import
 ./tests/test_t1914_structure_aware_verdict.py,./src/verification_strength.py,import
+./tests/test_t1915_walk_robustness.py,./scripts/mock_server.py,import
+./tests/test_t1915_walk_robustness.py,./src/evidence_tracker.py,import
+./tests/test_t1915_walk_robustness.py,./src/journey_models.py,import
+./tests/test_t1915_walk_robustness.py,./src/pipeline_models.py,import
+./tests/test_t1915_walk_robustness.py,./src/placeholder_orchestrator.py,import
 ./tests/test_t1917_heading_producer.py,./src/orchestrator.py,import
 ./tests/test_t1917_heading_producer.py,./src/pipeline_models.py,import
 ./tests/test_t1917_heading_producer.py,./src/placeholder_orchestrator.py,import
