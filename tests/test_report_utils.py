@@ -117,7 +117,7 @@ def test_generate_jira_report_with_coverage(sample_coverage: list[dict[str, Any]
     assert "# Test Coverage Report" in result
     assert "test_login_success ✅" in result
     assert "test_login_failure ❌" in result
-    assert "Total Tests: 2 | Passed: 1 | Failed: 1 | Pending: 0 | Unknown: 0" in result
+    assert "Total Tests: 2 | Passed: 1 | Failed: 1 | Skipped: 0 | Pending: 0 | Unknown: 0" in result
 
 
 def test_generate_jira_report_with_project_key() -> None:
@@ -542,6 +542,13 @@ def test_html_report_failed_row_frames_verification_as_intended_check() -> None:
     assert "Intended check:" in html
     assert html.count("Intended check:") == 1
     assert "Verification:" in html
+    # The failed row must not carry the emit-time "verified" wording.
+    failed_block = html.split("id='test-1'", 1)[1].split("id='test-2'", 1)[0]
+    passed_block = html.split("id='test-2'", 1)[1]
+    assert "verified by element" not in failed_block
+    assert "was not proven" in failed_block
+    assert "verified by element" in passed_block
+    assert "&#x27;#cartModal&#x27;" in passed_block
 
 
 def test_html_report_shows_package_title() -> None:

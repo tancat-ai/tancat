@@ -181,3 +181,193 @@ def test_the_status_helper_says_failed_whenever_a_step_failed() -> None:
     assert _test_status(_Tracker([{1: "x"}]), _Rep(passed=True)) == "failed"
     assert _test_status(_Tracker([]), _Rep(skipped=True)) == "skipped"
     assert _test_status(_Tracker([]), _Rep(passed=True)) == "passed"
+
+
+# ---------------------------------------------------------------------------
+# j-0445: a run package keeps evidence in <run>/evidence (sibling of package/),
+# so the refreshed report must find it through the run-path resolver.
+# ---------------------------------------------------------------------------
+
+_PNG = (
+    b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde"
+    b"\x00\x00\x00\x0cIDATx\x9cc\x00\x01\x00\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x1dIEND\xaeB`\x82"
+)
+
+
+def _run_layout_package(tmp_path: Path) -> tuple[Path, Path]:
+    """A generated package under <root>/ws/runs/run-001/package with a sibling evidence dir."""
+    workspace = tmp_path / "storage" / "ws"
+    run_dir = workspace / "runs" / "run-001"
+    package = run_dir / "package"
+    package = run_dir / "package"
+    evidence = run_dir / "evidence"
+    package.mkdir(parents=True)
+    evidence.mkdir(parents=True)
+    (run_dir / "run.json").write_text(json.dumps({"run_id": "run-001", "kind": "generate"}), encoding="utf-8")
+    (package / "test_tc01.py").write_text(TEST_FILE, encoding="utf-8")
+    (package / "report.html").write_text(STALE_REPORT, encoding="utf-8")
+    (package / "package_manifest.json").write_text(
+        json.dumps(
+            {
+                "package_name": "package",
+                "run_id": "run-001",
+                "created_at": "2026-12-16T10:00:00",
+                "source_story": "a story",
+                "starting_url": "https://example.test",
+                "additional_urls": [],
+                "provider": "openai-local",
+                "model": "m",
+                "generated_test_files": ["test_tc01.py"],
+                "page_object_files": [],
+                "scrape_manifest_path": "scrape_manifest.json",
+                "reports": [],
+                "evidence_paths": [],
+                "run_results_count": 0,
+                "last_run_at": "",
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    for filename, data in (
+        ("test_tc01_01_passes.evidence.json", _sidecar_for("test_tc01_01_passes", "passed", verified=True)),
+        (
+            "test_tc01_02_fails.evidence.json",
+            _sidecar_for("test_tc01_02_fails", "failed", verified=True, fail_step=True),
+        ),
+        ("test_tc01_03_skipped.evidence.json", _sidecar_for("test_tc01_03_skipped", "skipped", verified=False)),
+    ):
+        (evidence / filename).write_text(json.dumps(data), encoding="utf-8")
+    (evidence / "pass.png").write_bytes(_PNG)
+    (evidence / "fail.png").write_bytes(_PNG)
+    install_into(package)
+    return package, evidence
+
+
+def _sidecar_for(name: str, status: str, *, verified: bool, fail_step: bool = False) -> dict[str, Any]:
+    step_type = "assertion" if fail_step else "click"
+    screenshot = "evidence/fail.png" if fail_step else "evidence/pass.png"
+    result = {"status": "failed" if fail_step else "passed", "run_count": 1}
+    if fail_step:
+        result["error"] = 'expected "actual" == "expected"'
+        result["failure_note"] = "the check failed in the browser"
+    verification = (
+        {
+            "test_name": name,
+            "status": "verified_by_element",
+            "label": "verified by element",
+            "checked": "'#buy'",
+            "page_url": "https://example.test/",
+            "reason": "",
+        }
+        if verified
+        else {
+            "test_name": name,
+            "status": "unverified",
+            "label": "unverified",
+            "checked": "",
+            "page_url": "",
+            "reason": "1 of 4 placeholders unresolved: 'cart badge'",
+        }
+    )
+    return {
+        "schema_version": "1.0",
+        "test": {
+            "name": name,
+            "condition_ref": "TC01.01",
+            "story_ref": "S01",
+            "status": status,
+            "duration_s": 1.0,
+            "verification": verification,
+        },
+        "page": {"url": "https://example.test/", "title": "Example"},
+        "run_history": {"total_runs": 1, "passed_runs": 1 if status == "passed" else 0, "failed_runs": 0},
+        "steps": [
+            {
+                "step": 1,
+                "type": "navigate",
+                "label": "Navigate to https://example.test/",
+                "value": "https://example.test/",
+                "screenshot": screenshot,
+                "element": {},
+                "url": "https://example.test/",
+                "frame_url": "https://example.test/",
+                "frame_doc_width": 1280,
+                "frame_doc_height": 900,
+                "result": {"status": "passed", "run_count": 1},
+            },
+            {
+                "step": 2,
+                "type": step_type,
+                "label": "Buy item",
+                "locator": "#buy",
+                "screenshot": screenshot,
+                "element": {
+                    "viewport_pct": {"x": 40.0, "y": 60.0},
+                    "doc_width": 1280,
+                    "doc_height": 900,
+                },
+                "url": "https://example.test/",
+                "frame_url": "https://example.test/",
+                "frame_doc_width": 1280,
+                "frame_doc_height": 900,
+                "result": result,
+            },
+        ],
+    }
+
+
+def _html_stat(html: str, label: str) -> int:
+    marker = f"<div class='stat-label'>{label}</div>"
+    head = html[: html.index(marker)]
+    value = head[head.rindex("<div class='stat-value'>") + len("<div class='stat-value'>") :]
+    return int(value.split("<", 1)[0])
+
+
+def test_a_run_package_report_finds_sibling_evidence_overlays_heatmap_and_truthful_badges(tmp_path: Path) -> None:
+    package, evidence = _run_layout_package(tmp_path)
+
+    result = _run_package(tmp_path, package)
+    assert result.returncode == 1, result.stdout + result.stderr  # one test fails on purpose
+
+    html = (package / "report.html").read_text(encoding="utf-8")
+    # Evidence found: screenshots embed, failure diagnostics do not say File not found.
+    assert "File not found" not in html
+    assert "Screenshot unavailable" not in html
+    assert "data:image/webp;base64" in html
+    assert "Failure Screenshots" in html
+    # Overlays and the suite heatmap are back.
+    assert "Annotated overlay" in html
+    assert "const markers =" in html
+    assert "Suite Heatmap" in html
+    assert 'class="suite-heatmap"' in html
+    # Skipped is its own card and carries the run's skip reason.
+    assert _html_stat(html, "Total Tests") == 3
+    assert _html_stat(html, "Passed") == 1
+    assert _html_stat(html, "Failed") == 1
+    assert _html_stat(html, "Skipped") == 1
+    assert _html_stat(html, "Pending") == 0
+    assert _html_stat(html, "Unknown") == 0
+    assert "Skip reason:" in html
+    assert "check not run: nothing recorded a page" in html
+    # The failed row does not read "verified"; the passed row keeps its verdict.
+    assert "id='test-2'" in html and "id='test-3'" in html
+    failed_block = html.split("id='test-2'", 1)[1].split("id='test-3'", 1)[0]
+    passed_block = html.split("id='test-1'", 1)[1].split("id='test-2'", 1)[0]
+    assert "verified by element" not in failed_block
+    assert "Intended check:" in failed_block
+    assert "was not proven" in failed_block
+    assert "verified by element" in passed_block
+    assert "&#x27;#buy&#x27;" in passed_block
+    # Local report has the same facts.
+    markdown = (package / "report_local.md").read_text(encoding="utf-8")
+    assert "**Skipped:** 1" in markdown
+    assert "**Skip reason:** check not run: nothing recorded a page" in markdown
+    assert "verified by element" not in markdown.split("### 2.", 1)[1].split("### 3.", 1)[0]
+    assert "`../evidence/fail.png`" in markdown
+    assert (package / "../evidence/fail.png").exists()
+    # Manifest still records all three sidecars from the sibling evidence dir.
+    manifest = json.loads((package / "package_manifest.json").read_text(encoding="utf-8"))
+    assert len(manifest["evidence_paths"]) == 3
+    assert manifest["run_results_count"] == 1
+    assert all(str(evidence) in path for path in manifest["evidence_paths"])

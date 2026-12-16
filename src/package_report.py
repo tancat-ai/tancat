@@ -49,11 +49,10 @@ _EVIDENCE_MARKER_RE = re.compile(
 
 
 def _evidence_dir_for(package_dir: Path) -> Path:
-    """Where this package's evidence lives: the run's evidence/ when it is a run package."""
-    from src.paths import run_paths_for_package
+    """Where this package's evidence lives, through the one run-path resolver."""
+    from src.paths import evidence_dir_for_package
 
-    run = run_paths_for_package(package_dir)
-    return run.evidence_dir if run is not None else package_dir / "evidence"
+    return evidence_dir_for_package(package_dir)
 
 
 def _test_functions(package_dir: Path) -> list[tuple[str, str, str]]:
@@ -103,10 +102,15 @@ def refresh_package_after_run(
         return {"written": False, "reason": "no package_manifest.json in the directory"}
 
     test_results: list[TestResult] = []
+    skip_reasons: dict[str, str] = {}
     for record in results:
+        name = str(record.get("name", ""))
+        skip_reason = str(record.get("skip_reason") or "").strip()
+        if skip_reason:
+            skip_reasons[name.split("[", 1)[0]] = skip_reason
         test_results.append(
             TestResult(
-                name=str(record.get("name", "")),
+                name=name,
                 status=str(record.get("status", "unknown")),
                 duration=float(record.get("duration") or 0.0),
                 error_message=str(record.get("error_message") or ""),
@@ -166,9 +170,24 @@ def refresh_package_after_run(
                 note = "skipped by the test, but a step had failed before the skip"
             row["failure_note"] = note if not row.get("failure_note") else f"{note}: {row['failure_note']}"
 
+    # The run's own skip reason travels with the row (a skipped row shows why).
+    for row in rows:
+        if row.get("run_status") == "skipped" or row.get("status") == "skipped":
+            base_name = str(row.get("test_id") or "").split("[", 1)[0]
+            reason = skip_reasons.get(base_name, "")
+            if not reason:
+                verification = row.get("verification") or {}
+                reason = str(verification.get("reason") or "") if isinstance(verification, dict) else ""
+            row["skip_reason"] = reason
+
     # Write the report files beside the package (same names the generation report uses).
-    html = generate_html_report(rows, screenshots_dir=package, title=package.name)
-    markdown = generate_local_report(rows)
+    html = generate_html_report(
+        rows,
+        screenshots_dir=package,
+        evidence_dir=evidence_dir,
+        title=package.name,
+    )
+    markdown = generate_local_report(rows, package_dir=package, evidence_dir=evidence_dir)
     payload = {"generated_at": datetime.now(UTC).isoformat(), "coverage": rows}
     (package / "report.html").write_text(html, encoding="utf-8")
     (package / "report_local.md").write_text(markdown, encoding="utf-8")
