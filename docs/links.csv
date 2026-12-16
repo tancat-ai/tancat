@@ -2558,6 +2558,13 @@ source,target,type
 ./tests/test_t1917_heading_producer.py,./src/scraper.py,import
 ./tests/test_t1917_heading_producer.py,./src/spec_analyzer.py,import
 ./tests/test_t1917_heading_producer.py,./src/verification_strength.py,import
+./tests/test_t1929_assertion_generator_faults.py,./scripts/mock_server.py,import
+./tests/test_t1929_assertion_generator_faults.py,./src/code_postprocessor.py,import
+./tests/test_t1929_assertion_generator_faults.py,./src/evidence_tracker.py,import
+./tests/test_t1929_assertion_generator_faults.py,./src/journey_scraper.py,import
+./tests/test_t1929_assertion_generator_faults.py,./src/pipeline_models.py,import
+./tests/test_t1929_assertion_generator_faults.py,./src/placeholder_orchestrator.py,import
+./tests/test_t1929_assertion_generator_faults.py,./src/spec_analyzer.py,import
 ./tests/test_tancat_name.py,./src/licensing/license.py,import
 ./tests/test_tancat_name.py,./tests/licence_signing.py,import
 ./tests/test_terms_and_dpa.py,./src/licensing/pricing.py,import

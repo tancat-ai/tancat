@@ -773,7 +773,7 @@ def _price_section_from_description(description: str) -> str:
     """Extract the tier/section name from a "<tier> price" criterion (B-092)."""
     text = re.sub(r"\(.*?\)", " ", description)
     text = re.sub(
-        r"\b(?:the|a|an|tier|section|card|panel|inside|within|is|are|shown|shows|displayed|displays|with|has|have|its|price|pricing|of|on|page)\b",
+        r"\b(?:the|a|an|tier|section|card|panel|inside|within|is|are|shown|shows|show|displayed|displays|display|with|has|have|its|price|pricing|of|on|page|verify|confirm|check|ensure|see|view|visible|appears|appear|contains|contain|reads|read|states|state|says|say|must|should|be|been|being|it|this|that|their|your|our|then|when|after|before|can|will|does|do)\b",
         " ",
         text,
         flags=re.IGNORECASE,
@@ -782,15 +782,30 @@ def _price_section_from_description(description: str) -> str:
     return " ".join(text.split()).strip()
 
 
-def page_fact_from_description(description: str, resolved_selector: str = "") -> PageFactAssertion | None:
+def page_fact_from_description(
+    description: str,
+    resolved_selector: str = "",
+    criterion: str = "",
+) -> PageFactAssertion | None:
     """Classify a page-fact / content / count assertion (B-090, B-092).
 
     Returns ``None`` when the description is an ordinary element assertion —
     the normal resolution path applies.
+
+    t-1929: the searched value a content check asks the page for (a command, a
+    literal price, a tier/section name) is read from *criterion* - the
+    requirement the check must prove - never from the placeholder's label
+    ``description``. The label is the model's compressed phrase ("price
+    visible"); a value derived from it invents a check for the word "visible".
+    Where the criterion gives no expected text, no check is emitted and the
+    normal element path applies. A direct caller that passes no criterion keeps
+    the label as its only text.
     """
     lowered = description.replace("_", " ").strip().lower()
     if not lowered:
         return None
+    expected_source = (criterion or description).replace("_", " ").strip()
+    expected_lowered = expected_source.lower()
 
     # B-090: page-wide broken-image scan.
     if "broken image" in lowered or re.search(
@@ -840,26 +855,29 @@ def page_fact_from_description(description: str, resolved_selector: str = "") ->
     # a URL / shell chain. A section heading like "Clone + uv sync + run" must
     # not be mistaken for the install command.
     for prefix in _COMMAND_PREFIXES:
-        idx = lowered.find(prefix)
+        idx = expected_lowered.find(prefix)
         if idx == -1:
             continue
-        tail = description[idx:]
+        tail = expected_source[idx:]
         if idx == 0 or "://" in tail or "&&" in tail:
             command = tail.strip().strip("\"'").rstrip(".")
+            for quote in ("'", '"'):
+                if quote in command:
+                    command = command.split(quote, 1)[0]
             return PageFactAssertion("assert_text_contains", selector="body", expected=command)
 
     # B-092: a literal price string must appear in the copy.
-    if _CURRENCY_RE.search(description):
-        m = re.search(r"[$\u20ac\u00a3]\s?\d[\d,.]*(?:\s*/\s*[A-Za-z]+)?", description)
-        expected = m.group(0).strip() if m else description.strip()
+    if _CURRENCY_RE.search(expected_source):
+        m = re.search(r"[$\u20ac\u00a3]\s?\d[\d,.]*(?:\s*/\s*[A-Za-z]+)?", expected_source)
+        expected = m.group(0).strip() if m else expected_source.strip()
         return PageFactAssertion("assert_text_contains", selector="body", expected=expected)
 
     # B-092: "<tier> price" — the named section must show a currency amount.
     # Reject generic content names ("product name and price") so a cart-content
     # criterion does not emit a section check against a heading that does not
     # exist.
-    if re.search(r"\bprices?\b", lowered):
-        section = _price_section_from_description(description)
+    if re.search(r"\bprices?\b", expected_lowered):
+        section = _price_section_from_description(expected_source)
         if section and not _PRICE_SECTION_GENERIC.intersection(section.lower().split()):
             return PageFactAssertion("assert_section_has_price", section=section)
 
@@ -1003,6 +1021,23 @@ def is_outcome_statement(value: str) -> bool:
     return value.lstrip().startswith(_OUTCOME_PREFIXES)
 
 
+def hidden_action_refusal(action: str, description: str, resolved_value: str, state: str) -> str:
+    """The emitted line for a CLICK/FILL whose target the scrape recorded hidden/disabled (t-1929).
+
+    Generation refuses the action and says so. A hidden or disabled control is
+    not clickable on the real page; emitting the action made the generated test
+    wait 5 s and fail at a step the page never offered (lv_insurance 10 of 10).
+    """
+    shown = resolved_value.strip("'\"")
+    label = description or shown
+    verb = "click" if action == "CLICK" else "fill"
+    message = (
+        f"action not emitted: {verb} on '{label}' targets '{shown}', "
+        f"which the scrape recorded {state} - a hidden or disabled control is not actionable"
+    ).replace('"', "'")
+    return f'pytest.skip("{message}")'
+
+
 def replace_token_in_line(
     line: str,
     action: str,
@@ -1014,6 +1049,10 @@ def replace_token_in_line(
     assertion_type: str = "toBeVisible",
     expected_page: str = "",
     must_move: bool = False,
+    criterion: str = "",
+    expected_value: object | None = None,
+    element_visible: bool | None = None,
+    element_disabled: bool | None = None,
 ) -> str:
     """Replace a single placeholder token within a code line.
 
@@ -1029,6 +1068,17 @@ def replace_token_in_line(
             the tracker's carry-on rule stops the journey when the click does
             not move the browser. Off means "no fact", never "known not to
             move".
+        criterion: the criterion sentence this check must prove (t-1929). The
+            searched value a content check asks the page for is read from it,
+            never from the placeholder label ``description``.
+        expected_value: the expected value the resolver chose for this check
+            (B-020, from the ranker) - the expected argument of assert_value /
+            assert_count / assert_text*.
+        element_visible: the resolved element's recorded visibility (t-1929).
+            False means the scrape recorded it hidden; a CLICK/FILL on it is
+            refused with a reason, not emitted.
+        element_disabled: the resolved element's recorded disabled state; True
+            refuses a CLICK/FILL the same way.
     """
     emitted = _replace_token_in_line_impl(
         line,
@@ -1039,6 +1089,10 @@ def replace_token_in_line(
         description,
         fill_value=fill_value,
         assertion_type=assertion_type,
+        criterion=criterion,
+        expected_value=expected_value,
+        element_visible=element_visible,
+        element_disabled=element_disabled,
     )
     return _annotate_click_must_move(_annotate_expected_page(emitted, expected_page), must_move)
 
@@ -1087,6 +1141,10 @@ def _replace_token_in_line_impl(
     description: str = "",
     fill_value: str = "",
     assertion_type: str = "toBeVisible",
+    criterion: str = "",
+    expected_value: object | None = None,
+    element_visible: bool | None = None,
+    element_disabled: bool | None = None,
 ) -> str:
     """Replace a single placeholder token within a code line.
 
@@ -1094,6 +1152,12 @@ def _replace_token_in_line_impl(
         assertion_type: B-020 assertion type for ASSERT actions
             (e.g. "toBeVisible", "toHaveText", "toContainText").
             Default is "toBeVisible" for backward compatibility.
+        criterion: the criterion sentence the check must prove (t-1929).
+            Searched values come from the criterion, never from the label.
+        expected_value: the resolver's expected value for this check.
+        element_visible: recorded visibility of the resolved element; False
+            refuses a CLICK/FILL.
+        element_disabled: recorded disabled state; True refuses a CLICK/FILL.
     """
     stripped = line.strip()
     indent = line[: len(line) - len(line.lstrip())]
@@ -1136,7 +1200,7 @@ def _replace_token_in_line_impl(
         raw_selector = resolved_value
         if len(raw_selector) >= 2 and raw_selector[0] in "'\"" and raw_selector[-1] == raw_selector[0]:
             raw_selector = raw_selector[1:-1]
-        page_fact = page_fact_from_description(description, raw_selector)
+        page_fact = page_fact_from_description(description, raw_selector, criterion=criterion)
         if page_fact is not None:
             return _emit_page_fact_assertion(indent, page_fact, description)
 
@@ -1153,6 +1217,14 @@ def _replace_token_in_line_impl(
 
     if (is_outcome_statement(resolved_value) or "pytest.skip" in resolved_value) and "label=" in stripped:
         return f"{indent}{resolved_value}"
+
+    if action in {"CLICK", "FILL"} and (element_visible is False or element_disabled is True):
+        # t-1929: generation refuses to emit an action on a control the scrape
+        # recorded hidden or disabled, and says so. The walk could not have
+        # clicked it on the real page either; emitting it made the test wait
+        # 5 s and fail at a step the page never offered.
+        state = "hidden" if element_visible is False else "disabled"
+        return f"{indent}{hidden_action_refusal(action, description, resolved_value, state)}"
 
     if action == "CLICK":
         selector_literal = resolved_value
@@ -1185,13 +1257,27 @@ def _replace_token_in_line_impl(
 
         # B-020: route to correct evidence_tracker method by assertion_type
         et_method = _assertion_type_to_et_method(assertion_type)
-        # A text assertion needs the expected string. The criterion quotes it
-        # when the skeleton keeps it, so thread it through; with no expected
-        # string there is nothing to check and the visible-only fallback stays.
+        # A text assertion needs the expected string. t-1929: the expected
+        # value comes from the criterion (or the resolver's chosen
+        # expected_value), never from the placeholder label; with no expected
+        # value there is nothing to check and the visible-only fallback stays.
         expected_text = ""
-        if et_method in ("assert_text", "assert_text_contains"):
-            expected_text = _quoted_expected_text(description)
+        expected_literal = ""
+        if et_method in ("assert_text", "assert_text_contains", "assert_value"):
+            expected_text = str(expected_value) if expected_value not in (None, "") else ""
             if not expected_text:
+                expected_text = _quoted_expected_text(criterion or description)
+            if expected_text:
+                expected_literal = repr(expected_text)
+            else:
+                et_method = "assert_visible"
+        elif et_method == "assert_count":
+            expected_number = "" if expected_value is None else str(expected_value).strip()
+            if not expected_number:
+                expected_number = _quoted_expected_text(criterion or description)
+            if expected_number.isdigit():
+                expected_literal = expected_number
+            else:
                 et_method = "assert_visible"
         # t-0354: deterministic specificity guard. The prompt asks for this
         # shape; here, where the criterion's openness cue survives into the
@@ -1233,8 +1319,8 @@ def _replace_token_in_line_impl(
                 f"evidence_tracker.assert_attribute({assert_value}, {attr_name!r}, label={repr(step_label)}{extra})"
             )
         text_call = None
-        if et_method in ("assert_text", "assert_text_contains") and expected_text:
-            text_call = f"evidence_tracker.{et_method}({assert_value}, {expected_text!r}, label={repr(step_label)})"
+        if et_method in ("assert_text", "assert_text_contains", "assert_value", "assert_count") and expected_literal:
+            text_call = f"evidence_tracker.{et_method}({assert_value}, {expected_literal}, label={repr(step_label)})"
         if stripped == token:
             if et_method == "assert_attribute":
                 return f"{indent}{attr_call}"

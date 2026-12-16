@@ -130,8 +130,14 @@ def test_the_dismiss_selector_never_resolves_to_the_modal_container(browser: Bro
     page.close()
 
 
-def test_a_scrape_does_not_resurrect_a_dismissed_modal(browser: Browser, mock_site: _Site) -> None:
-    """Cause 2: revealing hidden SPA sections must leave overlays hidden."""
+def test_a_scrape_does_not_reveal_a_dismissed_modal(browser: Browser, mock_site: _Site) -> None:
+    """Cause 2 (t-1929): the reveal is gone - a scrape records the page's TRUE visibility.
+
+    The old scrape forced inline ``display:none`` back to ``block`` and
+    resurrected a dismissed modal; it also made every hidden control read
+    ``is_visible=True``. Now the scrape leaves the modal hidden and records its
+    elements as hidden, so generation refuses to act on them.
+    """
     page = _open_products(browser, mock_site)
     page.click('.add-to-cart[data-product-id="1"]')
     page.wait_for_timeout(200)
@@ -139,9 +145,16 @@ def test_a_scrape_does_not_resurrect_a_dismissed_modal(browser: Browser, mock_si
     page.wait_for_timeout(200)
     assert page.evaluate(_MODAL_STATE) == "none"
 
-    JourneyScraper._reveal_hidden_sections(page)
+    elements = _scraper(mock_site)._scrape_current_page(page, page.url)  # noqa: SLF001
 
     assert page.evaluate(_MODAL_STATE) == "none", "the scrape re-opened the dismissed modal"
+    modal_elements = [
+        e
+        for e in elements
+        if "cartModal" in str(e.get("selector", "")) or str(e.get("text", "")).strip().startswith("Added!")
+    ]
+    assert modal_elements, "the dismissed modal is still in the DOM record"
+    assert all(e.get("is_visible") is False for e in modal_elements), modal_elements
     page.close()
 
 
@@ -318,7 +331,6 @@ def test_click_selector_goes_through_the_retry(monkeypatch: pytest.MonkeyPatch) 
         return None
 
     monkeypatch.setattr(browser_utils, "click_with_overlay_retry", spy)
-    monkeypatch.setattr(JourneyScraper, "_reveal_hidden_sections", staticmethod(lambda _page: None))
     monkeypatch.setattr(JourneyScraper, "_dismiss_consent_overlays", staticmethod(lambda _page: None))
     monkeypatch.setattr(JourneyScraper, "_dismiss_modals", staticmethod(lambda _page: None))
 
