@@ -552,7 +552,7 @@ def generate_annotated_screenshot(
         preview_note = (
             f"<div style='font-size:11px;color:#6b7280;margin-top:4px;'>"
             f"Frames below are previews scaled to {max_width}px wide. "
-            f"The full-resolution lossless captures are the files named under each frame, in the package's "
+            f"The full-resolution lossless captures are the files named under each frame, in the run's "
             f"<code>evidence/</code> folder."
             f"</div>"
         )

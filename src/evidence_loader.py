@@ -43,7 +43,9 @@ def load_evidence_for_package(package_dir: str) -> dict[str, dict[str, Any]]:
                 }
             }
     """
-    return load_evidence_from_dir(Path(package_dir) / "evidence")
+    from src.paths import evidence_dir_for_package
+
+    return load_evidence_from_dir(evidence_dir_for_package(package_dir))
 
 
 def load_evidence_from_dir(evidence_dir: Path) -> dict[str, dict[str, Any]]:

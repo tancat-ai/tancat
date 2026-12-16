@@ -223,6 +223,8 @@ def build_report_dicts(
                 # B-100: what this test proved, straight from its evidence
                 # sidecar (label + checked target + reason for unverified).
                 "verification": verification,
+                # The run's own skip reason (filled by package_report from pytest).
+                "skip_reason": run.error_message if run is not None and run.status == "skipped" else "",
                 # t-1063: the failed step and what the journey did after it.
                 "journey": journey,
             }
@@ -231,9 +233,9 @@ def build_report_dicts(
     return results
 
 
-def _status_summary(coverage: list[dict[str, Any]]) -> tuple[int, int, int, int]:
-    """Return passed, failed, pending, unknown counts."""
-    passed = failed = pending = unknown = 0
+def _status_summary(coverage: list[dict[str, Any]]) -> tuple[int, int, int, int, int]:
+    """Return passed, failed, pending, skipped, unknown counts."""
+    passed = failed = pending = skipped = unknown = 0
     for row in coverage:
         status = row.get("status", "unknown")
         if status == "passed":
@@ -242,9 +244,11 @@ def _status_summary(coverage: list[dict[str, Any]]) -> tuple[int, int, int, int]
             failed += 1
         elif status == "pending":
             pending += 1
+        elif status == "skipped":
+            skipped += 1
         else:
             unknown += 1
-    return passed, failed, pending, unknown
+    return passed, failed, pending, skipped, unknown
 
 
 def _status_icon(status: str) -> str:
@@ -253,6 +257,7 @@ def _status_icon(status: str) -> str:
         "passed": "\U00002705",
         "failed": "\U0000274c",
         "pending": "\U000023f3",
+        "skipped": "\U000023ed",
         "unknown": "\U00002753",
     }
     return icons.get(status, "\U00002753")

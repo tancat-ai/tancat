@@ -56,8 +56,22 @@ class PipelineReportService:
         """
         criteria_lines = [line.strip() for line in criteria_text.splitlines() if line.strip()]
         coverage_analysis = build_coverage_analysis(criteria_lines, generated_code)
-        coverage_rows = build_report_dicts(coverage_analysis, run_result, package_dir=package_dir)
-        local_report = generate_local_report(coverage_rows)
+        evidence_dir = None
+        if package_dir:
+            from src.paths import evidence_dir_for_package
+
+            evidence_dir = evidence_dir_for_package(package_dir)
+        coverage_rows = build_report_dicts(
+            coverage_analysis,
+            run_result,
+            package_dir=package_dir,
+            evidence_dir=str(evidence_dir) if evidence_dir is not None else "",
+        )
+        local_report = generate_local_report(
+            coverage_rows,
+            package_dir=Path(package_dir) if package_dir else None,
+            evidence_dir=evidence_dir,
+        )
         # Phase 6e — Jira is the one metered, Pro-gated export. Gate it here so a
         # free deployment that has spent its export cap is refused the Jira
         # report, while the free reports (local markdown, HTML, JSON) are still
@@ -80,7 +94,12 @@ class PipelineReportService:
         # so a saved report.html says which run it belongs to.
         screenshots_dir = Path(package_dir) if package_dir else None
         package_title = Path(package_dir).name if package_dir else ""
-        html_report = generate_html_report(coverage_rows, screenshots_dir=screenshots_dir, title=package_title)
+        html_report = generate_html_report(
+            coverage_rows,
+            screenshots_dir=screenshots_dir,
+            evidence_dir=evidence_dir,
+            title=package_title,
+        )
 
         local_report_path = ""
         jira_report_path = ""

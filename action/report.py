@@ -197,14 +197,14 @@ def _coverage_rows_for_html(report: dict[str, object]) -> list[dict[str, object]
     return rows
 
 
-def _report_totals(report: dict[str, object]) -> tuple[int, int, int, int]:
-    """(passed, failed, pending, unknown) for the HTML summary, from the report."""
+def _report_totals(report: dict[str, object]) -> tuple[int, int, int, int, int]:
+    """(passed, failed, pending, skipped, unknown) for the HTML summary."""
     raw_tests = report.get("tests") or {}
     tests: dict[str, object] = raw_tests if isinstance(raw_tests, dict) else {}
     passed = int(tests.get("passed") or 0)  # type: ignore[call-overload]
     failed = int(tests.get("failed") or 0) + int(tests.get("errors") or 0)  # type: ignore[call-overload]
     skipped = int(tests.get("skipped") or 0)  # type: ignore[call-overload]
-    return passed, failed, skipped, 0
+    return passed, failed, 0, skipped, 0
 
 
 def render_report_html(report: dict[str, object]) -> str:
