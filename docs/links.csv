@@ -1425,6 +1425,7 @@ source,target,type
 ./src/cli/main.py,./src/pipeline_artifact_manager.py,import
 ./src/cli/main.py,./src/project.py,import
 ./src/cli/main.py,./src/provider_config.py,import
+./src/cli/main.py,./src/report_formats.py,import
 ./src/cli/main.py,./src/run_result_persistence.py,import
 ./src/cli/main.py,./src/secure_config.py,import
 ./src/cli/main.py,./src/settings_store.py,import
@@ -1473,6 +1474,7 @@ source,target,type
 ./src/cli/session.py,./src/pipeline_artifact_manager.py,import
 ./src/cli/session.py,./src/provider_config.py,import
 ./src/cli/session.py,./src/pytest_output_parser.py,import
+./src/cli/session.py,./src/report_formats.py,import
 ./src/cli/session.py,./src/run_result_persistence.py,import
 ./src/cli/session.py,./src/settings_store.py,import
 ./src/cli/session.py,./src/spec_analyzer.py,import
@@ -1642,6 +1644,7 @@ source,target,type
 ./src/pipeline_report_service.py,./src/coverage_utils.py,import
 ./src/pipeline_report_service.py,./src/paths.py,import
 ./src/pipeline_report_service.py,./src/pytest_output_parser.py,import
+./src/pipeline_report_service.py,./src/report_formats.py,import
 ./src/pipeline_report_service.py,./src/report_utils.py,import
 ./src/pipeline_report_service.py,./src/usage_meter.py,import
 ./src/pipeline_run_service.py,./src/flow_memory.py,import
@@ -1718,6 +1721,7 @@ source,target,type
 ./src/report_builder.py,./src/coverage_utils.py,import
 ./src/report_builder.py,./src/evidence_loader.py,import
 ./src/report_builder.py,./src/pytest_output_parser.py,import
+./src/report_formats.py,./src/settings_store.py,import
 ./src/report_formatters.py,./src/evidence_image.py,import
 ./src/report_formatters.py,./src/evidence_report.py,import
 ./src/report_formatters.py,./src/heatmap_utils.py,import
@@ -1782,6 +1786,7 @@ source,target,type
 ./src/ui/streamlit_app.py,./src/project.py,import
 ./src/ui/streamlit_app.py,./src/provider_config.py,import
 ./src/ui/streamlit_app.py,./src/pytest_output_parser.py,import
+./src/ui/streamlit_app.py,./src/report_formats.py,import
 ./src/ui/streamlit_app.py,./src/secure_config.py,import
 ./src/ui/streamlit_app.py,./src/settings_store.py,import
 ./src/ui/streamlit_app.py,./src/spec_analyzer.py,import
@@ -2603,6 +2608,16 @@ source,target,type
 ./tests/test_t1951_evidence_visuals.py,./src/sqlite_persistence.py,import
 ./tests/test_t1951_evidence_visuals.py,./src/ui/ui_evidence.py,import
 ./tests/test_t1951_evidence_visuals.py,./src/ui_pipeline.py,import
+./tests/test_t1970_jira_parity.py,./src/cli/headless.py,import
+./tests/test_t1970_jira_parity.py,./src/cli/main.py,import
+./tests/test_t1970_jira_parity.py,./src/cli/pipeline_runner.py,import
+./tests/test_t1970_jira_parity.py,./src/cli/session.py,import
+./tests/test_t1970_jira_parity.py,./src/pipeline_report_service.py,import
+./tests/test_t1970_jira_parity.py,./src/pytest_output_parser.py,import
+./tests/test_t1970_jira_parity.py,./src/report_formats.py,import
+./tests/test_t1970_jira_parity.py,./src/ui/ui_downloads.py,import
+./tests/test_t1970_jira_parity.py,./src/ui_pipeline.py,import
+./tests/test_t1970_jira_parity.py,./tests/test_usage_meter.py,import
 ./tests/test_tancat_name.py,./src/licensing/license.py,import
 ./tests/test_tancat_name.py,./tests/licence_signing.py,import
 ./tests/test_terms_and_dpa.py,./src/licensing/pricing.py,import

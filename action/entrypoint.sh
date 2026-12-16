@@ -121,6 +121,10 @@ mkdir -p "$RESULT_DIR"
 # (src/storage.py).
 export AITEST_STORAGE_ROOT="$WORKSPACE_ROOT"
 export TANCAT_WORKSPACE="$WS_NAME"
+# t-1970 (G4 parity): CI writes no Jira report. SURFACE_FORMATS["ci_action"]
+# is markdown/json/html only and nothing consumes a Jira markdown here, so the
+# inner `tancat run` must not drop an incidental report_jira.md into the package.
+export AITEST_JIRA_EXPORT=0
 
 # --- hermetic self-test: boot mock site + fake LLM inside the container -----
 MOCK_PORT="${INPUT_SELF_TEST_MOCK_PORT:-8781}"
