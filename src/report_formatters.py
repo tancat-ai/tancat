@@ -178,29 +178,62 @@ def verification_line(test: dict[str, Any]) -> str:
     return label
 
 
+def _intended_check_kind(verification: dict[str, Any]) -> str:
+    """The kind of check a failed row meant to run, from its generation status.
+
+    package_report.refresh_package_after_run rewrites ``verification.label`` to
+    ``failed - not verified`` for a failed test (d-0326), so the generation label
+    is not always there. ``generation_status`` (``verified_by_element`` /
+    ``verified_by_page_arrival``) keeps the kind; a direct row without it still
+    reads the original label.
+    """
+    for key in ("generation_kind", "generation_status", "generation_label", "label", "status"):
+        raw = str(verification.get(key) or "").strip().lower().replace("_", " ")
+        if not raw:
+            continue
+        if "element" in raw:
+            return "element check"
+        if "page" in raw:
+            return "page-arrival check"
+        if raw in ("failed not verified", "failed - not verified", "failed", "skipped", "passed", "unverified"):
+            continue
+        cleaned = raw.replace("verified by ", "").strip()
+        if cleaned:
+            return f"{cleaned} check"
+    return ""
+
+
 def intended_check_line(test: dict[str, Any]) -> str:
     """What a failed/skipped row was meant to check, without calling it verified.
 
     A failed test did not earn its emit-time ``verified by element`` verdict.
-    The row still tells the reader what the check targeted, but words it as an
-    intent whose outcome failed, never as a pass.
+    The row still tells the reader what the check targeted and that the run
+    ended ``failed - not verified``, never as a pass. The check kind comes from
+    the preserved generation status, so an overwritten label cannot mangle it.
     """
     verification = test.get("verification") or {}
     if not isinstance(verification, dict) or not verification:
         return ""
     label = str(verification.get("label") or verification.get("status") or "unverified")
+    generation_status = str(verification.get("generation_status") or "")
     reason = str(verification.get("reason") or "")
     checked = str(verification.get("checked") or "")
-    if label == "unverified" or str(verification.get("status") or "") == "unverified":
+    if label == "unverified" or generation_status == "unverified":
+        if str(test.get("status") or "") != "failed" and not checked:
+            return f"unverified - {reason}" if reason else "unverified"
+    if str(verification.get("status") or "") == "unverified" and str(test.get("status") or "") != "failed":
         return f"unverified - {reason}" if reason else "unverified"
-    if "element" in label:
-        kind = "element check"
-    elif "page" in label:
-        kind = "page-arrival check"
-    else:
-        kind = label.replace("verified by ", "").strip() + " check"
+    kind = _intended_check_kind(verification)
     target = f" ({checked})" if checked else ""
-    return f"intended {kind}{target} - the run failed, so this check was not proven"
+    status = str(test.get("status") or verification.get("status") or "")
+    if status == "failed" or str(verification.get("status") or "") == "failed":
+        outcome = "failed - not verified"
+    elif status == "skipped":
+        outcome = "skipped - not verified"
+    else:
+        outcome = "not verified"
+    prefix = f"intended {kind}" if kind else "the intended check"
+    return f"{prefix}{target} - {outcome}: the run failed, so this check was not proven"
 
 
 def _verification_render_pair(test: dict[str, Any]) -> tuple[str, str]:
