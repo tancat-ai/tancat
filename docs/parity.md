@@ -120,7 +120,7 @@ MUST NOT be compared:
   recorded at `fixtures/parity/gates/<UTC-date>-live.json` (artefacts
   under `scratch/parity/<run-id>/`, gitignored). It is not a per-PR job: roughly 15-25 minutes and
   ~36 GB VRAM for the local 27B model. Documented launcher:
-  `C:/Users/l_a_c/llama.ccp config/launch_qwen3.8.ps1` (add `-Rocm` on this machine; set
+  `%USERPROFILE%/llama.ccp config/launch_qwen3.8.ps1` (add `-Rocm` on this machine; set
   `PARITY_LLM_LAUNCHER` to name another launcher in the record).
 
 ### CI surface - facts and deliberate differences (j-0452)
@@ -247,8 +247,8 @@ set and a recorded run fixture. The live leg is the only one that talks to a mod
 
 The table below is replaced by `scripts/parity_gate.py --live` on each live run (the record is
 `fixtures/parity/gates/<UTC-date>-live.json`). Until the first live run it says not run yet; a
-recorded run with 0 unexpected differences is the row named `Parity gate, live` in
-`docs/launch/PRE_V1_CHECKS.md`.
+recorded run with 0 unexpected differences is the row named `Parity gate, live` in the private
+pre-v1 checklist (`docs/private/PRE_V1_CHECKS.md`, not part of this public repo).
 
 <!-- LIVE-GATE:START -->
 | Field | Value |
