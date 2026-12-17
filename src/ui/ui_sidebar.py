@@ -132,17 +132,9 @@ class SidebarConfig:
     """Renders the configuration sidebar and returns the selected values."""
 
     @staticmethod
-    def render() -> dict[str, Any]:
-        """Render sidebar and return provider configuration.
-
-        Returns a dict with:
-        - provider: str — selected LLM provider key
-        - pom_mode: bool — Page Object Model generation mode
-
-        B-036 Phase 4: both values persist through the SettingsStore so
-        choices survive app restarts.
-        """
-        st.sidebar.title("Configuration")
+    def render_provider() -> str:
+        """Render the Configuration heading and provider picker; return the provider key."""
+        st.sidebar.subheader("Configuration")
         provider_options = SUPPORTED_PROVIDERS
 
         def _format_provider(value: str) -> str:
@@ -160,7 +152,11 @@ class SidebarConfig:
         )
         if provider != stored_provider:
             save_setting(SETTING_PROVIDER, provider)
+        return provider
 
+    @staticmethod
+    def render_test_structure() -> bool:
+        """Render the Test Structure section; return the POM mode value."""
         # AI-010 Phase 4: POM mode toggle
         if "pom_mode" not in st.session_state:
             st.session_state["pom_mode"] = bool(load_setting(SETTING_POM_MODE, False))
@@ -175,7 +171,22 @@ class SidebarConfig:
         st.session_state.pom_mode = pom_mode
         if pom_mode != bool(load_setting(SETTING_POM_MODE, False)):
             save_setting(SETTING_POM_MODE, pom_mode)
+        return pom_mode
 
+    @staticmethod
+    def render() -> dict[str, Any]:
+        """Render sidebar and return provider configuration.
+
+        Returns a dict with:
+        - provider: str — selected LLM provider key
+        - pom_mode: bool — Page Object Model generation mode
+
+        B-036 Phase 4: both values persist through the SettingsStore so
+        choices survive app restarts. The app shell calls the two section
+        methods separately so provider fields sit together under Configuration.
+        """
+        provider = SidebarConfig.render_provider()
+        pom_mode = SidebarConfig.render_test_structure()
         return {"provider": provider, "pom_mode": pom_mode}
 
     @staticmethod

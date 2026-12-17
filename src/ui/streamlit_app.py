@@ -207,9 +207,7 @@ def main() -> None:
         st.session_state["llm_none_announced"] = True
         st.sidebar.info(NOTHING_FOUND)
 
-    config = SidebarConfig.render()
-    provider = config["provider"]
-    pom_mode = config.get("pom_mode", False)
+    provider = SidebarConfig.render_provider()
 
     default_provider_url, default_model = get_provider_defaults(provider)
 
@@ -291,9 +289,6 @@ def main() -> None:
         probe = {"key": _probe_key, "at": _probe_now, "result": fresh}
         st.session_state["_model_probe"] = probe
     available_models: list[str] = list(probe["result"].models)
-    if not available_models:
-        st.sidebar.warning(probe["result"].message(provider_base_url or "the default endpoint"))
-
     if available_models:
         model_option = st.sidebar.selectbox("Select Model", ["-- Enter manually --"] + available_models)
         if model_option == "-- Enter manually --":
@@ -332,6 +327,15 @@ def main() -> None:
         st.session_state["llm_health_report"] = render_report(_hc_result)
         st.session_state["llm_health_ok"] = _hc_result.ok
 
+    if not available_models:
+        _probe_message = probe["result"].message(provider_base_url or "the default endpoint")
+        if not probe["result"].finished:
+            # An unfinished probe is an interim note, not a verdict (t-1514):
+            # keep it visible without a warning block crowding the first screen.
+            st.sidebar.caption(_probe_message)
+        else:
+            st.sidebar.warning(_probe_message)
+
     if st.session_state.get("llm_health_report") is not None:
         _hc_report = st.session_state["llm_health_report"]
         if st.session_state.get("llm_health_ok"):
@@ -340,8 +344,7 @@ def main() -> None:
             st.sidebar.error("LLM check failed — see details.")
         st.sidebar.code(_hc_report, language=None)
 
-    # Phase 6e — license status banner + local Usage panel (offline).
-    SidebarConfig.render_license_usage()
+    pom_mode = SidebarConfig.render_test_structure()
 
     # B-036 Phase 4: persisted Settings panel (OCR backend, workspace, RAG
     # learned-pattern stats). Re-initialises storage immediately when the
@@ -353,11 +356,8 @@ def main() -> None:
     if get_storage().workspace != _workspace:
         init_storage(workspace=_workspace)
 
-    # Saved package loader (sidebar slot)
-    SavedPackagePanel().render_sidebar()
-
     st.sidebar.divider()
-    st.sidebar.title("Pages To Scrape")
+    st.sidebar.subheader("Pages To Scrape")
 
     # Migrate legacy auto-keys (label-based) into stable keys
     if not st.session_state.get("starting_url") and st.session_state.get("Starting URL"):
@@ -406,6 +406,12 @@ def main() -> None:
     if urls_input.strip():
         st.session_state.last_additional_urls = urls_input
 
+    # Phase 6e — license status banner + local Usage panel (offline).
+    SidebarConfig.render_license_usage()
+
+    # Saved package loader (sidebar slot)
+    SavedPackagePanel().render_sidebar()
+
     # ---------------------------------------------------------------------------
     # Navigation
     # ---------------------------------------------------------------------------
@@ -429,12 +435,12 @@ def _render_logo_header() -> None:
         with open(_logo_path, "rb") as f:
             _logo_b64 = base64.b64encode(f.read()).decode()
         st.markdown(
-            f"""<div style="display:flex;align-items:center;gap:20px;margin-bottom:8px;">
-                <img src="data:image/png;base64,{_logo_b64}"
-                     style="width:100px;height:100px;object-fit:contain;flex-shrink:0;border-radius:12px;" />
-                <div>
-                    <h1 style="margin:0;font-size:2.5rem;">TanCat</h1>
-                    <p style="margin:4px 0 0 0;color:#ccc;font-size:1rem;">
+            f"""<div style="display:flex;align-items:center;gap:16px;margin:0 0 1.25rem 0;">
+                <img src="data:image/png;base64,{_logo_b64}" alt="TanCat logo"
+                     style="width:72px;height:72px;object-fit:contain;flex-shrink:0;border-radius:16px;border:1px solid #263241;background:#ffffff;" />
+                <div style="min-width:0;">
+                    <h1 style="margin:0;font-size:2rem;line-height:1.1;font-weight:600;letter-spacing:-0.02em;color:#f1f5f9;">TanCat</h1>
+                    <p style="margin:6px 0 0 0;color:#a7b4c2;font-size:0.95rem;line-height:1.5;max-width:68ch;">
                         Generate placeholder-first pytest sync Playwright tests,
                         then resolve them against scraped pages.
                     </p>
@@ -454,7 +460,8 @@ def generator_page() -> None:
     # ------------------------------------------------------------------
     # Requirements input
     # ------------------------------------------------------------------
-    input_mode, raw_requirements_raw, _, _ = RequirementsInput.render(base_url, urls_input)
+    with st.container(border=True):
+        input_mode, raw_requirements_raw, _, _ = RequirementsInput.render(base_url, urls_input)
 
     if input_mode == "Upload File":
         raw_requirements = raw_requirements_raw
@@ -762,7 +769,12 @@ def generator_page() -> None:
     if bool(raw_requirements.strip()) and st.session_state.plan_confirmed and not isinstance(table_for_run, TestTable):
         st.caption("No test table expanded: generation will use the plan conditions.")
     run_disabled = bool(raw_requirements.strip()) and (not bool(st.session_state.plan_confirmed) or not table_ready)
-    if st.button("Run Intelligent Pipeline", type="primary", disabled=run_disabled):
+    if st.button(
+        "Run Intelligent Pipeline",
+        type="primary",
+        icon=":material/play_arrow:",
+        disabled=run_disabled,
+    ):
         st.session_state.pipeline_error = ""
         st.session_state.run_tests_error = ""
         # F2: clear last run's scraper feedback so a failure later in this run

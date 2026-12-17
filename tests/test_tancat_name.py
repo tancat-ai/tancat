@@ -113,6 +113,11 @@ def test_reading_the_path_never_moves_the_folder(tmp_path: Path, monkeypatch: py
 
     assert (legacy / "licence.json").is_file(), "reading the path moved the buyer's folder"
     assert not (secure_config.data_dir() / "licence.json").exists()
+    # The session-scoped legacy folder is shared; leave no planted licence for a later
+    # test's startup migration to move into the suite's own data folder.
+    for child in legacy.iterdir():
+        child.unlink()
+    legacy.rmdir()
 
 
 def test_the_cli_entry_point_is_where_the_move_happens() -> None:
