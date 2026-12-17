@@ -2663,6 +2663,9 @@ source,target,type
 ./tests/test_t1986_evidence_search_and_report.py,./src/paths.py,import
 ./tests/test_t1986_evidence_search_and_report.py,./src/sqlite_persistence.py,import
 ./tests/test_t1986_evidence_search_and_report.py,./src/storage.py,import
+./tests/test_t2000_version_last_run.py,./src/cli/main.py,import
+./tests/test_t2000_version_last_run.py,./src/pipeline_artifact_manager.py,import
+./tests/test_t2000_version_last_run.py,./src/storage.py,import
 ./tests/test_tancat_name.py,./src/licensing/license.py,import
 ./tests/test_tancat_name.py,./tests/licence_signing.py,import
 ./tests/test_terms_and_dpa.py,./src/licensing/pricing.py,import

@@ -728,10 +728,19 @@ def _last_run_provider_model() -> tuple[str, str] | None:
     the version line reports that when it exists.
     """
     try:
-        from src.pipeline_artifact_manager import find_existing_packages
+        from src.pipeline_artifact_manager import find_existing_packages, find_existing_run_packages
         from src.storage import get_storage
 
-        packages = find_existing_packages(get_storage().generated_tests_dir())
+        storage = get_storage()
+        # t-2000: fresh runs live in <workspace>/runs/<run-id>/package (j-0430),
+        # resolved through src.paths; legacy generated_tests packages still count.
+        run_packages = [manifest for manifest, _root in find_existing_run_packages(storage.workspace_dir())]
+        legacy_packages = find_existing_packages(storage.generated_tests_dir())
+        packages = sorted(
+            [*run_packages, *legacy_packages],
+            key=lambda manifest: str(manifest.created_at or ""),
+            reverse=True,
+        )
     except Exception:  # a version line must never fail to print
         return None
     for manifest in packages:
