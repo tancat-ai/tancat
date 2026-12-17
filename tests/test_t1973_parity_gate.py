@@ -598,6 +598,7 @@ def test_compare_legs_catches_a_report_fact_missing_from_one_leg(tmp_path: Path)
     json_path = other2.formats["json"]
     payload = json.loads(json_path.read_text(encoding="utf-8"))
     payload["coverage"][0]["test_name"] = ""
+    payload["coverage"][0]["criterion"] = ""
     json_path.write_text(json.dumps(payload), encoding="utf-8")
     report2 = gate.Report()
     gate.compare_legs([ref2, other2], report2)

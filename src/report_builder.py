@@ -224,6 +224,7 @@ def build_report_dicts(
         results.append(
             {
                 "test_name": description,
+                "criterion": str(evidence_test.get("criterion") or description),
                 # t-1804: the generated test itself - a stable pytest node name and its file.
                 "test_id": test_id,
                 "test_file": test_file,

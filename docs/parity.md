@@ -123,6 +123,44 @@ MUST NOT be compared:
   `C:/Users/l_a_c/llama.ccp config/launch_qwen3.8.ps1` (add `-Rocm` on this machine; set
   `PARITY_LLM_LAUNCHER` to name another launcher in the record).
 
+### CI surface - facts and deliberate differences (j-0452)
+
+The CI action's run now goes through `PipelineRunService` (`action/run_package.py`, called by
+`action/entrypoint.sh`), the same one gate/command/recorder the CLI, menu and Streamlit use. A CI
+run therefore writes the same pytest command, the same run row into the workspace
+`evidence/run_results.sqlite`, the same run counter/free-tier check, the same conftest-refreshed
+package reports, and - for a run-layout package - `report/junit.xml` and `logs/run.log`.
+
+`$RESULT_DIR/report.json`, `report.md` and `report.html` carry the same fact set S as the product:
+`schema_version`, `run_id`, totals (total/passed/failed/errors/skipped and duration), and one
+`results` row per executed test with test name, condition_ref, criterion, story_ref, status,
+duration, failure/skip reason, run-level verdict and page URL. When the package has the product's
+refreshed `report.html`, CI emits that same file as `$RESULT_DIR/report.html`; otherwise it
+renders from the same rows with the product's HTML writer. `failed_tests`, `repair_candidates` and
+`skipped_tests` are derived from those rows.
+
+One duration convention: when the package's refreshed product report is present,
+CI uses its pytest wall-clock total (`summary.duration_s`, the same number as
+`report_local.md`) for the CI report's `tests.duration_s` / `summary.duration_s`.
+If there is no product package (JUnit only), the JUnit suite time is the only
+available source and is used as the fallback.
+
+Deliberate CI differences, recorded rather than gaps:
+
+- **CI never auto-fixes by default.** `adapt` defaults to false; verified adaptation runs only on
+  the opt-in `adapt: true` or a PR `/adapt` comment. Local surfaces may repair interactively.
+- **CI wrapper files and comment/issue surface.** `$RESULT_DIR` holds `generate.json`,
+  `summary.json`, `report.*`, `junit.xml`, `junit-evidence.xml` and the action-state file. The PR
+  comment (`report.md` header + repair-candidate / `/adapt` text) and nightly issue body
+  (`action/issue_body.py`, read from `report.json`) exist only in CI; no local tracker is called.
+- **No Jira format in the declared CI set.** `SURFACE_FORMATS["ci_action"]` is markdown/json/html;
+  nothing in CI consumes Jira and CI files an issue instead.
+- **Cache copies keep the CI shape.** A generate-and-run cache hit runs the cached package copy
+  (`<workspace>/cache/packages/<key>`, no `run.json`), so its evidence stays beside the package
+  rather than in a run folder - the documented CI cache mechanism, not a workspace run layout.
+- **No interactive plan review.** Headless and CI generate from criteria without the UI/menu
+  Living Test Plan sign-off; the package differs by the absence of the review record.
+
 ### G4 - the issue (Jira) export (t-1970)
 
 Same run, same issue export, whichever surface produced it. Facts that MUST agree:

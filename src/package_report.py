@@ -422,6 +422,7 @@ def refresh_package_after_run(
         screenshots_dir=package,
         evidence_dir=evidence_dir,
         title=package.name,
+        run_id=manifest.run_id,
     )
     markdown = generate_local_report(
         rows,

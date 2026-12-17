@@ -652,10 +652,72 @@ def _leg_test_source(leg: LegResult) -> str:
     return "\n\n".join(p.read_text(encoding="utf-8") for p in sorted(leg.package_dir.glob("test_*.py")))
 
 
+def _extract_ci_markdown(text: str) -> dict[str, Any]:
+    """CI report.md (PR comment): counts + one per-test results line (j-0452)."""
+    import re
+
+    totals: dict[str, Any] = {"total": 0, "passed": 0, "failed": 0, "skipped": 0, "errors": 0}
+    match = re.search(
+        r"\|\s*Tests\s*\|\s*(\d+)\s*\((\d+) passed.*?(\d+) failed.*?(\d+) (?:errors|error).*?(\d+) skipped\)",
+        text,
+    )
+    if match:
+        totals.update(
+            total=int(match.group(1)),
+            passed=int(match.group(2)),
+            failed=int(match.group(3)),
+            errors=int(match.group(4)),
+            skipped=int(match.group(5)),
+        )
+    duration = re.search(r"\|\s*Duration\s*\|\s*([\d.]+)s\s*\|", text)
+    totals["wall_duration_s"] = round(float(duration.group(1)), 2) if duration else None
+    tests: dict[str, dict[str, Any]] = {}
+    in_results = False
+    for line in text.splitlines():
+        if line.strip().startswith("**Per-test results:**"):
+            in_results = True
+            continue
+        if not in_results:
+            continue
+        if not line.startswith("- "):
+            if tests:
+                break
+            continue
+        body = line[2:]
+        name_match = re.match(r"`([^`]+)`\s*[^-]*[—-]\s*([^·]+)", body)
+        if not name_match:
+            continue
+        raw_name = name_match.group(1).split("::")[-1]
+        key = _base_test_name(raw_name)
+        fields: dict[str, Any] = {
+            "status": name_match.group(2).strip(),
+            "criterion": "",
+            "verdict": "",
+            "skip_reason": "",
+            "failure_note": "",
+        }
+        for part in body.split(" · ")[1:]:
+            if part.startswith("criterion: "):
+                fields["criterion"] = part[len("criterion: ") :].strip()
+            elif part.startswith("verdict: "):
+                fields["verdict"] = part[len("verdict: ") :].strip()
+            elif part.startswith("skip reason: "):
+                fields["skip_reason"] = part[len("skip reason: ") :].strip()
+            elif part.startswith("reason: "):
+                fields["failure_note"] = part[len("reason: ") :].strip()
+        tests[key] = fields
+    return {"totals": totals, "tests": tests, "_ci_markdown": True}
+
+
 def _extract_format(fmt: str, path: Path) -> dict[str, Any]:
     text = path.read_text(encoding="utf-8")
     if fmt == "markdown":
-        return extract_s_local_markdown(text)
+        got = extract_s_local_markdown(text)
+        if not got.get("tests"):
+            ci = _extract_ci_markdown(text)
+            if ci.get("tests") or ci["totals"]["total"]:
+                return ci
+        return got
     if fmt == "jira":
         return extract_s_jira_markdown(text)
     if fmt == "json":
@@ -838,7 +900,11 @@ def check_leg_s_formats(leg: LegResult, report: Report) -> dict[str, dict[str, A
                     actual_sidecar or None,
                 )
                 continue
-            fields = _FORMAT_FIELDS.get(fmt)
+            fields = (
+                ("status", "criterion", "skip_reason", "failure_note", "verdict")
+                if got.get("_ci_markdown")
+                else _FORMAT_FIELDS.get(fmt)
+            )
             if not fields:
                 continue
             actual_test = _lookup_format_test(fmt, got, base, expected)

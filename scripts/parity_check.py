@@ -731,21 +731,39 @@ def extract_s_report_json(text: str) -> dict[str, Any]:
         "wall_duration_s": round(float(summary.get("duration_s", 0.0)), 2),
     }
     tests: dict[str, dict[str, Any]] = {}
-    for row in data.get("coverage", []) or []:
-        key = str(row.get("test_id") or "")
+    # The local report JSON uses ``coverage`` rows; the CI report JSON (after
+    # PR #309 / j-0452) uses ``results`` rows - both carry the same facts.
+    for row in data.get("coverage") or data.get("results") or []:
+        raw_status = str(row.get("status") or "")
+        key = str(row.get("test_id") or row.get("test") or row.get("name") or "")
+        criterion = str(row.get("criterion") or row.get("test_name") or "")
+        if not key:
+            key = criterion
         verification = row.get("verification") or {}
         label = ""
         if isinstance(verification, dict):
             label = str(verification.get("label") or "")
+        skip_reason = str(row.get("skip_reason") or (row.get("reason") if raw_status == "skipped" else "") or "")
+        failure_note = row.get("failure_note")
+        if failure_note is None:
+            failure_note = row.get("failure_reason") or (row.get("reason") if raw_status in ("failed", "error") else "")
+        failure_reason = str(
+            row.get("failure_reason") or (failure_note if raw_status in ("failed", "error") else "") or ""
+        )
+        duration = row.get("duration", row.get("duration_s", 0.0))
         tests[key] = {
-            "criterion": str(row.get("test_name") or ""),
-            "test_id": key,
+            "criterion": criterion,
+            "test_id": str(row.get("test_id") or row.get("test") or row.get("name") or key),
             "story_ref": str(row.get("story_ref") or ""),
-            "status": str(row.get("status") or ""),
-            "duration_s": round(float(row.get("duration") or 0.0), 2),
-            "skip_reason": str(row.get("skip_reason") or ""),
-            "failure_note": str(row.get("failure_note") or ""),
+            "condition_ref": str(row.get("condition_ref") or ""),
+            "status": raw_status,
+            "duration_s": round(float(duration or 0.0), 2),
+            "skip_reason": skip_reason,
+            "failure_note": str(failure_note or ""),
+            "failure_reason": failure_reason,
+            "verdict": str(row.get("verdict") or ""),
             "verification_label": label,
+            "page_url": str(row.get("page_url") or ""),
         }
     return {
         "schema_version": str(data.get("schema_version") or ""),

@@ -4,14 +4,18 @@
 Parses the raw pytest ``junit.xml`` (and optionally the AI-028 evidence
 JUnit), computes pass/fail/skip counts, marks LocatorNotFound-class failures
 as **repair candidates** (spec §8/7a: marking only, no adaptation execution —
-that lands in 7b), and writes ``report.json`` + ``report.md``.
+that lands in 7b), and writes ``report.json`` + ``report.md`` + ``report.html``.
 
-``report.md`` is shaped exactly like the Phase 7b PR comment (§6), so the
-self-test workflow can assert the comment payload shape today via a stub
-step instead of a real PR.
-
-Platform seam (spec §5.5): reads argv + files, writes files. Zero GitHub
-imports — the GitLab adapter (7c) reuses it unchanged.
+j-0452 (parity CI surface): the CI run now goes through the product's
+``PipelineRunService``, so the package's own ``report_local.json`` / sidecars /
+``report.html`` carry the full product facts (run id, criterion, verdict, skip
+and failure reasons). This module reads those facts when the package is
+available and emits the same S facts in the CI report files:
+``report.json`` / ``report.md`` / ``report.html`` carry every test's status,
+duration, reason, criterion, verdict and the run id; the HTML is the product
+package's own refreshed report when it matches this run, otherwise rendered
+from the same per-test rows. CI-only additions (PR-comment header, repair
+candidate / artwork) stay in ``report.md`` and are recorded in ``docs/parity.md``.
 
 Usage::
 
@@ -27,7 +31,9 @@ import sys
 import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TypedDict
+from typing import Any, TypedDict
+
+SCHEMA_VERSION = "1.0"
 
 # Locator-class failure signatures — mechanical, often environment churn in
 # shared environments; exactly the class the 7b verified-adaptation engine
@@ -42,7 +48,7 @@ _REPAIR_PATTERNS: tuple[re.Pattern[str], ...] = (
 
 
 class JunitStats(TypedDict):
-    """Parsed pytest junit.xml — counts + per-testcase failure records."""
+    """Parsed pytest junit.xml — counts, cases and failure records."""
 
     total: int
     passed: int
@@ -50,8 +56,9 @@ class JunitStats(TypedDict):
     errors: int
     skipped: int
     duration_s: float
-    failed_tests: list[dict[str, str]]
-    repair_candidates: list[dict[str, str]]
+    failed_tests: list[dict[str, Any]]
+    repair_candidates: list[dict[str, Any]]
+    cases: list[dict[str, Any]]
 
 
 def is_repair_candidate(message: str) -> bool:
@@ -64,7 +71,7 @@ _is_repair_candidate = is_repair_candidate
 
 
 def _parse_junit(path: Path) -> JunitStats:
-    """Extract suite counts + per-testcase failures from a pytest junit.xml."""
+    """Extract suite counts + every testcase from a pytest junit.xml."""
     tree = ET.parse(path)
     root = tree.getroot()
 
@@ -76,8 +83,9 @@ def _parse_junit(path: Path) -> JunitStats:
 
     total = failures = errors = skipped = 0
     duration_s = 0.0
-    failed_tests: list[dict[str, str]] = []
-    repair_candidates: list[dict[str, str]] = []
+    failed_tests: list[dict[str, Any]] = []
+    repair_candidates: list[dict[str, Any]] = []
+    cases: list[dict[str, Any]] = []
 
     for suite in suites:
         total += int(suite.get("tests", 0) or 0)
@@ -89,18 +97,44 @@ def _parse_junit(path: Path) -> JunitStats:
         except ValueError:
             pass
         for case in suite.iter("testcase"):
+            name = case.get("name", "unknown")
+            classname = case.get("classname", "")
+            try:
+                case_duration = float(case.get("time", 0.0) or 0.0)
+            except ValueError:
+                case_duration = 0.0
             failure = case.find("failure")
-            if failure is None:
-                continue
-            message = failure.get("message", "") or (failure.text or "").strip()
-            record = {
-                "test": case.get("name", "unknown"),
-                "classname": case.get("classname", ""),
-                "message": message[:500],
-            }
-            failed_tests.append(record)
-            if is_repair_candidate(message):
-                repair_candidates.append(record)
+            error = case.find("error")
+            skipped_elem = case.find("skipped")
+            if failure is not None:
+                message = failure.get("message", "") or (failure.text or "").strip()
+                status = "failed"
+                reason = message
+                record = {"test": name, "classname": classname, "message": message}
+                failed_tests.append(record)
+                if is_repair_candidate(message):
+                    repair_candidates.append(record)
+            elif error is not None:
+                message = error.get("message", "") or (error.text or "").strip()
+                status = "error"
+                reason = message
+            elif skipped_elem is not None:
+                message = skipped_elem.get("message", "") or (skipped_elem.text or "").strip()
+                status = "skipped"
+                reason = message
+            else:
+                status = "passed"
+                reason = ""
+            cases.append(
+                {
+                    "test": name,
+                    "name": name,
+                    "classname": classname,
+                    "status": status,
+                    "duration": round(case_duration, 3),
+                    "reason": reason,
+                }
+            )
 
     passed = total - failures - errors - skipped
     return JunitStats(
@@ -112,7 +146,255 @@ def _parse_junit(path: Path) -> JunitStats:
         duration_s=round(duration_s, 2),
         failed_tests=failed_tests,
         repair_candidates=repair_candidates,
+        cases=cases,
     )
+
+
+# ---------------------------------------------------------------------------
+# Product facts (package report + sidecars), read when the package is present
+# ---------------------------------------------------------------------------
+
+
+def _repo_root() -> Path:
+    return Path(__file__).resolve().parent.parent
+
+
+def _ensure_repo_on_path() -> None:
+    root = str(_repo_root())
+    if root not in sys.path:
+        sys.path.insert(0, root)
+
+
+def _package_dir(raw: str) -> Path | None:
+    if not raw:
+        return None
+    path = Path(raw)
+    if path.is_file():
+        path = path.parent
+    try:
+        path = path.resolve()
+    except OSError:
+        pass
+    return path if path.is_dir() else None
+
+
+def _normalise_name(value: str) -> str:
+    return str(value or "").split("[", 1)[0]
+
+
+def _load_json(path: Path) -> dict[str, Any]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _load_product_facts(package_dir: Path | None) -> dict[str, Any]:
+    """Load the refreshed product report, sidecars and run id for *package_dir*."""
+    facts: dict[str, Any] = {
+        "payload": {},
+        "rows": [],
+        "sidecars": {},
+        "run_id": "",
+        "summary": {},
+        "html_path": None,
+    }
+    if package_dir is None:
+        return facts
+
+    payload = _load_json(package_dir / "report_local.json")
+    facts["payload"] = payload
+    rows = payload.get("coverage") or payload.get("results") or []
+    facts["rows"] = [row for row in rows if isinstance(row, dict)]
+    summary = payload.get("summary")
+    facts["summary"] = summary if isinstance(summary, dict) else {}
+    run_id = str(payload.get("run_id") or "")
+    if not run_id:
+        run_file = package_dir.parent / "run.json"
+        if run_file.is_file():
+            run_id = str(_load_json(run_file).get("run_id") or "")
+    if not run_id:
+        try:
+            _ensure_repo_on_path()
+            from src.paths import run_id_for_package
+
+            run_id = run_id_for_package(package_dir) or ""
+        except Exception:
+            run_id = ""
+    facts["run_id"] = run_id
+
+    html_path = package_dir / "report.html"
+    if html_path.is_file():
+        facts["html_path"] = html_path
+
+    evidence_dir = package_dir / "evidence"
+    try:
+        _ensure_repo_on_path()
+        from src.paths import evidence_dir_for_package
+
+        evidence_dir = evidence_dir_for_package(package_dir)
+    except Exception:
+        if not evidence_dir.is_dir() and (package_dir.parent / "evidence").is_dir():
+            evidence_dir = package_dir.parent / "evidence"
+    if evidence_dir.is_dir():
+        sidecars: dict[str, dict[str, Any]] = {}
+        for path in sorted(evidence_dir.glob("*.evidence.json")):
+            data = _load_json(path)
+            raw_test = data.get("test")
+            test: dict[str, Any] = raw_test if isinstance(raw_test, dict) else {}
+            name = str(test.get("name") or path.name.replace(".evidence.json", ""))
+            sidecars[_normalise_name(name)] = data
+        facts["sidecars"] = sidecars
+    return facts
+
+
+def _verdict_text(value: Any, status: str) -> str:
+    if isinstance(value, dict):
+        return str(value.get("label") or value.get("status") or status)
+    if value:
+        return str(value)
+    return status
+
+
+def _build_results(stats: JunitStats, product: dict[str, Any]) -> list[dict[str, Any]]:
+    """One canonical row per executed test: JUnit outcome + product facts."""
+    product_rows: dict[str, dict[str, Any]] = {}
+    for row in product.get("rows", []) or []:
+        for key in ("test_id", "test", "name", "test_name", "tc_id"):
+            raw = row.get(key)
+            if raw:
+                product_rows.setdefault(str(raw), row)
+                product_rows.setdefault(_normalise_name(str(raw)), row)
+    sidecars: dict[str, dict[str, Any]] = product.get("sidecars", {}) or {}
+
+    results: list[dict[str, Any]] = []
+    for case in stats.get("cases", []) or []:
+        name = str(case.get("name") or case.get("test") or "unknown")
+        base = _normalise_name(name)
+        row = product_rows.get(name) or product_rows.get(base) or {}
+        sidecar = sidecars.get(base) or sidecars.get(name) or {}
+        raw_test_block = sidecar.get("test")
+        test_block: dict[str, Any] = raw_test_block if isinstance(raw_test_block, dict) else {}
+        raw_page_block = sidecar.get("page")
+        page_block: dict[str, Any] = raw_page_block if isinstance(raw_page_block, dict) else {}
+        status = str(case.get("status") or "unknown")
+        failure_reason = ""
+        skip_reason = ""
+        if status == "skipped":
+            skip_reason = str(
+                row.get("skip_reason")
+                or case.get("reason")
+                or test_block.get("skip_reason")
+                or row.get("run_result")
+                or (row.get("verification") or {}).get("reason", "")
+                or ""
+            )
+        elif status in ("failed", "error"):
+            failure_reason = str(
+                row.get("reason")
+                or row.get("failure_reason")
+                or row.get("failure_note")
+                or row.get("error_message")
+                or row.get("run_result")
+                or case.get("reason")
+                or (test_block.get("verdict") or {}).get("reason", "")
+                or (test_block.get("verification") or {}).get("reason", "")
+                or ""
+            )
+        reason = skip_reason if status == "skipped" else failure_reason
+        verdict_raw = row.get("verdict")
+        if verdict_raw is None:
+            verdict_raw = test_block.get("verdict")
+        if status in ("failed", "error") and str(_verdict_text(verdict_raw, status)).startswith("verified"):
+            verdict_raw = "failed - not verified"
+        verdict_text = _verdict_text(verdict_raw, status)
+        raw_verification = row.get("verification")
+        verification: dict[str, Any] = dict(raw_verification) if isinstance(raw_verification, dict) else {}
+        if not verification:
+            verification = {
+                "status": status,
+                "label": verdict_text,
+                "checked": "",
+                "reason": reason,
+            }
+        criterion = str(row.get("criterion") or test_block.get("criterion") or row.get("test_name") or "")
+        duration = row.get("duration")
+        if duration is None:
+            duration = case.get("duration", 0.0)
+        try:
+            duration_value = round(float(duration), 3)
+        except TypeError, ValueError:
+            duration_value = round(float(case.get("duration", 0.0) or 0.0), 3)
+        results.append(
+            {
+                "test": name,
+                "name": name,
+                "test_name": str(
+                    row.get("test_name")
+                    or row.get("tc_id")
+                    or row.get("condition_ref")
+                    or test_block.get("test_name")
+                    or ""
+                ),
+                "test_id": str(row.get("test_id") or name),
+                "test_file": str(row.get("test_file") or ""),
+                "condition_ref": str(
+                    row.get("condition_ref") or row.get("tc_id") or test_block.get("condition_ref") or ""
+                ),
+                "criterion": criterion,
+                "story_ref": str(row.get("story_ref") or test_block.get("story_ref") or ""),
+                "status": status,
+                "duration": duration_value,
+                "reason": reason,
+                "failure_reason": failure_reason,
+                "skip_reason": skip_reason,
+                "verdict": verdict_text,
+                "verification": verification,
+                "page_url": str(row.get("page_url") or page_block.get("url") or ""),
+            }
+        )
+    return results
+
+
+def _enrich_failed_records(stats: JunitStats, results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    by_base = {_normalise_name(r["test"]): r for r in results}
+    enriched: list[dict[str, Any]] = []
+    for record in stats.get("failed_tests", []) or []:
+        entry = dict(record)
+        row = by_base.get(_normalise_name(str(entry.get("test", ""))))
+        if row is not None:
+            entry.setdefault("status", row["status"])
+            entry.setdefault("reason", row["reason"])
+            entry.setdefault("criterion", row["criterion"])
+            entry.setdefault("verdict", row["verdict"])
+            entry.setdefault("condition_ref", row["condition_ref"])
+            entry.setdefault("story_ref", row["story_ref"])
+            entry.setdefault("page_url", row["page_url"])
+        enriched.append(entry)
+    return enriched
+
+
+def _enrich_repair_records(stats: JunitStats, results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    by_base = {_normalise_name(r["test"]): r for r in results}
+    enriched: list[dict[str, Any]] = []
+    for record in stats.get("repair_candidates", []) or []:
+        entry = dict(record)
+        row = by_base.get(_normalise_name(str(entry.get("test", ""))))
+        if row is not None:
+            entry.setdefault("status", row["status"])
+            entry.setdefault("reason", row["reason"])
+            entry.setdefault("criterion", row["criterion"])
+            entry.setdefault("verdict", row["verdict"])
+            entry.setdefault("condition_ref", row["condition_ref"])
+            entry.setdefault("story_ref", row["story_ref"])
+        enriched.append(entry)
+    return enriched
+
+
+# ---------------------------------------------------------------------------
+# Renderers
+# ---------------------------------------------------------------------------
 
 
 def _render_markdown(report: dict[str, object]) -> str:
@@ -120,8 +402,9 @@ def _render_markdown(report: dict[str, object]) -> str:
     failed = tests["failed"]
     errors = tests["errors"]
     skipped = tests["skipped"]
-    candidates: list[dict[str, str]] = report["repair_candidates"]  # type: ignore[assignment]
-    failed_tests: list[dict[str, str]] = report["failed_tests"]  # type: ignore[assignment]
+    candidates: list[dict[str, Any]] = report["repair_candidates"]  # type: ignore[assignment]
+    failed_tests: list[dict[str, Any]] = report["failed_tests"]  # type: ignore[assignment]
+    results: list[dict[str, Any]] = report.get("results") or []  # type: ignore[assignment]
 
     site = report.get("url") or "—"
     model = report.get("model") or "—"
@@ -137,19 +420,37 @@ def _render_markdown(report: dict[str, object]) -> str:
         f"| Duration | {tests['duration_s']}s |",
         "",
     ]
+    if report.get("run_id"):
+        lines.append(f"**Run:** `{report['run_id']}`")
+        lines.append("")
     if report.get("conditions"):
         lines.append(f"| Conditions | {report['conditions']} |")
     if report.get("resolved_placeholders"):
         lines.append(f"| Resolved placeholders | {report['resolved_placeholders']} |")
-    lines.append("")
+    if report.get("conditions") or report.get("resolved_placeholders"):
+        lines.append("")
     flaky_block = str(report.get("flaky") or "")
     if flaky_block:
         lines.append(flaky_block)
         lines.append("")
+    if results:
+        lines.append("**Per-test results:**")
+        for row in results:
+            parts = [f"`{row.get('test', 'unknown')}` — {row.get('status', 'unknown')}"]
+            if row.get("criterion"):
+                parts.append(f"criterion: {row['criterion']}")
+            if row.get("verdict"):
+                parts.append(f"verdict: {row['verdict']}")
+            if row.get("skip_reason"):
+                parts.append(f"skip reason: {row['skip_reason']}")
+            if row.get("failure_reason"):
+                parts.append(f"reason: {row['failure_reason']}")
+            lines.append("- " + " · ".join(parts))
+        lines.append("")
     if failed_tests:
         lines.append("**Failed tests:**")
         for ft in failed_tests[:10]:
-            lines.append(f"- `{ft['test']}` — {ft['message'][:200]}")
+            lines.append(f"- `{ft['test']}` — {ft['message']}")
         lines.append("")
     if candidates:
         lines.append(
@@ -162,7 +463,7 @@ def _render_markdown(report: dict[str, object]) -> str:
             "the failure still fails this run."
         )
         for ft in candidates[:10]:
-            lines.append(f"- `{ft['test']}` — {ft['message'][:200]}")
+            lines.append(f"- `{ft['test']}` — {ft['message']}")
         lines.append("")
     else:
         lines.append("**Repair candidates:** none.")
@@ -170,18 +471,49 @@ def _render_markdown(report: dict[str, object]) -> str:
     return "\n".join(lines)
 
 
-def _coverage_rows_for_html(report: dict[str, object]) -> list[dict[str, object]]:
-    """Named failing tests as coverage rows for the product's HTML writer (j-0296).
-
-    Reuses ``src.report_formatters.generate_html_report`` - the same writer the
-    menu and Streamlit use - instead of a second HTML implementation. Only NAMED
-    rows are listed here; the counts come from the report itself (see
-    :func:`render_report_html`), because a summary invented from these rows would
-    contradict report.json.
-    """
-    rows: list[dict[str, object]] = []
+def _coverage_rows_for_html(report: dict[str, object]) -> list[dict[str, Any]]:
+    """Every test as a coverage row for the product's HTML writer (all statuses)."""
+    rows: list[dict[str, Any]] = []
+    results = report.get("results") or []
+    if isinstance(results, list) and results:
+        for row in results:
+            if not isinstance(row, dict):
+                continue
+            status = str(row.get("status") or "unknown")
+            verification = row.get("verification")
+            if not isinstance(verification, dict) or not verification:
+                verification = {
+                    "status": status,
+                    "label": str(row.get("verdict") or status),
+                    "checked": "",
+                    "reason": str(row.get("failure_reason") or row.get("skip_reason") or row.get("reason") or ""),
+                }
+            rows.append(
+                {
+                    "test_name": str(
+                        row.get("test_name")
+                        or row.get("tc_id")
+                        or row.get("condition_ref")
+                        or row.get("test")
+                        or row.get("name")
+                        or "unknown"
+                    ),
+                    "test_id": str(row.get("test_id") or row.get("name") or row.get("test") or ""),
+                    "test_file": str(row.get("test_file") or ""),
+                    "story_ref": str(row.get("story_ref") or ""),
+                    "status": status,
+                    "duration": float(row.get("duration") or 0.0),
+                    "screenshots": [],
+                    "error_message": str(row.get("failure_reason") or row.get("reason") or ""),
+                    "skip_reason": str(row.get("skip_reason") or ""),
+                    "page_url": str(row.get("page_url") or ""),
+                    "criterion": str(row.get("criterion") or ""),
+                    "verification": verification,
+                }
+            )
+        return rows
     raw_failures = report.get("failed_tests")
-    failures: list[dict[str, object]] = (
+    failures: list[dict[str, Any]] = (
         [row for row in raw_failures if isinstance(row, dict)] if isinstance(raw_failures, list) else []
     )
     for failure in failures:
@@ -207,21 +539,35 @@ def _report_totals(report: dict[str, object]) -> tuple[int, int, int, int, int]:
     return passed, failed, 0, skipped, 0
 
 
+def _report_title(report: dict[str, object]) -> str:
+    """A display title for the HTML report - never an absolute filesystem path."""
+    raw_package = str(report.get("package") or "").strip()
+    if raw_package:
+        try:
+            name = Path(raw_package).name
+        except OSError, ValueError:
+            name = ""
+        if name and name not in (".", ".."):
+            return name
+    story = str(report.get("story") or "").strip()
+    if story:
+        return story.splitlines()[0][:120]
+    return str(report.get("mode") or "CI run")
+
+
 def render_report_html(report: dict[str, object]) -> str:
     """Render the report as self-contained HTML with the product's own writer."""
-    import sys
-    from pathlib import Path
-
-    repo_root = Path(__file__).resolve().parent.parent
-    if str(repo_root) not in sys.path:
-        sys.path.insert(0, str(repo_root))
+    _ensure_repo_on_path()
     from src.report_formatters import generate_html_report
 
-    title = str(report.get("story") or report.get("package") or report.get("mode") or "CI run")
-    # The counts come from the report, not from the rows: the row list names the
-    # failures only, so counting it would print "1 passed" over a report that
-    # says 2 (j-0296 blocker).
-    return generate_html_report(_coverage_rows_for_html(report), title=title, totals=_report_totals(report))
+    title = _report_title(report)
+    run_id = str(report.get("run_id") or "").strip()
+    return generate_html_report(
+        _coverage_rows_for_html(report),
+        title=title,
+        totals=_report_totals(report),
+        run_id=run_id,
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -238,6 +584,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--story", default="", help="Story ref (context only)")
     parser.add_argument("--model", default="", help="Model name (comment context)")
     parser.add_argument("--provider", default="", help="LLM provider (comment context)")
+    parser.add_argument("--run-id", default="", help="Run id (falls back to the package report/run.json)")
     parser.add_argument(
         "--flaky",
         default="",
@@ -256,13 +603,45 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     stats = _parse_junit(junit_path)
+    package_dir = _package_dir(args.package)
+    product = _load_product_facts(package_dir)
+    results = _build_results(stats, product)
+    run_id = str(args.run_id or product.get("run_id") or "")
     flaky_block = ""
     if args.flaky:
         flaky_path = Path(args.flaky)
         flaky_block = flaky_path.read_text(encoding="utf-8") if flaky_path.exists() else args.flaky
-    report: dict[str, object] = {
+
+    # One duration convention with the product: when the package's refreshed
+    # product report is present, use its pytest wall-clock summary value (the
+    # same number in report_local.json/md); the JUnit suite time is only the
+    # fallback when there is no product package to read.
+    duration_s = stats["duration_s"]
+    product_summary = product.get("summary") or {}
+    product_payload = product.get("payload") or {}
+    product_duration = product_summary.get("duration_s") if isinstance(product_summary, dict) else None
+    if not isinstance(product_duration, (int, float)) and isinstance(product_payload, dict):
+        product_duration = product_payload.get("duration_s")
+    if isinstance(product_duration, (int, float)):
+        duration_s = round(float(product_duration), 3)
+    counts = {
+        "total": stats["total"],
+        "passed": stats["passed"],
+        "failed": stats["failed"],
+        "errors": stats["errors"],
+        "skipped": stats["skipped"],
+        "duration_s": duration_s,
+    }
+    summary = {
+        **counts,
+        "pending": 0,
+        "unknown": sum(1 for row in results if row.get("status") not in ("passed", "failed", "skipped", "error")),
+    }
+    report: dict[str, Any] = {
+        "schema_version": SCHEMA_VERSION,
         "mode": args.mode,
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "run_id": run_id,
         "package": args.package,
         "workspace": args.workspace,
         "url": args.url,
@@ -272,27 +651,34 @@ def main(argv: list[str] | None = None) -> int:
         "flaky": flaky_block.strip(),
         "junit": str(junit_path.resolve()),
         "evidence_junit": str(Path(args.evidence_junit).resolve()) if args.evidence_junit else "",
-        "tests": {
-            "total": stats["total"],
-            "passed": stats["passed"],
-            "failed": stats["failed"],
-            "errors": stats["errors"],
-            "skipped": stats["skipped"],
-            "duration_s": stats["duration_s"],
-        },
-        "failed_tests": stats["failed_tests"],
-        "repair_candidates": stats["repair_candidates"],
+        "tests": counts,
+        "summary": summary,
+        "results": results,
+        "skipped_tests": [row for row in results if row.get("status") == "skipped"],
+        "failed_tests": _enrich_failed_records(stats, results),
+        "repair_candidates": _enrich_repair_records(stats, results),
     }
 
     out_dir = Path(args.output)
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     (out_dir / "report.md").write_text(_render_markdown(report), encoding="utf-8")
-    # j-0296: the CI artefacts are the same two the other surfaces ship - JSON
-    # and HTML - so a CI run leaves evidence a person can open, not only prose.
-    (out_dir / "report.html").write_text(render_report_html(report), encoding="utf-8")
+    # j-0452: one story. When the package's own refreshed report.html matches
+    # this run (same total), CI emits that same product report; otherwise the
+    # HTML is rendered from the same canonical per-test rows.
+    product_html = product.get("html_path")
+    product_rows = product.get("rows") or []
+    product_total = len(product_rows)
+    if (
+        product_html is not None
+        and Path(product_html).is_file()
+        and (product_total == 0 or product_total == stats["total"])
+    ):
+        (out_dir / "report.html").write_text(Path(product_html).read_text(encoding="utf-8"), encoding="utf-8")
+    else:
+        (out_dir / "report.html").write_text(render_report_html(report), encoding="utf-8")
     print(
-        f"report: {stats['total']} tests, {stats['failed']} failed, "
+        f"report: {stats['total']} tests, {stats['failed']} failed, {stats['skipped']} skipped, "
         f"{len(stats['repair_candidates'])} repair candidate(s) -> {out_dir}"
     )
     return 0

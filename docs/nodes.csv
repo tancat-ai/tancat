@@ -26,6 +26,7 @@ label,group,color
 ./action/flow_memory_stats.py,Other,#AEB6BF
 ./action/issue_body.py,Other,#AEB6BF
 ./action/report.py,Other,#AEB6BF
+./action/run_package.py,Other,#AEB6BF
 ./ai-test-story.md,Documentation,#F7DC6F
 ./build-docs.ps1,Other,#AEB6BF
 ./ci/__init__.py,Other,#AEB6BF
@@ -1167,6 +1168,7 @@ label,group,color
 ./tests/test_ci_parity_artifacts.py,Other,#AEB6BF
 ./tests/test_ci_report.py,Other,#AEB6BF
 ./tests/test_ci_slash_commands.py,Other,#AEB6BF
+./tests/test_ci_surface_facts.py,Other,#AEB6BF
 ./tests/test_cli_colour.py,Other,#AEB6BF
 ./tests/test_cli_configure_llm.py,Other,#AEB6BF
 ./tests/test_cli_doctor.py,Other,#AEB6BF

@@ -84,9 +84,15 @@ SURFACE_FORMATS: dict[str, tuple[str, ...]] = {
     # The evidence CLI exports the index only; it has no reports to make.
     "evidence_cli": ("csv", "ndjson", "junit"),
     # The CI action: report.md is the PR comment, report.json and report.html
-    # are the artefacts (j-0296). No Jira markdown: nothing consumes it and CI
-    # already files an issue; the action exports AITEST_JIRA_EXPORT=0 (t-1970)
-    # so its inner `tancat run` writes none into the package either.
+    # are the artefacts (j-0296). j-0452 routes the CI run through
+    # PipelineRunService and makes all three carry the same facts S as the
+    # product (run id, totals incl skipped, per-test reason/criterion/verdict;
+    # report.html is the package's own refreshed report when it matches the
+    # run). No Jira markdown: nothing consumes it, CI already files an issue,
+    # and the action exports AITEST_JIRA_EXPORT=0 (t-1970) so its inner
+    # `tancat run` writes none into the package either; CI-only extras (PR
+    # comment/repair text, issue body, never auto-fix) are recorded in
+    # docs/parity.md.
     "ci_action": ("markdown", "json", "html"),
 }
 
