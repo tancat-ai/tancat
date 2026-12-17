@@ -529,6 +529,7 @@ def generate_html_report(
     title: str = "",
     totals: tuple[int, ...] | None = None,
     evidence_dir: Path | None = None,
+    run_id: str = "",
 ) -> str:
     """Generate self-contained HTML report with base64 embedded screenshots.
 
@@ -555,6 +556,8 @@ def generate_html_report(
             summary would count rows and contradict its own report (j-0296).
         evidence_dir: The evidence folder, resolved through src.paths when not
             supplied (sibling of package/ for a run, package/evidence/ day one).
+        run_id: Optional product run id; rendered as the report's ``Run:`` line
+            so the saved HTML says which run it belongs to even on its own.
 
     Returns:
         HTML formatted report string as a complete standalone document
@@ -693,6 +696,7 @@ def generate_html_report(
         "        <h1>🧪 Test Coverage Report</h1>",
         f"        <p class='timestamp'>Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
         + (f" &middot; Package: <code>{escape_html(title)}</code>" if title else "")
+        + (f" &middot; Run: <code>{escape_html(run_id)}</code>" if run_id else "")
         + "</p>",
         "",  # test-nav inserted below (needs the rows first)
         "        <div class='summary'>",
@@ -756,6 +760,13 @@ def generate_html_report(
                 f"                <div class='detail-row'><span class='detail-label'>Duration:</span><span>{duration:.2f}s</span></div>",
             ]
         )
+
+        criterion = str(test.get("criterion", "") or "").strip()
+        if criterion:
+            lines.append(
+                "                <div class='detail-row'><span class='detail-label'>Criterion:</span><span>"
+                f"{escape_html(criterion)}</span></div>"
+            )
 
         # t-1804 (A15): name the generated test behind this item, so a buyer can open it and
         # see why it passed. A reference under the criterion heading, not a new headline: the

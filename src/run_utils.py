@@ -55,17 +55,27 @@ def build_pytest_run_command(
     saved_path: str,
     failed_nodeids: Sequence[str] | None = None,
     match: str = "",
+    *,
+    junit_path: str | Path | None = None,
+    extra_args: Sequence[str] | None = None,
+    pythonpath: str | Path | None = None,
 ) -> list[str]:
-    """Build the pytest command for full or failed-only execution in the UI flow.
+    """Build the pytest command for full or failed-only execution.
+
+    Every surface uses this one command shape (j-0452: the CI action routes
+    through ``PipelineRunService`` instead of a raw pytest line).
 
     --durations=0 shows the "slowest durations" section after test execution,
     which the output parser uses to capture individual test durations.
 
     *match* (t-1783) narrows the run with pytest's ``-k`` - the headless
     ``tancat run-tests --test NAME`` path needs one named test without inventing
-    a second pytest command line.
+    a second pytest command line. ``extra_args`` carries surface-specific pytest
+    options (the CI action's ``pytest-args`` input); ``junit_path`` overrides
+    where pytest writes its JUnit XML.
     """
     package_path_for_config = Path(saved_path) if Path(saved_path).is_dir() else Path(saved_path).parent
+    resolved_pythonpath = str(pythonpath) if pythonpath is not None else str(package_path_for_config)
     command = [
         "pytest",
         "-o",
@@ -73,7 +83,7 @@ def build_pytest_run_command(
         "-o",
         "norecursedirs=.git .venv",
         "-o",
-        f"pythonpath={str(package_path_for_config)}",
+        f"pythonpath={resolved_pythonpath}",
         "--confcutdir",
         str(package_path_for_config),
         "--browser=chromium",
@@ -89,15 +99,25 @@ def build_pytest_run_command(
         command.append(saved_path)
     if match:
         command.extend(["-k", match])
-    # A run package writes pytest's own junit.xml into the run's report/ folder.
+    if extra_args:
+        command.extend(str(arg) for arg in extra_args)
+    # The explicit JUnit path wins; otherwise a run package writes pytest's own
+    # junit.xml into the run's report/ folder.
     from src.paths import run_paths_for_package
 
-    package_path = Path(saved_path) if Path(saved_path).is_dir() else Path(saved_path).parent
-    run_paths = run_paths_for_package(package_path)
-    if run_paths is not None:
+    if junit_path is not None:
+        target = Path(junit_path)
         try:
-            run_paths.report_dir.mkdir(parents=True, exist_ok=True)
-            command.extend(["--junitxml", str(run_paths.junit_path)])
+            target.parent.mkdir(parents=True, exist_ok=True)
         except OSError:
             pass
+        command.extend(["--junitxml", str(target)])
+    else:
+        run_paths = run_paths_for_package(package_path_for_config)
+        if run_paths is not None:
+            try:
+                run_paths.report_dir.mkdir(parents=True, exist_ok=True)
+                command.extend(["--junitxml", str(run_paths.junit_path)])
+            except OSError:
+                pass
     return command

@@ -57,7 +57,11 @@ source,target,type
 ./action/export_evidence_junit.py,./src/evidence_index.py,import
 ./action/export_evidence_junit.py,./src/sqlite_persistence.py,import
 ./action/flow_memory_stats.py,./src/flow_memory.py,import
+./action/report.py,./src/paths.py,import
 ./action/report.py,./src/report_formatters.py,import
+./action/run_package.py,./src/pipeline_run_service.py,import
+./action/run_package.py,./src/storage.py,import
+./action/run_package.py,./src/usage_meter.py,import
 ./cli/evidence_cli.py,./src/evidence_bundle.py,import
 ./cli/evidence_cli.py,./src/evidence_export.py,import
 ./cli/evidence_cli.py,./src/evidence_index.py,import
@@ -2047,6 +2051,7 @@ source,target,type
 ./tests/test_ci_parity_artifacts.py,./src/report_formats.py,import
 ./tests/test_ci_report.py,./action/report.py,import
 ./tests/test_ci_slash_commands.py,./scripts/ci_slash_commands.py,import
+./tests/test_ci_surface_facts.py,./action/report.py,import
 ./tests/test_cli_doctor.py,./src/licensing/activation.py,import
 ./tests/test_cli_doctor.py,./src/licensing/entitlement.py,import
 ./tests/test_cli_doctor.py,./src/licensing/window.py,import
