@@ -1491,6 +1491,7 @@ source,target,type
 ./src/cli/test_case_orchestrator.py,./src/test_generator.py,import
 ./src/cli/test_case_orchestrator.py,./src/user_story_parser.py,import
 ./src/cli/testing_terminal.py,./src/cli/terminal_adapter.py,import
+./src/content_scoping.py,./src/price_text.py,import
 ./src/doctor.py,./src/cli/session.py,import
 ./src/doctor.py,./src/licensing/entitlement.py,import
 ./src/doctor.py,./src/licensing/window.py,import
@@ -1529,6 +1530,7 @@ source,target,type
 ./src/evidence_tracker.py,./src/locator_fallback.py,import
 ./src/evidence_tracker.py,./src/page_identity.py,import
 ./src/evidence_tracker.py,./src/paths.py,import
+./src/evidence_tracker.py,./src/price_text.py,import
 ./src/evidence_tracker.py,./src/storage.py,import
 ./src/export_service.py,./src/paths.py,import
 ./src/failure_reporter.py,./src/locator_scorer.py,import
@@ -1703,6 +1705,7 @@ source,target,type
 ./src/placeholder_resolver.py,./src/url_resolver.py,import
 ./src/placeholder_scorers.py,./src/content_scoping.py,import
 ./src/placeholder_scorers.py,./src/placeholder_resolver.py,import
+./src/placeholder_scorers.py,./src/price_text.py,import
 ./src/placeholder_scorers.py,./src/rag_switches.py,import
 ./src/placeholder_scorers.py,./src/semantic_matcher.py,import
 ./src/placeholder_scorers.py,./src/verification_strength.py,import
@@ -2198,6 +2201,13 @@ source,target,type
 ./tests/test_ingestion_document_mode.py,./src/agents/pipeline_state.py,import
 ./tests/test_installer_constants.py,./src/secure_config.py,import
 ./tests/test_is_run_result.py,./src/pytest_output_parser.py,import
+./tests/test_j0466_generator_fixes.py,./src/content_scoping.py,import
+./tests/test_j0466_generator_fixes.py,./src/element_matcher.py,import
+./tests/test_j0466_generator_fixes.py,./src/evidence_tracker.py,import
+./tests/test_j0466_generator_fixes.py,./src/locator_builder.py,import
+./tests/test_j0466_generator_fixes.py,./src/placeholder_resolver.py,import
+./tests/test_j0466_generator_fixes.py,./src/placeholder_scorers.py,import
+./tests/test_j0466_generator_fixes.py,./src/price_text.py,import
 ./tests/test_journey_observed_trail.py,./src/journey_models.py,import
 ./tests/test_journey_observed_trail.py,./src/journey_scraper.py,import
 ./tests/test_journey_observed_trail.py,./src/journey_subprocess.py,import
