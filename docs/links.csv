@@ -2459,6 +2459,8 @@ source,target,type
 ./tests/test_resolver_observed_scope.py,./src/placeholder_orchestrator.py,import
 ./tests/test_retro_ui.py,./src/cli/color.py,import
 ./tests/test_retro_ui.py,./src/cli/retro_ui.py,import
+./tests/test_run_fix_design.py,./src/pytest_output_parser.py,import
+./tests/test_run_fix_design.py,./src/ui/ui_run_results.py,import
 ./tests/test_run_history_chart.py,./src/pytest_output_parser.py,import
 ./tests/test_run_history_chart.py,./src/run_history_chart.py,import
 ./tests/test_run_history_chart.py,./src/run_result_persistence.py,import
