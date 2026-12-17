@@ -79,8 +79,8 @@ def test_scraper_finds_known_elements() -> None:
         url = mock_insurance_url()
         elements, error, _final_url = await scraper.scrape_url(url)
 
-        if error:
-            pytest.skip(f"Scraping failed: {error}")
+        assert error is None, f"Scraping failed: {error}"
+        assert elements, "Scraper returned no elements for the local mock fixture"
 
         # Verify at least some elements were found
         assert len(elements) > 0, "Scraper found zero elements on mock site"
@@ -109,8 +109,8 @@ def test_resolver_matches_known_placeholder() -> None:
         url = mock_insurance_url()
 
         elements, error, _final_url = await scraper.scrape_url(url)
-        if error:
-            pytest.skip(f"Scraping failed: {error}")
+        assert error is None, f"Scraping failed: {error}"
+        assert elements, "Scraper returned no elements for the local mock fixture"
 
         # Use descriptions that match actual elements on the mock insurance site
         # (from scraper output: "Update Policy Details", "View Policy", "Add Driver", etc.)
@@ -220,7 +220,7 @@ def test_locator_survives_full_pipeline() -> None:
                 target_urls=[url],
             )
         except Exception as e:
-            pytest.skip(f"Pipeline failed (LLM may be unavailable): {e}")
+            pytest.fail(f"Pipeline failed: {e}")
 
         result = orchestrator.last_result
         assert result is not None, "PipelineRunResult not captured"
@@ -293,7 +293,7 @@ def test_pipeline_produces_valid_python() -> None:
                 target_urls=[url],
             )
         except Exception as e:
-            pytest.skip(f"Pipeline failed (LLM may be unavailable): {e}")
+            pytest.fail(f"Pipeline failed: {e}")
 
         # Verify it's valid Python by compiling it
         try:
@@ -318,8 +318,8 @@ def test_scraper_produces_valid_selectors() -> None:
         url = mock_insurance_url()
         elements, error, _final_url = await scraper.scrape_url(url)
 
-        if error:
-            pytest.skip(f"Scraping failed: {error}")
+        assert error is None, f"Scraping failed: {error}"
+        assert elements, "Scraper returned no elements for the local mock fixture"
 
         for i, elem in enumerate(elements):
             selector = elem.get("selector", "")

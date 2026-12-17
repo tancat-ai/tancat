@@ -1,0 +1,8 @@
+# Known skips allowlist (d-0361).
+#
+# One expected skip per line: <pytest node id> - <reason>
+# Any skipped test not listed here fails the session (tests/conftest.py hook).
+# Every entry is an explicit decision; remove an entry when the skip is fixed
+# (the hook warns about stale entries that no longer skip).
+tests/test_heldout_split.py::TestSplitIsRecordedOnEveryFigure::test_a_recorded_met_verdict_must_name_a_cell_that_exists - no MET verdict recorded - nothing to pin
+tests/test_learning_impact.py::test_resolver_ab_downweights_wrong_pick_on_own_step - frozen scraped_pages/ dumps are gitignored (CI-only artifact)

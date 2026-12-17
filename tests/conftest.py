@@ -1,8 +1,10 @@
 """Pytest configuration and fixtures for test suite."""
 
 import os
+import warnings
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -65,11 +67,41 @@ def _isolated_data_folder(tmp_path_factory: pytest.TempPathFactory) -> Iterator[
     # Playwright finds its browsers through the real profile; point it there before the data
     # folder moves, or every browser test errors at setup (and so does a subprocess pytest a
     # test runs).
-    if not previous["PLAYWRIGHT_BROWSERS_PATH"]:
-        local = previous["LOCALAPPDATA"] or ""
-        real_home = os.environ.get("USERPROFILE") or os.environ.get("HOME") or ""
-        browsers = Path(local) / "ms-playwright" if local else Path(real_home) / ".cache" / "ms-playwright"
-        os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(browsers)
+    # d-0360: find the installed Chromium even when the temp-home rule (or the caller's
+    # temp environment) moved LOCALAPPDATA/HOME: prefer an existing ms-playwright dir
+    # from the original environment, the real Windows profile (HOMEDRIVE/HOMEPATH) or
+    # the OS user database before falling back to the usual temp path.
+    candidates: list[Path] = []
+    old_browsers = previous["PLAYWRIGHT_BROWSERS_PATH"]
+    if old_browsers:
+        candidates.append(Path(old_browsers))
+    local = previous["LOCALAPPDATA"] or ""
+    real_home = previous["USERPROFILE"] or previous["HOME"] or ""
+    if local:
+        candidates.append(Path(local) / "ms-playwright")
+    if real_home:
+        candidates.append(Path(real_home) / "AppData" / "Local" / "ms-playwright")
+        candidates.append(Path(real_home) / ".cache" / "ms-playwright")
+    drive = os.environ.get("HOMEDRIVE", "")
+    home_path = os.environ.get("HOMEPATH", "")
+    if drive and home_path:
+        profile = Path(drive + home_path)
+        candidates.append(profile / "AppData" / "Local" / "ms-playwright")
+        candidates.append(profile / ".cache" / "ms-playwright")
+    try:
+        import pwd
+
+        profile = Path(pwd.getpwuid(os.getuid()).pw_dir)  # type: ignore[attr-defined]
+        candidates.append(profile / ".cache" / "ms-playwright")
+        candidates.append(profile / "AppData" / "Local" / "ms-playwright")
+    except Exception:
+        pass
+    existing = [path for path in candidates if path.is_dir() and any(path.glob("chromium*"))]
+    if existing:
+        os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(existing[0])
+    elif not old_browsers:
+        fallback = Path(local) / "ms-playwright" if local else Path(real_home) / ".cache" / "ms-playwright"
+        os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(fallback)
     os.environ["LOCALAPPDATA"] = str(base / "localappdata")
     os.environ["XDG_DATA_HOME"] = str(base / "xdg")
     # The HOME too, not just the data folder: a CHILD process (a test that runs `python -m
@@ -155,3 +187,112 @@ def mock_page_with_elements(mock_page: MagicMock) -> MagicMock:
     locator_collection.nth.side_effect = [first, second]
     mock_page.locator.return_value = locator_collection
     return mock_page
+
+
+# ---------------------------------------------------------------------------
+# Known-skips allowlist (d-0361): a new skip fails the session; a stale entry warns
+# ---------------------------------------------------------------------------
+
+KNOWN_SKIPS_FILENAME = "known_skips.txt"
+_OBSERVED_SKIPS: dict[str, str] = {}
+
+
+def known_skips_path() -> Path:
+    """The allowlist beside this conftest (tests/known_skips.txt)."""
+    return Path(__file__).with_name(KNOWN_SKIPS_FILENAME)
+
+
+def load_known_skips(path: Path | None = None) -> dict[str, str]:
+    """Parse the allowlist: one `<node id> - <reason>` per line, # comments allowed."""
+    target = path or known_skips_path()
+    known: dict[str, str] = {}
+    if not target.is_file():
+        return known
+    for raw in target.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if " - " in line:
+            nodeid, reason = line.split(" - ", 1)
+        else:
+            nodeid, reason = line, ""
+        key = nodeid.strip().replace("\\", "/")
+        if key:
+            known[key] = reason.strip()
+    return known
+
+
+def evaluate_known_skips(observed: dict[str, str], known: dict[str, str]) -> tuple[list[tuple[str, str]], list[str]]:
+    """Return (unexpected skips, stale allowlist entries) for one session.
+
+    A skip is allowed only by exact pytest node id. An allowlisted entry that did
+    not skip is stale (warn, do not fail); a skip not on the list is unexpected
+    (the session fails with the list).
+    """
+    unexpected = [(nodeid, observed[nodeid]) for nodeid in sorted(observed) if nodeid.replace("\\", "/") not in known]
+    stale = sorted(nodeid for nodeid in known if nodeid not in observed)
+    return unexpected, stale
+
+
+def _skip_reason(report: Any) -> str:
+    longrepr = getattr(report, "longrepr", None)
+    if isinstance(longrepr, tuple) and len(longrepr) >= 3:
+        text = str(longrepr[2])
+    elif longrepr is not None:
+        text = str(longrepr)
+    else:
+        text = str(getattr(report, "wasxfail", "") or "")
+    return " ".join(text.split())
+
+
+def pytest_sessionstart(session: Any) -> None:
+    """Fresh skip ledger for this session (workers are ignored; controller sees all reports)."""
+    if not hasattr(session.config, "workerinput"):
+        _OBSERVED_SKIPS.clear()
+
+
+def pytest_runtest_logreport(report: Any) -> None:
+    """Record every skipped report's node id and reason (d-0361)."""
+    if not report.skipped:
+        return
+    nodeid = str(getattr(report, "nodeid", "") or "").strip().replace("\\", "/")
+    if nodeid:
+        _OBSERVED_SKIPS.setdefault(nodeid, _skip_reason(report))
+
+
+def pytest_sessionfinish(session: Any, exitstatus: int) -> None:
+    """Fail on any skip not in tests/known_skips.txt; warn about stale entries.
+
+    With pytest-xdist the workers do not run this gate; the controller receives
+    every report via pytest_runtest_logreport and owns the exit status. A plain
+    single-process run uses the same controller path.
+    """
+    if hasattr(session.config, "workerinput"):
+        return
+    known = load_known_skips()
+    unexpected, stale = evaluate_known_skips(dict(_OBSERVED_SKIPS), known)
+    reporter = session.config.pluginmanager.get_plugin("terminalreporter")
+
+    def emit(message: str, **kwargs: Any) -> None:
+        if reporter is not None:
+            reporter.write_line(message, **kwargs)
+        else:
+            print(message)
+
+    if stale:
+        for nodeid in stale:
+            message = (
+                f"WARNING: known-skips entry is stale (no longer skipped): {nodeid}. "
+                f"Remove it from {known_skips_path().as_posix()}."
+            )
+            emit(message, yellow=True)
+            warnings.warn(message, UserWarning, stacklevel=1)
+    if unexpected:
+        emit("")
+        emit(f"Known-skips gate: {len(unexpected)} skipped test(s) are not in {known_skips_path().as_posix()}:")
+        for nodeid, reason in unexpected:
+            emit(f"  {nodeid} - {reason}")
+        emit(
+            "Fix the test so it runs, or add an explicit decision line to tests/known_skips.txt: <node id> - <reason>."
+        )
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED
