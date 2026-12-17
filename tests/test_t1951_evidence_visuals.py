@@ -46,6 +46,7 @@ from src.heatmap_utils import (
 )
 from src.paths import list_run_evidence_dirs
 from src.run_history_chart import build_run_history_chart, pass_rate_percent
+from tests.apptest_support import APPTEST_TIMEOUT
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = REPO_ROOT / "fixtures" / "evidence_visuals_fresh_run"
@@ -114,8 +115,10 @@ class TestDiscoveryFindsTheRunLayout:
             lambda *a, **k: real_persistence(db_path=tmp_path / "page_index.sqlite"),
         )
 
-        at = AppTest.from_function(_evidence_page_panel, default_timeout=60, args=(str(workspace / "generated_tests"),))
-        at.run(timeout=60)
+        at = AppTest.from_function(
+            _evidence_page_panel, default_timeout=APPTEST_TIMEOUT, args=(str(workspace / "generated_tests"),)
+        )
+        at.run(timeout=APPTEST_TIMEOUT)
         assert not at.exception, at.exception
         assert not any("No evidence sidecars found yet" in str(i.value) for i in at.info)
         assert any("4 of 4 tests indexed" in str(c.value) for c in at.caption), [c.value for c in at.caption]

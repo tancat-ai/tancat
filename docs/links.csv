@@ -1920,6 +1920,7 @@ source,target,type
 ./tests/resolver_test_helpers.py,./src/locator_builder.py,import
 ./tests/resolver_test_helpers.py,./src/placeholder_resolver.py,import
 ./tests/streamlit_app_test_helpers.py,./src/pdf_ingest.py,import
+./tests/streamlit_app_test_helpers.py,./tests/apptest_support.py,import
 ./tests/test_16b_phase2.py,./src/agents/pipeline_graph.py,import
 ./tests/test_16b_phase2.py,./src/agents/pipeline_state.py,import
 ./tests/test_16b_phase2.py,./src/pdf_ingest.py,import
@@ -2504,6 +2505,7 @@ source,target,type
 ./tests/test_startup_record.py,./src/licensing/entitlement.py,import
 ./tests/test_startup_record.py,./src/licensing/license.py,import
 ./tests/test_startup_record.py,./src/version_info.py,import
+./tests/test_startup_record.py,./tests/apptest_support.py,import
 ./tests/test_stateful_scrape_switch.py,./src/placeholder_orchestrator.py,import
 ./tests/test_stateful_scraper.py,./src/journey_scraper.py,import
 ./tests/test_stateful_scraper.py,./src/stateful_scraper.py,import
@@ -2512,11 +2514,16 @@ source,target,type
 ./tests/test_storage.py,./src/storage.py,import
 ./tests/test_streamlit_evidence_exports.py,./src/ui/ui_evidence.py,import
 ./tests/test_streamlit_evidence_exports.py,./src/usage_meter.py,import
+./tests/test_streamlit_evidence_exports.py,./tests/apptest_support.py,import
 ./tests/test_streamlit_layout.py,./tests/streamlit_app_test_helpers.py,import
+./tests/test_streamlit_pipeline_flow.py,./tests/apptest_support.py,import
 ./tests/test_streamlit_row_review.py,./src/spec_analyzer.py,import
 ./tests/test_streamlit_row_review.py,./src/test_plan.py,import
 ./tests/test_streamlit_row_review.py,./src/test_table.py,import
+./tests/test_streamlit_row_review.py,./tests/apptest_support.py,import
+./tests/test_streamlit_session_state.py,./tests/apptest_support.py,import
 ./tests/test_streamlit_widgets.py,./src/provider_config.py,import
+./tests/test_streamlit_widgets.py,./tests/apptest_support.py,import
 ./tests/test_streamlit_widgets.py,./tests/streamlit_app_test_helpers.py,import
 ./tests/test_submit_preference.py,./src/placeholder_resolver.py,import
 ./tests/test_submit_preference.py,./src/placeholder_scorers.py,import
@@ -2624,6 +2631,7 @@ source,target,type
 ./tests/test_t1951_evidence_visuals.py,./src/sqlite_persistence.py,import
 ./tests/test_t1951_evidence_visuals.py,./src/ui/ui_evidence.py,import
 ./tests/test_t1951_evidence_visuals.py,./src/ui_pipeline.py,import
+./tests/test_t1951_evidence_visuals.py,./tests/apptest_support.py,import
 ./tests/test_t1965_evidence_paths.py,./src/cli/pipeline_runner.py,import
 ./tests/test_t1965_evidence_paths.py,./src/evidence_index.py,import
 ./tests/test_t1965_evidence_paths.py,./src/evidence_report.py,import
@@ -2637,6 +2645,7 @@ source,target,type
 ./tests/test_t1965_evidence_paths.py,./src/sqlite_persistence.py,import
 ./tests/test_t1965_evidence_paths.py,./src/ui/streamlit_app.py,import
 ./tests/test_t1965_evidence_paths.py,./src/usage_meter.py,import
+./tests/test_t1965_evidence_paths.py,./tests/apptest_support.py,import
 ./tests/test_t1970_jira_parity.py,./src/cli/headless.py,import
 ./tests/test_t1970_jira_parity.py,./src/cli/main.py,import
 ./tests/test_t1970_jira_parity.py,./src/cli/pipeline_runner.py,import
@@ -2646,6 +2655,7 @@ source,target,type
 ./tests/test_t1970_jira_parity.py,./src/report_formats.py,import
 ./tests/test_t1970_jira_parity.py,./src/ui/ui_downloads.py,import
 ./tests/test_t1970_jira_parity.py,./src/ui_pipeline.py,import
+./tests/test_t1970_jira_parity.py,./tests/apptest_support.py,import
 ./tests/test_t1970_jira_parity.py,./tests/test_usage_meter.py,import
 ./tests/test_t1986_evidence_search_and_report.py,./cli/evidence_cli.py,import
 ./tests/test_t1986_evidence_search_and_report.py,./src/evidence_index.py,import

@@ -214,3 +214,20 @@ def test_from_release_keeps_the_recorded_build_and_only_moves_the_release(
     assert after["build"] == before, "the build block moved on a --from-release run"
     assert after["release"]["tag"] == "v9.9.9"
     assert after["release"]["uploaded_at"] == "2026-12-15T18:02:04Z"
+
+
+def test_check_cli_fails_a_wrong_committed_page_without_a_local_build(
+    sandbox: tuple[Any, Path, Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """d-0228: `--check` is the CI guard and compares page block vs artifact.json.
+
+    A well-formed wrong hash on the page must fail with exit 1 even when there is
+    no dist/TanCat-Setup.exe on the machine.
+    """
+    module, page, record, fixture = sandbox
+    monkeypatch.setattr(module, "DEFAULT_SETUP", record.parent / "no-local-dist.exe")
+    assert module.main(["--setup", str(fixture)]) == 0
+    assert module.main(["--check"]) == 0
+
+    page.write_text(page.read_text(encoding="utf-8").replace(_digest(fixture), "2" * 64), encoding="utf-8")
+    assert module.main(["--check"]) == 1

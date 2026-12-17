@@ -11,6 +11,7 @@ from streamlit.testing.v1 import AppTest
 from src.spec_analyzer import TestCondition
 from src.test_plan import TestPlan
 from src.test_table import TestRow, TestTable
+from tests.apptest_support import APPTEST_TIMEOUT
 
 APP_PATH = str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
 
@@ -60,7 +61,7 @@ def _app(table: TestTable) -> AppTest:
         at.session_state["plan_confirmed"] = True
         at.session_state["test_plan"] = _plan()
         at.session_state["test_table"] = table
-        at.run(timeout=30)
+        at.run(timeout=APPTEST_TIMEOUT)
     return at
 
 
@@ -95,7 +96,7 @@ def test_confirm_all_remaining_records_bulk_and_unlocks() -> None:
     confirm = next(button for button in at.button if "Confirm all remaining" in button.label)
 
     confirm.click()
-    at.run(timeout=30)
+    at.run(timeout=APPTEST_TIMEOUT)
 
     table = at.session_state["test_table"]
     assert table.confirmed_row_ids == {"T01", "T02"}
