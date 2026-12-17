@@ -932,8 +932,19 @@ def _render_run_evidence(package_root: str) -> None:
     if not sidecars:
         return
 
+    status_icons = {
+        "passed": ":material/check_circle:",
+        "failed": ":material/error:",
+        "skipped": ":material/skip_next:",
+    }
+    status_labels = {"passed": "Passed", "failed": "Failed", "skipped": "Skipped"}
+
     st.divider()
-    with st.expander(f"📸 Evidence — this run ({len(sidecars)} tests)", expanded=False):
+    with st.expander(
+        f"Evidence — this run ({len(sidecars)} tests)",
+        icon=":material/photo_library:",
+        expanded=False,
+    ):
         for sidecar in sidecars:
             from src.gantt_utils import safe_read_sidecar
 
@@ -943,7 +954,7 @@ def _render_run_evidence(package_root: str) -> None:
             test_meta = data.get("test") or {}
             test_name = str(test_meta.get("name", sidecar.stem))
             status = str(test_meta.get("status", "unknown"))
-            icon = {"passed": "✅", "failed": "❌", "skipped": "⏭️"}.get(status, "⏳")
+            icon = status_icons.get(status, ":material/pending:")
             steps = data.get("steps") or []
             screenshots: list[Path] = []
             for s in steps:
@@ -952,16 +963,19 @@ def _render_run_evidence(package_root: str) -> None:
                     candidate = evidence_dir / Path(str(shot)).name
                     if candidate.exists():
                         screenshots.append(candidate)
-            with st.expander(f"{icon} {test_name}", expanded=False):
-                st.caption(f"Status: {status} · Steps: {len(steps)} · Screenshots: {len(screenshots)}")
+            with st.expander(test_name, icon=icon, expanded=False):
+                status_label = status_labels.get(status, status.replace("_", " ").title())
+                step_word = "step" if len(steps) == 1 else "steps"
+                shot_word = "screenshot" if len(screenshots) == 1 else "screenshots"
+                st.caption(f"{status_label} · {len(steps)} {step_word} · {len(screenshots)} {shot_word}")
                 for s in steps:
                     r = s.get("result") or {}
                     label = str(s.get("label") or s.get("type") or "?")
                     step_status = str(r.get("status") or "?")
-                    mark = {"passed": "✅", "failed": "❌"}.get(step_status, "⏳")
+                    step_label = status_labels.get(step_status, step_status.replace("_", " ").title())
                     shot = s.get("screenshot")
                     has_shot = bool(shot and (evidence_dir / Path(str(shot)).name).exists())
-                    st.write(f"{mark} {label}{' 📸' if has_shot else ''}")
+                    st.write(f"- **{step_label}** — {label}")
                     if has_shot:
                         st.image(str(evidence_dir / Path(str(shot)).name), width="stretch")
 
@@ -971,7 +985,7 @@ def _render_run_evidence(package_root: str) -> None:
 # ---------------------------------------------------------------------------
 def run_fix_page() -> None:
     """Run & Fix page — execute the current suite, repair failures, review evidence."""
-    st.title("▶️ Run & Fix")
+    st.title("Run & Fix", icon=":material/play_arrow:")
     st.caption("Run the current suite, fix failing/skipped tests, and review this run's evidence.")
 
     # A package loaded from the sidebar should surface here without forcing a
@@ -1017,35 +1031,30 @@ def run_fix_page() -> None:
         or is_run_result(st.session_state.get("pipeline_run_result"))
     )
     if not has_suite:
-        st.info(
-            "No current suite loaded. Generate tests on the **Test Generator** page, "
-            "or load a saved package from the sidebar."
-        )
-        if st.button("🧪 Go to Test Generator", type="primary"):
-            st.switch_page(_PAGE_GENERATOR)
+        with st.container(border=True):
+            st.subheader("No current suite loaded", icon=":material/folder_open:")
+            st.write("Generate tests on the **Test Generator** page, or load a saved package from the sidebar.")
+            if st.button("Go to Test Generator", type="primary", icon=":material/science:"):
+                st.switch_page(_PAGE_GENERATOR)
         return
 
-    # ------------------------------------------------------------------
-    # Results display (moved from the Test Generator page)
-    # ------------------------------------------------------------------
-    if st.session_state.get("pipeline_results"):
-        st.divider()
-        ResultsPanel.render_tabs(
-            results=st.session_state.pipeline_results,
-            skeleton=st.session_state.pipeline_skeleton,
-            saved_path=st.session_state.pipeline_saved_path,
-            manifest_path=st.session_state.pipeline_manifest_path,
-        )
+    saved_path = str(st.session_state.get("pipeline_saved_path", "") or "")
+    if saved_path:
+        _suite_path = Path(saved_path)
+        _suite_dir = _suite_path.parent if _suite_path.is_file() else _suite_path
+        st.caption(f"Current suite: {_suite_dir.name}")
+
+    # Run & repair is the page's primary task: lead with the actions.
+    if saved_path or st.session_state.get("pipeline_results"):
         ResultsPanel.render_run_section()
 
     run_result = st.session_state.get("pipeline_run_result")
     if is_run_result(run_result):
         RunResultsDisplay.render(run_result)
 
-    # This-run evidence — gated on a run actually happening in this session,
-    # so the page never shows stale sidecars from a previous session/run as
-    # "this run" (sidecars persist on disk across sessions).
-    if is_run_result(st.session_state.get("pipeline_run_result")):
+        # This-run evidence — gated on a run actually happening in this
+        # session, so the page never shows stale sidecars from a previous
+        # session/run as "this run".
         _run_evidence_root = st.session_state.get("pipeline_saved_path") or st.session_state.get("loaded_package_root")
         if _run_evidence_root:
             _render_run_evidence(str(_run_evidence_root))
@@ -1054,7 +1063,7 @@ def run_fix_page() -> None:
     # Export panel (lives here so you export the package you can see)
     # ------------------------------------------------------------------
     if st.session_state.pipeline_saved_path:
-        with st.expander("📦 Export Test Package", expanded=False):
+        with st.expander("Export Test Package", icon=":material/upload_file:", expanded=False):
             export_mode_choice = st.selectbox(
                 "Export Mode",
                 options=["Flat (inline locators)", "POM (page-object modules)"],
@@ -1082,7 +1091,12 @@ def run_fix_page() -> None:
             if _edited_jira_key != _stored_jira_key:
                 save_setting(SETTING_JIRA_PROJECT_KEY, _edited_jira_key)
 
-            if st.button("Export Clean Package", type="primary", key="export_button"):
+            if st.button(
+                "Export Clean Package",
+                type="primary",
+                key="export_button",
+                icon=":material/inventory_2:",
+            ):
                 from src.export_service import export_clean_suite
                 from src.pipeline_models import ExportMode
 
@@ -1101,26 +1115,28 @@ def run_fix_page() -> None:
                             story_slug=st.session_state.get("story_slug", ""),
                         )
 
-                        st.success(f"✅ Exported to: `{result.export_dir}`")
-                        st.write(f"  - Test files: {len(result.test_files)}")
-                        st.write(f"  - Page objects: {len(result.page_objects)}")
-                        st.write("  - Conftest: 1")
-                        st.write("  - README: 1")
+                        st.success(f"Exported to: `{result.export_dir}`", icon=":material/check_circle:")
+                        st.write(f"- Test files: {len(result.test_files)}")
+                        st.write(f"- Page objects: {len(result.page_objects)}")
+                        st.write("- Conftest: 1")
+                        st.write("- README: 1")
 
                         st.session_state.export_result = result
                         status.update(label="Export complete", state="complete", expanded=False)
                 except FileNotFoundError as exc:
-                    st.error(f"Export failed: {exc}")
+                    st.error(f"Export failed: {exc}", icon=":material/error:")
                 except Exception as exc:
-                    st.error(f"Export failed: {exc}")
+                    st.error(f"Export failed: {exc}", icon=":material/error:")
 
             export_result = st.session_state.get("export_result")
             if export_result and not st.session_state.get("export_button_pressed"):
-                st.info(f"Last export: `{export_result.export_dir}` — {len(export_result.test_files)} test(s)")
+                st.info(
+                    f"Last export: `{export_result.export_dir}` — {len(export_result.test_files)} test(s)",
+                    icon=":material/info:",
+                )
 
     if st.session_state.get("pipeline_bug_report"):
-        st.divider()
-        st.subheader("Bug Report")
+        st.subheader("Bug report", icon=":material/bug_report:")
         st.code(st.session_state.pipeline_bug_report, language="text")
         if st.session_state.get("pipeline_bug_report_path"):
             st.download_button(
@@ -1128,6 +1144,19 @@ def run_fix_page() -> None:
                 data=st.session_state.pipeline_bug_report,
                 file_name="bug_report.txt",
                 mime="text/plain",
+                icon=":material/download:",
+            )
+
+    # ------------------------------------------------------------------
+    # Generated suite files — supporting detail, not the first screen.
+    # ------------------------------------------------------------------
+    if st.session_state.get("pipeline_results"):
+        with st.expander("Generated suite", icon=":material/code:", expanded=False):
+            ResultsPanel.render_tabs(
+                results=st.session_state.pipeline_results,
+                skeleton=st.session_state.pipeline_skeleton,
+                saved_path=st.session_state.pipeline_saved_path,
+                manifest_path=st.session_state.pipeline_manifest_path,
             )
 
 
