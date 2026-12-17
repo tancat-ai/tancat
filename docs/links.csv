@@ -2646,6 +2646,9 @@ source,target,type
 ./tests/test_t1970_jira_parity.py,./src/ui/ui_downloads.py,import
 ./tests/test_t1970_jira_parity.py,./src/ui_pipeline.py,import
 ./tests/test_t1970_jira_parity.py,./tests/test_usage_meter.py,import
+./tests/test_t2000_version_last_run.py,./src/cli/main.py,import
+./tests/test_t2000_version_last_run.py,./src/pipeline_artifact_manager.py,import
+./tests/test_t2000_version_last_run.py,./src/storage.py,import
 ./tests/test_tancat_name.py,./src/licensing/license.py,import
 ./tests/test_tancat_name.py,./tests/licence_signing.py,import
 ./tests/test_terms_and_dpa.py,./src/licensing/pricing.py,import

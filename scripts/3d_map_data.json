@@ -1,8 +1,8 @@
 {
   "metadata": {
     "generated_at": "auto",
-    "total_nodes": 1474,
-    "total_links": 2690,
+    "total_nodes": 1475,
+    "total_links": 2693,
     "groups": [
       "interface",
       "orchestration",
@@ -10064,272 +10064,279 @@
     },
     {
       "id": 1435,
-      "label": "./tests/test_tancat_name.py",
+      "label": "./tests/test_t2000_version_last_run.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1436,
-      "label": "./tests/test_terminal_adapter_injection.py",
+      "label": "./tests/test_tancat_name.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1437,
-      "label": "./tests/test_terms_and_dpa.py",
+      "label": "./tests/test_terminal_adapter_injection.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1438,
-      "label": "./tests/test_test_plan.py",
+      "label": "./tests/test_terms_and_dpa.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1439,
-      "label": "./tests/test_test_structure_assembler.py",
+      "label": "./tests/test_test_plan.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1440,
-      "label": "./tests/test_test_table.py",
+      "label": "./tests/test_test_structure_assembler.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1441,
-      "label": "./tests/test_tier_retirement.py",
+      "label": "./tests/test_test_table.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1442,
-      "label": "./tests/test_tracker_bounds.py",
+      "label": "./tests/test_tier_retirement.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1443,
-      "label": "./tests/test_uat.py",
+      "label": "./tests/test_tracker_bounds.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1444,
-      "label": "./tests/test_uat_rag_recording.py",
+      "label": "./tests/test_uat.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1445,
-      "label": "./tests/test_uat_script.py",
+      "label": "./tests/test_uat_rag_recording.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1446,
-      "label": "./tests/test_ui_pipeline_scrape_feedback.py",
+      "label": "./tests/test_uat_script.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1447,
-      "label": "./tests/test_ui_pipeline_test_table.py",
+      "label": "./tests/test_ui_pipeline_scrape_feedback.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1448,
-      "label": "./tests/test_ui_provider_config.py",
+      "label": "./tests/test_ui_pipeline_test_table.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1449,
-      "label": "./tests/test_ui_run_comparison.py",
+      "label": "./tests/test_ui_provider_config.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1450,
-      "label": "./tests/test_ui_saved_packages.py",
+      "label": "./tests/test_ui_run_comparison.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1451,
-      "label": "./tests/test_ui_sidebar.py",
+      "label": "./tests/test_ui_saved_packages.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1452,
-      "label": "./tests/test_uninstaller_order.py",
+      "label": "./tests/test_ui_sidebar.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1453,
-      "label": "./tests/test_update_check.py",
+      "label": "./tests/test_uninstaller_order.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1454,
-      "label": "./tests/test_url_guard.py",
+      "label": "./tests/test_update_check.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1455,
-      "label": "./tests/test_url_inference.py",
+      "label": "./tests/test_url_guard.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1456,
-      "label": "./tests/test_url_resolver.py",
+      "label": "./tests/test_url_inference.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1457,
-      "label": "./tests/test_url_utils.py",
+      "label": "./tests/test_url_resolver.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1458,
-      "label": "./tests/test_usage_meter.py",
+      "label": "./tests/test_url_utils.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1459,
-      "label": "./tests/test_user_story_parser.py",
+      "label": "./tests/test_usage_meter.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1460,
-      "label": "./tests/test_verify_baseline.py",
+      "label": "./tests/test_user_story_parser.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1461,
-      "label": "./tests/test_verify_production_baseline_cli.py",
+      "label": "./tests/test_verify_baseline.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1462,
-      "label": "./tests/test_vision_enriched_scoring.py",
+      "label": "./tests/test_verify_production_baseline_cli.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1463,
-      "label": "./tests/test_vision_enricher.py",
+      "label": "./tests/test_vision_enriched_scoring.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1464,
-      "label": "./tests/test_vision_enricher_integration.py",
+      "label": "./tests/test_vision_enricher.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1465,
-      "label": "./tests/test_website_site_health.py",
+      "label": "./tests/test_vision_enricher_integration.py",
       "group": "Other",
       "type": "test",
       "color": "#AEB6BF"
     },
     {
       "id": 1466,
+      "label": "./tests/test_website_site_health.py",
+      "group": "Other",
+      "type": "test",
+      "color": "#AEB6BF"
+    },
+    {
+      "id": 1467,
       "label": "./training_data/model_baseline_modelb_qwen3.8-27b.json",
       "group": "Other",
       "type": "other",
       "color": "#AEB6BF"
     },
     {
-      "id": 1467,
+      "id": 1468,
       "label": "./training_data/model_baseline_modelb_qwen3.8-27b_q4_k_xl.json",
       "group": "Other",
       "type": "other",
       "color": "#AEB6BF"
     },
     {
-      "id": 1468,
+      "id": 1469,
       "label": "./training_data/model_baseline_qwen36_27b_ud_q4_k_xl.json",
       "group": "Other",
       "type": "other",
       "color": "#AEB6BF"
     },
     {
-      "id": 1469,
+      "id": 1470,
       "label": "./training_data/playwright_resolution_alpaca.jsonl",
       "group": "Other",
       "type": "other",
       "color": "#AEB6BF"
     },
     {
-      "id": 1470,
+      "id": 1471,
       "label": "./training_data/playwright_resolved_alpaca.jsonl",
       "group": "Other",
       "type": "other",
       "color": "#AEB6BF"
     },
     {
-      "id": 1471,
+      "id": 1472,
       "label": "./training_data/playwright_skeleton_alpaca.jsonl",
       "group": "Other",
       "type": "other",
       "color": "#AEB6BF"
     },
     {
-      "id": 1472,
+      "id": 1473,
       "label": "./training_data/synthetic_skeletons_alpaca.jsonl",
       "group": "Other",
       "type": "other",
       "color": "#AEB6BF"
     },
     {
-      "id": 1473,
+      "id": 1474,
       "label": "./training_data/synthetic_stories.jsonl",
       "group": "Other",
       "type": "other",
@@ -10514,7 +10521,7 @@
     {
       "id": 29,
       "source": 6,
-      "target": 1438,
+      "target": 1439,
       "type": "references"
     },
     {
@@ -22460,7 +22467,7 @@
     {
       "id": 2020,
       "source": 1140,
-      "target": 1458,
+      "target": 1459,
       "type": "import"
     },
     {
@@ -24350,7 +24357,7 @@
     {
       "id": 2335,
       "source": 1323,
-      "target": 1458,
+      "target": 1459,
       "type": "import"
     },
     {
@@ -26216,264 +26223,282 @@
     {
       "id": 2646,
       "source": 1434,
-      "target": 1458,
+      "target": 1459,
       "type": "import"
     },
     {
       "id": 2647,
       "source": 1435,
-      "target": 987,
+      "target": 928,
       "type": "import"
     },
     {
       "id": 2648,
       "source": 1435,
-      "target": 1103,
+      "target": 1015,
       "type": "import"
     },
     {
       "id": 2649,
-      "source": 1437,
-      "target": 989,
+      "source": 1435,
+      "target": 1061,
       "type": "import"
     },
     {
       "id": 2650,
-      "source": 1438,
-      "target": 1058,
+      "source": 1436,
+      "target": 987,
       "type": "import"
     },
     {
       "id": 2651,
-      "source": 1438,
-      "target": 1063,
+      "source": 1436,
+      "target": 1103,
       "type": "import"
     },
     {
       "id": 2652,
-      "source": 1439,
-      "target": 1064,
+      "source": 1438,
+      "target": 989,
       "type": "import"
     },
     {
       "id": 2653,
-      "source": 1440,
+      "source": 1439,
       "target": 1058,
       "type": "import"
     },
     {
       "id": 2654,
-      "source": 1440,
-      "target": 1065,
+      "source": 1439,
+      "target": 1063,
       "type": "import"
     },
     {
       "id": 2655,
-      "source": 1441,
-      "target": 987,
+      "source": 1440,
+      "target": 1064,
       "type": "import"
     },
     {
       "id": 2656,
       "source": 1441,
-      "target": 991,
-      "type": "import"
-    },
-    {
-      "id": 2657,
-      "source": 1442,
-      "target": 961,
-      "type": "import"
-    },
-    {
-      "id": 2658,
-      "source": 1446,
-      "target": 1078,
-      "type": "import"
-    },
-    {
-      "id": 2659,
-      "source": 1447,
       "target": 1058,
       "type": "import"
     },
     {
+      "id": 2657,
+      "source": 1441,
+      "target": 1065,
+      "type": "import"
+    },
+    {
+      "id": 2658,
+      "source": 1442,
+      "target": 987,
+      "type": "import"
+    },
+    {
+      "id": 2659,
+      "source": 1442,
+      "target": 991,
+      "type": "import"
+    },
+    {
       "id": 2660,
-      "source": 1447,
-      "target": 1063,
+      "source": 1443,
+      "target": 961,
       "type": "import"
     },
     {
       "id": 2661,
       "source": 1447,
-      "target": 1065,
+      "target": 1078,
       "type": "import"
     },
     {
       "id": 2662,
-      "source": 1447,
-      "target": 1078,
+      "source": 1448,
+      "target": 1058,
       "type": "import"
     },
     {
       "id": 2663,
       "source": 1448,
-      "target": 1028,
+      "target": 1063,
       "type": "import"
     },
     {
       "id": 2664,
       "source": 1448,
-      "target": 1078,
+      "target": 1065,
       "type": "import"
     },
     {
       "id": 2665,
-      "source": 1449,
-      "target": 1018,
+      "source": 1448,
+      "target": 1078,
       "type": "import"
     },
     {
       "id": 2666,
       "source": 1449,
-      "target": 1029,
+      "target": 1028,
       "type": "import"
     },
     {
       "id": 2667,
       "source": 1449,
-      "target": 1044,
+      "target": 1078,
       "type": "import"
     },
     {
       "id": 2668,
-      "source": 1449,
-      "target": 1074,
+      "source": 1450,
+      "target": 1018,
       "type": "import"
     },
     {
       "id": 2669,
       "source": 1450,
-      "target": 1015,
+      "target": 1029,
       "type": "import"
     },
     {
       "id": 2670,
       "source": 1450,
-      "target": 1076,
+      "target": 1044,
       "type": "import"
     },
     {
       "id": 2671,
-      "source": 1451,
-      "target": 966,
+      "source": 1450,
+      "target": 1074,
       "type": "import"
     },
     {
       "id": 2672,
       "source": 1451,
-      "target": 987,
+      "target": 1015,
       "type": "import"
     },
     {
       "id": 2673,
       "source": 1451,
-      "target": 1077,
+      "target": 1076,
       "type": "import"
     },
     {
       "id": 2674,
-      "source": 1451,
-      "target": 1083,
+      "source": 1452,
+      "target": 966,
       "type": "import"
     },
     {
       "id": 2675,
-      "source": 1453,
-      "target": 984,
+      "source": 1452,
+      "target": 987,
       "type": "import"
     },
     {
       "id": 2676,
-      "source": 1453,
-      "target": 1088,
+      "source": 1452,
+      "target": 1077,
       "type": "import"
     },
     {
       "id": 2677,
-      "source": 1454,
-      "target": 1079,
-      "type": "import"
-    },
-    {
-      "id": 2678,
-      "source": 1455,
-      "target": 1080,
-      "type": "import"
-    },
-    {
-      "id": 2679,
-      "source": 1456,
-      "target": 1081,
-      "type": "import"
-    },
-    {
-      "id": 2680,
-      "source": 1457,
-      "target": 1081,
-      "type": "import"
-    },
-    {
-      "id": 2681,
-      "source": 1457,
-      "target": 1082,
-      "type": "import"
-    },
-    {
-      "id": 2682,
-      "source": 1458,
+      "source": 1452,
       "target": 1083,
       "type": "import"
     },
     {
+      "id": 2678,
+      "source": 1454,
+      "target": 984,
+      "type": "import"
+    },
+    {
+      "id": 2679,
+      "source": 1454,
+      "target": 1088,
+      "type": "import"
+    },
+    {
+      "id": 2680,
+      "source": 1455,
+      "target": 1079,
+      "type": "import"
+    },
+    {
+      "id": 2681,
+      "source": 1456,
+      "target": 1080,
+      "type": "import"
+    },
+    {
+      "id": 2682,
+      "source": 1457,
+      "target": 1081,
+      "type": "import"
+    },
+    {
       "id": 2683,
-      "source": 1459,
-      "target": 1084,
+      "source": 1458,
+      "target": 1081,
       "type": "import"
     },
     {
       "id": 2684,
-      "source": 1460,
-      "target": 1086,
+      "source": 1458,
+      "target": 1082,
       "type": "import"
     },
     {
       "id": 2685,
+      "source": 1459,
+      "target": 1083,
+      "type": "import"
+    },
+    {
+      "id": 2686,
+      "source": 1460,
+      "target": 1084,
+      "type": "import"
+    },
+    {
+      "id": 2687,
       "source": 1461,
       "target": 1086,
       "type": "import"
     },
     {
-      "id": 2686,
-      "source": 1462,
-      "target": 1022,
-      "type": "import"
-    },
-    {
-      "id": 2687,
-      "source": 1463,
-      "target": 1089,
-      "type": "import"
-    },
-    {
       "id": 2688,
-      "source": 1464,
-      "target": 1046,
+      "source": 1462,
+      "target": 1086,
       "type": "import"
     },
     {
       "id": 2689,
+      "source": 1463,
+      "target": 1022,
+      "type": "import"
+    },
+    {
+      "id": 2690,
       "source": 1464,
+      "target": 1089,
+      "type": "import"
+    },
+    {
+      "id": 2691,
+      "source": 1465,
+      "target": 1046,
+      "type": "import"
+    },
+    {
+      "id": 2692,
+      "source": 1465,
       "target": 1089,
       "type": "import"
     }
