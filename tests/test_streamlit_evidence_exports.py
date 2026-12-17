@@ -57,7 +57,7 @@ def test_inside_the_cap_one_export_control_with_a_format_choice_renders(monkeypa
     assert not at.exception
     buttons = at.get("download_button")
     assert len(buttons) == 1, [getattr(b, "label", b) for b in buttons]
-    assert buttons[0].label == "Download export"
+    assert getattr(buttons[0], "label", None) == "Download export"
     assert len(at.selectbox) == 1
     assert len(at.selectbox[0].options) == 3
     assert not at.warning

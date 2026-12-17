@@ -285,7 +285,7 @@ def test_durations_tab_offers_one_csv_export_button(monkeypatch: pytest.MonkeyPa
     assert not at.exception, at.exception
     buttons = at.get("download_button")
     assert len(buttons) == 1
-    assert buttons[0].label == "Export durations (CSV)"
+    assert getattr(buttons[0], "label", None) == "Export durations (CSV)"
 
 
 # --- d-0346 / d-0347: one export control, outside the filters expander --------
@@ -309,7 +309,7 @@ def test_evidence_export_is_one_control_with_a_format_choice(monkeypatch: pytest
     at.run(timeout=15)
     assert not at.exception
     assert len(at.get("download_button")) == 1
-    assert at.get("download_button")[0].label == "Download export"
+    assert getattr(at.get("download_button")[0], "label", None) == "Download export"
     assert len(at.selectbox) == 1 and len(at.selectbox[0].options) == 3
 
 
