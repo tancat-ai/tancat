@@ -334,15 +334,20 @@ def installed_windows_app() -> bool:
     The installer's fixed folder is %LOCALAPPDATA%\\Programs\\TanCat and it writes
     TanCat.cmd there. Cheap, read-only check: non-Windows and source/uv installs
     keep the upgrade command; a missing or unreadable marker is simply False.
+
+    Uses ``os.path`` rather than ``pathlib.Path``: under a simulated ``os.name =
+    "nt"`` on Linux, ``Path`` would try to construct ``WindowsPath`` and raise
+    ``UnsupportedOperation``. ``os.path`` keeps the host's path rules.
     """
     if os.name != "nt":
         return False
     local = os.environ.get("LOCALAPPDATA", "").strip()
     if not local:
         return False
+    marker = os.path.join(local, "Programs", "TanCat", "TanCat.cmd")
     try:
-        return (Path(local) / "Programs" / "TanCat" / "TanCat.cmd").is_file()
-    except OSError:
+        return os.path.isfile(marker)
+    except OSError, ValueError:
         return False
 
 

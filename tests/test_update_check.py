@@ -572,3 +572,24 @@ def test_installed_windows_app_reads_the_installer_launcher_marker(
     assert V.installed_windows_app(), "TanCat-Setup.exe's launcher marks the installed app"
     monkeypatch.delenv("LOCALAPPDATA", raising=False)
     assert not V.installed_windows_app()
+
+
+def test_installed_windows_app_does_not_build_a_path_under_a_faked_nt(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Faking os.name='nt' on Linux must not instantiate pathlib's WindowsPath.
+
+    The marker check reads LOCALAPPDATA and uses os.path, so it works on both
+    platforms when a test simulates Windows by faking os.name.
+    """
+    marker = tmp_path / "Programs" / "TanCat" / "TanCat.cmd"
+    marker.parent.mkdir(parents=True)
+    marker.write_text("@echo off\n", encoding="utf-8")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setattr(V.os, "name", "nt")
+
+    def _no_path(*args: object, **kwargs: object) -> object:
+        raise AssertionError("installed_windows_app must not construct pathlib.Path under a faked nt")
+
+    monkeypatch.setattr(V, "Path", _no_path)
+    assert V.installed_windows_app()
