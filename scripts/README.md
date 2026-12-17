@@ -19,6 +19,8 @@ Utility and automation scripts for the tancat-ai/tancat project.
 | `ci_gitlab_real_project_test.py` | Real GitLab.com gate for the Phase 7c template (push pipeline → junit → MR note idempotency). Needs `GITLAB_TOKEN` (api scope) in `.env` | GitLab.com + API |
 | `ci_slash_commands.py` | Slash-command core (`/adapt`, `/ignore`) — parse comments, render reply payloads | Nothing — offline |
 | `export_gate.py` | Export gate — exports flat+POM, validates artifacts, runs the exported suites | Browser (golden: localhost only) |
+| `parity_check.py` | Offline parity gate (t-1973): POM/flat export, five report formats, facts set S on the recorded run fixture, surface format table vs actual artefacts, CI default no-fix check. CI job `parity-check`; `--json-out` rows artifact | Nothing - offline |
+| `parity_gate.py` | Live parity gate (t-1973): one fixed story + one skeleton across headless flat/POM, Streamlit service path, menu path and CI action; records `fixtures/parity/gates/<UTC-date>-live.json`. NOT per PR (15-25 min) | Local model at 127.0.0.1:8080 + browser + bash |
 | `gate_full.py` | Full gate chain — smoke → unit → eval-static → verify_production → export_gate | `--offline` = nothing; full = Browser + LLM |
 | `maintenance/project_sanitizer.py` | Project housekeeping (CI) | Nothing |
 | `maintenance/cli_e2e_validation.py` | CLI pipeline syntax validation | Browser + LLM |

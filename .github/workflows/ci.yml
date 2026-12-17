@@ -568,7 +568,14 @@ jobs:
         run: uv sync --frozen
 
       - name: POM/flat and report parity
-        run: uv run python scripts/parity_check.py
+        run: uv run python scripts/parity_check.py --json-out parity-rows.json
+
+      - name: Upload parity rows
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: parity-rows
+          path: parity-rows.json
 
   # ── Gate 3: Test execution (needs lint + type-check green) ────────────
   test:
