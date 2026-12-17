@@ -40,6 +40,7 @@ answer - silent, like every other failure.
 from __future__ import annotations
 
 import json
+import os
 import threading
 import urllib.error
 import urllib.request
@@ -78,7 +79,14 @@ CACHE_HOURS = 24
 #: The cache lives beside licence.json, in the settings directory.
 CACHE_NAME = "update_check.json"
 
-#: Printed once per new version per day. The command is the honest way to upgrade.
+#: The releases page a TanCat-Setup.exe install downloads the new setup from.
+RELEASES_URL = "https://github.com/tancat-ai/tancat/releases/latest"
+SETUP_FILENAME = "TanCat-Setup.exe"
+#: Shared by the notice and 'tancat update' for a Windows TanCat-Setup.exe install.
+INSTALLER_UPDATE_LINE = f"Download and run the new {SETUP_FILENAME} from {RELEASES_URL} to update."
+#: Printed once per new version per day. Installed Windows apps are told to run the
+#: new setup program; source/uv installs keep the command.
+INSTALLER_NOTICE = "TanCat {latest} is available; you have {current}. " + INSTALLER_UPDATE_LINE
 NOTICE = "TanCat {latest} is available; you have {current}. Run: tancat update"
 
 
@@ -320,11 +328,36 @@ def _notice_fresh(cache: dict[str, Any], latest: str, now: datetime) -> bool:
     return now - told < timedelta(hours=CACHE_HOURS)
 
 
+def installed_windows_app() -> bool:
+    """True when this is the Windows app installed by TanCat-Setup.exe.
+
+    The installer's fixed folder is %LOCALAPPDATA%\\Programs\\TanCat and it writes
+    TanCat.cmd there. Cheap, read-only check: non-Windows and source/uv installs
+    keep the upgrade command; a missing or unreadable marker is simply False.
+    """
+    if os.name != "nt":
+        return False
+    local = os.environ.get("LOCALAPPDATA", "").strip()
+    if not local:
+        return False
+    try:
+        return (Path(local) / "Programs" / "TanCat" / "TanCat.cmd").is_file()
+    except OSError:
+        return False
+
+
 def notice_text(latest: str | None, current: str | None = None) -> str:
-    """The one line a person sees, or an empty string."""
+    """The one line a person sees, or an empty string.
+
+    A TanCat-Setup.exe install is told to download and run the new
+    TanCat-Setup.exe from the releases page (d-0358: no pip/uv commands for a
+    manual tester with no terminal); source and uv installs keep 'Run: tancat
+    update'.
+    """
     if not latest:
         return ""
-    return NOTICE.format(latest=latest, current=current or current_version())
+    template = INSTALLER_NOTICE if installed_windows_app() else NOTICE
+    return template.format(latest=latest, current=current or current_version())
 
 
 def notice(*, now: datetime | None = None, path: Path | None = None, mark: bool = True) -> str:
@@ -372,6 +405,10 @@ def upgrade_command() -> str:
 
 __all__ = [
     "CACHE_HOURS",
+    "INSTALLER_NOTICE",
+    "INSTALLER_UPDATE_LINE",
+    "RELEASES_URL",
+    "SETUP_FILENAME",
     "CACHE_NAME",
     "CheckResult",
     "DEFAULT_UPDATE_CHECK",
@@ -388,6 +425,7 @@ __all__ = [
     "check",
     "current_version",
     "enabled",
+    "installed_windows_app",
     "is_newer",
     "notice",
     "notice_text",
