@@ -277,6 +277,38 @@ def run_paths_for_package(package_dir: str | Path) -> RunPaths | None:
     return RunPaths(root=root, workspace=workspace, run_id=run_id, kind="")
 
 
+def package_dir_for_test_package(package_name: str, *, storage: object | None = None) -> Path | None:
+    """Resolve an evidence-index ``test_package`` label to its package folder.
+
+    ``EvidenceIndex`` labels run-layout rows by the run id (t-1951). The folder
+    is then ``<root>/<workspace>/runs/<run-id>/package`` through :func:`run_paths`
+    - not ``<workspace>/<run-id>``. Legacy rows keep their package folder under
+    ``generated_tests/<name>`` (and the old ``<workspace>/<name>`` fallback).
+    Returns ``None`` when no candidate folder exists (d-0325).
+    """
+    name = str(package_name or "").strip()
+    if not name:
+        return None
+    if storage is None:
+        from src.storage import get_storage
+
+        storage = get_storage()
+    generated_getter = getattr(storage, "generated_tests_dir", None)
+    if not callable(generated_getter):
+        return None
+    generated_dir = Path(generated_getter())
+    workspace_getter = getattr(storage, "workspace_dir", None)
+    workspace_dir = Path(workspace_getter()) if callable(workspace_getter) else generated_dir.parent
+    root_getter = getattr(storage, "root", None)
+    root = Path(str(root_getter)) if root_getter is not None else workspace_dir
+    workspace = str(getattr(storage, "workspace", "") or "default")
+    run_candidate = run_paths(run_id=name, root=root, workspace=workspace).package_dir
+    for candidate in (run_candidate, generated_dir / name, workspace_dir / name):
+        if candidate.is_dir():
+            return candidate
+    return None
+
+
 def evidence_dir_for_package(package_dir: str | Path) -> Path:
     """The evidence folder for a package, through the run-path resolver.
 
