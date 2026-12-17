@@ -422,13 +422,15 @@ def validate_suite_heatmap(evidence_dir: Path, page_url: str) -> list[ArtifactIs
                 )
             )
 
-    total_match = re.search(r"<strong>Total:</strong> (\d+) evidence points \((\d+) drawn\)", html)
-    if total_match and int(total_match.group(1)) != len(points):
+    total_match = re.search(
+        r"<strong>Checks recorded:</strong> (\d+) \((\d+) shown as circles, (\d+) with no element position\)", html
+    )
+    if total_match and int(total_match.group(1)) != len(non_arrival):
         issues.append(
             ArtifactIssue(
                 artifact="heatmap",
                 severity="error",
-                message=f"rendered total {total_match.group(1)} != payload points {len(points)}",
+                message=f"rendered checks recorded {total_match.group(1)} != payload checks {len(non_arrival)}",
             )
         )
     if total_match and int(total_match.group(2)) != len(plotted):
@@ -437,6 +439,14 @@ def validate_suite_heatmap(evidence_dir: Path, page_url: str) -> list[ArtifactIs
                 artifact="heatmap",
                 severity="error",
                 message=f"rendered drawn count {total_match.group(2)} != plotted points {len(plotted)}",
+            )
+        )
+    if total_match and int(total_match.group(3)) != len(unlocated_payload):
+        issues.append(
+            ArtifactIssue(
+                artifact="heatmap",
+                severity="error",
+                message=f"rendered unlocated count {total_match.group(3)} != payload points {len(unlocated_payload)}",
             )
         )
 

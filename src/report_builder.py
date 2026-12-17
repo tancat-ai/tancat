@@ -27,6 +27,11 @@ from src.evidence_loader import (
 )
 from src.pytest_output_parser import RunResult, TestResult, is_run_result
 
+#: The font family the Evidence page uses (Streamlit theme font = monospace).
+#: Generated evidence HTML and Plotly charts use the same family so the page
+#: does not switch fonts between panels (d-0340).
+EVIDENCE_FONT_FAMILY = "'Source Code Pro', monospace"
+
 
 def escape_html(text: str) -> str:
     """Escape HTML special characters for safe embedding in HTML documents.

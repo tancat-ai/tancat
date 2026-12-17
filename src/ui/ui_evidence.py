@@ -12,6 +12,7 @@ from src.evidence_export import export_evidence
 from src.evidence_image import EMBED_PREVIEW_MAX_WIDTH
 from src.evidence_index import EvidenceIndex
 from src.gantt_utils import (
+    build_durations_csv,
     build_gantt_chart,
     build_gantt_summary_sentences,
     load_gantt_entries,
@@ -23,6 +24,7 @@ from src.heatmap_utils import (
     list_evidence_urls,
     story_level_counts,
 )
+from src.report_builder import EVIDENCE_FONT_FAMILY
 from src.report_utils import generate_annotated_journey, generate_annotated_screenshot
 from src.storage import get_storage
 
@@ -37,6 +39,52 @@ _HEATMAP_EMBED_HEIGHT = 1000
 def _embed_interactive_html(html: str, *, height: int, alt: str) -> None:
     """Render generated evidence HTML in a same-origin iframe that runs its script."""
     st.iframe(html, height=height, alt=alt)
+
+
+def _base_test_name(name: str) -> str:
+    """Return a test name without its pytest parameter suffix, e.g. ``[chromium]``."""
+    import re
+
+    return re.sub(r"\[.*\]$", "", name.strip())
+
+
+def _format_run_id_date(run_id: str) -> str:
+    """Show a run id as a readable date; keep an unknown id as it is.
+
+    Run ids look like ``20261216-133759-generate``. The old code passed them to
+    ``pd.to_datetime``, which raised DateParseError when a test actually had
+    history rows (d-0351 exposed it once the name matching was fixed).
+    """
+    import re
+
+    match = re.match(r"^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})", run_id.strip())
+    if not match:
+        return run_id
+    year, month, day, hour, minute = match.groups()
+    return f"{year}-{month}-{day} {hour}:{minute}"
+
+
+def _history_rows_for_test(test_name: str, runs: list[Any]) -> list[dict[str, Any]]:
+    """Run-history rows for one test, matching with or without ``[chromium]``.
+
+    d-0351: the evidence sidecar names the test ``test_x[chromium]`` but the
+    run-results table stores ``test_x``; exact matching found nothing and
+    every test claimed it had no history. Match on the parameter-free name.
+    """
+    base_name = _base_test_name(test_name)
+    rows: list[dict[str, Any]] = []
+    for run in runs:
+        for test in run.results:
+            if _base_test_name(test.name) == base_name:
+                rows.append(
+                    {
+                        "Run Date": _format_run_id_date(run.run_id),
+                        "Status": test.status,
+                        "Duration (s)": test.duration,
+                        "Error": test.error_message or "",
+                    }
+                )
+    return rows
 
 
 def _record_export(format_name: str, filename: str) -> None:
@@ -174,36 +222,29 @@ def render_export_downloads(
         return False
 
     st.markdown("**Export current results**")
-    e1, e2, e3 = st.columns(3)
-    with e1:
-        st.download_button(
-            "CSV",
-            data=csv_data,
-            file_name="evidence_export.csv",
-            mime="text/csv",
-            use_container_width=True,
-            on_click=_record_export,
-            args=("csv", "evidence_export.csv"),
+    formats: dict[str, tuple[str, str, str, str]] = {
+        "CSV (.csv)": ("csv", csv_data, "evidence_export.csv", "text/csv"),
+        "NDJSON (.ndjson)": ("ndjson", ndjson_data, "evidence_export.ndjson", "application/x-ndjson"),
+        "JUnit XML (.xml)": ("junit", junit_data, "evidence_junit.xml", "application/xml"),
+    }
+    col_format, col_download = st.columns([2, 1])
+    with col_format:
+        choice = st.selectbox(
+            "Format",
+            options=list(formats),
+            key="evidence_export_format",
+            help="Choose the file format, then download the results that match your filters.",
         )
-    with e2:
+    format_name, payload, file_name, mime = formats.get(choice, formats["CSV (.csv)"])
+    with col_download:
         st.download_button(
-            "NDJSON",
-            data=ndjson_data,
-            file_name="evidence_export.ndjson",
-            mime="application/x-ndjson",
+            "Download export",
+            data=payload,
+            file_name=file_name,
+            mime=mime,
             use_container_width=True,
             on_click=_record_export,
-            args=("ndjson", "evidence_export.ndjson"),
-        )
-    with e3:
-        st.download_button(
-            "JUnit XML",
-            data=junit_data,
-            file_name="evidence_junit.xml",
-            mime="application/xml",
-            use_container_width=True,
-            on_click=_record_export,
-            args=("junit", "evidence_junit.xml"),
+            args=(format_name, file_name),
         )
     return True
 
@@ -215,24 +256,28 @@ def coverage_ring(
     """The dashboard ring's slices, each labelled by what it measures (t-1951).
 
     "Confirmed" alone read as "all tests passing". The slices are: Tester
-    confirmed (signed off in the Living Test Plan), Failed / gaps, Passed, not
-    reviewed, and Skipped (not covered). Returns (labels, values, colors, caption).
+    confirmed (signed off in the Living Test Plan), Has failures, Passed, not
+    reviewed, and Skipped (not covered). When no test plan is loaded nothing
+    can be confirmed, so that slice and its explanation are hidden instead of
+    showing a zero slice and a paragraph of jargon (d-0334/d-0341).
     """
     counts = story_level_counts(stories)
-    labels = ["Tester confirmed", "Failed / gaps", "Passed, not reviewed", "Skipped (not covered)"]
-    values = [counts["confirmed"], counts["gaps"], counts["unreviewed"], counts["skipped"]]
-    colors = ["#1D9E75", "#F09595", "#9FE1CB", "#6B7280"]
+    labels: list[str] = []
+    values: list[int] = []
+    colors: list[str] = []
+    caption = ""
+    if test_plan_state is not None:
+        labels.append("Tester confirmed")
+        values.append(counts["confirmed"])
+        colors.append("#1D9E75")
+        caption = "Tester confirmed = you signed this story off in the test plan."
+    labels.extend(["Has failures", "Passed, not reviewed", "Skipped, not covered"])
+    values.extend([counts["gaps"], counts["unreviewed"], counts["skipped"]])
+    colors.extend(["#F09595", "#9FE1CB", "#6B7280"])
     if counts["pending"]:
         labels.append("Partially covered")
         values.append(counts["pending"])
         colors.append("#FAC775")
-    caption = ""
-    if test_plan_state is None:
-        caption = (
-            "Tester confirmed = signed off in the Living Test Plan. No test plan is loaded "
-            "in this session, so nothing can be confirmed here (0% confirmed does not mean "
-            "no tests passed)."
-        )
     return labels, values, colors, caption
 
 
@@ -354,7 +399,7 @@ class EvidenceViewer:
                 )
 
         with col_coverage:
-            st.markdown("**Coverage** — story confidence at a glance")
+            st.markdown("**Coverage** - story status at a glance")
             test_plan_state = self._get_test_plan_state()
             stories = build_story_confidence(
                 current_evidence_dir if current_evidence_dir else Path("."),
@@ -363,6 +408,7 @@ class EvidenceViewer:
             if stories:
                 import plotly.graph_objects as go
 
+                st.caption("Counts stories, not tests. A story is marked 'Has failures' when any of its tests failed.")
                 pie_labels, pie_values, pie_colors, ring_caption = coverage_ring(stories, test_plan_state)
                 if ring_caption:
                     st.caption(ring_caption)
@@ -374,14 +420,22 @@ class EvidenceViewer:
                             marker_colors=pie_colors,
                             hole=0.6,
                             textinfo="percent",
+                            domain={"x": [0, 1], "y": [0.24, 1.0]},
                         )
                     ]
                 )
                 fig.update_layout(
                     margin={"t": 0, "b": 0, "l": 0, "r": 0},
-                    height=280,
+                    height=340,
                     showlegend=True,
-                    legend={"orientation": "h", "yanchor": "bottom", "y": -0.25, "xanchor": "center", "x": 0.5},
+                    legend={
+                        "orientation": "h",
+                        "yanchor": "bottom",
+                        "y": 0.0,
+                        "xanchor": "center",
+                        "x": 0.5,
+                    },
+                    font={"family": EVIDENCE_FONT_FAMILY, "color": "#e2e8f0"},
                 )
                 st.plotly_chart(fig, use_container_width=True)
             else:
@@ -434,8 +488,8 @@ class EvidenceViewer:
                 st.rerun()
             st.markdown("</div>", unsafe_allow_html=True)
 
-        # Less-used filters collapsed
-        with st.expander("More filters & export"):
+        # Less-used filters collapsed; export gets its own place (d-0347).
+        with st.expander("More filters"):
             f1, f2, f3 = st.columns(3)
             with f1:
                 domain_filter = st.selectbox("Domain", ["All"] + filter_opts.domains, key="filter_domain")
@@ -450,13 +504,13 @@ class EvidenceViewer:
                     placeholder=".text-center",
                 )
 
-            render_export_downloads(
-                index,
-                query=query,
-                status=status_filter if status_filter != "All" else None,
-                url_domain=domain_filter if domain_filter != "All" else None,
-                condition_prefix=prefix_filter if prefix_filter != "All" else None,
-            )
+        render_export_downloads(
+            index,
+            query=query,
+            status=status_filter if status_filter != "All" else None,
+            url_domain=domain_filter if domain_filter != "All" else None,
+            condition_prefix=prefix_filter if prefix_filter != "All" else None,
+        )
 
         results = index.search(
             query=query,
@@ -577,11 +631,7 @@ class EvidenceViewer:
         if not sidecar_path.exists():
             st.warning(f"Sidecar file not found on disk: `{sidecar_path}`")
             return
-        st.caption(
-            "Each marker sits on the frame its step was measured in. A step with no marker "
-            "says why in the list below. The frames are previews; the full-resolution captures "
-            "are in the package's `evidence/` folder."
-        )
+        st.caption("Each screenshot shows one step. The marker's number is the step number, not a click count.")
         try:
             html = generate_annotated_screenshot(
                 sidecar_path=sidecar_path,
@@ -602,10 +652,10 @@ class EvidenceViewer:
         """Per-URL element coverage across the whole suite (the Tier 3 heatmap)."""
         st.subheader("🎯 Suite Heatmap — Per-URL Element Coverage")
         st.caption(
-            "Which elements each page of the product was exercised on, across the whole suite. "
-            "A circle's number is how many TESTS hit that element; its colour is the outcome. "
-            "Each document layout gets its own frame, and a failed or skipped check with no "
-            "element position is listed above the picture."
+            "Where on the page the tests worked. The number in a circle is how many tests used that "
+            "element; the colour is the result. A failed or skipped check that never found its "
+            "element is listed at the top. If tests saw the page at different heights, each height "
+            "is shown on its own screenshot."
         )
 
         if evidence_dir is None:
@@ -637,25 +687,13 @@ class EvidenceViewer:
         from src.run_result_persistence import load_all_run_results
 
         runs = load_all_run_results(get_storage().generated_tests_dir())
-        history_data = []
-        for run in runs:
-            for test in run.results:
-                if test.name == test_name:
-                    history_data.append(
-                        {
-                            "Run Date": run.run_id,
-                            "Status": test.status,
-                            "Duration (s)": test.duration,
-                            "Error": test.error_message or "",
-                        }
-                    )
+        history_data = _history_rows_for_test(test_name, runs)
 
         if not history_data:
-            st.info("No historical data found. This test appears only in the current run.")
+            st.info("This test has no earlier runs recorded in this session. Run it again to build a history here.")
             return
 
         df = pd.DataFrame(history_data)
-        df["Run Date"] = pd.to_datetime(df["Run Date"]).dt.strftime("%Y-%m-%d %H:%M")
 
         import plotly.express as px
 
@@ -672,7 +710,9 @@ class EvidenceViewer:
             },
             title=f"Execution history — {test_name.replace('[chromium]', '').strip()}",
         )
-        fig.update_layout(margin={"t": 40, "b": 0, "l": 0, "r": 0})
+        fig.update_layout(margin={"t": 40, "b": 0, "l": 0, "r": 0}, font={"family": EVIDENCE_FONT_FAMILY})
+        # A single run must show its date label, not a one-microsecond date axis.
+        fig.update_xaxes(type="category")
         st.plotly_chart(fig, use_container_width=True)
 
         st.caption("Full run log:")
@@ -683,8 +723,8 @@ class EvidenceViewer:
     def _render_coverage_heatmap(self, evidence_dir: Path | None) -> None:
         st.subheader("🌡️ Coverage Heatmap")
         st.caption(
-            "Each story's confidence level is based on how many of its acceptance criteria "
-            "have been tested and whether those tests passed."
+            "Each story is marked by what its tests showed: passed, failed, or skipped. "
+            "A story is the user story its tests belong to."
         )
 
         if evidence_dir is None:
@@ -692,9 +732,10 @@ class EvidenceViewer:
             return
         st.caption(f"Showing package: `{_short_package_name(evidence_dir.parent.name)}`")
 
+        test_plan_state = self._get_test_plan_state()
         stories = build_story_confidence(
             evidence_dir,
-            test_plan_state=self._get_test_plan_state(),
+            test_plan_state=test_plan_state,
         )
         if not stories:
             st.info("No heatmap data yet. Run generated tests to produce `.evidence.json` sidecars.")
@@ -702,21 +743,27 @@ class EvidenceViewer:
 
         total = len(stories)
         counts = story_level_counts(stories)
-        test_plan_state = self._get_test_plan_state()
         if test_plan_state is None:
-            st.caption(
-                "Tester confirmed = signed off in the Living Test Plan. No test plan is loaded in "
-                "this session, so nothing can be confirmed here."
-            )
-        m1, m2, m3, m4, m5 = st.columns(5)
+            m1, m3, m4, m5 = st.columns(4)
+        else:
+            m1, m2, m3, m4, m5 = st.columns(5)
+            m2.metric("✅ Tester Confirmed", counts["confirmed"])
         m1.metric("Total Stories", total)
-        m2.metric("✅ Tester Confirmed", counts["confirmed"])
-        m3.metric("❌ Gaps / Failures", counts["gaps"])
+        m3.metric("❌ Has Failures (Gaps)", counts["gaps"])
         m4.metric("🟡 Passed, Not Reviewed", counts["unreviewed"])
         m5.metric("⏭️ Skipped (Not Covered)", counts["skipped"])
 
+        st.caption(
+            "Each block below is one story. It turns red (a gap) when at least one of its tests failed. "
+            "The test list under the block names the tests in that story."
+        )
         fig = build_confidence_heatmap(stories)
         st.plotly_chart(fig, use_container_width=True)
+
+        for story in stories:
+            if story.tests:
+                parts = [f"{ref} {status}" if ref else status for ref, _name, status in story.tests]
+                st.markdown(f"**{story.story_ref} tests:** " + " | ".join(parts))
 
         with st.expander("Story detail table"):
             st.dataframe(
@@ -742,11 +789,10 @@ class EvidenceViewer:
         Not a timeline: the sidecar records no start time and no setup/teardown,
         so the old chart's cumulative starts and 'total' axis were invented.
         """
-        st.subheader("⏱️ Test Durations (call time)")
+        st.subheader("⏱️ Test Durations")
         st.caption(
-            "Each bar is one test's recorded call duration from its sidecar. Bars start at zero "
-            "and are ordered longest first. No start time is recorded, so this is not a "
-            "wall-clock timeline; the run's wall time includes browser setup and teardown."
+            "How long each test took to run. Use this to estimate how long a rerun will take. "
+            "The time covers the test's own steps, not browser start-up or teardown."
         )
 
         if evidence_dir is None:
@@ -770,6 +816,24 @@ class EvidenceViewer:
                 }
         total_expected = len(plan.conditions) if plan is not None and condition_meta else None
         fastest, slowest, coverage = build_gantt_summary_sentences(entries, total_expected=total_expected)
+
+        from src.usage_meter import FreeTierLimitError, UsageMeter
+
+        try:
+            UsageMeter().assert_export_allowed("durations_csv")
+        except FreeTierLimitError as exc:
+            st.caption(str(exc))
+        else:
+            st.download_button(
+                "Export durations (CSV)",
+                data=build_durations_csv(entries),
+                file_name="test_durations.csv",
+                mime="text/csv",
+                key="btn_export_durations",
+                on_click=_record_export,
+                args=("durations_csv", "test_durations.csv"),
+                help="Downloads the fastest/slowest summary and every test's time as a spreadsheet-ready CSV.",
+            )
 
         if condition_meta:
             col_group, col_summary = st.columns([1, 3])

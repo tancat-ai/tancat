@@ -151,7 +151,10 @@ class TestSuiteHeatmap:
         assert re.search(r"Failed: (\d+)", html).group(1) == "1"  # type: ignore[union-attr]
         assert re.search(r"Skipped: (\d+)", html).group(1) == "1"  # type: ignore[union-attr]
         assert "Tests on this page:</strong> 4 (passed 1, failed 2, skipped 1)" in html
-        assert "<strong>Total:</strong> 13 evidence points (7 drawn)" in html
+        assert "<strong>Checks recorded:</strong> 9 (7 shown as circles, 2 with no element position)" in html
+        assert "Opened this page: 4 times" in html
+        assert "Screenshot 1 of 2" in html and "Screenshot 2 of 2" in html
+        assert "evidence points" not in html
         assert "Checks with no element position (2)" in html
         assert "p.text-center" in html
         assert "product list" in html
@@ -250,10 +253,10 @@ class TestCoverageRing:
 
         stories = build_story_confidence(evidence_dir)
         labels, values, _colors, caption = coverage_ring(stories, None)
-        assert labels == ["Tester confirmed", "Failed / gaps", "Passed, not reviewed", "Skipped (not covered)"]
-        assert dict(zip(labels, values, strict=True))["Failed / gaps"] == 1
-        assert "Confirmed" not in labels and "Unreviewed" not in labels
-        assert "Living Test Plan" in caption and "does not mean" in caption
+        assert labels == ["Has failures", "Passed, not reviewed", "Skipped, not covered"]
+        assert dict(zip(labels, values, strict=True))["Has failures"] == 1
+        assert "Tester confirmed" not in labels and "Unreviewed" not in labels
+        assert caption == ""
 
     def test_a_skipped_story_lands_in_the_skipped_slice(self, tmp_path: Path) -> None:
         from src.ui.ui_evidence import coverage_ring
@@ -266,14 +269,14 @@ class TestCoverageRing:
 
         labels, values, _colors, _caption = coverage_ring(build_story_confidence(evidence), None)
         split = dict(zip(labels, values, strict=True))
-        assert split["Skipped (not covered)"] == 1
+        assert split["Skipped, not covered"] == 1
         assert split["Passed, not reviewed"] == 0
 
     def test_a_loaded_plan_needs_no_no_plan_caption(self, evidence_dir: Path) -> None:
         from src.ui.ui_evidence import coverage_ring
 
         _labels, _values, _colors, caption = coverage_ring(build_story_confidence(evidence_dir), {"confirmed_ids": []})
-        assert caption == ""
+        assert caption == "Tester confirmed = you signed this story off in the test plan."
 
 
 # ---------------------------------------------------------------------------
@@ -286,7 +289,7 @@ class TestDurationsChart:
         entries = load_gantt_entries(evidence_dir)
         assert len(entries) == 4
         rows, title = build_gantt_rows(entries)
-        assert title == "Test durations (call time)"
+        assert title == "Test durations"
         assert [row["Duration_Numeric"] for row in rows] == pytest.approx([18.425, 12.286, 11.194, 7.777], abs=0.001)
         assert "timeline" not in title.lower()
 
@@ -294,9 +297,9 @@ class TestDurationsChart:
         entries = load_gantt_entries(evidence_dir)
         fig = build_gantt_chart(entries)
         title = str(fig.layout.title.text)
-        assert title == "Test durations (call time)"
+        assert title == "Test durations"
         assert "timeline" not in title.lower()
-        assert "Duration (s)" in str(fig.layout.xaxis.title.text)
+        assert "Test duration (seconds)" in str(fig.layout.xaxis.title.text)
         rendered: list[float] = []
         for trace in fig.data:
             base = getattr(trace, "base", None)
@@ -311,9 +314,9 @@ class TestDurationsChart:
         assert "TC01.01" in fastest and "TC01.02" not in fastest
         assert "TC01.03" in slowest
         assert "unknown" not in coverage
-        assert "4 test(s)" in coverage
+        assert "4" in coverage
         _f, _s, with_total = build_gantt_summary_sentences(entries, total_expected=4)
-        assert "4/4 (100%)" in with_total
+        assert "4/4 tests (100%)" in with_total
 
 
 # ---------------------------------------------------------------------------
