@@ -11,6 +11,8 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 
+from src.report_builder import EVIDENCE_FONT_FAMILY
+
 
 @dataclass(frozen=True)
 class GanttEntry:
@@ -94,10 +96,10 @@ def build_gantt_summary_sentences(
     slowest_sentence = f"Slowest test: {slowest.condition_ref} ({slowest.duration_s:.2f}s)."
 
     if total_expected is None or total_expected <= 0:
-        coverage_sentence = f"Automation coverage: {len(entries)} test(s) in this run."
+        coverage_sentence = f"Tests in this run: {len(entries)}."
     else:
         pct = (len(entries) / total_expected) * 100
-        coverage_sentence = f"Automation coverage: {len(entries)}/{total_expected} ({pct:.0f}%)."
+        coverage_sentence = f"Coverage: {len(entries)}/{total_expected} tests ({pct:.0f}%)."
 
     return fastest_sentence, slowest_sentence, coverage_sentence
 
@@ -148,10 +150,10 @@ def build_gantt_rows(
     """
     if condition_meta:
         grouped = group_gantt_entries(entries, grouping_mode, condition_meta=condition_meta)
-        title = f"Test durations (call time) — grouped by {grouping_mode.replace('_', ' ')}"
+        title = f"Test durations - grouped by {grouping_mode.replace('_', ' ')}"
         ordered = [(group_name, entry) for group_name, items in grouped.items() for entry in items]
     else:
-        title = "Test durations (call time)"
+        title = "Test durations"
         ordered = [("All tests", entry) for entry in sorted(entries, key=lambda e: (-e.duration_s, e.condition_ref))]
 
     rows: list[dict[str, Any]] = []
@@ -209,10 +211,35 @@ def build_gantt_chart(
     )
 
     fig.update_layout(
-        xaxis_title="Duration (s) — call time recorded by the test's sidecar",
-        yaxis_title="Test condition",
+        xaxis_title="Test duration (seconds)",
+        yaxis_title="Test",
         showlegend=True,
         height=min(800, 300 + (len(entries) * 25)),
+        font={"family": EVIDENCE_FONT_FAMILY, "color": "#e2e8f0"},
+        title_font_family=EVIDENCE_FONT_FAMILY,
     )
 
     return fig
+
+
+def build_durations_csv(entries: list[GanttEntry]) -> str:
+    """Plain CSV of the Test Durations chart plus its fastest/slowest summary.
+
+    d-0345: a tester may need to send the chart to a test manager. The CSV is
+    simple enough to open in a spreadsheet or paste into a message; it carries
+    the same summary lines the page shows, then one row per test.
+    """
+    fastest, slowest, coverage = build_gantt_summary_sentences(entries)
+    lines = [
+        "Summary",
+        f"Fastest test,{fastest.removeprefix('Fastest test: ')}",
+        f"Slowest test,{slowest.removeprefix('Slowest test: ')}",
+        f"Coverage,{coverage}",
+        "",
+        "Condition,Test name,Status,Duration (seconds)",
+    ]
+    for entry in sorted(entries, key=lambda e: (-e.duration_s, e.condition_ref)):
+        lines.append(
+            f"{entry.condition_ref},{entry.test_name.replace('[chromium]', '')},{entry.status},{entry.duration_s:.2f}"
+        )
+    return "\n".join(lines) + "\n"

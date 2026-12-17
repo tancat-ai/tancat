@@ -1,10 +1,32 @@
 [theme]
 base = "dark"
-backgroundColor = "#0d0f14"
-secondaryBackgroundColor = "#111318"
-textColor = "#e2e8f0"
-primaryColor = "#4ade80"
-font = "monospace"
+primaryColor = "#15803d"
+backgroundColor = "#0b0f14"
+secondaryBackgroundColor = "#151c25"
+textColor = "#e6edf5"
+linkColor = "#86efac"
+font = "sans-serif"
+headingFont = "sans-serif"
+codeFont = "monospace"
+baseRadius = "0.5rem"
+buttonRadius = "0.5rem"
+showWidgetBorder = true
+paddingTop = "1.25rem"
+paddingBottom = "2rem"
+headingFontSizes = ["1.75rem", "1.3rem", "1.1rem", "1rem", "0.9rem", "0.85rem"]
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+
+[theme.sidebar]
+backgroundColor = "#0e141c"
+secondaryBackgroundColor = "#18212c"
+textColor = "#e6edf5"
+borderColor = "#263241"
+primaryColor = "#15803d"
+linkColor = "#86efac"
+codeBackgroundColor = "#18212c"
+codeTextColor = "#e6edf5"
+paddingTop = "0.75rem"
+paddingBottom = "1.5rem"
 
 [server]
 # B-071: the file watcher walks *imported modules* (local_sources_watcher) and

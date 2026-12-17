@@ -231,12 +231,32 @@ class FailureReporter:
         Uses LocatorScorer to score candidates and return them with consistent
         confidence levels. Returns a list of dicts with locator, type, score,
         confidence, and fragility_reason.
+
+        d-0337: a scored id is 'high' for selector stability, not for how well
+        it fits the failed check. When the failed locator names something
+        (e.g. 'Blue Top'), keep only candidates that share a keyword with it,
+        so a price check is not offered the page header and an ad iframe. If
+        nothing relates, return an empty list and let the UI say so honestly.
         """
+        import re
+
         # Build raw candidate list from the page DOM
         raw_candidates = cls._extract_raw_candidates(page)
 
         # Score all candidates using LocatorScorer
         scored = LocatorScorer.score_candidates(raw_candidates)
+
+        wanted: set[str] = set()
+        if original_locator:
+            wanted = {
+                token
+                for token in re.findall(r"[a-zA-Z0-9_]+", original_locator.lower())
+                if len(token) >= 3 and not re.fullmatch(r"h[1-6]", token)
+            }
+        if wanted:
+            scored = [
+                c for c in scored if wanted & set(re.findall(r"[a-zA-Z0-9_]+", str(c.get("selector", "")).lower()))
+            ]
 
         # Convert to the format expected by generate_failure_note
         suggestions: list[dict[str, str]] = []

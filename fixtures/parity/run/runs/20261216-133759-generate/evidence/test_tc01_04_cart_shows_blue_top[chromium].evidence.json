@@ -1,0 +1,298 @@
+{
+ "schema_version": "1.0",
+ "test": {
+  "name": "test_tc01_04_cart_shows_blue_top[chromium]",
+  "condition_ref": "TC01.04",
+  "story_ref": "S04",
+  "status": "failed",
+  "duration_s": 12.286,
+  "criterion": "Click the Cart link in the header and verify the cart shows Blue Top with its price and quantity",
+  "expected": "Meets acceptance criteria.",
+  "verification": {
+   "test_name": "test_tc01_04_cart_shows_blue_top",
+   "status": "verified_by_element",
+   "label": "verified by element",
+   "checked": "'a[href=\"/product_details/1\"]'",
+   "page_url": "https://automationexercise.com/view_cart",
+   "reason": ""
+  },
+  "selector_reuses": []
+ },
+ "page": {
+  "url": "https://automationexercise.com/view_cart"
+ },
+ "run_history": {
+  "total_runs": 1,
+  "passed_runs": 0,
+  "failed_runs": 1
+ },
+ "steps": [
+  {
+   "step": 1,
+   "type": "navigate",
+   "label": "Navigate to https://automationexercise.com/products",
+   "locator": null,
+   "value": "https://automationexercise.com/products",
+   "screenshot": "evidence/fixture_products_1280x7813.png",
+   "frame_url": "https://automationexercise.com/products",
+   "frame_doc_width": 1280,
+   "frame_doc_height": 7813,
+   "element": {},
+   "url": "https://automationexercise.com/products",
+   "criterion": "Click the Cart link in the header and verify the cart shows Blue Top with its price and quantity",
+   "criterion_expected": "Meets acceptance criteria.",
+   "result": {
+    "status": "passed",
+    "elapsed_ms": 6050,
+    "run_count": 1,
+    "matched_text": null,
+    "expected": "Meets acceptance criteria.",
+    "actual": null,
+    "error": null,
+    "failure_note": null,
+    "diagnosis": null,
+    "navigation": {
+     "requested": "https://automationexercise.com/products",
+     "final": "https://automationexercise.com/products",
+     "status": 200
+    }
+   }
+  },
+  {
+   "step": 2,
+   "type": "click",
+   "label": "Blue Top Add to cart",
+   "locator": ".add-to-cart.btn[data-product-id=\"1\"]",
+   "value": null,
+   "screenshot": "evidence/fixture_products_1280x7813.png",
+   "frame_url": "https://automationexercise.com/products",
+   "frame_doc_width": 1280,
+   "frame_doc_height": 7813,
+   "element": {
+    "tag": "a",
+    "element_id": null,
+    "test_id": null,
+    "href": null,
+    "target": null,
+    "bbox": {
+     "x": 447.859375,
+     "y": 343.125,
+     "width": 116.765625,
+     "height": 33.421875,
+     "center_x": 506.2421875,
+     "center_y": 359.8359375
+    },
+    "viewport_pct": {
+     "x": 39.5501708984375,
+     "y": 11.529962082426724
+    },
+    "doc_width": 1280,
+    "doc_height": 7813,
+    "measured_url": "https://automationexercise.com/products"
+   },
+   "url": "https://automationexercise.com/products",
+   "criterion": "Click the Cart link in the header and verify the cart shows Blue Top with its price and quantity",
+   "criterion_expected": "Meets acceptance criteria.",
+   "result": {
+    "status": "passed",
+    "elapsed_ms": 1434,
+    "run_count": 1,
+    "matched_text": null,
+    "expected": "Meets acceptance criteria.",
+    "actual": null,
+    "error": null,
+    "failure_note": null,
+    "diagnosis": null
+   }
+  },
+  {
+   "step": 3,
+   "type": "click",
+   "label": "Cart",
+   "locator": "a[href=\"/view_cart\"]",
+   "value": null,
+   "screenshot": "evidence/fixture_cart_1280x847.png",
+   "frame_url": "https://automationexercise.com/view_cart",
+   "frame_doc_width": 1280,
+   "frame_doc_height": 847,
+   "element": {
+    "tag": "a",
+    "element_id": null,
+    "test_id": null,
+    "href": "/view_cart",
+    "target": null,
+    "bbox": {
+     "x": 675.8125,
+     "y": 30,
+     "width": 45.875,
+     "height": 20,
+     "center_x": 698.75,
+     "center_y": 40.0
+    },
+    "viewport_pct": {
+     "x": 54.58984375,
+     "y": 0.5119672340970178
+    },
+    "doc_width": 1280,
+    "doc_height": 7813,
+    "measured_url": "https://automationexercise.com/products"
+   },
+   "url": "https://automationexercise.com/view_cart",
+   "criterion": "Click the Cart link in the header and verify the cart shows Blue Top with its price and quantity",
+   "criterion_expected": "Meets acceptance criteria.",
+   "result": {
+    "status": "passed",
+    "elapsed_ms": 2012,
+    "run_count": 1,
+    "matched_text": null,
+    "expected": "Meets acceptance criteria.",
+    "actual": null,
+    "error": null,
+    "failure_note": null,
+    "diagnosis": null
+   }
+  },
+  {
+   "step": 4,
+   "type": "assertion",
+   "label": "Blue Top in cart",
+   "locator": "a[href=\"/product_details/1\"]",
+   "value": null,
+   "screenshot": "evidence/fixture_cart_1280x847.png",
+   "frame_url": "https://automationexercise.com/view_cart",
+   "frame_doc_width": 1280,
+   "frame_doc_height": 847,
+   "element": {
+    "tag": "a",
+    "element_id": null,
+    "test_id": null,
+    "href": "/product_details/1",
+    "target": null,
+    "bbox": {
+     "x": 251.671875,
+     "y": 402.09375,
+     "width": 77.484375,
+     "height": 22,
+     "center_x": 290.4140625,
+     "center_y": 413.09375
+    },
+    "viewport_pct": {
+     "x": 22.6885986328125,
+     "y": 48.771399055489965
+    },
+    "doc_width": 1280,
+    "doc_height": 847,
+    "measured_url": "https://automationexercise.com/view_cart"
+   },
+   "url": "https://automationexercise.com/view_cart",
+   "criterion": "Click the Cart link in the header and verify the cart shows Blue Top with its price and quantity",
+   "criterion_expected": "Meets acceptance criteria.",
+   "result": {
+    "status": "passed",
+    "elapsed_ms": 5,
+    "run_count": 1,
+    "matched_text": "Blue Top",
+    "expected": "Meets acceptance criteria.",
+    "actual": "Blue Top",
+    "error": null,
+    "failure_note": null,
+    "diagnosis": null
+   }
+  },
+  {
+   "step": 5,
+   "type": "assertion",
+   "label": "Blue Top price",
+   "locator": ":is(h1,h2,h3,h4,h5,h6):has-text('Blue Top')",
+   "value": null,
+   "screenshot": "evidence/fixture_cart_1280x847.png",
+   "frame_url": "https://automationexercise.com/view_cart",
+   "frame_doc_width": 1280,
+   "frame_doc_height": 847,
+   "element": {},
+   "url": "https://automationexercise.com/view_cart",
+   "criterion": "Click the Cart link in the header and verify the cart shows Blue Top with its price and quantity",
+   "criterion_expected": "Meets acceptance criteria.",
+   "result": {
+    "status": "failed",
+    "elapsed_ms": 8,
+    "run_count": 1,
+    "matched_text": null,
+    "expected": "Meets acceptance criteria.",
+    "actual": null,
+    "error": "Section 'Blue Top' shows no price (text='\\n\\t\\t\\t\\n\\t\\t\\t\\t\\n\\t\\t\\t\\t\\t\\n\\t\\t\\t\\t\\t\\t\\n\\t\\t\\t\\t\\t\\t\\tItem\\n\\t\\t\\t\\t\\t\\t\\tDescription\\n\\t\\t\\t\\t\\t\\t\\tPrice\\n\\t\\t\\t\\t\\t\\t\\tQuantity\\n\\t\\t\\t\\t\\t\\t\\tTotal\\n\\t\\t\\t\\t\\t\\t\\t\\n\\t\\t\\t\\t\\t\\t\\n\\t\\t\\t\\t\\t\\n\\t\\t\\t')",
+    "failure_note": "STEP FAILED on https://automationexercise.com/view_cart\nPage title: Automation Exercise - Checkout\nError: Section 'Blue Top' shows no price (text='\\n\\t\\t\\t\\n\\t\\t\\t\\t\\n\\t\\t\\t\\t\\t\\n\\t\\t\\t\\t\\t\\t\\n\\t\\t\\t\\t\\t\\t\\tItem\\n\\t\\t\\t\\t\\t\\t\\tDescription\\n\\t\\t\\t\\t\\t\\t\\tPrice\\n\\t\\t\\t\\t\\t\\t\\tQuantity\\n\\t\\t\\t\\t\\t\\t\\tTotal\\n\\t\\t\\t\\t\\t\\t\\t\\n\\t\\t\\t\\t\\t\\t\\n\\t\\t\\t\\t\\t\\n\\t\\t\\t')\nSuggested high-confidence locators: '#he...",
+    "diagnosis": null
+   }
+  },
+  {
+   "step": 6,
+   "type": "assertion",
+   "label": "Blue Top quantity",
+   "locator": "a[href=\"/product_details/1\"]",
+   "value": null,
+   "screenshot": "evidence/fixture_cart_1280x847.png",
+   "frame_url": "https://automationexercise.com/view_cart",
+   "frame_doc_width": 1280,
+   "frame_doc_height": 847,
+   "element": {
+    "tag": "a",
+    "element_id": null,
+    "test_id": null,
+    "href": "/product_details/1",
+    "target": null,
+    "bbox": {
+     "x": 251.671875,
+     "y": 402.09375,
+     "width": 77.484375,
+     "height": 22,
+     "center_x": 290.4140625,
+     "center_y": 413.09375
+    },
+    "viewport_pct": {
+     "x": 22.6885986328125,
+     "y": 48.771399055489965
+    },
+    "doc_width": 1280,
+    "doc_height": 847,
+    "measured_url": "https://automationexercise.com/view_cart"
+   },
+   "url": "https://automationexercise.com/view_cart",
+   "criterion": "Click the Cart link in the header and verify the cart shows Blue Top with its price and quantity",
+   "criterion_expected": "Meets acceptance criteria.",
+   "result": {
+    "status": "passed",
+    "elapsed_ms": 3,
+    "run_count": 1,
+    "matched_text": "Blue Top",
+    "expected": "Meets acceptance criteria.",
+    "actual": "Blue Top",
+    "error": null,
+    "failure_note": null,
+    "diagnosis": null,
+    "off_course": {
+     "failed_step": 5
+    }
+   }
+  }
+ ],
+ "page_expectations": [],
+ "journey": {
+  "protocol": "carry-on-2",
+  "failed_steps": [
+   {
+    "step": 5,
+    "type": "assertion",
+    "label": "Blue Top price",
+    "error": "Section 'Blue Top' shows no price (text='\\n\\t\\t\\t\\n\\t\\t\\t\\t\\n\\t\\t\\t\\t\\t\\n\\t\\t\\t\\t\\t\\t\\n\\t\\t\\t\\t\\t\\t\\tItem\\n\\t\\t\\t\\t\\t\\t\\tDescription\\n\\t\\t\\t\\t\\t\\t\\tPrice\\n\\t\\t\\t\\t\\t\\t\\tQuantity\\n\\t\\t\\t\\t\\t\\t\\tTotal\\n\\t\\t\\t\\t\\t\\t\\t\\n\\t\\t\\t\\t\\t\\t\\n\\t\\t\\t\\t\\t\\n\\t\\t\\t')",
+    "page": null
+   }
+  ],
+  "off_course": {},
+  "later_steps": 1,
+  "later_passed_off_course": 1,
+  "stop": {},
+  "stop_text": "",
+  "summary": "1 step(s) failed; the journey carried on to the end (1 later step(s) ran).\n\nStep 5 'Blue Top price' failed:\n  Section 'Blue Top' shows no price (text='\\n\\t\\t\\t\\n\\t\\t\\t\\t\\n\\t\\t\\t\\t\\t\\n\\t\\t\\t\\t\\t\\t\\n\\t\\t\\t\\t\\t\\t\\tItem\\n\\t\\t\\t\\t\\t\\t\\tDescription\\n\\t\\t\\t\\t\\t\\t\\tPrice\\n\\t\\t\\t\\t\\t\\t\\tQuantity\\n\\t\\t\\t\\t\\t\\t\\tTotal\\n\\t\\t\\t\\t\\t\\t\\t\\n\\t\\t\\t\\t\\t\\t\\n\\t\\t\\t\\t\\t\\n\\t\\t\\t')"
+ }
+}

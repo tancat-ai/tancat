@@ -52,9 +52,12 @@ def test_past_the_cap_the_buttons_are_gone_and_the_reason_is_shown(
     assert not at.get("download_button"), "a capped deployment can still download"
 
 
-def test_inside_the_cap_the_three_buttons_render(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_inside_the_cap_one_export_control_with_a_format_choice_renders(monkeypatch: pytest.MonkeyPatch) -> None:
     at = _run(monkeypatch, refuse=False)
     assert not at.exception
     buttons = at.get("download_button")
-    assert len(buttons) == 3, [getattr(b, "label", b) for b in buttons]
+    assert len(buttons) == 1, [getattr(b, "label", b) for b in buttons]
+    assert getattr(buttons[0], "label", None) == "Download export"
+    assert len(at.selectbox) == 1
+    assert len(at.selectbox[0].options) == 3
     assert not at.warning

@@ -28,12 +28,16 @@ PUBLIC_EXPORT = "export_evidence"
 PRIVATE_BUILDERS = {"_csv_text", "_ndjson_text", "_junit_text"}
 
 #: file: the only place allowed to switch the cap off, and why.
-CAP_BYPASS_ALLOWED = {"scripts/parity_check.py": "our own CI tooling, throwaway index"}
+CAP_BYPASS_ALLOWED = {
+    "scripts/parity_check.py": "our own CI tooling, throwaway index",
+    "scripts/parity_gate.py": "the live parity gate, same throwaway index for S extraction",
+}
 
 #: file: the only place allowed to defer the meter charge, and why.
 CHARGE_DEFERRED_ALLOWED = {
     "src/ui/ui_evidence.py": "Streamlit re-runs; charged on the click",
     "scripts/parity_check.py": "same named bypass - a throwaway index must not charge",
+    "scripts/parity_gate.py": "the live parity gate reads facts, it does not sell exports",
 }
 
 #: Every caller of the one export path, with the surface it serves.
@@ -43,6 +47,7 @@ CALLERS = {
     "src/ui/ui_evidence.py": "the three download buttons",
     "action/export_evidence_junit.py": "the Action's enriched JUnit",
     "scripts/parity_check.py": "the parity gate (named bypass)",
+    "scripts/parity_gate.py": "the live parity gate (named bypass)",
 }
 
 #: Not product surfaces: tests drive the one path, and fixtures are inputs.

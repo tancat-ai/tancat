@@ -22,6 +22,8 @@ Main content verified:
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from streamlit.testing.v1 import AppTest
 
@@ -136,8 +138,33 @@ class TestMainContent:
     """Verify main content area renders correctly."""
 
     def test_title_renders(self, at: AppTest) -> None:
-        """App title should be visible in main content."""
+        """App title renders on the product sans theme with readable palette tokens."""
         assert len(at.markdown) >= 1, "Main content should have markdown elements"
+
+        import tomllib
+
+        config_path = Path(__file__).resolve().parents[1] / ".streamlit" / "config.toml"
+        theme = tomllib.loads(config_path.read_text(encoding="utf-8"))["theme"]
+        sidebar = theme["sidebar"]
+
+        def luminance(colour: str) -> float:
+            raw = colour.lstrip("#")
+            values = [int(raw[index : index + 2], 16) / 255 for index in (0, 2, 4)]
+            linear = [value / 12.92 if value <= 0.03928 else ((value + 0.055) / 1.055) ** 2.4 for value in values]
+            return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+        def contrast(foreground: str, background: str) -> float:
+            high, low = sorted((luminance(foreground), luminance(background)), reverse=True)
+            return (high + 0.05) / (low + 0.05)
+
+        assert theme["base"] == "dark"
+        assert theme["font"] == "sans-serif"
+        assert theme["headingFont"] == "sans-serif"
+        assert theme["codeFont"] == "monospace"
+        assert contrast(theme["primaryColor"], "#ffffff") >= 4.5
+        assert contrast(theme["textColor"], theme["backgroundColor"]) >= 4.5
+        assert theme["backgroundColor"] != theme["secondaryBackgroundColor"]
+        assert sidebar["backgroundColor"] != theme["backgroundColor"]
 
     def test_run_button_is_main_content_not_sidebar(self, at: AppTest) -> None:
         """The Run button lives in main content and is not duplicated into the sidebar."""

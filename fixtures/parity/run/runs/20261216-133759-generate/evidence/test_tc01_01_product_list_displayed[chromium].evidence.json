@@ -1,0 +1,205 @@
+{
+ "schema_version": "1.0",
+ "test": {
+  "name": "test_tc01_01_product_list_displayed[chromium]",
+  "condition_ref": "TC01.01",
+  "story_ref": "S01",
+  "status": "passed",
+  "duration_s": 11.194,
+  "criterion": "Navigate to https://automationexercise.com/products and verify the product list is displayed with product names and prices",
+  "expected": "Meets acceptance criteria.",
+  "verification": {
+   "test_name": "test_tc01_01_product_list_displayed",
+   "status": "verified_by_element",
+   "label": "verified by element",
+   "checked": "'.text-center.title'",
+   "page_url": "https://automationexercise.com/products",
+   "reason": ""
+  },
+  "selector_reuses": []
+ },
+ "page": {
+  "url": "https://automationexercise.com/products"
+ },
+ "run_history": {
+  "total_runs": 1,
+  "passed_runs": 1,
+  "failed_runs": 0
+ },
+ "steps": [
+  {
+   "step": 1,
+   "type": "navigate",
+   "label": "Navigate to https://automationexercise.com/products",
+   "locator": null,
+   "value": "https://automationexercise.com/products",
+   "screenshot": "evidence/fixture_products_1280x8729.png",
+   "frame_url": "https://automationexercise.com/products",
+   "frame_doc_width": 1280,
+   "frame_doc_height": 8729,
+   "element": {},
+   "url": "https://automationexercise.com/products",
+   "criterion": "Navigate to https://automationexercise.com/products and verify the product list is displayed with product names and prices",
+   "criterion_expected": "Meets acceptance criteria.",
+   "result": {
+    "status": "passed",
+    "elapsed_ms": 6216,
+    "run_count": 1,
+    "matched_text": null,
+    "expected": "Meets acceptance criteria.",
+    "actual": null,
+    "error": null,
+    "failure_note": null,
+    "diagnosis": null,
+    "navigation": {
+     "requested": "https://automationexercise.com/products",
+     "final": "https://automationexercise.com/products",
+     "status": 200
+    }
+   }
+  },
+  {
+   "step": 2,
+   "type": "assertion",
+   "label": "product list",
+   "locator": ".text-center.title",
+   "value": null,
+   "screenshot": "evidence/fixture_products_1280x8729.png",
+   "frame_url": "https://automationexercise.com/products",
+   "frame_doc_width": 1280,
+   "frame_doc_height": 8729,
+   "element": {
+    "tag": "h2",
+    "element_id": null,
+    "test_id": null,
+    "href": null,
+    "target": null,
+    "bbox": {
+     "x": 377.5,
+     "y": 513,
+     "width": 832.5,
+     "height": 19.796875,
+     "center_x": 793.75,
+     "center_y": 522.8984375
+    },
+    "viewport_pct": {
+     "x": 62.01171875,
+     "y": 5.990359004467866
+    },
+    "doc_width": 1280,
+    "doc_height": 8729,
+    "measured_url": "https://automationexercise.com/products"
+   },
+   "url": "https://automationexercise.com/products",
+   "criterion": "Navigate to https://automationexercise.com/products and verify the product list is displayed with product names and prices",
+   "criterion_expected": "Meets acceptance criteria.",
+   "result": {
+    "status": "passed",
+    "elapsed_ms": 7,
+    "run_count": 1,
+    "matched_text": "All Products",
+    "expected": "Meets acceptance criteria.",
+    "actual": "All Products",
+    "error": null,
+    "failure_note": null,
+    "diagnosis": null
+   }
+  },
+  {
+   "step": 3,
+   "type": "assertion",
+   "label": "product names",
+   "locator": ".text-center.title",
+   "value": null,
+   "screenshot": "evidence/fixture_products_1280x8729.png",
+   "frame_url": "https://automationexercise.com/products",
+   "frame_doc_width": 1280,
+   "frame_doc_height": 8729,
+   "element": {
+    "tag": "h2",
+    "element_id": null,
+    "test_id": null,
+    "href": null,
+    "target": null,
+    "bbox": {
+     "x": 377.5,
+     "y": 513,
+     "width": 832.5,
+     "height": 19.796875,
+     "center_x": 793.75,
+     "center_y": 522.8984375
+    },
+    "viewport_pct": {
+     "x": 62.01171875,
+     "y": 5.990359004467866
+    },
+    "doc_width": 1280,
+    "doc_height": 8729,
+    "measured_url": "https://automationexercise.com/products"
+   },
+   "url": "https://automationexercise.com/products",
+   "criterion": "Navigate to https://automationexercise.com/products and verify the product list is displayed with product names and prices",
+   "criterion_expected": "Meets acceptance criteria.",
+   "result": {
+    "status": "passed",
+    "elapsed_ms": 2,
+    "run_count": 1,
+    "matched_text": "All Products",
+    "expected": "Meets acceptance criteria.",
+    "actual": "All Products",
+    "error": null,
+    "failure_note": null,
+    "diagnosis": null
+   }
+  },
+  {
+   "step": 4,
+   "type": "assertion",
+   "label": "product prices",
+   "locator": ".text-center.title",
+   "value": null,
+   "screenshot": "evidence/fixture_products_1280x8729.png",
+   "frame_url": "https://automationexercise.com/products",
+   "frame_doc_width": 1280,
+   "frame_doc_height": 8729,
+   "element": {
+    "tag": "h2",
+    "element_id": null,
+    "test_id": null,
+    "href": null,
+    "target": null,
+    "bbox": {
+     "x": 377.5,
+     "y": 513,
+     "width": 832.5,
+     "height": 19.796875,
+     "center_x": 793.75,
+     "center_y": 522.8984375
+    },
+    "viewport_pct": {
+     "x": 62.01171875,
+     "y": 5.990359004467866
+    },
+    "doc_width": 1280,
+    "doc_height": 8729,
+    "measured_url": "https://automationexercise.com/products"
+   },
+   "url": "https://automationexercise.com/products",
+   "criterion": "Navigate to https://automationexercise.com/products and verify the product list is displayed with product names and prices",
+   "criterion_expected": "Meets acceptance criteria.",
+   "result": {
+    "status": "passed",
+    "elapsed_ms": 2,
+    "run_count": 1,
+    "matched_text": "All Products",
+    "expected": "Meets acceptance criteria.",
+    "actual": "All Products",
+    "error": null,
+    "failure_note": null,
+    "diagnosis": null
+   }
+  }
+ ],
+ "page_expectations": [],
+ "journey": {}
+}
