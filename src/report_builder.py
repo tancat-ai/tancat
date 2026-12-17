@@ -11,6 +11,7 @@ alternative locators, available page elements, and screenshot paths).
 from __future__ import annotations
 
 import html as _html
+import json
 import re
 from pathlib import Path
 from typing import Any
@@ -37,6 +38,25 @@ def escape_html(text: str) -> str:
         HTML-escaped text with &, <, >, ", and ' character escaped
     """
     return _html.escape(text, quote=True)
+
+
+def json_for_script(value: Any) -> str:
+    """Serialize *value* as JSON that is safe inside an inline ``<script>`` block.
+
+    ``json.dumps`` leaves ``<``, ``>`` and ``&`` unescaped, so a sidecar label
+    containing ``</script><script>...`` could close the generated script and
+    run its own code when the HTML is embedded in the app's iframe. Escaping
+    those characters as JSON unicode escapes keeps the data valid JavaScript
+    while making ``</script>`` impossible in the rendered document.
+    """
+    return (
+        json.dumps(value, ensure_ascii=False)
+        .replace("&", "\\u0026")
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
 
 
 def _normalise_test_name(name: str) -> str:
