@@ -321,8 +321,8 @@ def _render_skipped_tests_info(results: list[TestResult]) -> None:
     if not skipped:
         return
 
-    st.divider()
-    st.subheader("⏭️ Skipped Tests")
+    st.subheader("Skipped tests", icon=":material/skip_next:")
+    st.caption(f"{len(skipped)} test(s) skipped. Open one to see the reason and capture a missing locator.")
 
     # Try to extract skip reasons from the test file source
     saved_path = st.session_state.get("pipeline_saved_path", "")
@@ -356,7 +356,7 @@ def _render_skipped_tests_info(results: list[TestResult]) -> None:
     for test in skipped:
         reason = skip_reasons.get(test.name, "Unresolved placeholder — element could not be located on the page")
         is_unresolved = "unresolved" in reason.lower()
-        with st.expander(f"⏭️ {test.name}", expanded=False):
+        with st.expander(test.name, icon=":material/skip_next:", expanded=False):
             st.write(f"**Reason:** {reason}")
             if is_unresolved:
                 st.info(
@@ -364,7 +364,8 @@ def _render_skipped_tests_info(results: list[TestResult]) -> None:
                     "To fix this, you can:\n"
                     "1. Check that the target website matches the requirement description\n"
                     "2. Ensure the site is loaded correctly (check the base URL)\n"
-                    "3. Re-run the pipeline with a more specific description for the unresolved steps"
+                    "3. Re-run the pipeline with a more specific description for the unresolved steps",
+                    icon=":material/info:",
                 )
             if is_unresolved and saved_path:
                 # Extract steps before the skip point AND all steps from previous tests
@@ -391,11 +392,16 @@ def _render_skipped_tests_info(results: list[TestResult]) -> None:
                     unresolved_match = re.search(r"unresolved placeholders for: (.+)", reason)
                     if unresolved_match:
                         unresolved_text = unresolved_match.group(1)
-                        st.write("**🔴 Unresolved step — record this action:**")
+                        st.write("**Unresolved step to record:**")
                         st.markdown(unresolved_text)
                 if all_previous_steps:
                     st.caption("Prior test steps will be replayed automatically to set up page state.")
-                if st.button("🖱️ Capture Locator", key=f"fix_skip_{test.name}", type="primary"):
+                if st.button(
+                    "Capture Locator",
+                    key=f"fix_skip_{test.name}",
+                    type="primary",
+                    icon=":material/ads_click:",
+                ):
                     st.session_state.skip_repair_test_name = test.name
                     st.session_state.skip_repair_line = line_num
                     st.session_state.skip_repair_file = saved_path
@@ -428,10 +434,9 @@ def _render_skip_repair_waiting() -> None:
         or st.session_state.get("last_starting_url", "")
     )
     steps_before = st.session_state.get("skip_repair_steps", [])
-    st.divider()
-    st.subheader("🖱️ Capture Locator for Skipped Test")
+    st.subheader("Capture locator for skipped test", icon=":material/ads_click:")
 
-    st.write(f"**Test:** {test_name}")
+    st.write(f"**Test:** `{test_name}`")
 
     if steps_before:
         st.info(
@@ -439,7 +444,8 @@ def _render_skip_repair_waiting() -> None:
             "Then you can click the element that was missing from the page. "
             "The `pytest.skip()` line will be replaced with the captured locator.\n\n"
             f"**Target URL:** {target_url}\n\n"
-            "**Steps to be executed:**"
+            "**Steps to be executed:**",
+            icon=":material/info:",
         )
         st.code("\n".join(steps_before), language="python")
     else:
@@ -447,16 +453,17 @@ def _render_skip_repair_waiting() -> None:
             "The browser will open at the page where this test got stuck. "
             "Click the element that was missing from the page. "
             "The `pytest.skip()` line will be replaced with the captured locator.\n\n"
-            f"**Target URL:** {target_url}"
+            f"**Target URL:** {target_url}",
+            icon=":material/info:",
         )
 
     fix_col, cancel_col = st.columns([1, 1])
     with fix_col:
-        if st.button("🌐 Open browser and click element", type="primary"):
+        if st.button("Open browser and click element", type="primary", icon=":material/open_in_new:"):
             st.session_state.skip_repair_status = "browser_opening"
             st.rerun()
     with cancel_col:
-        if st.button("Cancel"):
+        if st.button("Cancel", icon=":material/close:"):
             st.session_state.skip_repair_status = None
             st.rerun()
 
@@ -476,7 +483,7 @@ def _render_skip_repair_capture() -> None:
 
     if not target_url or not test_file or not test_name:
         st.session_state.skip_repair_status = "error"
-        st.session_state.skip_repair_message = "❌ Missing target URL or test file path."
+        st.session_state.skip_repair_message = "Missing target URL or test file path."
         st.rerun()
 
     state_file = None
@@ -484,14 +491,14 @@ def _render_skip_repair_capture() -> None:
     setup_warnings: list[str] = []
     if steps_before:
         base_url = st.session_state.get("starting_url", "") or st.session_state.get("last_starting_url", "")
-        with st.spinner("⏳ Running prerequisite steps to set up page state..."):
+        with st.spinner("Running prerequisite steps to set up page state..."):
             setup_result = _run_setup_script(base_url, target_url, steps_before)
         state_file = setup_result.state_file
         if setup_result.page_url:
             codegen_url = setup_result.page_url
         if not state_file:
             setup_warnings.append(
-                "⚠️ Could not save browser state — the cart may be empty. "
+                "Could not save browser state — the cart may be empty. "
                 "You may need to manually add an item to the cart before capturing the locator."
             )
         elif state_file and Path(state_file).exists():
@@ -500,15 +507,15 @@ def _render_skip_repair_capture() -> None:
             state_size = os.path.getsize(state_file)
             if state_size < 100:
                 setup_warnings.append(
-                    f"⚠️ Saved state file is very small ({state_size} bytes) — cart state may not have been captured."
+                    f"Saved state file is very small ({state_size} bytes) — cart state may not have been captured."
                 )
 
     if setup_warnings:
         for warning in setup_warnings:
-            st.warning(warning)
+            st.warning(warning, icon=":material/warning:")
 
     spinner_text = (
-        f"⏳ Browser is opening at `{codegen_url}` — "
+        f"Browser is opening at `{codegen_url}` — "
         "close the browser window after clicking the element you want to use..."
     )
     with st.spinner(spinner_text):
@@ -516,15 +523,13 @@ def _render_skip_repair_capture() -> None:
 
     if outcome.status == "cannot_replay":
         st.session_state.skip_repair_status = "error"
-        st.session_state.skip_repair_message = f"❌ This step cannot be replayed: {outcome.reason}"
+        st.session_state.skip_repair_message = f"This step cannot be replayed: {outcome.reason}"
     elif outcome.status == "failed":
         st.session_state.skip_repair_status = "error"
-        st.session_state.skip_repair_message = f"❌ Codegen failed: {outcome.reason}"
+        st.session_state.skip_repair_message = f"Codegen failed: {outcome.reason}"
     elif not outcome.captured or not outcome.locator:
         st.session_state.skip_repair_status = "error"
-        st.session_state.skip_repair_message = (
-            "❌ No locator captured. The browser may have been closed without a click."
-        )
+        st.session_state.skip_repair_message = "No locator captured. The browser may have been closed without a click."
     else:
         replacement = outcome.locator
         try:
@@ -536,7 +541,7 @@ def _render_skip_repair_capture() -> None:
 
             if line_idx >= len(lines):
                 st.session_state.skip_repair_status = "error"
-                st.session_state.skip_repair_message = f"❌ Line {line_number} does not exist in the test file."
+                st.session_state.skip_repair_message = f"Line {line_number} does not exist in the test file."
                 st.rerun()
 
             old_line = lines[line_idx]
@@ -557,14 +562,14 @@ def _render_skip_repair_capture() -> None:
 
             st.session_state.skip_repair_status = "patched"
             st.session_state.skip_repair_message = (
-                f"✅ `pytest.skip()` replaced with `page.locator({replacement!r}).click()` "
+                f"`pytest.skip()` replaced with `page.locator({replacement!r}).click()` "
                 f"on line {line_number} of `{test_file}`.\n\n"
                 "You may need to edit the action type (e.g. `.click()` → `.fill('value')`).\n"
-                "Click **▶️ Run Generated Tests** to verify the fix."
+                "Click **Run Generated Tests** to verify the fix."
             )
         except Exception as exc:
             st.session_state.skip_repair_status = "error"
-            st.session_state.skip_repair_message = f"❌ Could not apply fix: {exc}"
+            st.session_state.skip_repair_message = f"Could not apply fix: {exc}"
 
     st.rerun()
 
@@ -860,26 +865,25 @@ def _run_setup_script(base_url: str, target_url: str, steps: list[str]) -> Setup
 
 def _render_skip_repair_result() -> None:
     """Show the skip repair result."""
-    st.divider()
-    st.subheader("🖱️ Capture Locator Result")
+    st.subheader("Capture locator result", icon=":material/ads_click:")
 
     message = st.session_state.get("skip_repair_message", "")
     status = st.session_state.get("skip_repair_status")
 
     if status == "patched":
-        st.success(message)
+        st.success(message, icon=":material/check_circle:")
         re_run_col, reset_col = st.columns([1, 1])
         with re_run_col:
-            if st.button("▶️ Run Generated Tests", type="primary"):
+            if st.button("Run Generated Tests", type="primary", icon=":material/play_arrow:"):
                 st.session_state.skip_repair_status = None
                 _handle_run_tests()
         with reset_col:
-            if st.button("Done"):
+            if st.button("Done", icon=":material/done:"):
                 st.session_state.skip_repair_status = None
                 st.rerun()
     else:
-        st.error(message)
-        if st.button("Done"):
+        st.error(message, icon=":material/error:")
+        if st.button("Done", icon=":material/done:"):
             st.session_state.skip_repair_status = None
             st.rerun()
 
@@ -887,44 +891,48 @@ def _render_skip_repair_result() -> None:
 class RunResultsDisplay:
     """Renders the test run results with failure classification and repair buttons."""
 
+    _STATUS_LABELS = {
+        "passed": "Passed",
+        "failed": "Failed",
+        "skipped": "Skipped",
+        "error": "Error",
+        "partial_pass": "Partial pass",
+    }
+
+    @classmethod
+    def _status_label(cls, status: str) -> str:
+        return cls._STATUS_LABELS.get(status, status.replace("_", " ").title())
+
     @staticmethod
     def render(run_result: RunResult) -> None:
         """Display run metrics, coverage, results table with repair buttons, and downloads."""
-        if st.session_state.get("pipeline_run_command"):
-            st.caption(f"Command: {st.session_state.pipeline_run_command}")
+        command = st.session_state.get("pipeline_run_command")
+        if command:
+            with st.expander("Pytest command", icon=":material/terminal:", expanded=False):
+                st.code(command, language="text", wrap_lines=True)
 
         if run_result.errors > 0:
-            st.error("Pytest hit a collection or import error before the generated tests could run.")
+            st.error(
+                "Pytest hit a collection or import error before the generated tests could run.",
+                icon=":material/error:",
+            )
 
-        metric_cols = st.columns(5)
-        metric_cols[0].metric("Total", run_result.total)
-        metric_cols[1].metric("Passed", run_result.passed)
-        metric_cols[2].metric("Failed", run_result.failed)
-        metric_cols[3].metric("Skipped", run_result.skipped)
-        metric_cols[4].metric("Errors", run_result.errors)
+        with st.grid("auto", min_column_width=130, gap="small"):
+            st.metric("Total", run_result.total, border=True)
+            st.metric("Passed", run_result.passed, border=True)
+            st.metric("Failed", run_result.failed, border=True)
+            st.metric("Skipped", run_result.skipped, border=True)
+            st.metric("Errors", run_result.errors, border=True)
 
-        # ── Coverage traceability table (requirement → tests mapping) ──
-        criteria_lines = [line.strip() for line in st.session_state.pipeline_criteria.splitlines() if line.strip()]
-        generated_code = _get_generated_code_for_coverage()
-        coverage_analysis = build_coverage_analysis(criteria_lines, generated_code)
-        coverage_rows = build_coverage_display_rows(coverage_analysis["requirements"], run_result.results)
-        if coverage_rows:
-            st.subheader("📋 Coverage Traceability")
-            coverage_dicts: list[dict[str, str]] = []
-            for row in coverage_rows:
-                coverage_dicts.append(
-                    {
-                        "ID": row.id_cell,
-                        "Requirement": row.requirement,
-                        "Coverage": row.status,
-                        "Tests": row.tests,
-                    }
-                )
-            st.dataframe(coverage_dicts, width="stretch", hide_index=True)
+        if run_result.total == 0 and not run_result.results:
+            st.info(
+                "No tests ran. Check the generated suite and run it again.",
+                icon=":material/info:",
+            )
 
         # ── Test run results table (one row per test) ──
         if run_result.results:
-            st.subheader("🧪 Test Results")
+            st.subheader("Test results", icon=":material/science:")
 
             # Parse condition_ref mapping from generated test source
             saved_path = st.session_state.get("pipeline_saved_path", "")
@@ -938,41 +946,79 @@ class RunResultsDisplay:
 
             test_rows: list[dict[str, str]] = []
             for tr in run_result.results:
-                if tr.status == "passed":
-                    icon = "✅"
-                elif tr.status == "failed":
-                    icon = "❌"
-                elif tr.status == "skipped":
-                    icon = "⏭️"
-                else:
-                    icon = "⏳"
-                runtime = f"{tr.duration:.2f}s" if tr.duration > 0 else ""
+                runtime = f"{tr.duration:.2f}s" if tr.duration > 0 else "—"
                 ref = condition_refs.get(tr.name, "")
                 test_rows.append(
                     {
-                        "": icon,
+                        "Status": RunResultsDisplay._status_label(tr.status),
                         "Ref": ref,
                         "Test": tr.name,
                         "Runtime": runtime,
                     }
                 )
-            st.dataframe(test_rows, width="stretch", hide_index=True)
+            st.dataframe(
+                test_rows,
+                width="stretch",
+                hide_index=True,
+                alt="Test run results",
+                column_config={
+                    "Status": st.column_config.TextColumn("Status", width="small"),
+                    "Ref": st.column_config.TextColumn("Ref", width="small"),
+                    "Test": st.column_config.TextColumn("Test", width="large"),
+                    "Runtime": st.column_config.TextColumn("Runtime", width="small"),
+                },
+            )
 
         # Failed tests repair section
         _render_failed_tests_repair(run_result.results, run_result)
 
-        # Skipped tests info section
-        _render_skipped_tests_info(run_result.results)
-
         # Repair panel (shown after user clicks repair button)
         _render_repair_panel()
+
+        # Skipped tests info section
+        _render_skipped_tests_info(run_result.results)
 
         # Skip repair panel (shown after user clicks capture locator for skipped test)
         _render_skip_repair_panel()
 
+        # ── Coverage traceability table (requirement → tests mapping) ──
+        criteria_lines = [line.strip() for line in st.session_state.pipeline_criteria.splitlines() if line.strip()]
+        generated_code = _get_generated_code_for_coverage()
+        coverage_analysis = build_coverage_analysis(criteria_lines, generated_code)
+        coverage_rows = build_coverage_display_rows(coverage_analysis["requirements"], run_result.results)
+        if coverage_rows:
+            st.subheader("Coverage traceability", icon=":material/table_chart:")
+            coverage_dicts: list[dict[str, str]] = []
+            for row in coverage_rows:
+                row_id = row.id_cell.partition(" ")[2] or row.id_cell
+                coverage_dicts.append(
+                    {
+                        "ID": row_id,
+                        "Requirement": row.requirement,
+                        "Coverage": row.status.title(),
+                        "Tests": row.tests,
+                    }
+                )
+            st.dataframe(
+                coverage_dicts,
+                width="stretch",
+                hide_index=True,
+                alt="Requirement coverage traceability",
+                column_config={
+                    "ID": st.column_config.TextColumn("ID", width="small"),
+                    "Requirement": st.column_config.TextColumn("Requirement", width="large"),
+                    "Coverage": st.column_config.TextColumn("Coverage", width="small"),
+                    "Tests": st.column_config.TextColumn("Tests", width="medium"),
+                },
+            )
+
         # Pytest output
         if st.session_state.get("pipeline_run_output"):
-            with st.expander("Pytest Output", expanded=run_result.errors > 0 or run_result.failed > 0):
+            with st.expander(
+                "Pytest output",
+                icon=":material/terminal:",
+                expanded=run_result.errors > 0 or run_result.failed > 0,
+            ):
                 st.code(st.session_state.pipeline_run_output, language="text")
 
         # Download buttons
@@ -983,23 +1029,23 @@ class RunResultsDisplay:
 
 def _render_self_healing_results(report: HealingReport) -> None:
     """Render the self-healing report — what was fixed and what remains."""
-    st.divider()
-    st.subheader("🩹 Self-Healing Results")
+    st.subheader("Self-healing results", icon=":material/healing:")
 
-    col1, col2, col3, col4 = st.columns(4)
-    col1.metric("Failures", report.total_failures)
-    col2.metric("Fixed", report.fixed, delta=f"+{report.fixed}" if report.fixed > 0 else None)
-    col3.metric(
-        "Remaining",
-        report.remaining,
-        delta=f"-{report.remaining}" if report.remaining > 0 else "0",
-        delta_color="inverse",
-    )
-    col4.metric("Iterations", report.iterations)
+    with st.grid("auto", min_column_width=110, gap="small"):
+        st.metric("Failures", report.total_failures, border=True)
+        st.metric("Fixed", report.fixed, delta=f"+{report.fixed}" if report.fixed > 0 else None, border=True)
+        st.metric(
+            "Remaining",
+            report.remaining,
+            delta=f"-{report.remaining}" if report.remaining > 0 else "0",
+            delta_color="inverse",
+            border=True,
+        )
+        st.metric("Iterations", report.iterations, border=True)
 
     if report.run_error:
-        st.error(report.run_error)
-        if st.button("🧹 Clear", key="heal_clear_error"):
+        st.error(report.run_error, icon=":material/error:")
+        if st.button("Clear", key="heal_clear_error", icon=":material/cleaning_services:"):
             st.session_state.self_healing_report = None
             st.rerun()
         return
@@ -1007,38 +1053,39 @@ def _render_self_healing_results(report: HealingReport) -> None:
     if report.unfixable > 0:
         st.caption(f"{report.unfixable} failure(s) could not be automatically fixed.")
     if report.learned > 0:
-        st.caption(f"🧠 {report.learned} corrected locator(s) written back to the RAG store (self-learning).")
+        st.caption(f"{report.learned} corrected locator(s) written back to the RAG store (self-learning).")
 
     if report.patches:
-        st.write("**Applied patches:**")
+        st.write("**Applied patches**")
         for p in report.patches:
-            with st.expander(f"🔧 {p.test_name} — {p.strategy}"):
+            with st.expander(f"{p.test_name} — {p.strategy}", icon=":material/build:"):
                 st.caption(f"**Diagnosis:** {p.diagnosis}")
                 st.code(f"- {p.old_text}\n+ {p.new_text}", language="diff")
 
     if report.total_failures == 0:
-        st.success("✅ All tests pass — no failures to heal.")
-        if st.button("🧹 Clear", key="heal_clear_zero"):
+        st.success("All tests pass — no failures to heal.", icon=":material/check_circle:")
+        if st.button("Clear", key="heal_clear_zero", icon=":material/cleaning_services:"):
             st.session_state.self_healing_report = None
             st.rerun()
     elif report.all_fixed:
-        st.success("🎉 All failures fixed! Re-run tests to verify.")
-        if st.button("🔄 Re-run Tests Now", key="heal_rerun"):
+        st.success("All failures fixed! Re-run tests to verify.", icon=":material/check_circle:")
+        if st.button("Re-run tests now", key="heal_rerun", icon=":material/refresh:"):
             _handle_run_tests()
             st.rerun()
     elif report.remaining > 0:
         st.warning(
             f"{report.remaining} test(s) still failing. "
-            "Re-run tests to see current state, then use '🔧 Fix Locator' "
-            "for any remaining locator failures."
+            "Re-run tests to see current state, then use 'Fix Locator' "
+            "for any remaining locator failures.",
+            icon=":material/warning:",
         )
         col1, col2 = st.columns(2)
         with col1:
-            if st.button("🔄 Re-run Tests", key="heal_rerun_remaining", type="primary"):
+            if st.button("Re-run tests", key="heal_rerun_remaining", type="primary", icon=":material/refresh:"):
                 _handle_run_tests()
                 st.rerun()
         with col2:
-            if st.button("🧹 Clear Healing Results", key="heal_clear"):
+            if st.button("Clear healing results", key="heal_clear", icon=":material/cleaning_services:"):
                 st.session_state.self_healing_report = None
                 st.rerun()
 
@@ -1092,34 +1139,42 @@ def _render_failed_tests_repair(results: list[TestResult], run_result: RunResult
     if not failed:
         return
 
-    st.divider()
-    st.subheader("❌ Failed Tests")
+    st.subheader("Failed tests", icon=":material/error:")
 
     # Parse test source for step extraction
     saved_path = st.session_state.get("pipeline_saved_path", "")
 
     # Self-healing button — runs automated repair on all failed tests
     if saved_path and st.button(
-        "🩹 Self-Heal Failed Tests", type="secondary", help="Automatically analyze and fix failures using AI"
+        "Self-heal failed tests",
+        type="secondary",
+        icon=":material/healing:",
+        help="Automatically analyze and fix failures using AI",
     ):
         with st.spinner("Running tests to identify failures..."):
             try:
                 status_container = st.empty()
 
                 def _update_status(msg: str) -> None:
-                    status_container.caption(f"🩹 {msg}")
+                    status_container.caption(msg)
 
                 runner = SelfHealingRunner(max_iterations=3)
                 report = runner.heal(saved_path, on_progress=_update_status)
                 st.session_state.self_healing_report = report
                 if report.total_failures == 0:
-                    st.toast("✅ All tests already pass — nothing to heal!", icon="✅")
+                    st.toast("All tests already pass — nothing to heal!", icon=":material/check_circle:")
                 elif report.fixed > 0:
-                    st.toast(f"🩹 Fixed {report.fixed}/{report.total_failures} failures!", icon="🩹")
+                    st.toast(
+                        f"Fixed {report.fixed}/{report.total_failures} failures!",
+                        icon=":material/healing:",
+                    )
                 else:
-                    st.toast(f"⚠️ Could not auto-fix {report.total_failures} failure(s)", icon="⚠️")
+                    st.toast(
+                        f"Could not auto-fix {report.total_failures} failure(s)",
+                        icon=":material/warning:",
+                    )
             except Exception as e:
-                st.error(f"Self-healing failed: {e}")
+                st.error(f"Self-healing failed: {e}", icon=":material/error:")
                 st.session_state.self_healing_report = None
         st.rerun()
 
@@ -1154,41 +1209,52 @@ def _render_failed_tests_repair(results: list[TestResult], run_result: RunResult
                     break
             if not error_preview and lines:
                 error_preview = lines[-1].strip()[:300]
+            error_preview = re.sub(r"^E\s+", "", error_preview).strip()
 
         # Extract the last completed step before the failure
         last_steps = _extract_last_steps_before_failure(test_source, result.name)
 
-        with st.expander(f"❌ {result.name}", expanded=True):
-            runtime = f"{result.duration:.2f}s" if result.duration > 0 else "unknown"
-            st.caption(f"Runtime: {runtime}")
+        with st.container(border=True):
+            st.write(f"**{result.name}**")
+            if result.duration > 0:
+                st.caption(f"Runtime: {result.duration:.2f}s")
 
             if error_preview:
-                st.error(error_preview)
+                st.error(error_preview, icon=":material/error:")
             else:
-                st.warning("No error details captured. Check Pytest Output expander below for the full traceback.")
+                st.warning(
+                    "No error details captured. Check the Pytest output section below for the full traceback.",
+                    icon=":material/warning:",
+                )
 
             # Show completed steps before failure
             if last_steps:
-                st.write("**Steps completed before failure:**")
+                st.write("**Steps completed before failure**")
                 for step in last_steps:
-                    st.write(f"  ✅ {step}")
+                    st.write(f"- {step}")
                 st.info(
                     "The test failed AFTER completing these steps. "
                     "Investigate the next expected action — common causes include: "
                     "element not found (wrong page state after navigation), "
-                    "timeout waiting for element, or assertion on incorrect element."
+                    "timeout waiting for element, or assertion on incorrect element.",
+                    icon=":material/info:",
                 )
 
             if full_error:
-                with st.expander("Full error output"):
+                with st.expander("Full error output", icon=":material/terminal:"):
                     st.code(full_error, language="text")
 
             if has_locator_repair and detail is not None:
-                col1, col2 = st.columns([3, 1])
-                with col1:
-                    st.write(f"**Locator:** `{detail.raw_locator}`")
-                with col2:
-                    if st.button("🔧 Fix Locator", key=f"repair_{result.name}", type="primary"):
+                locator_col, action_col = st.columns([2, 1], vertical_alignment="bottom")
+                with locator_col:
+                    st.write(f"**Failed locator:** `{detail.raw_locator}`")
+                with action_col:
+                    if st.button(
+                        "Fix Locator",
+                        key=f"repair_{result.name}",
+                        type="primary",
+                        icon=":material/build:",
+                    ):
                         st.session_state.repair_target = detail
                         st.session_state.repair_status = "waiting"
                         st.session_state.repair_test_name = result.name
@@ -1230,8 +1296,7 @@ def _render_repair_waiting_panel() -> None:
     step_label = st.session_state.get("repair_step_label", "")
     failure_url = st.session_state.get("repair_failure_url", "")
 
-    st.divider()
-    st.subheader("🔧 Locator Repair Mode")
+    st.subheader("Locator repair", icon=":material/build:")
 
     locator_label = detail.raw_locator if detail and detail.raw_locator else "unknown"
     # B-041: show which test + which step is being repaired (previously the
@@ -1244,20 +1309,24 @@ def _render_repair_waiting_panel() -> None:
     st.write(f"**Test file:** `{test_file}`")
     st.write(f"**Error:** {detail.error_message[:300] if detail else 'Unknown'}")
     if failure_url:
-        st.info(f"The browser will open at the page where this step got stuck: `{failure_url}`")
+        st.info(
+            f"The browser will open at the page where this step got stuck: `{failure_url}`",
+            icon=":material/info:",
+        )
     else:
         st.info(
             "The browser will open at the test's starting URL. Click the element you want to use as the locator. "
-            "The test file will be updated automatically."
+            "The test file will be updated automatically.",
+            icon=":material/info:",
         )
 
     fix_col, cancel_col = st.columns([1, 1])
     with fix_col:
-        if st.button("🌐 Open browser and fix locator", type="primary"):
+        if st.button("Open browser and fix locator", type="primary", icon=":material/open_in_new:"):
             st.session_state.repair_status = "browser_requested"
             st.rerun()
     with cancel_col:
-        if st.button("Cancel"):
+        if st.button("Cancel", icon=":material/close:"):
             st.session_state.repair_status = None
             st.session_state.repair_target = None
             st.rerun()
@@ -1276,21 +1345,21 @@ def _render_repair_browser_session() -> None:
 
     if not failure_url:
         st.session_state.repair_status = "error"
-        st.session_state.repair_message = "❌ No URL available for browser session."
+        st.session_state.repair_message = "No URL available for browser session."
         st.rerun()
 
-    with st.spinner(f"⏳ Browser is opening at `{failure_url}` — click the element you want to use..."):
+    with st.spinner(f"Browser is opening at `{failure_url}` — click the element you want to use..."):
         outcome = run_codegen_session(failure_url, timeout_seconds=120)
 
     if outcome.status == "cannot_replay":
         st.session_state.repair_status = "error"
-        st.session_state.repair_message = f"❌ This step cannot be replayed: {outcome.reason}"
+        st.session_state.repair_message = f"This step cannot be replayed: {outcome.reason}"
     elif outcome.status == "failed":
         st.session_state.repair_status = "error"
-        st.session_state.repair_message = f"❌ Codegen failed: {outcome.reason}"
+        st.session_state.repair_message = f"Codegen failed: {outcome.reason}"
     elif not outcome.captured or not outcome.locator:
         st.session_state.repair_status = "error"
-        st.session_state.repair_message = "❌ No locator captured. The browser may have been closed without a click."
+        st.session_state.repair_message = "No locator captured. The browser may have been closed without a click."
     else:
         replacement = outcome.locator
         # B-041: use the real failing line when known so apply_patch's search
@@ -1320,55 +1389,59 @@ def _render_repair_browser_session() -> None:
             learned = result.learned or {}
             if learned.get("inserted") or learned.get("exists"):
                 learned_line = (
-                    f"🧠 Learned for this site only - the next run on `{failure_url}` can use it.\n"
+                    f"Learned for this site only - the next run on `{failure_url}` can use it.\n"
                     if learned.get("inserted")
-                    else "🧠 Already known for this site - reinforced.\n"
+                    else "Already known for this site - reinforced.\n"
                 )
             else:
                 learned_line = f"Learning skipped: {learned.get('reason', 'unknown reason')}\n"
 
             st.session_state.repair_status = "patched"
             st.session_state.repair_message = (
-                f"✅ Locator patched: `{replacement}`\n"
+                f"Locator patched: `{replacement}`\n"
                 f"Changed line(s) in `{result.patch.test_file}`\n"
                 f"{learned_line}"
-                "Click **▶️ Run Generated Tests** to verify the fix."
+                "Click **Run Generated Tests** to verify the fix."
             )
         else:
             st.session_state.repair_status = "error"
-            st.session_state.repair_message = f"❌ Could not patch: {result.reason}"
+            st.session_state.repair_message = f"Could not patch: {result.reason}"
 
     st.rerun()
 
 
 def _render_repair_result_panel() -> None:
     """Show the repair result (success or error) with actions."""
-    st.divider()
-    st.subheader("🔧 Locator Repair Result")
+    st.subheader("Locator repair result", icon=":material/build:")
 
     message = st.session_state.get("repair_message", "")
     status = st.session_state.get("repair_status")
 
     if status == "patched":
-        st.success(message)
+        st.success(message, icon=":material/check_circle:")
     else:
-        st.error(message)
+        st.error(message, icon=":material/error:")
 
     # Show updated test code if patched
     if status == "patched":
         test_file = st.session_state.get("repair_test_file", "")
         if test_file and Path(test_file).exists():
-            with st.expander("Updated test file", expanded=True):
+            with st.expander("Updated test file", icon=":material/code:", expanded=True):
                 st.code(Path(test_file).read_text(encoding="utf-8"), language="python")
 
     re_run_col, reset_col = st.columns([1, 1])
     with re_run_col:
-        if st.button("▶️ Run Generated Tests", disabled=(status != "patched"), type="primary"):
+        if st.button(
+            "Run Generated Tests",
+            disabled=(status != "patched"),
+            type="primary",
+            icon=":material/play_arrow:",
+        ):
             st.session_state.repair_status = None
             st.session_state.repair_target = None
             _handle_run_tests()
     with reset_col:
-        if st.button("Done"):
+        if st.button("Done", icon=":material/done:"):
             st.session_state.repair_status = None
             st.session_state.repair_target = None
             st.session_state.repair_message = None

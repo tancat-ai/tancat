@@ -455,6 +455,9 @@ class _FakeST:
         self.blocks.append(str(label))
         return _FakeBlock("expander")
 
+    def container(self, *args: Any, **kwargs: Any) -> _FakeBlock:
+        return _FakeBlock("container")
+
     def columns(self, spec: Any, *args: Any, **kwargs: Any) -> list[_FakeBlock]:
         return [_FakeBlock("column") for _ in range(len(spec))]
 
@@ -662,12 +665,12 @@ def test_fix_locator_carries_the_sidecar_url_and_line_into_the_session(
     fake_st = _FakeST()
     _install_fake_st(monkeypatch, fake_st)
     fake_st.session_state["pipeline_saved_path"] = str(test_file)
-    fake_st.clicked.add("🔧 Fix Locator")
+    fake_st.clicked.add("Fix Locator")
 
     with pytest.raises(_Rerun):
         ui_run_results._render_failed_tests_repair([result], run_result)
 
-    assert "🔧 Fix Locator" in fake_st.buttons, "the failure row offered no repair button"
+    assert "Fix Locator" in fake_st.buttons, "the failure row offered no repair button"
     target = fake_st.session_state["repair_target"]
     assert target is not None
     assert target.raw_locator == "#old"
@@ -687,7 +690,7 @@ def test_fix_locator_opens_the_browser_at_the_failed_step(monkeypatch: pytest.Mo
     _install_fake_st(monkeypatch, fake_st)
     fake_st.session_state["pipeline_saved_path"] = str(test_file)
     fake_st.session_state["starting_url"] = start_url
-    fake_st.clicked.add("🔧 Fix Locator")
+    fake_st.clicked.add("Fix Locator")
 
     with pytest.raises(_Rerun):
         ui_run_results._render_failed_tests_repair([result], run_result)

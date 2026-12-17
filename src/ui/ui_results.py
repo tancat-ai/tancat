@@ -20,7 +20,7 @@ class ResultsPanel:
         with results_tab:
             st.code(results, language="python")
             if saved_path:
-                st.success(f"Saved to: {saved_path}")
+                st.caption(f"Saved package: {saved_path}")
             if manifest_path:
                 st.caption(f"Manifest: {manifest_path}")
             st.download_button(
@@ -28,10 +28,14 @@ class ResultsPanel:
                 data=results,
                 file_name="generated_test.py",
                 mime="text/x-python",
+                icon=":material/download:",
             )
 
         with skeleton_tab:
-            st.code(skeleton, language="python")
+            if skeleton.strip():
+                st.code(skeleton, language="python")
+            else:
+                st.caption("No skeleton was saved for this suite.")
 
         with scrape_tab:
             st.write("Pages scraped:")
@@ -58,37 +62,44 @@ class ResultsPanel:
 
     @staticmethod
     def render_run_section() -> None:
-        """Render the 'Run Generated Tests' buttons."""
-        st.divider()
-        st.subheader("Run Generated Tests")
-        run_col, rerun_col, bug_report_col = st.columns(3)
+        """Render the suite run actions: run, retry failures, or build a bug report."""
         saved_path = st.session_state.get("pipeline_saved_path", "")
+        previous_run_result = st.session_state.get("pipeline_run_result")
 
-        with run_col:
-            if st.button("Run Generated Tests", disabled=not bool(saved_path)):
+        from src.pytest_output_parser import is_run_result
+
+        rerun_disabled = not bool(saved_path) or previous_run_result is None
+        has_failures = is_run_result(previous_run_result) and any(
+            r.status in ("failed", "error") for r in previous_run_result.results
+        )
+
+        st.subheader("Run the suite", icon=":material/play_arrow:")
+        with st.container(horizontal=True, vertical_alignment="center"):
+            if st.button(
+                "Run Generated Tests",
+                type="primary",
+                icon=":material/play_arrow:",
+                disabled=not bool(saved_path),
+            ):
                 _handle_run_tests()
-
-        with rerun_col:
-            previous_run_result = st.session_state.get("pipeline_run_result")
-            rerun_disabled = not bool(saved_path) or previous_run_result is None
-            if st.button("Re-run Failed Only", disabled=rerun_disabled):
+            if st.button(
+                "Re-run Failed Only",
+                icon=":material/refresh:",
+                disabled=rerun_disabled,
+            ):
                 _handle_rerun_failed()
-
-        with bug_report_col:
-            from src.pytest_output_parser import is_run_result
-
-            run_result = st.session_state.get("pipeline_run_result")
-            has_failures = is_run_result(run_result) and any(
-                r.status in ("failed", "error") for r in run_result.results
-            )
-            if st.button("Generate Bug Report", disabled=not has_failures):
+            if st.button(
+                "Generate Bug Report",
+                icon=":material/bug_report:",
+                disabled=not has_failures,
+            ):
                 _handle_generate_bug_report()
 
         # Render run errors inline here — not in the shared pipeline_error slot,
         # which displays up near "Run Intelligent Pipeline" and is off-screen.
         run_tests_error = st.session_state.get("run_tests_error", "")
         if run_tests_error:
-            st.error(run_tests_error)
+            st.error(run_tests_error, icon=":material/error:")
 
 
 def _handle_generate_bug_report() -> None:
