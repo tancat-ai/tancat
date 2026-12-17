@@ -190,3 +190,9 @@ SHARED_TASK_NOTES.md
 !fixtures/evidence_visuals_fresh_run/runs/*/evidence/
 !fixtures/evidence_visuals_fresh_run/runs/*/evidence/*
 !fixtures/evidence_visuals_fresh_run/runs/*/evidence/*.png
+
+# t-1973: parity run fixture - one recorded run-layout evidence directory (test
+# input, not a runtime artifact) - listed last so it wins over evidence/ and *.png.
+!fixtures/parity/run/runs/*/evidence/
+!fixtures/parity/run/runs/*/evidence/*
+!fixtures/parity/run/runs/*/evidence/*.png
