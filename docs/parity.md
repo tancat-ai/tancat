@@ -108,10 +108,16 @@ MUST NOT be compared:
   `run_generated_tests` + `generate_reports`) and the CI action (`action/entrypoint.sh`
   generate-and-run with `INPUT_*` env; the skeleton/conditions reach the inner `tancat run` through
   the parity seam flags/env `--skeleton-file` / `--conditions-file` /
-  `TANCAT_PARITY_SKELETON_FILE` / `TANCAT_PARITY_CONDITIONS_FILE`). It compares package shape,
-  outcomes, evidence step facts, S in every format each leg offers, formats offered and exit
-  codes, and runs the section 4 must-not checks. A DIFF opens a `BACKLOG.md` item named by that
-  cell and the rows JSON is recorded at `fixtures/parity/gates/<UTC-date>-live.json` (artefacts
+  `TANCAT_PARITY_SKELETON_FILE` / `TANCAT_PARITY_CONDITIONS_FILE`). It compares, per pair of
+  legs: the package file set and the required package file kinds (core generated files; report
+  and plan artefacts are checked through facts and formats), test names and order, each
+  test's verdict and criterion text, the full facts set S for every format each leg offers (the
+  same per-format extractors Part A uses: totals, status, duration, criterion, test_id,
+  story_ref, condition_ref, step count/types, skip reason, failure reason/note, verdict, page
+  URL, full NDJSON sidecar, JUnit classname/messages, HTML every row), the same format compared
+  across legs for shared facts, formats offered, outcomes and exit codes, and the section 4
+  must-not checks. A DIFF opens a `BACKLOG.md` item named by that cell and the rows JSON is
+  recorded at `fixtures/parity/gates/<UTC-date>-live.json` (artefacts
   under `scratch/parity/<run-id>/`, gitignored). It is not a per-PR job: roughly 15-25 minutes and
   ~36 GB VRAM for the local 27B model. Documented launcher:
   `C:/Users/l_a_c/llama.ccp config/launch_qwen3.8.ps1` (add `-Rocm` on this machine; set

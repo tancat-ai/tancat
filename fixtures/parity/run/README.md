@@ -5,7 +5,9 @@ One recorded run in the product's run layout:
 ```
 runs/20261216-133759-generate/
   run.json      run id, wall time, outcome counts (assembled for the fixture)
-  package/      package_manifest.json + test file matching the sidecars
+  package/      package_manifest.json, test file matching the sidecars, and the
+                canonical package companions (conftest.py, scrape_manifest.json,
+                coverage_summary.json, verification_strength.json) as stubs
   evidence/     sidecars and screenshots copied unchanged from the t-1951
                 recorded run evidence set (fixtures/evidence_visuals_fresh_run)
 ```

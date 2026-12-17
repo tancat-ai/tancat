@@ -245,6 +245,9 @@ def _fake_leg(gate: Any, check: Any, name: str, surface: str, mode: str, ctx: An
     shutil.copytree(FIXTURE_RUN, leg_dir / "run")
     package = leg_dir / "run" / "package"
     evidence = leg_dir / "run" / "evidence"
+    if mode == "pom":
+        (package / "pages").mkdir(exist_ok=True)
+        (package / "pages" / "__init__.py").write_text("", encoding="utf-8")
     outputs = check.render_run_outputs(FIXTURE_RUN_ROOT, leg_dir / "rendered")
     keys: tuple[str, ...]
     if surface == "headless":
@@ -528,3 +531,76 @@ def test_run_live_returns_1_and_opens_backlog_when_a_cell_differs(tmp_path: Path
     text = backlog.read_text(encoding="utf-8")
     assert "Live parity gate DIFF" in text
     assert "headless_flat exit zero iff green" in text
+
+
+# ---------------------------------------------------------------------------
+# Live comparison rows: package file set, verdicts/criteria, full report S
+# ---------------------------------------------------------------------------
+
+
+def _two_headless_legs(tmp_path: Path, gate: Any, check: Any, label: str = "pair") -> tuple[Any, Any]:
+    ctx = _ctx(tmp_path / label, gate)
+    ref = _fake_leg(gate, check, "leg_ref", "headless", "flat", ctx)
+    other = _fake_leg(gate, check, "leg_other", "headless", "flat", ctx)
+    return ref, other
+
+
+def test_compare_legs_catches_extra_or_missing_package_file(tmp_path: Path) -> None:
+    gate = _load_gate()
+    check = _load_check()
+
+    ref, other = _two_headless_legs(tmp_path, gate, check, "extra")
+    (other.package_dir / "extra_notes.txt").write_text("planted", encoding="utf-8")
+    report = gate.Report()
+    gate.compare_legs([ref, other], report)
+    assert any("package file set" in r.artefact for r in report.failures)
+
+    ref2, other2 = _two_headless_legs(tmp_path, gate, check, "missing")
+    (other2.package_dir / "coverage_summary.json").unlink()
+    report2 = gate.Report()
+    gate.compare_legs([ref2, other2], report2)
+    failed = {r.artefact for r in report2.failures}
+    assert any("package file set" in artefact for artefact in failed)
+    assert "leg_other package file kinds missing" in failed
+
+
+def test_compare_legs_catches_changed_verdict_or_criterion(tmp_path: Path) -> None:
+    gate = _load_gate()
+    check = _load_check()
+    ref, other = _two_headless_legs(tmp_path, gate, check, "verdict")
+    sidecar_path = next(p for p in other.evidence_dir.glob("*.json") if "test_tc01_01_" in p.name)
+    data = json.loads(sidecar_path.read_text(encoding="utf-8"))
+    data["test"]["criterion"] = "A changed criterion sentence"
+    data["test"]["verification"]["label"] = "unverified"
+    sidecar_path.write_text(json.dumps(data), encoding="utf-8")
+    report = gate.Report()
+    gate.compare_legs([ref, other], report)
+    failed = {r.artefact for r in report.failures}
+    assert "leg_other test_tc01_01_product_list_displayed criterion" in failed
+    assert "leg_other test_tc01_01_product_list_displayed verdict" in failed
+
+
+def test_compare_legs_catches_a_report_fact_missing_from_one_leg(tmp_path: Path) -> None:
+    gate = _load_gate()
+    check = _load_check()
+    ref, other = _two_headless_legs(tmp_path, gate, check, "report")
+    md_path = other.formats["markdown"]
+    text = md_path.read_text(encoding="utf-8")
+    stripped = "\n".join(line for line in text.splitlines() if "Skip reason:" not in line)
+    md_path.write_text(stripped + "\n", encoding="utf-8")
+    report = gate.Report()
+    gate.compare_legs([ref, other], report)
+    failed = {r.artefact for r in report.failures}
+    assert "leg_other markdown test_tc01_02_add_blue_top_to_cart facts" in failed
+    assert "markdown test_tc01_02_add_blue_top_to_cart report facts (leg_other vs leg_ref)" in failed
+
+    ref2, other2 = _two_headless_legs(tmp_path, gate, check, "report-json")
+    json_path = other2.formats["json"]
+    payload = json.loads(json_path.read_text(encoding="utf-8"))
+    payload["coverage"][0]["test_name"] = ""
+    json_path.write_text(json.dumps(payload), encoding="utf-8")
+    report2 = gate.Report()
+    gate.compare_legs([ref2, other2], report2)
+    failed2 = {r.artefact for r in report2.failures}
+    assert "leg_other json test_tc01_01_product_list_displayed facts" in failed2
+    assert "json test_tc01_01_product_list_displayed report facts (leg_other vs leg_ref)" in failed2

@@ -44,6 +44,7 @@ import urllib.request
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from itertools import combinations
 from pathlib import Path
 from typing import Any
 
@@ -55,9 +56,11 @@ from scripts.parity_check import (  # noqa: E402
     PENDING,
     Report,
     _action_adapt_default,
+    _base_test_name,
     _entrypoint_audit,
     _lookup_junit_test,
     _lookup_test,
+    _normalised_criterion,
     _truth_tests,
     _truth_totals,
     extract_s_csv,
@@ -90,6 +93,54 @@ CRITERIA = [
 
 # The declared issue-export / plan-artefact differences (section 4 of the spec).
 _ALLOWED_PACKAGE_EXTRAS = ("test_plan.json", "test_table.json")
+
+# Files every generated package carries (spec 3.3 package shape). Report/plan
+# artefacts are compared through the format facts and formats-offered rows, not
+# as package core files, so menu/UI evidence exports and CI result wrappers do
+# not make an unequal file list where the declared coverage already differs.
+_PACKAGE_REQUIRED_FILES = (
+    "package_manifest.json",
+    "scrape_manifest.json",
+    "coverage_summary.json",
+    "verification_strength.json",
+    "conftest.py",
+)
+_PACKAGE_REPORT_EXTRAS = {
+    "test_plan.json",
+    "test_table.json",
+    "report_local.md",
+    "report_local.json",
+    "report.html",
+    "report_jira.md",
+    "report_evidence.csv",
+    "report_evidence.ndjson",
+    "report_evidence.xml",
+    "junit.xml",
+    "bug_report.txt",
+}
+_PACKAGE_RUNTIME_DIRS = {"__pycache__", ".pytest_cache", ".mypy_cache", "logs"}
+
+# Facts each format must carry (spec 3.2 table; the same set Part A checks).
+_FORMAT_FIELDS: dict[str, tuple[str, ...]] = {
+    "markdown": ("status", "duration_s", "test_id", "story_ref", "skip_reason", "failure_note", "criterion"),
+    "json": ("status", "duration_s", "criterion", "test_id", "story_ref", "skip_reason", "failure_note"),
+    "html": ("status", "duration_s", "test_id", "criterion", "skip_reason", "failure_note"),
+    "jira": ("status", "duration_s", "criterion", "skip_reason", "failure_note"),
+    "csv": (
+        "status",
+        "duration_s",
+        "condition_ref",
+        "story_ref",
+        "step_count",
+        "step_types",
+        "criterion",
+        "skip_reason",
+        "failure_reason",
+        "verdict",
+        "page_url",
+    ),
+    "junit": ("status", "duration_s", "failure_reason", "skip_reason"),
+}
 
 
 # ---------------------------------------------------------------------------
@@ -601,48 +652,247 @@ def _leg_test_source(leg: LegResult) -> str:
     return "\n\n".join(p.read_text(encoding="utf-8") for p in sorted(leg.package_dir.glob("test_*.py")))
 
 
-def check_leg_s_formats(leg: LegResult, report: Report) -> None:
-    """Every format this leg produced carries S (totals, statuses, facts)."""
+def _extract_format(fmt: str, path: Path) -> dict[str, Any]:
+    text = path.read_text(encoding="utf-8")
+    if fmt == "markdown":
+        return extract_s_local_markdown(text)
+    if fmt == "jira":
+        return extract_s_jira_markdown(text)
+    if fmt == "json":
+        return extract_s_report_json(text)
+    if fmt == "html":
+        return extract_s_html(text)
+    if fmt == "csv":
+        return extract_s_csv(text)
+    if fmt == "ndjson":
+        return extract_s_ndjson(text)
+    if fmt == "junit":
+        return extract_s_junit(text)
+    return {}
+
+
+def _totals_subset(totals: dict[str, Any] | None) -> dict[str, Any]:
+    source = totals or {}
+    return {key: source.get(key) for key in ("total", "passed", "failed", "skipped")}
+
+
+def _lookup_format_test(fmt: str, data: dict[str, Any], base: str, expected: dict[str, Any]) -> dict[str, Any]:
+    tests = data.get("tests") or {}
+    if fmt == "junit":
+        return _lookup_junit_test(tests, base, str(expected.get("condition_ref") or ""))
+    return _lookup_test(tests, base, str(expected.get("criterion") or ""))
+
+
+def _normalise_fact(key: str, value: Any) -> Any:
+    if key == "criterion":
+        return _normalised_criterion(str(value or ""))
+    if key == "duration_s":
+        try:
+            return round(float(value), 2)
+        except TypeError, ValueError:
+            return None
+    if key == "step_count":
+        try:
+            return int(value or 0)
+        except TypeError, ValueError:
+            return value
+    if key == "step_types":
+        return [str(item) for item in (value or [])]
+    if value is None:
+        return ""
+    return value
+
+
+def _format_fact_dict(fmt: str, test: dict[str, Any], fields: tuple[str, ...]) -> dict[str, Any]:
+    if not test:
+        return {"present": False}
+    return {key: _normalise_fact(key, test.get(key)) for key in fields}
+
+
+def _cross_format_view(fmt: str, test: dict[str, Any]) -> dict[str, Any]:
+    """Facts that must agree when the same format is compared across legs."""
+    if not test:
+        return {"present": False}
+    if fmt == "ndjson":
+        sidecar_test = test.get("test") or {}
+        steps = [step for step in (test.get("steps") or []) if isinstance(step, dict)]
+        verification = sidecar_test.get("verification") or {}
+        return {
+            "present": True,
+            "status": str(sidecar_test.get("status") or ""),
+            "criterion": _normalised_criterion(str(sidecar_test.get("criterion") or "")),
+            "condition_ref": str(sidecar_test.get("condition_ref") or ""),
+            "story_ref": str(sidecar_test.get("story_ref") or ""),
+            "verification_label": str(verification.get("label") or ""),
+            "step_count": len(steps),
+            "step_types": [str(step.get("type") or "") for step in steps],
+            "page_url": str((test.get("page") or {}).get("url") or ""),
+        }
+    view: dict[str, Any] = {
+        "present": True,
+        "status": str(test.get("status") or ""),
+        "criterion": _normalised_criterion(str(test.get("criterion") or "")),
+    }
+    for key in (
+        "test_id",
+        "story_ref",
+        "condition_ref",
+        "skip_reason",
+        "failure_note",
+        "failure_reason",
+        "step_count",
+        "step_types",
+        "verdict",
+        "verification_label",
+        "page_url",
+    ):
+        value = test.get(key)
+        if value not in (None, "", []):
+            view[key] = _normalise_fact(key, value)
+    return view
+
+
+def _leg_run_duration(leg: LegResult) -> float:
+    """Recorded pytest wall time for the leg (run.json beside the package)."""
+    run_json = leg.package_dir.parent / "run.json"
+    if not run_json.is_file():
+        return 0.0
+    try:
+        return float(json.loads(run_json.read_text(encoding="utf-8")).get("duration_s") or 0.0)
+    except OSError, TypeError, ValueError:
+        return 0.0
+
+
+def check_leg_s_formats(leg: LegResult, report: Report) -> dict[str, dict[str, Any]]:
+    """Full facts set S for every format this leg produced (same as Part A)."""
     sidecars = _load_leg_sidecars(leg)
+    extracted: dict[str, dict[str, Any]] = {}
     if not sidecars:
         report.add("live", f"{leg.name} evidence sidecars", ">=1", 0)
-        return
+        return extracted
     truth_tests = _truth_tests(sidecars)
-    truth_totals = _truth_totals(sidecars, 0.0)
-    extracted: dict[str, dict[str, Any]] = {}
+    wall_duration = _leg_run_duration(leg)
+    truth_totals = _truth_totals(sidecars, wall_duration)
+    truth_sidecars: dict[str, dict[str, Any]] = {}
+    for sidecar in sidecars:
+        test = sidecar.get("test") or {}
+        truth_sidecars[_base_test_name(str(test.get("name") or ""))] = sidecar
     for fmt, path in sorted(leg.formats.items()):
-        text = path.read_text(encoding="utf-8")
-        if fmt == "markdown":
-            got = extract_s_local_markdown(text)
-        elif fmt == "jira":
-            got = extract_s_jira_markdown(text)
-        elif fmt == "json":
-            got = extract_s_report_json(text)
-        elif fmt == "html":
-            got = extract_s_html(text)
-        elif fmt == "csv":
-            got = extract_s_csv(text)
-        elif fmt == "ndjson":
-            got = extract_s_ndjson(text)
-        elif fmt == "junit":
-            got = extract_s_junit(text)
-        else:
+        if not path.is_file():
+            report.add("live", f"{leg.name} {fmt} file present", True, False)
+            continue
+        got = _extract_format(fmt, path)
+        if not got:
             continue
         extracted[fmt] = got
-        got_totals = got.get("totals") or {}
-        for key in ("total", "passed", "failed", "skipped"):
-            report.add("live", f"{leg.name} {fmt} {key}", truth_totals[key], got_totals.get(key))
+        report.add(
+            "live",
+            f"{leg.name} {fmt} totals",
+            _totals_subset(truth_totals),
+            _totals_subset(got.get("totals")),
+        )
+        if fmt in ("markdown", "json", "jira"):
+            report.add(
+                "live",
+                f"{leg.name} {fmt} wall duration",
+                truth_totals["wall_duration_s"],
+                (got.get("totals") or {}).get("wall_duration_s"),
+            )
+        if fmt == "junit":
+            report.add(
+                "live",
+                f"{leg.name} junit suite time",
+                truth_totals["wall_duration_s"],
+                (got.get("totals") or {}).get("suite_time_s"),
+            )
         if fmt == "html":
             report.add("live", f"{leg.name} html lists every test", truth_totals["total"], len(got.get("tests") or {}))
+        if fmt == "json":
+            report.add("live", f"{leg.name} json schema_version", "1.0", got.get("schema_version"))
+            report.add("live", f"{leg.name} json run_id present", True, bool(got.get("run_id")))
+            report.add(
+                "live",
+                f"{leg.name} json verification labels present",
+                truth_totals["total"],
+                sum(1 for t in (got.get("tests") or {}).values() if t.get("verification_label")),
+            )
+        if fmt == "jira":
+            report.add("live", f"{leg.name} jira project key line", True, bool(got.get("project_key")))
+        if fmt == "junit":
+            report.add("live", f"{leg.name} junit one classname per run", 1, len(got.get("classnames") or []))
+        if fmt == "csv":
+            missing_refs = []
+            evidence_names = {p.name for p in leg.evidence_dir.glob("*")} if leg.evidence_dir.is_dir() else set()
+            for test in (got.get("tests") or {}).values():
+                rel = str(test.get("sidecar_path") or "")
+                if not rel or pathlib_name(rel) not in evidence_names:
+                    missing_refs.append(rel)
+            report.add("live", f"{leg.name} csv sidecar refs resolve", [], sorted(set(missing_refs)))
         for base, expected in truth_tests.items():
-            if fmt == "junit":
-                actual = _lookup_junit_test(got.get("tests") or {}, base, expected["condition_ref"])
-            elif fmt == "ndjson":
-                sidecar = _lookup_test(got.get("tests") or {}, base, str(expected.get("criterion") or ""))
-                actual = {"status": str((sidecar.get("test") or {}).get("status") or "")}
-            else:
-                actual = _lookup_test(got.get("tests") or {}, base, str(expected.get("criterion") or ""))
-            report.add("live", f"{leg.name} {fmt} {base} status", expected["status"], actual.get("status"))
+            if fmt == "ndjson":
+                actual_sidecar = _lookup_format_test(fmt, got, base, expected)
+                report.add(
+                    "live",
+                    f"{leg.name} ndjson {base} full sidecar",
+                    truth_sidecars.get(base),
+                    actual_sidecar or None,
+                )
+                continue
+            fields = _FORMAT_FIELDS.get(fmt)
+            if not fields:
+                continue
+            actual_test = _lookup_format_test(fmt, got, base, expected)
+            report.add(
+                "live",
+                f"{leg.name} {fmt} {base} facts",
+                _format_fact_dict(fmt, expected, fields),
+                _format_fact_dict(fmt, actual_test, fields),
+            )
+    return extracted
+
+
+def pathlib_name(path_text: str) -> str:
+    import ntpath
+    import posixpath
+
+    return posixpath.basename(ntpath.basename(path_text))
+
+
+def _core_package_files(package: Path) -> list[str]:
+    """Package files that every generated package owns (spec 3.3 shape list).
+
+    Report/plan artefacts, POM ``pages/`` (checked separately as the allowed
+    layout difference) and runtime caches are excluded.
+    """
+    if not package.is_dir():
+        return []
+    files: list[str] = []
+    for path in package.rglob("*"):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(package)
+        if any(part in _PACKAGE_RUNTIME_DIRS for part in rel.parts):
+            continue
+        if rel.parts and rel.parts[0] == "pages":
+            continue
+        if path.name in _PACKAGE_REPORT_EXTRAS or path.suffix in (".pyc", ".pyo"):
+            continue
+        files.append(rel.as_posix())
+    return sorted(files)
+
+
+def _package_kinds_missing(package: Path, mode: str) -> list[str]:
+    if not package.is_dir():
+        return ["package/"]
+    missing: list[str] = []
+    if not list(package.glob("test_*.py")):
+        missing.append("test_*.py")
+    for name in _PACKAGE_REQUIRED_FILES:
+        if not (package / name).is_file():
+            missing.append(name)
+    if mode == "pom" and not (package / "pages").is_dir():
+        missing.append("pages/")
+    return missing
 
 
 def _package_shape(leg: LegResult) -> dict[str, Any]:
@@ -652,7 +902,7 @@ def _package_shape(leg: LegResult) -> dict[str, Any]:
     files = sorted(
         p.relative_to(package).as_posix()
         for p in package.rglob("*")
-        if p.is_file() and p.name not in _ALLOWED_PACKAGE_EXTRAS
+        if p.is_file() and not any(part in _PACKAGE_RUNTIME_DIRS for part in p.relative_to(package).parts)
     )
     manifest: dict[str, Any] = {}
     manifest_path = package / "package_manifest.json"
@@ -684,9 +934,20 @@ def compare_legs(legs: list[LegResult], report: Report) -> None:
     ref_totals = _truth_totals(ref_sidecars, 0.0)
     ref_names = test_names(_leg_test_source(reference))
     ref_shape = _package_shape(reference)
+    extracted_by_leg: dict[str, dict[str, dict[str, Any]]] = {}
 
+    for ref_leg, leg in combinations(legs, 2):
+        report.add(
+            "live",
+            f"package file set ({leg.name} vs {ref_leg.name})",
+            _core_package_files(ref_leg.package_dir),
+            _core_package_files(leg.package_dir),
+        )
     for leg in legs:
         shape = _package_shape(leg)
+        report.add(
+            "live", f"{leg.name} package file kinds missing", [], _package_kinds_missing(leg.package_dir, leg.mode)
+        )
         report.add("live", f"{leg.name} test files", ref_shape["test_files"], shape["test_files"])
         report.add("live", f"{leg.name} test names and order", ref_names, test_names(_leg_test_source(leg)))
         required_manifest = {
@@ -736,17 +997,71 @@ def compare_legs(legs: list[LegResult], report: Report) -> None:
         # Exit status: zero exactly when no test failed or errored.
         expected_zero = totals["failed"] == 0 and totals["errors"] == 0
         report.add("live", f"{leg.name} exit zero iff green", expected_zero, leg.exit_code == 0)
-        check_leg_s_formats(leg, report)
+        extracted_by_leg[leg.name] = check_leg_s_formats(leg, report)
 
-    # Cross-surface format parity: shared format files carry the same facts.
-    for fmt in ("markdown", "json", "html", "csv", "ndjson", "junit", "jira"):
-        present = [leg for leg in legs if fmt in leg.formats]
+    # Criteria and run verdicts: every pair of legs, test by test.
+    truth_by_leg = {leg.name: _truth_tests(_load_leg_sidecars(leg)) for leg in legs}
+    for ref_leg, leg in combinations(legs, 2):
+        ref_tests = truth_by_leg.get(ref_leg.name, {})
+        got_tests = truth_by_leg.get(leg.name, {})
+        label_prefix = f"{leg.name} " if ref_leg is reference else f"{leg.name} vs {ref_leg.name} "
+        for base, expected in ref_tests.items():
+            got = got_tests.get(base, {})
+            report.add(
+                "live",
+                f"{label_prefix}{base} criterion",
+                _normalised_criterion(str(expected.get("criterion") or "")),
+                _normalised_criterion(str(got.get("criterion") or "")),
+            )
+            report.add("live", f"{label_prefix}{base} verdict", expected.get("verdict"), got.get("verdict"))
+
+    # Cross-leg report parity: every format offered by more than one surface
+    # must tell the same story (facts set S, not only the status table).
+    all_formats = sorted({fmt for formats in extracted_by_leg.values() for fmt in formats})
+    for fmt in all_formats:
+        present = [leg for leg in legs if fmt in extracted_by_leg.get(leg.name, {})]
         if len(present) > 1:
             report.allowed(
                 "live",
                 f"format {fmt} offered by",
                 "every surface that declares it",
                 ", ".join(leg.name for leg in present),
+            )
+            for ref_leg, leg in combinations(present, 2):
+                ref_data = extracted_by_leg[ref_leg.name][fmt]
+                data = extracted_by_leg[leg.name][fmt]
+                ref_truth = _truth_tests(_load_leg_sidecars(ref_leg))
+                report.add(
+                    "live",
+                    f"{fmt} totals report facts ({leg.name} vs {ref_leg.name})",
+                    _totals_subset(ref_data.get("totals")),
+                    _totals_subset(data.get("totals")),
+                )
+                for base, expected in ref_truth.items():
+                    ref_test = _lookup_format_test(fmt, ref_data, base, expected)
+                    got_test = _lookup_format_test(fmt, data, base, expected)
+                    report.add(
+                        "live",
+                        f"{fmt} {base} report facts ({leg.name} vs {ref_leg.name})",
+                        _cross_format_view(fmt, ref_test),
+                        _cross_format_view(fmt, got_test),
+                    )
+                if fmt == "jira":
+                    report.add(
+                        "live",
+                        f"jira project key report facts ({leg.name} vs {ref_leg.name})",
+                        ref_data.get("project_key", ""),
+                        data.get("project_key", ""),
+                    )
+    # Also report formats that only one leg offers as documented coverage rows.
+    for fmt in sorted({fmt for leg in legs for fmt in leg.formats}):
+        present = [leg for leg in legs if fmt in leg.formats]
+        if len(present) == 1:
+            report.allowed(
+                "live",
+                f"format {fmt} offered by",
+                "only the surfaces that declare it",
+                present[0].name,
             )
 
 

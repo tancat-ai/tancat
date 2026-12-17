@@ -459,8 +459,12 @@ label,group,color
 ./fixtures/heldout_runs/README.md,Documentation,#F7DC6F
 ./fixtures/heldout_runs/RUNS.md,Documentation,#F7DC6F
 ./fixtures/parity/run/README.md,Documentation,#F7DC6F
+./fixtures/parity/run/runs/20261216-133759-generate/package/conftest.py,Other,#AEB6BF
+./fixtures/parity/run/runs/20261216-133759-generate/package/coverage_summary.json,Other,#AEB6BF
 ./fixtures/parity/run/runs/20261216-133759-generate/package/package_manifest.json,Other,#AEB6BF
+./fixtures/parity/run/runs/20261216-133759-generate/package/scrape_manifest.json,Other,#AEB6BF
 ./fixtures/parity/run/runs/20261216-133759-generate/package/test_ecommerce_flow.py,Other,#AEB6BF
+./fixtures/parity/run/runs/20261216-133759-generate/package/verification_strength.json,Other,#AEB6BF
 ./fixtures/parity/run/runs/20261216-133759-generate/run.json,Other,#AEB6BF
 ./fixtures/parity/sidecars/test_t01_home_page_loads[chromium].evidence.json,Other,#AEB6BF
 ./fixtures/parity/sidecars/test_t02_navigate_to_cart[chromium].evidence.json,Other,#AEB6BF
