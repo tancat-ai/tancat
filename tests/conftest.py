@@ -1,5 +1,6 @@
 """Pytest configuration and fixtures for test suite."""
 
+import ast
 import contextlib
 import json
 import os
@@ -156,10 +157,78 @@ def _isolated_usage_ledger(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
 # ---------------------------------------------------------------------------
 
 _APPTEST_FILE_CACHE: dict[str, bool] = {}
+_TESTS_DIR = Path(__file__).resolve().parent
+
+
+def _tests_module_file(parts: list[str]) -> Path | None:
+    """Resolve a module under ``tests/`` to its source file, if it exists."""
+    if not parts:
+        return None
+    candidate = _TESTS_DIR.joinpath(*parts)
+    for path in (candidate.with_suffix(".py"), candidate / "__init__.py"):
+        if path.is_file():
+            return path
+    return None
+
+
+def _local_import_files(source: Path, tree: ast.AST) -> list[Path]:
+    """Local test modules imported anywhere in one file (including inside functions)."""
+    found: list[Path] = []
+    try:
+        relative = source.resolve().relative_to(_TESTS_DIR)
+        package = list(relative.parts[:-1])
+    except ValueError:
+        package = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            if node.level:
+                base = package[: max(0, len(package) - (node.level - 1))]
+                if node.module:
+                    base = base + node.module.split(".")
+            elif node.module and (node.module == "tests" or node.module.startswith("tests.")):
+                base = node.module.split(".")[1:]
+            else:
+                continue
+            direct = _tests_module_file(base)
+            if direct is not None:
+                found.append(direct)
+            if not node.level or node.level == 1:
+                for alias in node.names:
+                    if alias.name == "*":
+                        continue
+                    submodule = _tests_module_file(base + alias.name.split("."))
+                    if submodule is not None:
+                        found.append(submodule)
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                parts = alias.name.split(".")
+                if parts[0] == "tests":
+                    target = _tests_module_file(parts[1:])
+                    if target is not None:
+                        found.append(target)
+    return found
+
+
+def _source_uses_apptest(path: Path, seen: set[Path]) -> bool:
+    """True when source names AppTest or imports a local test helper that does."""
+    resolved = path.resolve()
+    if resolved in seen:
+        return False
+    seen.add(resolved)
+    try:
+        tree = ast.parse(resolved.read_text(encoding="utf-8"))
+    except OSError, SyntaxError, UnicodeDecodeError:
+        return False
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and node.id == "AppTest":
+            return True
+        if isinstance(node, ast.Attribute) and node.attr == "AppTest":
+            return True
+    return any(_source_uses_apptest(target, seen) for target in _local_import_files(resolved, tree))
 
 
 def _is_apptest_file(item: Any) -> bool:
-    """True for tests that build/run a Streamlit AppTest (test_streamlit_* or same source)."""
+    """True for tests that build/run a Streamlit AppTest directly or via a test helper."""
     raw = getattr(item, "path", None) or getattr(item, "fspath", None)
     if raw is None:
         return False
@@ -169,10 +238,7 @@ def _is_apptest_file(item: Any) -> bool:
     key = str(path)
     cached = _APPTEST_FILE_CACHE.get(key)
     if cached is None:
-        try:
-            cached = "AppTest.from" in path.read_text(encoding="utf-8")
-        except OSError:
-            cached = False
+        cached = _source_uses_apptest(path, set())
         _APPTEST_FILE_CACHE[key] = cached
     return cached
 

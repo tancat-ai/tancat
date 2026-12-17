@@ -1980,6 +1980,7 @@ source,target,type
 ./tests/test_ai051_page_state_url.py,./src/journey_models.py,import
 ./tests/test_ai051_page_state_url.py,./src/pipeline_models.py,import
 ./tests/test_ai051_page_state_url.py,./src/placeholder_orchestrator.py,import
+./tests/test_apptest_file_detector.py,./tests/conftest.py,import
 ./tests/test_aria_parser.py,./src/aria_parser.py,import
 ./tests/test_artifact_validation.py,./scripts/validate_report_artifacts.py,import
 ./tests/test_artifact_validation.py,./src/artifact_validation.py,import
