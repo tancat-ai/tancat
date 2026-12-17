@@ -232,7 +232,7 @@ def test_marker_is_drawn_on_the_frame_it_was_measured_in(tmp_path: Path) -> None
     assert len(markers) == 1, "the click must have exactly one marker"
     frames = _payload(html, "frames")
     marker_frame = next(f for f in frames if f["id"] == markers[0]["frame"])
-    assert marker_frame["label"] == "Frame 1 - captured at step 1 (navigate)"
+    assert marker_frame["label"] == "Step 1 (navigate)"
     # The home frame is the one the marker belongs on.
     assert _data_uri(home) in html
     # The products frame carries no marker, so it is not rendered at all.
@@ -324,8 +324,8 @@ def test_each_step_gets_its_own_frame(tmp_path: Path) -> None:
     assert markers[0]["frame"] != markers[1]["frame"]
     frames = _payload(html, "frames")
     labels = {f["id"]: f["label"] for f in frames}
-    assert labels[markers[0]["frame"]] == "Frame 1 - captured at step 1 (assertion)"
-    assert labels[markers[1]["frame"]] == "Frame 2 - captured at step 2 (assertion)"
+    assert labels[markers[0]["frame"]] == "Step 1 (assertion)"
+    assert labels[markers[1]["frame"]] == "Step 2 (assertion)"
 
 
 # ---------------------------------------------------------------------------

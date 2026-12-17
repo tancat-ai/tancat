@@ -304,5 +304,5 @@ def test_annotated_overlay_preview_names_the_source_file(tmp_path: Path) -> None
         max_width=EMBED_PREVIEW_MAX_WIDTH,
     )
 
-    assert "previews scaled to 640px wide" in html
+    assert "scaled to 640px wide" in html
     assert "test_alpha_0.png" in html
