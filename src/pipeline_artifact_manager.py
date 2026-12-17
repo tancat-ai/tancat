@@ -211,17 +211,14 @@ def find_existing_run_packages(workspace_dir: Path) -> list[tuple[PackageManifes
     pairs sorted newest first; ``manifest.run_id`` is filled from ``run.json``
     when the manifest is missing it.
     """
-    runs_dir = Path(workspace_dir) / "runs"
-    if not runs_dir.is_dir():
+    from src.paths import list_run_package_dirs
+
+    package_roots = list_run_package_dirs(workspace_dir)
+    if not package_roots:
         return []
 
     found: list[tuple[PackageManifest, Path]] = []
-    for run_dir in sorted(runs_dir.iterdir()):
-        if not run_dir.is_dir():
-            continue
-        package_root = run_dir / "package"
-        if not package_root.is_dir():
-            continue
+    for package_root in package_roots:
         canonical = package_root / MANIFEST_FILENAME
         if canonical.exists():
             manifest = _load_from_file(canonical)
@@ -230,7 +227,7 @@ def find_existing_run_packages(workspace_dir: Path) -> list[tuple[PackageManifes
         else:
             continue
         if not manifest.run_id:
-            manifest.run_id = run_dir.name
+            manifest.run_id = package_root.parent.name
         _refresh_run_stats(manifest, package_root)
         found.append((manifest, package_root))
 
