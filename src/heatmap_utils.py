@@ -18,7 +18,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 
 from src.evidence_image import embed_preview_data_uri
-from src.report_builder import escape_html
+from src.report_builder import escape_html, json_for_script
 
 
 def _normalise_url(url: str) -> str:
@@ -972,8 +972,8 @@ def generate_suite_heatmap(
     blocks = _layout_blocks(located, frames)
     instance = instance or hashlib.sha1(page_url.encode("utf-8")).hexdigest()[:10]
     safe_url = escape_html(page_url)
-    colors_json = json.dumps(_EVIDENCE_STEP_COLORS)
-    status_colors_json = json.dumps(_STATUS_COLORS)
+    colors_json = json_for_script(_EVIDENCE_STEP_COLORS)
+    status_colors_json = json_for_script(_STATUS_COLORS)
 
     block_parts: list[str] = []
     for idx, block in enumerate(blocks):
@@ -981,7 +981,7 @@ def generate_suite_heatmap(
         layout = block["layout"]
         layout_label = f"{layout[0]}x{layout[1]}" if layout is not None else "unspecified"
         aggregated = _aggregate_points(block["points"])
-        aggregated_json = json.dumps(aggregated)
+        aggregated_json = json_for_script(aggregated)
         bg_html = _background_html(
             evidence_dir=evidence_dir,
             frame=block["frame"],
@@ -1037,8 +1037,8 @@ def generate_suite_heatmap(
     blocks_html = "".join(block_parts)
     payload_script = (
         "\n<script>\n(() => {{\n"
-        f"  const allPoints = {json.dumps(all_points)};\n"
-        f"  const plottedPoints = {json.dumps(located)};\n"
+        f"  const allPoints = {json_for_script(all_points)};\n"
+        f"  const plottedPoints = {json_for_script(located)};\n"
         "}})();\n</script>"
     )
 

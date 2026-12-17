@@ -200,6 +200,41 @@ def find_existing_packages(base_dir: Path) -> list[PackageManifest]:
     return manifests
 
 
+def find_existing_run_packages(workspace_dir: Path) -> list[tuple[PackageManifest, Path]]:
+    """Discover generated packages stored under the run layout.
+
+    A fresh product run writes its package to ``<workspace>/runs/<run-id>/package/``
+    (j-0430), not ``generated_tests/<name>/``. Callers that want every saved
+    package (the sidebar Saved Packages panel) need both layouts and need each
+    package's real root: two runs both name their directory ``package``, so a
+    manifest-only list cannot tell them apart. Returns ``(manifest, package_root)``
+    pairs sorted newest first; ``manifest.run_id`` is filled from ``run.json``
+    when the manifest is missing it.
+    """
+    from src.paths import list_run_package_dirs
+
+    package_roots = list_run_package_dirs(workspace_dir)
+    if not package_roots:
+        return []
+
+    found: list[tuple[PackageManifest, Path]] = []
+    for package_root in package_roots:
+        canonical = package_root / MANIFEST_FILENAME
+        if canonical.exists():
+            manifest = _load_from_file(canonical)
+        elif _looks_like_package(package_root):
+            manifest = _reconstruct_manifest(package_root)
+        else:
+            continue
+        if not manifest.run_id:
+            manifest.run_id = package_root.parent.name
+        _refresh_run_stats(manifest, package_root)
+        found.append((manifest, package_root))
+
+    found.sort(key=lambda item: item[0].created_at, reverse=True)
+    return found
+
+
 # ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
