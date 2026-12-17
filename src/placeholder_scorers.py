@@ -12,7 +12,17 @@ import logging
 import re
 from typing import Any
 
-from src.content_scoping import is_heading_criterion, is_heading_element, is_image_criterion, is_image_element
+from src.content_scoping import (
+    is_heading_criterion,
+    is_heading_element,
+    is_image_criterion,
+    is_image_element,
+    is_price_element,
+    is_product_name_criterion,
+    is_product_name_element,
+    is_product_price_criterion,
+)
+from src.price_text import has_price_amount
 from src.rag_switches import PART_GOLDEN, PART_LEARNED, PART_NEGATIVES, part_enabled
 from src.semantic_matcher import SemanticMatcher
 
@@ -321,6 +331,7 @@ class PlaceholderScorer:
             # t-0542: a generic text run / global container must not win an
             # element ASSERT on its merged text alone (see the helper below).
             haystack_score += PlaceholderScorer._assert_generic_winner_penalty(action, description, element, selector)
+            haystack_score += PlaceholderScorer._assert_content_kind_bonus(action, description, element)
             # CLICK gates that the slow path applies must apply to the fast
             # path too — a short description like "OK" can match a substring
             # inside a hidden input's haystack ("csrfmiddlewareTOKen") and
@@ -373,6 +384,7 @@ class PlaceholderScorer:
         score += PlaceholderScorer._page_level_assert_bonus(action, description, element)
         score += PlaceholderScorer._vision_enriched_bonus(action, description, element)
         score += PlaceholderScorer._kind_bonus(action, description, element)
+        score += PlaceholderScorer._assert_content_kind_bonus(action, description, element)
 
         # RAG golden pattern bonus
         if golden_patterns:
@@ -407,6 +419,32 @@ class PlaceholderScorer:
         raw = " ".join(parts)
         # Split camelCase so "usageType" in name → "usage Type" in haystack
         return SemanticMatcher._split_camel_case(raw)
+
+    @staticmethod
+    def _assert_content_kind_bonus(action: str, description: str, element: dict[str, Any]) -> int:
+        """d-0355: a product-name/price check must prefer a name/price element.
+
+        The old resolver matched the generic word "product" in the heading
+        "All Products" for product list, product names and product prices, so
+        the names and prices checks asserted the page heading. A price-like
+        element (text is a currency amount) or a product-name-like element
+        gets a bonus large enough to beat that incidental shared word. Scoping
+        in content_scoping also narrows the candidate set before scoring; this
+        keeps a direct scorer/ranking call honest too.
+        """
+        if action != "ASSERT":
+            return 0
+        if is_product_price_criterion(description) and is_price_element(element):
+            return 40
+        if is_product_name_criterion(description) and is_product_name_element(element):
+            bonus = 35
+            if has_price_amount(str(element.get("heading", "") or "")):
+                bonus += 10
+            text = str(element.get("text", "") or "").strip()
+            if text and len(text.split()) <= 4:
+                bonus += 3
+            return bonus
+        return 0
 
     @staticmethod
     def _kind_bonus(action: str, description: str, element: dict[str, Any]) -> int:
@@ -611,6 +649,10 @@ class PlaceholderScorer:
         if any(term in lowered for term in PlaceholderScorer.PAGE_LEVEL_ASSERT_TERMS):
             return 0
         if not PlaceholderScorer._is_generic_assert_target(element, selector):
+            return 0
+        # A name/price element is the specific target a content-kind criterion
+        # asks for - not a generic run to demote (d-0355).
+        if PlaceholderScorer._assert_content_kind_bonus(action, description, element) > 0:
             return 0
         # A generic candidate that carries the criterion's tokens in its own
         # id/class/data-test is not generic for THIS description.
