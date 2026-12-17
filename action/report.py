@@ -437,6 +437,17 @@ def _render_markdown(report: dict[str, object]) -> str:
         lines.append("**Per-test results:**")
         for row in results:
             parts = [f"`{row.get('test', 'unknown')}` — {row.get('status', 'unknown')}"]
+            try:
+                duration_value = float(row.get("duration") or 0.0)
+            except TypeError, ValueError:
+                duration_value = 0.0
+            parts.append(f"duration: {duration_value:.3f}s")
+            test_id = str(row.get("test_id") or row.get("test") or "").strip()
+            if test_id:
+                parts.append(f"test id: {test_id}")
+            story_ref = str(row.get("story_ref") or "").strip()
+            if story_ref:
+                parts.append(f"story ref: {story_ref}")
             if row.get("criterion"):
                 parts.append(f"criterion: {row['criterion']}")
             if row.get("verdict"):

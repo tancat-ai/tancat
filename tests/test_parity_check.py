@@ -168,3 +168,75 @@ def test_gate_exits_non_zero_when_one_renderer_drops_its_rows(monkeypatch: Any, 
     out = capsys.readouterr().out
     assert "DIFF  reports/CSV test count" in out
     assert "CSV passed" in out and "DIFF" in out
+
+
+# ---------------------------------------------------------------------------
+# t-1973: the offline gate covers S, surfaces and the CI default
+# ---------------------------------------------------------------------------
+
+
+def test_gate_prints_the_summary_line_and_writes_json_rows(tmp_path: Path, capsys: Any) -> None:
+    mod = _load()
+    out = tmp_path / "rows.json"
+    assert mod.main(["--json-out", str(out)]) == 0
+    captured = capsys.readouterr()
+    rows = __import__("json").loads(out.read_text(encoding="utf-8"))
+    assert isinstance(rows, list) and rows
+    assert {row["axis"] for row in rows} >= {"mode", "reports", "shape", "s", "surface", "ci-no-fix"}
+    last_line = [ln for ln in captured.out.splitlines() if ln.strip()][-1]
+    assert last_line.endswith("unexpected difference(s), 2 allowed, 1 pending")
+    assert " comparisons, 0 unexpected difference(s), 2 allowed, 1 pending" in last_line
+
+
+def test_gate_catches_a_format_missing_a_fact(tmp_path: Path, monkeypatch: Any) -> None:
+    """A Jira writer that drops the skip-reason line must fail the S check."""
+    import src.report_formatters as report_formatters
+
+    mod = _load()
+    real = report_formatters.generate_jira_report
+
+    def drop_skip_reason(*args: Any, **kwargs: Any) -> str:
+        text = real(*args, **kwargs)
+        return "\n".join(ln for ln in text.splitlines() if "Skip reason" not in ln)
+
+    monkeypatch.setattr(report_formatters, "generate_jira_report", drop_skip_reason)
+    report = mod.Report()
+    mod.check_run_fixture(mod.DEFAULT_RUN_FIXTURE, report, tmp_path)
+    assert any(r.axis == "s" and "jira" in r.artefact and "skip_reason" in r.artefact for r in report.failures), [
+        r.artefact for r in report.failures
+    ]
+
+
+def test_gate_catches_a_surface_table_offering_fewer_formats(tmp_path: Path, monkeypatch: Any) -> None:
+    import src.report_formats as report_formats
+
+    mod = _load()
+    patched = dict(report_formats.SURFACE_FORMATS)
+    patched["headless"] = ("markdown", "json", "html")
+    monkeypatch.setattr(report_formats, "SURFACE_FORMATS", patched)
+    report = mod.Report()
+    mod.check_surface_formats(mod.DEFAULT_RUN_FIXTURE, report, tmp_path)
+    assert any(r.axis == "surface" and "headless" in r.artefact for r in report.failures), [
+        r.artefact for r in report.failures
+    ]
+
+
+def test_gate_catches_ci_auto_fixing_as_default(tmp_path: Path) -> None:
+    """Planted: adapt default true + unguarded adapt.py call is a DIFF."""
+    mod = _load()
+    action_yml = tmp_path / "action.yml"
+    action_yml.write_text(
+        "inputs:\n  adapt:\n    description: x\n    default: 'true'\n  other:\n    default: 'x'\n",
+        encoding="utf-8",
+    )
+    entrypoint = tmp_path / "entrypoint.sh"
+    entrypoint.write_text(
+        '#!/usr/bin/env bash\nADAPT="${ADAPT:-true}"\npython action/adapt.py --package pkg\n',
+        encoding="utf-8",
+    )
+    report = mod.Report()
+    mod.check_ci_no_fix(report, tmp_path / "work", action_yml=action_yml, entrypoint=entrypoint)
+    failed = {r.artefact for r in report.failures}
+    assert "action.yml adapt default" in failed
+    assert "entrypoint adapt default" in failed
+    assert "adapt.py never runs unguarded" in failed
