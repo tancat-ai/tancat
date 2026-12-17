@@ -1249,6 +1249,7 @@ label,group,color
 ./tests/test_installer_scripts.py,Other,#AEB6BF
 ./tests/test_installer_wizard.py,Other,#AEB6BF
 ./tests/test_is_run_result.py,Other,#AEB6BF
+./tests/test_j0462_evidence_page_clarity.py,Other,#AEB6BF
 ./tests/test_j0466_generator_fixes.py,Other,#AEB6BF
 ./tests/test_journey_observed_trail.py,Other,#AEB6BF
 ./tests/test_journey_scraper.py,Other,#AEB6BF

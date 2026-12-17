@@ -19,6 +19,7 @@ from typing import Any
 
 import plotly.graph_objects as go
 
+from src.report_builder import EVIDENCE_FONT_FAMILY
 from src.run_result_persistence import PersistedRunResult, _get_db
 
 # ---------------------------------------------------------------------------
@@ -69,9 +70,9 @@ def _apply_history_layout(fig: go.Figure, n_runs: int) -> None:
     fig.update_layout(
         title={
             "text": "Test Suite Health Trend",
-            "font": {"size": 18, "color": COLOR_TEXT},
+            "font": {"size": 18, "color": COLOR_TEXT, "family": EVIDENCE_FONT_FAMILY},
         },
-        font={"color": COLOR_TEXT},
+        font={"color": COLOR_TEXT, "family": EVIDENCE_FONT_FAMILY},
         xaxis={
             "title": "Run Timestamp",
             "title_font": {"size": 13, "color": COLOR_TEXT},
@@ -110,7 +111,7 @@ def _apply_history_layout(fig: go.Figure, n_runs: int) -> None:
             "font": {"size": 12, "color": COLOR_TEXT},
         },
         hovermode="x unified",
-        hoverlabel={"font": {"size": 12}},
+        hoverlabel={"font": {"size": 12, "family": EVIDENCE_FONT_FAMILY}},
         height=max(340, 280 + n_runs * 20),
         margin={"t": 70, "b": 50, "l": 70, "r": 70},
         plot_bgcolor="rgba(0,0,0,0)",

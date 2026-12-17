@@ -208,6 +208,7 @@ def test_suggested_locator_is_not_interpolated_into_inline_javascript(tmp_path: 
     sidecar = _sidecar(
         status="failed",
         step_status="failed",
+        label="pwned element",
         suggested_locators=[{"locator": hostile, "confidence": "high"}],
     )
     _package, sidecar_path = _write_evidence(tmp_path, sidecar)
