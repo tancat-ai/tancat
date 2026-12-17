@@ -24,6 +24,9 @@ def _isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(V, "cache_path", lambda: cache)
     monkeypatch.setattr(V, "current_version", lambda: "1.4.2")
     monkeypatch.setattr(V, "enabled", lambda: True)
+    # The host may have TanCat-Setup.exe installed; keep the marker out of this tmp root so
+    # the default channel here is the source/uv one (new tests choose the installer channel).
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "no-installer"))
     return cache
 
 
@@ -488,3 +491,105 @@ def test_the_cli_sets_the_same_switch_the_ui_uses(
 
     assert cli_main.main(["config", "set", "update_check", "sideways"]) == 2
     assert saved == {version_check.UPDATE_CHECK_SETTING: False}
+
+
+# ---------------------------------------------------------------------------
+# d-0358: installed Windows app updates through TanCat-Setup.exe, not pip/uv
+# ---------------------------------------------------------------------------
+
+
+def test_the_notice_for_a_windows_setup_install_points_to_the_new_setup(
+    _isolated: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(V, "installed_windows_app", lambda: True)
+    V.write_cache({"last_checked_at": NOW.isoformat(), "latest_version": "1.5.0"}, _isolated)
+
+    text = V.notice(now=NOW)
+
+    assert "TanCat 1.5.0 is available; you have 1.4.2." in text
+    assert V.INSTALLER_UPDATE_LINE in text
+    assert "Download and run the new TanCat-Setup.exe from https://github.com/tancat-ai/tancat/releases/latest" in text
+    assert "pip install" not in text
+    assert "uv tool upgrade" not in text
+    assert "Run: tancat update" not in text
+
+
+def test_the_manual_check_for_a_windows_setup_install_prints_the_download(
+    _isolated: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(V, "installed_windows_app", lambda: True)
+    monkeypatch.setattr(V, "_fetch", lambda url, timeout=V.TIMEOUT_S: "1.5.0")
+
+    assert cli_main.main(["update", "--check"]) == 0
+    out = capsys.readouterr().out
+    assert "TanCat 1.5.0 is available; you have 1.4.2." in out
+    assert V.INSTALLER_UPDATE_LINE in out
+    assert V.RELEASES_URL in out
+    assert "TanCat-Setup.exe" in out
+    assert "pip install" not in out
+    assert "uv tool upgrade" not in out
+
+
+def test_the_upgrade_for_a_windows_setup_install_prints_the_download_not_pip(
+    _isolated: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from datetime import date
+
+    from src.licensing import entitlement
+
+    state = entitlement.LicenceState(
+        "activated",
+        "pro",
+        date(2099, 1, 1),
+        activation=_activation(date(2098, 1, 1)),
+    )
+    monkeypatch.setattr(entitlement, "resolve", lambda: state)
+    monkeypatch.setattr(entitlement.store, "validate", lambda: _valid())
+    monkeypatch.setattr(V, "installed_windows_app", lambda: True)
+
+    assert cli_main.main(["update"]) == 0
+    out = capsys.readouterr().out
+    assert "A newer TanCat is available." in out
+    assert V.INSTALLER_UPDATE_LINE in out
+    assert "TanCat-Setup.exe" in out
+    assert V.RELEASES_URL in out
+    assert "pip install" not in out
+    assert "uv tool upgrade" not in out
+    assert "tancat --version" not in out
+
+
+def test_installed_windows_app_reads_the_installer_launcher_marker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    marker = tmp_path / "Programs" / "TanCat" / "TanCat.cmd"
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setattr(V.os, "name", "posix")
+    assert not V.installed_windows_app(), "non-Windows is never the installed Windows app"
+    monkeypatch.setattr(V.os, "name", "nt")
+    assert not V.installed_windows_app(), "missing installer launcher must not claim an install"
+    marker.parent.mkdir(parents=True)
+    marker.write_text("@echo off\n", encoding="utf-8")
+    assert V.installed_windows_app(), "TanCat-Setup.exe's launcher marks the installed app"
+    monkeypatch.delenv("LOCALAPPDATA", raising=False)
+    assert not V.installed_windows_app()
+
+
+def test_installed_windows_app_does_not_build_a_path_under_a_faked_nt(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Faking os.name='nt' on Linux must not instantiate pathlib's WindowsPath.
+
+    The marker check reads LOCALAPPDATA and uses os.path, so it works on both
+    platforms when a test simulates Windows by faking os.name.
+    """
+    marker = tmp_path / "Programs" / "TanCat" / "TanCat.cmd"
+    marker.parent.mkdir(parents=True)
+    marker.write_text("@echo off\n", encoding="utf-8")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setattr(V.os, "name", "nt")
+
+    def _no_path(*args: object, **kwargs: object) -> object:
+        raise AssertionError("installed_windows_app must not construct pathlib.Path under a faked nt")
+
+    monkeypatch.setattr(V, "Path", _no_path)
+    assert V.installed_windows_app()
