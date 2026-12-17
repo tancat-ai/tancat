@@ -203,9 +203,15 @@ def test_ci_leg_runs_entrypoint_with_inputs_and_parity_seam(tmp_path: Path, monk
         run_dir = ws / "runs" / "ci-run"
         package = run_dir / "package"
         package.mkdir(parents=True)
+        (run_dir / "run.json").write_text(json.dumps({"run_id": "ci-run", "kind": "run"}), encoding="utf-8")
         (package / "test_a.py").write_text("def test_a(page): pass\n", encoding="utf-8")
         (package / "report_local.md").write_text("# report\n", encoding="utf-8")
-        (run_dir / "evidence").mkdir()
+        evidence = run_dir / "evidence"
+        evidence.mkdir()
+        (evidence / "test_a.evidence.json").write_text(
+            json.dumps({"schema_version": "1.0", "test": {"name": "test_a", "status": "passed"}, "steps": []}),
+            encoding="utf-8",
+        )
         return SimpleNamespace(returncode=1, stdout="out", stderr="err")
 
     monkeypatch.setattr(gate.subprocess, "run", fake_subprocess_run)
@@ -221,6 +227,10 @@ def test_ci_leg_runs_entrypoint_with_inputs_and_parity_seam(tmp_path: Path, monk
     assert leg.exit_code == 1
     assert set(leg.formats) == {"markdown", "json", "html"}
     assert (leg.package_dir / "test_a.py").is_file()
+    assert leg.package_dir == leg.work_dir / "runs" / "ci-run" / "package"
+    assert leg.evidence_dir == leg.work_dir / "runs" / "ci-run" / "evidence"
+    assert leg.evidence_dir.is_dir(), "copied CI evidence was not at the resolver path (d-0362)"
+    assert (leg.evidence_dir / "test_a.evidence.json").is_file()
     assert not (PROJECT_ROOT / env["INPUT_WORKSPACE"]).exists(), "the ignored CI scratch workspace was left behind"
 
 

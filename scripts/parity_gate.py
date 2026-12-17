@@ -612,8 +612,16 @@ def run_ci_leg(ctx: LiveContext) -> LegResult:
     packages = sorted(runs_dir.glob("*/package")) if runs_dir.is_dir() else []
     package_dir = packages[-1] if packages else leg_dir / "missing"
     if package_dir.is_dir():
-        shutil.copytree(package_dir.parent, leg_dir / "run", dirs_exist_ok=True)
-        package_dir = leg_dir / "run" / "package"
+        # Keep the copied run in the real run layout under the leg:
+        # <leg_dir>/runs/<run-id>/package + sibling evidence. The resolver
+        # (evidence_dir_for_package -> run_paths_for_package) reads the package's
+        # parent chain, so copying to <leg_dir>/run/package made it look for
+        # <leg_dir>/runs/<id>/evidence and find no sidecars (d-0362).
+        run_id = package_dir.parent.name
+        copied_run = leg_dir / "runs" / run_id
+        copied_run.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(package_dir.parent, copied_run, dirs_exist_ok=True)
+        package_dir = copied_run / "package"
     evidence = _evidence_dir(package_dir) if package_dir.is_dir() else leg_dir / "missing-evidence"
     formats: dict[str, Path] = {}
     for key, name in (("markdown", "report.md"), ("json", "report.json"), ("html", "report.html")):
