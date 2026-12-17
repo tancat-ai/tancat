@@ -1122,6 +1122,7 @@ label,group,color
 ./tests/test_agents_validator.py,Other,#AEB6BF
 ./tests/test_ai037_resolver_fixes.py,Other,#AEB6BF
 ./tests/test_ai051_page_state_url.py,Other,#AEB6BF
+./tests/test_apptest_file_detector.py,Other,#AEB6BF
 ./tests/test_aria_parser.py,Other,#AEB6BF
 ./tests/test_artifact_validation.py,Other,#AEB6BF
 ./tests/test_assert_generic_guard.py,Other,#AEB6BF
