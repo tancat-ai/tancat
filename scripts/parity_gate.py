@@ -653,14 +653,24 @@ def _leg_test_source(leg: LegResult) -> str:
 
 
 def _extract_ci_markdown(text: str) -> dict[str, Any]:
-    """CI report.md (PR comment): counts + one per-test results line (j-0452)."""
+    """CI report.md (PR comment): totals + every per-test results row (j-0452, t-2013).
+
+    The action writes one ``- `test` — status · ...`` line per test, then optional
+    extra lines for a multiline failure reason (the reason is last on the line).
+    A line-by-line loop that stopped on the first non-``- `` line read only the
+    first row when a failure note wrapped. This parser collects the whole
+    per-test block, splits rows on the backticked row prefix, keeps continuation
+    lines inside the reason, and returns the same field names the local markdown
+    extractor returns (including duration_s, test_id and story_ref that
+    action/report.py now prints).
+    """
     import re
 
-    totals: dict[str, Any] = {"total": 0, "passed": 0, "failed": 0, "skipped": 0, "errors": 0}
-    match = re.search(
-        r"\|\s*Tests\s*\|\s*(\d+)\s*\((\d+) passed.*?(\d+) failed.*?(\d+) (?:errors|error).*?(\d+) skipped\)",
-        text,
+    header_re = re.compile(
+        r"\|\s*Tests\s*\|\s*(\d+)\s*\((\d+) passed.*?(\d+) failed.*?(\d+) (?:errors|error).*?(\d+) skipped\)"
     )
+    totals: dict[str, Any] = {"total": 0, "passed": 0, "failed": 0, "skipped": 0, "errors": 0}
+    match = header_re.search(text)
     if match:
         totals.update(
             total=int(match.group(1)),
@@ -669,42 +679,92 @@ def _extract_ci_markdown(text: str) -> dict[str, Any]:
             errors=int(match.group(4)),
             skipped=int(match.group(5)),
         )
-    duration = re.search(r"\|\s*Duration\s*\|\s*([\d.]+)s\s*\|", text)
-    totals["wall_duration_s"] = round(float(duration.group(1)), 2) if duration else None
-    tests: dict[str, dict[str, Any]] = {}
-    in_results = False
-    for line in text.splitlines():
+    duration_line = re.search(r"^\|\s*Duration\s*\|\s*([\d.]+)s\s*\|", text, re.MULTILINE)
+    totals["wall_duration_s"] = round(float(duration_line.group(1)), 2) if duration_line else None
+
+    lines = text.splitlines()
+    block: list[str] = []
+    in_block = False
+    for line in lines:
         if line.strip().startswith("**Per-test results:**"):
-            in_results = True
+            in_block = True
             continue
-        if not in_results:
+        if not in_block:
             continue
-        if not line.startswith("- "):
-            if tests:
-                break
+        stripped = line.strip()
+        if stripped.startswith("**Failed tests:**") or stripped.startswith("**Repair candidates"):
+            break
+        block.append(line)
+
+    row_start = re.compile(r"^- `([^`]+)`\s*[—-]\s*(.*)$")
+    chunks: list[list[str]] = []
+    current: list[str] = []
+    for line in block:
+        if row_start.match(line):
+            if current:
+                chunks.append(current)
+            current = [line]
+        elif current:
+            current.append(line)
+    if current:
+        chunks.append(current)
+
+    field_re = re.compile(
+        r"(?:^| · )(duration(?:_s)?|time|test id|test_id|story ref|story_ref|condition_ref|criterion|verdict|skip reason|skip_reason|reason|failure_note|failure_reason): "
+    )
+    tests: dict[str, dict[str, Any]] = {}
+    for chunk in chunks:
+        while chunk and not chunk[-1].strip():
+            chunk.pop()
+        if not chunk:
             continue
-        body = line[2:]
-        name_match = re.match(r"`([^`]+)`\s*[^-]*[—-]\s*([^·]+)", body)
-        if not name_match:
+        row_match = row_start.match(chunk[0])
+        if not row_match:
             continue
-        raw_name = name_match.group(1).split("::")[-1]
+        raw_name = row_match.group(1).split("::")[-1]
         key = _base_test_name(raw_name)
+        rest = row_match.group(2)
+        matches = list(field_re.finditer(rest))
+        status = (rest[: matches[0].start()] if matches else rest).strip()
         fields: dict[str, Any] = {
-            "status": name_match.group(2).strip(),
+            "status": status,
+            "duration_s": None,
+            "test_id": key,
+            "story_ref": "",
             "criterion": "",
             "verdict": "",
             "skip_reason": "",
             "failure_note": "",
         }
-        for part in body.split(" · ")[1:]:
-            if part.startswith("criterion: "):
-                fields["criterion"] = part[len("criterion: ") :].strip()
-            elif part.startswith("verdict: "):
-                fields["verdict"] = part[len("verdict: ") :].strip()
-            elif part.startswith("skip reason: "):
-                fields["skip_reason"] = part[len("skip reason: ") :].strip()
-            elif part.startswith("reason: "):
-                fields["failure_note"] = part[len("reason: ") :].strip()
+        reason_seen = False
+        for idx, field_match in enumerate(matches):
+            label = field_match.group(1)
+            value_start = field_match.end()
+            value_end = matches[idx + 1].start() if idx + 1 < len(matches) else len(rest)
+            value = rest[value_start:value_end].strip()
+            if label in ("reason", "failure_note", "failure_reason"):
+                if chunk[1:]:
+                    value = value + "\n" + "\n".join(chunk[1:])
+                fields["failure_note"] = value.strip("\n")
+                reason_seen = True
+            elif label in ("duration", "duration_s", "time"):
+                num = re.search(r"([0-9]+(?:\.[0-9]+)?)", value)
+                if num:
+                    fields["duration_s"] = round(float(num.group(1)), 2)
+            elif label in ("test id", "test_id"):
+                fields["test_id"] = _base_test_name(value.strip("`"))
+            elif label in ("story ref", "story_ref"):
+                fields["story_ref"] = value.strip()
+            elif label == "condition_ref":
+                fields["condition_ref"] = value.strip()
+            elif label == "criterion":
+                fields["criterion"] = value
+            elif label == "verdict":
+                fields["verdict"] = value
+            elif label in ("skip reason", "skip_reason"):
+                fields["skip_reason"] = value
+        if not reason_seen and chunk[1:]:
+            fields["failure_note"] = "\n".join(chunk[1:]).strip("\n")
         tests[key] = fields
     return {"totals": totals, "tests": tests, "_ci_markdown": True}
 
@@ -790,11 +850,14 @@ def _cross_format_view(fmt: str, test: dict[str, Any]) -> dict[str, Any]:
             "step_types": [str(step.get("type") or "") for step in steps],
             "page_url": str((test.get("page") or {}).get("url") or ""),
         }
-    view: dict[str, Any] = {
-        "present": True,
-        "status": str(test.get("status") or ""),
-        "criterion": _normalised_criterion(str(test.get("criterion") or "")),
-    }
+    if not test:
+        return {"present": False}
+    required = set(_FORMAT_FIELDS.get(fmt, ())) - {"duration_s"}
+    view: dict[str, Any] = {"present": True}
+    if "status" in required:
+        view["status"] = str(test.get("status") or "")
+    if "criterion" in required:
+        view["criterion"] = _normalised_criterion(str(test.get("criterion") or ""))
     for key in (
         "test_id",
         "story_ref",
@@ -805,9 +868,10 @@ def _cross_format_view(fmt: str, test: dict[str, Any]) -> dict[str, Any]:
         "step_count",
         "step_types",
         "verdict",
-        "verification_label",
         "page_url",
     ):
+        if key not in required:
+            continue
         value = test.get(key)
         if value not in (None, "", []):
             view[key] = _normalise_fact(key, value)
@@ -900,11 +964,7 @@ def check_leg_s_formats(leg: LegResult, report: Report) -> dict[str, dict[str, A
                     actual_sidecar or None,
                 )
                 continue
-            fields = (
-                ("status", "criterion", "skip_reason", "failure_note", "verdict")
-                if got.get("_ci_markdown")
-                else _FORMAT_FIELDS.get(fmt)
-            )
+            fields = _FORMAT_FIELDS.get(fmt)
             if not fields:
                 continue
             actual_test = _lookup_format_test(fmt, got, base, expected)

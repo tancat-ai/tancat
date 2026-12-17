@@ -2686,6 +2686,9 @@ source,target,type
 ./tests/test_t2000_version_last_run.py,./src/cli/main.py,import
 ./tests/test_t2000_version_last_run.py,./src/pipeline_artifact_manager.py,import
 ./tests/test_t2000_version_last_run.py,./src/storage.py,import
+./tests/test_t2013_ci_markdown_parity.py,./action/report.py,import
+./tests/test_t2013_ci_markdown_parity.py,./scripts/parity_check.py,import
+./tests/test_t2013_ci_markdown_parity.py,./scripts/parity_gate.py,import
 ./tests/test_tancat_name.py,./src/licensing/license.py,import
 ./tests/test_tancat_name.py,./tests/licence_signing.py,import
 ./tests/test_terms_and_dpa.py,./src/licensing/pricing.py,import
