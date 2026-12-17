@@ -87,17 +87,34 @@ class SavedPackagePanel:
     def __init__(self) -> None:
         self._generated_tests_dir = get_storage().generated_tests_dir()
 
+    def _discover_packages(self) -> list[tuple[PackageManifest, Path]]:
+        """Return every saved package as ``(manifest, package_root)``.
+
+        Reads both layouts: ``generated_tests/<name>/`` (day one) and
+        ``runs/<run-id>/package/`` (fresh runs, j-0430). Each entry keeps its
+        own root so loading a run package points at the real directory even
+        when two runs both call their package directory ``package``.
+        """
+        from src.pipeline_artifact_manager import find_existing_packages, find_existing_run_packages
+
+        found: list[tuple[PackageManifest, Path]] = [
+            (manifest, self._generated_tests_dir / manifest.package_name)
+            for manifest in find_existing_packages(self._generated_tests_dir)
+        ]
+        found.extend(find_existing_run_packages(self._generated_tests_dir.parent))
+        found.sort(key=lambda item: item[0].created_at, reverse=True)
+        return found
+
     def render_sidebar(self) -> None:
-        from src.pipeline_artifact_manager import find_existing_packages
         from src.run_result_persistence import compute_run_history, get_flaky_tests, load_all_run_results
 
         st.sidebar.divider()
         st.sidebar.subheader("Saved Packages")
 
-        packages = find_existing_packages(self._generated_tests_dir)
+        packages = self._discover_packages()
 
         if not packages:
-            st.sidebar.info("No saved packages found in `generated_tests/`.")
+            st.sidebar.info("No saved packages found in `generated_tests/` or `runs/`.")
             return
 
         # t-0510: one action runs every package in the project.
@@ -115,7 +132,7 @@ class SavedPackagePanel:
                 + (f" · {project_summary['partial_pass']} partial" if project_summary.get("partial_pass") else "")
             )
 
-        labels = [_format_package_label(pkg) for pkg in packages]
+        labels = [_format_package_label(pkg) for pkg, _root in packages]
 
         selected_index = st.sidebar.selectbox(
             "Load package",
@@ -125,16 +142,15 @@ class SavedPackagePanel:
         )
 
         if st.sidebar.button("📂 Load Package", key="load_package_button"):
-            chosen = packages[selected_index]
+            chosen, package_root = packages[selected_index]
             st.session_state.loaded_package_manifest = chosen.to_dict()
-            st.session_state.loaded_package_root = str(self._generated_tests_dir / chosen.package_name)
+            st.session_state.loaded_package_root = str(package_root)
             # Persist so a fresh session auto-restores this package on Run & Fix.
             from src.settings_store import save_setting
             from src.ui.ui_sidebar import SETTING_LAST_PACKAGE
 
-            save_setting(SETTING_LAST_PACKAGE, chosen.package_name)
+            save_setting(SETTING_LAST_PACKAGE, chosen.run_id or chosen.package_name)
 
-            package_root = self._generated_tests_dir / chosen.package_name
             all_runs = load_all_run_results(package_root)
             st.session_state.loaded_package_runs = [asdict(run_item) for run_item in all_runs]
 

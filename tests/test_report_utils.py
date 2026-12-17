@@ -405,9 +405,10 @@ def test_generate_annotated_screenshot_escapes_step_text(tmp_path: Path) -> None
     assert "${esc(label)}" in html
     assert "${esc(status)}" in html
     assert "${esc(failureNote)}" in html
-    # the raw label reaches the page only inside the JSON payload, never as markup
-    assert "<select> box" in html  # inside the JSON steps payload
+    # free text reaches the script only as a unicode-escaped JSON payload, never as markup
+    assert "\\u003cselect\\u003e box" in html
     assert "Click the <select> box</div>" not in html
+    assert "<select> box" not in html
 
 
 def test_generate_suite_heatmap_counts_navigation_arrivals_as_page_evidence(tmp_path: Path) -> None:
