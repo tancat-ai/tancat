@@ -1222,6 +1222,7 @@ label,group,color
 ./tests/test_evidence_overlay_browser.py,Other,#AEB6BF
 ./tests/test_evidence_overlay_truth.py,Other,#AEB6BF
 ./tests/test_evidence_overlay_wiring.py,Other,#AEB6BF
+./tests/test_evidence_page_truth.py,Other,#AEB6BF
 ./tests/test_evidence_tracker.py,Other,#AEB6BF
 ./tests/test_evidence_viewer_scoping.py,Other,#AEB6BF
 ./tests/test_expected_page_annotation.py,Other,#AEB6BF

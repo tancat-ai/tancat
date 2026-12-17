@@ -16,7 +16,7 @@ from typing import Any, Literal
 from urllib.parse import urlsplit, urlunsplit
 
 from src.evidence_image import embed_preview_data_uri
-from src.report_builder import escape_html
+from src.report_builder import escape_html, json_for_script
 
 _EVIDENCE_STEP_COLORS: dict[str, str] = {
     "navigate": "#993556",
@@ -119,6 +119,41 @@ def _is_failed_step(step: dict[str, Any]) -> bool:
     return result.get("status") in ("failed", "error") or bool(result.get("error"))
 
 
+def _effective_test_status(test_info: dict[str, Any], steps: list[dict[str, Any]]) -> str:
+    """Return the test-level outcome the viewer must show.
+
+    The sidecar's ``test.status`` is the top-level truth (j-0455/d-0330). A
+    skipped test whose recorded steps happened to pass before the skip must
+    still read SKIPPED, not PASSED. A failed/error status, or a failed step on
+    a test that did not claim to be skipped, reads FAILED; partial_pass keeps
+    its own badge.
+    """
+    raw = str(test_info.get("status") or "").strip().lower()
+    if raw == "skipped":
+        return "skipped"
+    if raw in ("failed", "error"):
+        return "failed"
+    if raw == "partial_pass":
+        return "partial_pass"
+    has_failure = any(_is_failed_step(s) for s in steps if isinstance(s, dict))
+    return "failed" if has_failure else "passed"
+
+
+def _skip_reason(test_info: dict[str, Any]) -> str:
+    """Return the recorded reason a test was skipped, from any sidecar field."""
+    for key in ("skip_reason", "reason", "error_message"):
+        value = test_info.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    verification = test_info.get("verification")
+    if isinstance(verification, dict):
+        for key in ("reason", "skip_reason"):
+            value = verification.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+    return ""
+
+
 def _find_best_screenshot(steps: list[dict[str, Any]]) -> str:
     """Find the most informative screenshot from steps (prefer failure or last assertion)."""
     screenshots: list[str] = []
@@ -182,7 +217,12 @@ def _build_step_row_html(step: dict[str, Any], idx: int) -> str:
     # ── meta pill row ─────────────────────────────────────────────────
     status_html = ""
     if status:
-        status_color = "#dc2626" if status in ("failed", "error") else "#16a34a"
+        status_color = {
+            "failed": "#dc2626",
+            "error": "#dc2626",
+            "skipped": "#6b7280",
+            "partial_pass": "#b45309",
+        }.get(status.lower(), "#16a34a")
         status_html = (
             f"<span style='color:{status_color};font-weight:600;font-size:11px;'>{escape_html(status)}</span> · "
         )
@@ -240,16 +280,16 @@ def _build_step_row_html(step: dict[str, Any], idx: int) -> str:
         if visible_locators:
             loc_rows = ""
             for sl in visible_locators:
-                loc = sl.get("locator", "")
+                loc = str(sl.get("locator") or "")
                 confidence = sl.get("confidence", "")
-                loc_js = loc.replace("\\", "\\\\").replace("'", "\\'")
                 loc_rows += f"""
                 <div style='display:flex;align-items:center;gap:8px;padding:5px 8px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:5px;margin-bottom:4px;'>
                   <code style='flex:1;font-size:12px;color:#1e40af;word-break:break-all;'>{escape_html(loc)}</code>
                   <span style='font-size:11px;color:#6b7280;background:#e5e7eb;padding:1px 7px;border-radius:10px;white-space:nowrap;'>{escape_html(str(confidence))}</span>
-                  <button onclick="navigator.clipboard.writeText('{loc_js}').then(()=>{{this.textContent='✓ Copied';setTimeout(()=>{{this.textContent='📋 Copy'}},1500)}})"
+                  <button type="button" data-locator="{escape_html(loc)}"
+                          onclick="navigator.clipboard.writeText(this.dataset.locator).then(() =&gt; {{ this.textContent='Copied'; setTimeout(() =&gt; {{ this.textContent='Copy'; }}, 1500); }})"
                           style='padding:3px 10px;background:#2563eb;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:11px;white-space:nowrap;'>
-                    📋 Copy
+                    Copy
                   </button>
                 </div>"""
 
@@ -602,12 +642,12 @@ def generate_annotated_screenshot(
     safe_url = escape_html(str(page_block.get("url", "")))
     mode = view_mode
 
-    mode_json = json.dumps(mode)
-    colors_json = json.dumps(_EVIDENCE_STEP_COLORS)
-    status_colors_json = json.dumps(_STATUS_COLORS)
-    steps_json = json.dumps(_prepare_steps_for_display(steps, model["notes"]))
-    markers_json = json.dumps(model["markers"])
-    frames_json = json.dumps(model["frames"])
+    mode_json = json_for_script(mode)
+    colors_json = json_for_script(_EVIDENCE_STEP_COLORS)
+    status_colors_json = json_for_script(_STATUS_COLORS)
+    steps_json = json_for_script(_prepare_steps_for_display(steps, model["notes"]))
+    markers_json = json_for_script(model["markers"])
+    frames_json = json_for_script(model["frames"])
 
     return f"""
 <div class="ev-viewer" id="ev-viewer-{instance}" style="border:1px solid #e6e6e6;border-radius:10px;padding:14px;background:#fff;">
@@ -868,7 +908,8 @@ def generate_annotated_journey(
     if bug_report_mode:
         return _build_bug_report_text(sidecar_path, sidecar, "", title)
 
-    has_failure = any(_is_failed_step(s) for s in steps if isinstance(s, dict))
+    effective_status = _effective_test_status(test_info, steps)
+    skip_reason = _skip_reason(test_info) if effective_status == "skipped" else ""
 
     # ── screenshot ────────────────────────────────────────────────────────
     screenshot_rel = _find_best_screenshot(steps)
@@ -886,12 +927,16 @@ def generate_annotated_journey(
     safe_story = escape_html(str(test_info.get("story_ref", "")))
     safe_url = escape_html(str(page_info.get("url", "")))
 
+    badge_text, icon, badge_bg, badge_fg = {
+        "passed": ("PASSED", "✅", "#d1fae5", "#065f46"),
+        "failed": ("FAILED", "❌", "#fee2e2", "#991b1b"),
+        "skipped": ("SKIPPED", "⏭️", "#e5e7eb", "#374151"),
+        "partial_pass": ("PARTIAL PASS", "◐", "#fef3c7", "#92400e"),
+    }[effective_status]
     status_badge = (
-        "<span style='background:#fee2e2;color:#991b1b;padding:2px 8px;border-radius:4px;font-weight:700;font-size:12px;'>FAILED</span>"
-        if has_failure
-        else "<span style='background:#d1fae5;color:#065f46;padding:2px 8px;border-radius:4px;font-weight:700;font-size:12px;'>PASSED</span>"
+        f"<span style='background:{badge_bg};color:{badge_fg};padding:2px 8px;border-radius:4px;"
+        f"font-weight:700;font-size:12px;'>{badge_text}</span>"
     )
-    icon = "❌" if has_failure else "✅"
 
     # ── step timeline ─────────────────────────────────────────────────────
     steps_html = ""
@@ -902,20 +947,39 @@ def generate_annotated_journey(
     # ── screenshot section ────────────────────────────────────────────────
     screenshot_html = ""
     if image_data_uri:
-        screenshot_label = (
-            "Screenshot captured at the point of failure" if has_failure else "Final page screenshot (all steps passed)"
-        )
+        if effective_status == "failed":
+            screenshot_label = "Screenshot captured at the point of failure"
+        elif effective_status == "skipped":
+            screenshot_label = "Screenshot captured for the skipped test"
+        else:
+            screenshot_label = "Final page screenshot (all steps passed)"
         screenshot_html = f"""
 <div style="margin-top:16px;padding-top:14px;border-top:1px solid #f3f4f6;">
   <div style="font-size:11px;color:#6b7280;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">{escape_html(screenshot_label)}</div>
   <img src="{image_data_uri}" alt="evidence screenshot" style="display:block;width:100%;height:auto;border-radius:8px;border:1px solid #e5e7eb;" />
 </div>"""
 
-    success_banner = (
-        ""
-        if has_failure
-        else "<div style='margin-bottom:12px;padding:10px 14px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;color:#166534;font-size:13px;font-weight:500;'>✅ All steps passed — the screenshot below is your evidence.</div>"
-    )
+    if effective_status == "passed":
+        success_banner = (
+            "<div style='margin-bottom:12px;padding:10px 14px;background:#f0fdf4;border:1px solid #bbf7d0;"
+            "border-radius:8px;color:#166534;font-size:13px;font-weight:500;'>"
+            "✅ All steps passed — the screenshot below is your evidence.</div>"
+        )
+    elif effective_status == "skipped":
+        reason_html = escape_html(skip_reason) if skip_reason else "no skip reason recorded"
+        success_banner = (
+            "<div style='margin-bottom:12px;padding:10px 14px;background:#f3f4f6;border:1px solid #d1d5db;"
+            "border-radius:8px;color:#374151;font-size:13px;font-weight:500;'>"
+            f"⏭️ Test skipped — {reason_html}</div>"
+        )
+    elif effective_status == "partial_pass":
+        success_banner = (
+            "<div style='margin-bottom:12px;padding:10px 14px;background:#fffbeb;border:1px solid #fcd34d;"
+            "border-radius:8px;color:#92400e;font-size:13px;font-weight:500;'>"
+            "◐ Partial pass — see the step details below.</div>"
+        )
+    else:
+        success_banner = ""
 
     return f"""<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;border:1px solid #e5e7eb;border-radius:12px;padding:16px;background:#fff;max-width:1100px;">
 
@@ -1013,9 +1077,15 @@ def _build_bug_report_text(
         f"  Condition:     {condition_ref}",
         f"  Story:         {story_ref}",
         f"  Status:        {status}",
-        f"  Sidecar:       {sidecar_path}",
-        "",
     ]
+    if status == "skipped":
+        lines.append(f"  Skip reason:   {_skip_reason(test_info) or 'not recorded'}")
+    lines.extend(
+        [
+            f"  Sidecar:       {sidecar_path}",
+            "",
+        ]
+    )
 
     for i, step in enumerate(steps, 1):
         if not isinstance(step, dict):

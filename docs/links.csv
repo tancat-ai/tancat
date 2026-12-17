@@ -2157,6 +2157,10 @@ source,target,type
 ./tests/test_evidence_overlay_wiring.py,./src/evidence_report.py,import
 ./tests/test_evidence_overlay_wiring.py,./src/heatmap_utils.py,import
 ./tests/test_evidence_overlay_wiring.py,./src/report_formatters.py,import
+./tests/test_evidence_page_truth.py,./src/evidence_report.py,import
+./tests/test_evidence_page_truth.py,./src/heatmap_utils.py,import
+./tests/test_evidence_page_truth.py,./src/pipeline_artifact_manager.py,import
+./tests/test_evidence_page_truth.py,./src/report_builder.py,import
 ./tests/test_evidence_tracker.py,./src/evidence_tracker.py,import
 ./tests/test_evidence_viewer_scoping.py,./src/ui/ui_evidence.py,import
 ./tests/test_expected_page_annotation.py,./src/code_postprocessor.py,import

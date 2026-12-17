@@ -236,8 +236,10 @@ def test_evidence_page_renders_the_overlay_and_the_suite_heatmap(
     package = _write_package(tmp_path, names=("test_alpha",))
     evidence = package / "evidence"
 
-    calls: list[tuple[str, dict[str, Any]]] = []
-    monkeypatch.setattr(ui_evidence.st, "html", lambda body, **kw: calls.append((body, kw)))
+    iframe_calls: list[tuple[str, dict[str, Any]]] = []
+    html_calls: list[tuple[str, dict[str, Any]]] = []
+    monkeypatch.setattr(ui_evidence.st, "iframe", lambda body, **kw: iframe_calls.append((body, kw)))
+    monkeypatch.setattr(ui_evidence.st, "html", lambda body, **kw: html_calls.append((body, kw)))
     monkeypatch.setattr(ui_evidence.st, "caption", lambda *a, **k: None)
     monkeypatch.setattr(ui_evidence.st, "subheader", lambda *a, **k: None)
     monkeypatch.setattr(ui_evidence.st, "info", lambda *a, **k: None)
@@ -248,11 +250,13 @@ def test_evidence_page_renders_the_overlay_and_the_suite_heatmap(
     viewer._render_annotated_overlay(evidence / "test_alpha.evidence.json", "test alpha")
     viewer._render_suite_heatmap(evidence)
 
-    bodies = [body for body, _kw in calls]
+    assert html_calls == [], "interactive evidence must not go through st.html (it strips svg/script)"
+    bodies = [body for body, _kw in iframe_calls]
     assert any('class="ev-viewer"' in body for body in bodies), "the overlay is not rendered"
     assert any('class="suite-heatmap"' in body for body in bodies), "the suite heatmap is not rendered"
-    # The page scripts must run: Streamlit strips them unless asked not to.
-    assert all(kw.get("unsafe_allow_javascript") is True for _body, kw in calls)
+    assert any('svg class="ev-svg"' in body and "const markers =" in body for body in bodies)
+    assert any('svg class="suite-svg"' in body and "const aggregated =" in body for body in bodies)
+    assert all(kw.get("height", 0) >= 600 for _body, kw in iframe_calls)
 
 
 def test_list_evidence_urls_ranks_the_most_covered_page_first(tmp_path: Path) -> None:
