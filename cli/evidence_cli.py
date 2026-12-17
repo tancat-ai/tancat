@@ -175,24 +175,29 @@ def _rerun_tests(results: list) -> int:
     packages = sorted({r.test_package for r in results if r.test_package})
     if not packages:
         print("No test packages to rerun.")
-        return 0
+        return 1
 
+    from src.paths import package_dir_for_test_package
     from src.storage import get_storage
 
     storage = get_storage()
-    gen_dir = storage.generated_tests_dir()
-    workspace_dir = getattr(storage, "workspace_dir", lambda: gen_dir.parent)()
     test_files: list[str] = []
+    missing: list[str] = []
     for pkg_name in packages:
-        pkg_dir = workspace_dir / pkg_name
-        if not pkg_dir.is_dir():
-            pkg_dir = gen_dir / pkg_name
-        if pkg_dir.is_dir():
-            test_files.extend(str(f) for f in pkg_dir.glob("test_*.py") if f.name != "conftest.py")
+        # d-0325: run-layout rows are labelled by run id; resolve
+        # runs/<id>/package (and legacy generated_tests/<name>) through src.paths.
+        pkg_dir = package_dir_for_test_package(pkg_name, storage=storage)
+        if pkg_dir is None:
+            missing.append(pkg_name)
+            continue
+        test_files.extend(str(f) for f in sorted(pkg_dir.glob("test_*.py")) if f.name != "conftest.py")
 
+    if missing:
+        print(f"No test files found in packages: {', '.join(missing)}")
+        return 1
     if not test_files:
         print(f"No test files found in packages: {', '.join(packages)}")
-        return 0
+        return 1
 
     print(f"\nRerunning {len(test_files)} test file(s) from {len(packages)} package(s)...")
     cmd = [sys.executable, "-m", "pytest", *test_files, "-v", "--tb=short"]

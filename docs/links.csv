@@ -65,6 +65,7 @@ source,target,type
 ./cli/evidence_cli.py,./src/evidence_bundle.py,import
 ./cli/evidence_cli.py,./src/evidence_export.py,import
 ./cli/evidence_cli.py,./src/evidence_index.py,import
+./cli/evidence_cli.py,./src/paths.py,import
 ./cli/evidence_cli.py,./src/storage.py,import
 ./cli/evidence_cli.py,./src/usage_meter.py,import
 ./cli/main.py,./src/cli/main.py,import
@@ -2642,6 +2643,13 @@ source,target,type
 ./tests/test_t1970_jira_parity.py,./src/ui/ui_downloads.py,import
 ./tests/test_t1970_jira_parity.py,./src/ui_pipeline.py,import
 ./tests/test_t1970_jira_parity.py,./tests/test_usage_meter.py,import
+./tests/test_t1986_evidence_search_and_report.py,./cli/evidence_cli.py,import
+./tests/test_t1986_evidence_search_and_report.py,./src/evidence_index.py,import
+./tests/test_t1986_evidence_search_and_report.py,./src/generated_conftest.py,import
+./tests/test_t1986_evidence_search_and_report.py,./src/package_report.py,import
+./tests/test_t1986_evidence_search_and_report.py,./src/paths.py,import
+./tests/test_t1986_evidence_search_and_report.py,./src/sqlite_persistence.py,import
+./tests/test_t1986_evidence_search_and_report.py,./src/storage.py,import
 ./tests/test_tancat_name.py,./src/licensing/license.py,import
 ./tests/test_tancat_name.py,./tests/licence_signing.py,import
 ./tests/test_terms_and_dpa.py,./src/licensing/pricing.py,import
