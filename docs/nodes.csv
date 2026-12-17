@@ -1435,6 +1435,7 @@ label,group,color
 ./tests/test_t1965_evidence_paths.py,Other,#AEB6BF
 ./tests/test_t1970_jira_parity.py,Other,#AEB6BF
 ./tests/test_t1986_evidence_search_and_report.py,Other,#AEB6BF
+./tests/test_t2000_version_last_run.py,Other,#AEB6BF
 ./tests/test_tancat_name.py,Other,#AEB6BF
 ./tests/test_terminal_adapter_injection.py,Other,#AEB6BF
 ./tests/test_terms_and_dpa.py,Other,#AEB6BF
