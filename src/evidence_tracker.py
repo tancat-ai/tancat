@@ -32,6 +32,7 @@ from src.failure_reporter import FailureReporter
 from src.hover_click_utils import try_hover_and_click
 from src.locator_fallback import LocatorFallback
 from src.page_identity import same_page as _page_identity_same_page
+from src.price_text import PRICE_EXAMPLES, clean_whitespace, has_price_amount
 from src.storage import get_storage
 
 logger = logging.getLogger(__name__)
@@ -2927,7 +2928,6 @@ class EvidenceTracker:
             label = f"{section} shows a price"
         _t0 = time.time()
         heading_selector = f":is(h1,h2,h3,h4,h5,h6):has-text({section!r})"
-        price_pattern = re.compile(r"[$\u20ac\u00a3]\s?\d")
         try:
             heading = self.page.locator(heading_selector).first
             heading.wait_for(state="attached", timeout=5000)
@@ -2937,8 +2937,13 @@ class EvidenceTracker:
             if container.count() == 0:
                 raise AssertionError(f"No section containing heading {section!r} found")
             text = container.first.text_content() or ""
-            if not price_pattern.search(text):
-                raise AssertionError(f"Section {section!r} shows no price (text={text[:120]!r})")
+            if not has_price_amount(text):
+                shown = clean_whitespace(text, 160)
+                found = f' Section text: "{shown}".' if shown else ""
+                raise AssertionError(
+                    f"Section {section!r} shows no price. Looked for an amount with a currency "
+                    f"symbol or code - for example {PRICE_EXAMPLES}.{found}"
+                )
             self._record_step(
                 "assertion",
                 label,

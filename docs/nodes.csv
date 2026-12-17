@@ -261,6 +261,7 @@ label,group,color
 ./docs/user/reference/licensing.md,Documentation,#F7DC6F
 ./docs/walkthrough.md,Documentation,#F7DC6F
 ./fix.sh,Configuration,#BB8FCE
+./fixtures/automationexercise_products_elements.json,Other,#AEB6BF
 ./fixtures/golden_package/package_manifest.json,Other,#AEB6BF
 ./fixtures/golden_package/pages/cart_page.py,Other,#AEB6BF
 ./fixtures/golden_package/pages/home_page.py,Other,#AEB6BF
@@ -1032,6 +1033,7 @@ label,group,color
 ./src/placeholder_scorers.py,refinement,#FFEAA7
 ./src/pom_helpers.py,refinement,#FFEAA7
 ./src/prerequisite_injector.py,orchestration,#4ECDC4
+./src/price_text.py,Other,#AEB6BF
 ./src/project.py,Other,#AEB6BF
 ./src/prompt_builder.py,intelligence,#45B7D1
 ./src/prompt_utils.py,intelligence,#45B7D1
@@ -1257,6 +1259,7 @@ label,group,color
 ./tests/test_installer_wizard.py,Other,#AEB6BF
 ./tests/test_is_run_result.py,Other,#AEB6BF
 ./tests/test_j0462_evidence_page_clarity.py,Other,#AEB6BF
+./tests/test_j0466_generator_fixes.py,Other,#AEB6BF
 ./tests/test_journey_observed_trail.py,Other,#AEB6BF
 ./tests/test_journey_scraper.py,Other,#AEB6BF
 ./tests/test_journey_scraper_silent_failure_fix.py,Other,#AEB6BF
