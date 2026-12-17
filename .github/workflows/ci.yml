@@ -253,6 +253,11 @@ jobs:
       - name: Check landing assets match their recorded sources
         run: python3 scripts/maintenance/landing_assets_guard.py --check
 
+      # d-0228: compares the committed fingerprint blocks against
+      # scripts/installer/artifact.json only (no dist/ build needed).
+      - name: Check installer fingerprint pages match artifact.json
+        run: python3 scripts/installer/write_fingerprint.py --check
+
   # ── Gate 1h: Dependency licence record freshness (BLOCKING) ─────────
   # docs/licenses/DEPENDENCIES.md is generated from uv.lock (see
   # scripts/maintenance/licence_record.py). A lock bump, a dropped

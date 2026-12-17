@@ -1103,6 +1103,7 @@ label,group,color
 ./tests/__init__.py,Other,#AEB6BF
 ./tests/adversarial/__init__.py,Other,#AEB6BF
 ./tests/adversarial/test_overlay_and_error_pages.py,Other,#AEB6BF
+./tests/apptest_support.py,Other,#AEB6BF
 ./tests/cli/test_orchestrator.py,Other,#AEB6BF
 ./tests/conftest.py,Other,#AEB6BF
 ./tests/contract/__init__.py,Other,#AEB6BF

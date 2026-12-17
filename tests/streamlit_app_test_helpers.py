@@ -43,6 +43,8 @@ from unittest.mock import MagicMock, patch
 
 from streamlit.testing.v1 import AppTest
 
+from tests.apptest_support import APPTEST_TIMEOUT
+
 APP_PATH = str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
 
 CHECK_LLM_BUTTON = "🩺 Check My LLM"
@@ -141,6 +143,6 @@ def build_sidebar_app(models: list[str] | None = None) -> AppTest:
         # not whatever LLM server the host happens to have running.
         patch("src.llm_discovery.first_run_suggestion", return_value=None),
     ):
-        at = AppTest.from_file(APP_PATH, default_timeout=15)
-        at.run(timeout=15)
+        at = AppTest.from_file(APP_PATH, default_timeout=APPTEST_TIMEOUT)
+        at.run(timeout=APPTEST_TIMEOUT)
     return at

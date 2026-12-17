@@ -22,6 +22,8 @@ from typing import Any
 
 import pytest
 
+from tests.apptest_support import APPTEST_TIMEOUT
+
 RUN_ID = "20261216-133759-generate"
 SIDECAR_NAME = "test_demo[chromium].evidence.json"
 PNG_1X1 = base64.b64decode(
@@ -188,8 +190,8 @@ def test_run_and_fix_evidence_is_not_empty_on_both_layouts(package: Path, saved_
     from streamlit.testing.v1 import AppTest
 
     saved_path = str(package / "test_demo.py") if saved_as == "file" else str(package)
-    at = AppTest.from_function(_run_evidence_panel, default_timeout=60, args=(saved_path,))
-    at.run(timeout=60)
+    at = AppTest.from_function(_run_evidence_panel, default_timeout=APPTEST_TIMEOUT, args=(saved_path,))
+    at.run(timeout=APPTEST_TIMEOUT)
     assert not at.exception, at.exception
     labels = [str(e.label) for e in at.expander]
     assert any("Evidence" in label and "this run" in label for label in labels), labels

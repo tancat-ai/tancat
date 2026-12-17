@@ -15,6 +15,8 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 INSTALLER = REPO_ROOT / "scripts" / "installer"
 BOOTSTRAP = INSTALLER / "bootstrap.ps1"
@@ -265,18 +267,48 @@ def test_the_fingerprint_writer_reads_the_built_file() -> None:
     assert "fingerprint:start" in text, "the writer does not know the block it rewrites"
 
 
-def test_the_fingerprint_matches_the_built_file_when_it_exists() -> None:
-    """On a machine where the installer was built, the page's value must be that file's value."""
-    setup = REPO_ROOT / "dist" / "TanCat-Setup.exe"
-    if not setup.is_file():
-        return  # nothing built here; the block's "not published yet" state is what CI sees
-    expected = __import__("hashlib").sha256(setup.read_bytes()).hexdigest().lower()
-    for page in (INSTALL_PAGE, PDF_SOURCE):
-        text = _read(page).lower()
-        assert expected in text, (
-            f"{page.name} does not carry the built file's SHA-256 ({expected}); "
-            "run: python scripts/installer/write_fingerprint.py"
-        )
+def test_ci_runs_the_fingerprint_check() -> None:
+    """d-0228: CI must run --check against artifact.json (no dist/ needed there)."""
+    workflow = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "scripts/installer/write_fingerprint.py --check" in workflow
+
+
+def test_the_fingerprint_matches_the_built_file_when_it_exists(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The writer hashes the build file it is given and puts that value on every page.
+
+    Independent of a developer's gitignored dist/TanCat-Setup.exe: a stale local
+    build used to redden the suite against the recorded release (d-0228). Uses a
+    temporary build, temporary pages and a temporary artifact record instead.
+    """
+    import hashlib
+    import importlib.util
+    import sys
+
+    writer = INSTALLER / "write_fingerprint.py"
+    spec = importlib.util.spec_from_file_location("write_fingerprint_t2004", writer)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+
+    pages = []
+    for name in ("install.html", "pdf-source.html"):
+        page = tmp_path / name
+        page.write_text("<!-- fingerprint:start -->old<!-- fingerprint:end -->\n", encoding="utf-8")
+        pages.append(module.Page(page, "tiny", "mono"))
+    record = tmp_path / "artifact.json"
+    setup = tmp_path / "TanCat-Setup.exe"
+    setup.write_bytes(b"a fresh local installer fixture")
+    monkeypatch.setattr(module, "PAGES", tuple(pages))
+    monkeypatch.setattr(module, "ARTIFACT", record)
+    monkeypatch.setattr(module, "project_version", lambda: "9.9.9")
+
+    assert module.main(["--setup", str(setup)]) == 0
+    expected = hashlib.sha256(setup.read_bytes()).hexdigest().lower()
+    for page in pages:
+        assert expected in page.path.read_text(encoding="utf-8").lower(), page.path.name
+    saved = json.loads(record.read_text(encoding="utf-8"))
+    assert saved["build"]["sha256"] == expected
 
 
 def test_one_launch_path_only() -> None:

@@ -22,6 +22,7 @@ import pytest
 from src.licensing import entitlement
 from src.licensing.entitlement import RELEASES_URL, refusal_message
 from src.version_info import installed_version
+from tests.apptest_support import APPTEST_TIMEOUT
 
 LICENCE_TEXT = json.dumps(
     {
@@ -88,7 +89,7 @@ def test_the_streamlit_app_records_the_start(licence: Path, record: Path, monkey
     monkeypatch.setenv("LLM_PROVIDER", "openai-local")  # no first-run probe
     app = str(Path(__file__).resolve().parent.parent / "streamlit_app.py")
 
-    AppTest.from_file(app, default_timeout=30).run(timeout=30)
+    AppTest.from_file(app, default_timeout=APPTEST_TIMEOUT).run(timeout=APPTEST_TIMEOUT)
 
     assert record.exists(), "the UI left no last-run record, so a later refusal could name no version"
     assert json.loads(record.read_text(encoding="utf-8"))["version"] == installed_version()
