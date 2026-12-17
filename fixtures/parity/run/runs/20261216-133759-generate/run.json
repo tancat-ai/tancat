@@ -1,0 +1,15 @@
+{
+  "run_id": "20261216-133759-generate",
+  "kind": "generate",
+  "started_at": "2026-12-16T13:37:59+00:00",
+  "finished_at": "2026-12-16T13:38:49+00:00",
+  "duration_s": 49.682,
+  "outcome": {
+    "total": 4,
+    "passed": 1,
+    "failed": 2,
+    "skipped": 1,
+    "errors": 0
+  },
+  "fixture": "copied from fixtures/evidence_visuals_fresh_run (t-1951 recorded run evidence)"
+}

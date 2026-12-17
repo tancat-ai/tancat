@@ -1,0 +1,14 @@
+{
+  "package_name": "ecommerce_flow_fixture",
+  "created_at": "2026-12-16T13:37:59.000000",
+  "source_story": "As a shopper, I want to view products, add a blue top to the cart and see it in the cart.",
+  "starting_url": "https://automationexercise.com/products",
+  "additional_urls": [],
+  "provider": "fixture",
+  "model": "fixture",
+  "export_mode": "pom",
+  "run_id": "20261216-133759-generate",
+  "generated_test_files": [
+    "test_ecommerce_flow.py"
+  ]
+}

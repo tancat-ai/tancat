@@ -536,7 +536,7 @@ def _select_conditions_for_generation(session: Any) -> list[TestCondition]:
     return conditions
 
 
-async def run_pipeline(session: Any) -> None:
+async def run_pipeline(session: Any, *, prebuilt_skeleton: str | None = None) -> None:
     """Execute the full intelligent pipeline."""
     print_header("Running Intelligent Pipeline")
 
@@ -582,6 +582,7 @@ async def run_pipeline(session: Any) -> None:
             credential_profile=session.credential_profile,
             journey_steps=session.journey_steps if session.journey_steps else None,
             pom_mode=session.pom_mode,
+            prebuilt_skeleton=prebuilt_skeleton,
         )
     except Exception as exc:
         session.pipeline_error = str(exc)

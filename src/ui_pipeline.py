@@ -310,6 +310,7 @@ async def run_pipeline(
     credential_profile: CredentialProfile | None = None,
     journey_steps: list[JourneyStep] | None = None,
     pom_mode: bool = False,
+    prebuilt_skeleton: str | None = None,
 ) -> None:
     """Execute the full skeleton-first pipeline.
 
@@ -352,6 +353,7 @@ async def run_pipeline(
         target_urls=target_urls,
         consent_mode=consent_mode,
         reviewed_conditions=conditions,
+        prebuilt_skeleton=prebuilt_skeleton,
     )
     last_result = orchestrator.last_result
 
