@@ -16,7 +16,7 @@ from typing import Any, Literal
 from urllib.parse import urlsplit, urlunsplit
 
 from src.evidence_image import embed_preview_data_uri
-from src.report_builder import escape_html, json_for_script
+from src.report_builder import EVIDENCE_FONT_FAMILY, escape_html, json_for_script
 
 _EVIDENCE_STEP_COLORS: dict[str, str] = {
     "navigate": "#993556",
@@ -119,6 +119,55 @@ def _is_failed_step(step: dict[str, Any]) -> bool:
     return result.get("status") in ("failed", "error") or bool(result.get("error"))
 
 
+def _humanize_error(error: str) -> str:
+    """Make an assertion error readable for a tester.
+
+    A price check records the page element's raw text, which is full of tabs
+    and newlines: a failed card showed a box of raw T/N text (d-0336).
+    Collapse that whitespace inside ``(text='...')`` and name what the quoted
+    text is (the text found in the section), so the error says what it means.
+    """
+
+    def _collapse_text(match: re.Match[str]) -> str:
+        quote = match.group(1)
+        value = match.group(2)
+        # The recorded error may hold real tabs/newlines or their escaped forms.
+        value = value.replace("\\n", " ").replace("\\t", " ").replace("\\r", " ")
+        value = re.sub(r"\s+", " ", value).strip()
+        return f". Text found in the section: {quote}{value}{quote}"
+
+    humanized = re.sub(r"\s*\(text=(['\"])(.*?)\1\)", _collapse_text, error, flags=re.DOTALL)
+    return re.sub(r"\t+", " ", humanized)
+
+
+_LOCATOR_STOPWORDS: frozenset[str] = frozenset(
+    {"the", "and", "has", "have", "text", "button", "click", "assert", "check", "this", "that", "with"}
+)
+
+
+def _locator_tokens(value: str) -> set[str]:
+    """Words in a locator or step label that can identify the checked element."""
+    tokens = {t for t in re.findall(r"[a-zA-Z0-9_]+", value.lower()) if len(t) >= 3 and t not in _LOCATOR_STOPWORDS}
+    # CSS type selectors like h1/h2 are not meaningful keywords.
+    return {t for t in tokens if not re.fullmatch(r"h[1-6]", t)}
+
+
+def _locator_relevant(candidate: dict[str, Any], failed_locator: str, label: str) -> bool:
+    """True when a suggested locator has something to do with the failed check.
+
+    Failure diagnostics list every stable selector on the page (ids score
+    'high' for stability, not relevance) - so a failed price check used to be
+    offered #header, #footer and an ad iframe (d-0337). A suggestion is shown
+    only when its selector shares a keyword with the failed locator or the
+    step label; otherwise the UI says none was found.
+    """
+    wanted = _locator_tokens(failed_locator) | _locator_tokens(label)
+    if not wanted:
+        return False
+    locator = str(candidate.get("locator") or "")
+    return bool(wanted & _locator_tokens(locator))
+
+
 def _effective_test_status(test_info: dict[str, Any], steps: list[dict[str, Any]]) -> str:
     """Return the test-level outcome the viewer must show.
 
@@ -200,6 +249,7 @@ def _build_step_row_html(step: dict[str, Any], idx: int) -> str:
     result = step.get("result", {}) if isinstance(step.get("result"), dict) else {}
     status = str(result.get("status", ""))
     error = str(result.get("error", "")) if result.get("error") else ""
+    error = _humanize_error(error)
     elapsed_ms = result.get("elapsed_ms")
     elapsed_str = f"{elapsed_ms / 1000:.1f}s" if elapsed_ms else ""
     matched_text = str(result.get("matched_text", "")) if result.get("matched_text") else ""
@@ -275,8 +325,13 @@ def _build_step_row_html(step: dict[str, Any], idx: int) -> str:
           <pre style='margin:0;font-size:11px;color:#b91c1c;white-space:pre-wrap;overflow-x:auto;max-height:100px;overflow-y:auto;'>{escape_html(shown)}</pre>
         </div>"""
 
-        # Suggested locators — copyable
-        visible_locators = [s for s in suggested_locators[:5] if s.get("locator")]
+        # Suggested locators - only show options related to this check (d-0337).
+        # The diagnosis scans every element on the page and scores selector
+        # stability (ids are 'high'); it does not say how relevant a selector
+        # is. Label that honestly and hide unrelated elements.
+        visible_locators = [
+            s for s in suggested_locators[:15] if s.get("locator") and _locator_relevant(s, locator, label)
+        ]
         if visible_locators:
             loc_rows = ""
             for sl in visible_locators:
@@ -285,7 +340,7 @@ def _build_step_row_html(step: dict[str, Any], idx: int) -> str:
                 loc_rows += f"""
                 <div style='display:flex;align-items:center;gap:8px;padding:5px 8px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:5px;margin-bottom:4px;'>
                   <code style='flex:1;font-size:12px;color:#1e40af;word-break:break-all;'>{escape_html(loc)}</code>
-                  <span style='font-size:11px;color:#6b7280;background:#e5e7eb;padding:1px 7px;border-radius:10px;white-space:nowrap;'>{escape_html(str(confidence))}</span>
+                  <span title='How stable the selector is, not how well it matches this check' style='font-size:11px;color:#6b7280;background:#e5e7eb;padding:1px 7px;border-radius:10px;white-space:nowrap;'>selector stability: {escape_html(str(confidence))}</span>
                   <button type="button" data-locator="{escape_html(loc)}"
                           onclick="navigator.clipboard.writeText(this.dataset.locator).then(() =&gt; {{ this.textContent='Copied'; setTimeout(() =&gt; {{ this.textContent='Copy'; }}, 1500); }})"
                           style='padding:3px 10px;background:#2563eb;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:11px;white-space:nowrap;'>
@@ -296,9 +351,14 @@ def _build_step_row_html(step: dict[str, Any], idx: int) -> str:
             failure_html += f"""
             <div style='margin-top:8px;'>
               <div style='font-weight:600;font-size:12px;color:#374151;margin-bottom:6px;'>
-                💡 Suggested locators — copy one to fix your test:
+                Possible locators for this check - ranked by selector stability:
               </div>
               {loc_rows}
+            </div>"""
+        elif suggested_locators:
+            failure_html += """
+            <div style='margin-top:8px;font-size:12px;color:#6b7280;'>
+              No alternative locator related to this check was found on the page.
             </div>"""
 
     return f"""
@@ -450,7 +510,8 @@ def _build_overlay_model(steps: list[dict[str, Any]]) -> dict[str, Any]:
                 "id": f"f{i}",
                 "rel_path": frame.rel_path,
                 "step_index": frame.step_index,
-                "label": f"Frame {i + 1} - captured at step {frame.step_index + 1} ({step_type})",
+                "type": step_type,
+                "label": f"Step {frame.step_index + 1} ({step_type})",
                 "has_failure": False,
             }
         )
@@ -509,6 +570,7 @@ def _build_overlay_model(steps: list[dict[str, Any]]) -> dict[str, Any]:
                 "run_count": int(result.get("run_count") or 1),
                 "label": _clean_evidence_label(str(step.get("label") or "")),
                 "locator": str(step.get("locator") or ""),
+                "matched_text": str(result.get("matched_text") or ""),
             }
         )
         if failed:
@@ -516,7 +578,24 @@ def _build_overlay_model(steps: list[dict[str, Any]]) -> dict[str, Any]:
         if not match.verified:
             notes[idx] = match.reason
 
-    return {"frames": frame_meta, "markers": markers, "ribbons": ribbons, "notes": notes}
+    duplicate_steps: dict[str, list[int]] = {}
+    for marker in markers:
+        locator = str(marker.get("locator") or "").strip()
+        if locator:
+            duplicate_steps.setdefault(locator, []).append(int(marker["step"]) + 1)
+    duplicates = [
+        {"locator": locator, "steps": step_numbers}
+        for locator, step_numbers in duplicate_steps.items()
+        if len(step_numbers) > 1
+    ]
+
+    return {
+        "frames": frame_meta,
+        "markers": markers,
+        "ribbons": ribbons,
+        "notes": notes,
+        "duplicates": duplicates,
+    }
 
 
 def overlay_counts(sidecar_path: Path) -> tuple[int, int]:
@@ -590,15 +669,12 @@ def generate_annotated_screenshot(
     preview_note = ""
     if max_width > 0:
         preview_note = (
-            f"<div style='font-size:11px;color:#6b7280;margin-top:4px;'>"
-            f"Frames below are previews scaled to {max_width}px wide. "
-            f"The full-resolution lossless captures are the files named under each frame, in the run's "
-            f"<code>evidence/</code> folder."
-            f"</div>"
+            f"The screenshots below are scaled to {max_width}px wide; the full-resolution captures "
+            f"are the files named under each screenshot, in the run's <code>evidence/</code> folder."
         )
-    for frame in model["frames"]:
-        if frame["id"] not in used_frames:
-            continue
+    used_frame_list = [frame for frame in model["frames"] if frame["id"] in used_frames]
+    total_frames_shown = len(used_frame_list)
+    for shown_index, frame in enumerate(used_frame_list):
         image_path = _resolve_evidence_image(sidecar_path, frame["rel_path"])
         image_data_uri = _safe_embed_image_data_uri(image_path)
         previewed = False
@@ -623,10 +699,14 @@ def generate_annotated_screenshot(
             if previewed
             else ""
         )
+        display_label = (
+            f"Screenshot {shown_index + 1} of {total_frames_shown} - step "
+            f"{int(frame.get('step_index', 0)) + 1} ({frame.get('type', '')})"
+        )
         frame_blocks.append(
             f"""
   <div class="ev-frame" data-frame-id="{frame["id"]}" style="margin-bottom:16px;">
-    <div style="font-size:11px;color:#6b7280;font-weight:600;margin-bottom:4px;">{escape_html(frame["label"])}</div>
+    <div style="font-size:11px;color:#6b7280;font-weight:600;margin-bottom:4px;">{escape_html(display_label)}</div>
     <div class="ev-wrap" style="position:relative;width:100%;max-width:{max_width or 1100}px;max-height:640px;overflow:auto;border:1px solid {border};border-radius:8px;background:#fafafa;">
       <img class="ev-img" data-frame-id="{frame["id"]}" src="{image_data_uri}" alt="evidence screenshot" style="display:block;width:100%;height:auto;" />
       <svg class="ev-svg" data-frame-id="{frame["id"]}" style="position:absolute;left:0;top:0;pointer-events:none;"></svg>
@@ -649,14 +729,29 @@ def generate_annotated_screenshot(
     markers_json = json_for_script(model["markers"])
     frames_json = json_for_script(model["frames"])
 
+    duplicates_html = ""
+    if model.get("duplicates"):
+        parts = []
+        for dup in model["duplicates"]:
+            steps_text = ", ".join(str(n) for n in dup["steps"])
+            parts.append(
+                f"steps {steps_text} all checked the same element (<code>{escape_html(str(dup['locator']))}</code>)"
+            )
+        duplicates_html = (
+            "<div style='margin:0 0 10px 0;padding:8px 12px;background:#fffbeb;border:1px solid #fcd34d;"
+            "border-radius:8px;color:#92400e;font-size:12px;'>"
+            "<strong>Heads up:</strong> " + "; ".join(parts) + ". One element cannot confirm separate checks."
+            "</div>"
+        )
+
     return f"""
-<div class="ev-viewer" id="ev-viewer-{instance}" style="border:1px solid #e6e6e6;border-radius:10px;padding:14px;background:#fff;">
+<div class="ev-viewer" id="ev-viewer-{instance}" style="border:1px solid #e6e6e6;border-radius:10px;padding:14px;background:#fff;font-family:{EVIDENCE_FONT_FAMILY};">
   <div style="font-weight:600;margin-bottom:10px;">{safe_title}</div>
   <div style="color:#6b7280;font-size:12px;margin:-6px 0 10px 0;">{safe_url}</div>
+  {duplicates_html}
   <div class="ev-frames" id="ev-frames-{instance}">
 {"".join(frame_blocks)}
   </div>
-  {preview_note}
 
   <div style="display:flex;gap:10px;align-items:center;margin-top:10px;color:#555;font-size:12px;flex-wrap:wrap;">
     <span><strong>Mode</strong>: {escape_html(mode)}</span>
@@ -670,9 +765,14 @@ def generate_annotated_screenshot(
     </span>
   </div>
   <div style="font-size:11px;color:#6b7280;margin-top:4px;">
-    Each marker sits on the frame its step was measured on. A dashed ring means the sidecar
-    does not record the frame size, so the frame could not be confirmed. A step with no marker
-    says why in the list below.
+    The number in each square is the step number (not a click count). A step with no marker says
+    why in the step list below.
+    <details style="margin-top:4px;"><summary style="cursor:pointer;">How to read this overlay</summary>
+      Each marker sits on the screenshot of the step it was measured in. A dashed outline means the
+      sidecar does not record the frame size, so the frame could not be confirmed. Steps with no
+      screenshot or no element position are still listed below with the reason.
+      {preview_note}
+    </details>
   </div>
 
   <div class="ev-timeline" id="ev-timeline-{instance}" style="margin-top:12px;border-top:1px solid #f0f0f0;padding-top:12px;">
@@ -733,12 +833,15 @@ def generate_annotated_screenshot(
       const failureNote = s.failure_note || null;
       const hasError = status === "failed" || s._had_error;
       const markerNote = String(s.marker_note || "");
+      const checkedLocator = String(s.locator || "");
+      const matchedText = String((s.result && s.result.matched_text) || "");
 
       let rowContent = `
-        <div style="min-width:30px;height:30px;border-radius:999px;background:${{hasError ? "#dc2626" : COLORS[t] || "#999"}};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;">${{idx + 1}}</div>
+        <div style="min-width:30px;height:30px;border-radius:6px;background:${{hasError ? "#dc2626" : COLORS[t] || "#999"}};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;">${{idx + 1}}</div>
         <div style="flex:1;">
           <div style="font-weight:600;color:#222;">${{esc(label)}}</div>
-          <div style="font-size:12px;color:#666;">type=${{esc(t)}} · status=${{esc(status)}} · run_count=${{esc(runCount)}}</div>
+          <div style="font-size:12px;color:#666;">${{esc(t)}} - ${{esc(status)}}</div>
+          ${{(checkedLocator || matchedText) ? `<div style="font-size:11px;color:#4b5563;margin-top:2px;">checked <code>${{esc(checkedLocator)}}</code>${{matchedText ? ` - found "${{esc(matchedText)}}"` : ""}}</div>` : ""}}
       `;
 
       if (markerNote) {{
@@ -838,13 +941,14 @@ def generate_annotated_screenshot(
           glyph = `<text x="${{cx}}" y="${{cy + 6}}" font-size="16" font-weight="900" fill="white" text-anchor="middle" style="pointer-events:none; filter: drop-shadow(0px 0px 2px rgba(0,0,0,0.8));">${{m.step + 1}}</text>`;
         }}
 
+        const targetText = String(m.locator || "") + (m.matched_text ? ` - found "${{m.matched_text}}"` : "");
         out.push(`
         <g class="point-group" style="cursor:help;">
-          <circle cx="${{cx}}" cy="${{cy}}" r="${{r}}" fill="${{color}}" opacity="0.4" />
-          <circle cx="${{cx}}" cy="${{cy}}" r="${{r}}" fill="none" stroke="white" stroke-width="3" opacity="0.9" />
-          <circle cx="${{cx}}" cy="${{cy}}" r="${{r}}" fill="none" stroke="${{color}}" stroke-width="1.5" opacity="0.9"${{dash}} />
+          <rect x="${{cx - r}}" y="${{cy - r}}" width="${{2 * r}}" height="${{2 * r}}" rx="6" fill="${{color}}" opacity="0.45" />
+          <rect x="${{cx - r}}" y="${{cy - r}}" width="${{2 * r}}" height="${{2 * r}}" rx="6" fill="none" stroke="white" stroke-width="3" opacity="0.9" />
+          <rect x="${{cx - r}}" y="${{cy - r}}" width="${{2 * r}}" height="${{2 * r}}" rx="6" fill="none" stroke="${{color}}" stroke-width="1.5" opacity="0.9"${{dash}} />
           ${{glyph}}
-          <title>${{esc(m.label)}}${{m.failed ? " (FAILED)" : ""}} (status: ${{esc(m.status)}})</title>
+          <title>Step ${{m.step + 1}}: ${{esc(m.label)}}${{m.failed ? " (FAILED)" : ""}} (status: ${{esc(m.status)}}) - ${{esc(targetText)}}</title>
         </g>
       `);
       }});
@@ -981,7 +1085,7 @@ def generate_annotated_journey(
     else:
         success_banner = ""
 
-    return f"""<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;border:1px solid #e5e7eb;border-radius:12px;padding:16px;background:#fff;max-width:1100px;">
+    return f"""<div style="font-family:{EVIDENCE_FONT_FAMILY};border:1px solid #e5e7eb;border-radius:12px;padding:16px;background:#fff;max-width:1100px;">
 
   <!-- Header -->
   <div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #f3f4f6;">
