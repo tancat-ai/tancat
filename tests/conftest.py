@@ -1,8 +1,11 @@
 """Pytest configuration and fixtures for test suite."""
 
+import json
 import os
+import re
 import warnings
 from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
@@ -190,11 +193,23 @@ def mock_page_with_elements(mock_page: MagicMock) -> MagicMock:
 
 
 # ---------------------------------------------------------------------------
-# Known-skips allowlist (d-0361): a new skip fails the session; a stale entry warns
+# Known-skips allowlist (d-0361): a new skip fails the session; a stale entry warns;
+# every entry names a tracked defect that must still be open (d-0364/d-0365)
 # ---------------------------------------------------------------------------
 
 KNOWN_SKIPS_FILENAME = "known_skips.txt"
+DEFECT_ID_RE = re.compile(r"^d-\d{4}$")
 _OBSERVED_SKIPS: dict[str, str] = {}
+
+
+class KnownSkipsError(ValueError):
+    """A tests/known_skips.txt line does not have the required three fields."""
+
+
+@dataclass(frozen=True)
+class KnownSkip:
+    reason: str
+    defect: str
 
 
 def known_skips_path() -> Path:
@@ -202,27 +217,113 @@ def known_skips_path() -> Path:
     return Path(__file__).with_name(KNOWN_SKIPS_FILENAME)
 
 
-def load_known_skips(path: Path | None = None) -> dict[str, str]:
-    """Parse the allowlist: one `<node id> - <reason>` per line, # comments allowed."""
-    target = path or known_skips_path()
-    known: dict[str, str] = {}
-    if not target.is_file():
-        return known
-    for raw in target.read_text(encoding="utf-8").splitlines():
+def parse_known_skips_text(text: str, source: str = KNOWN_SKIPS_FILENAME) -> dict[str, KnownSkip]:
+    """Parse allowlist lines: `<node id> | <reason> | <d-XXXX>`; # comments allowed."""
+    known: dict[str, KnownSkip] = {}
+    for lineno, raw in enumerate(text.splitlines(), 1):
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
-        if " - " in line:
-            nodeid, reason = line.split(" - ", 1)
-        else:
-            nodeid, reason = line, ""
-        key = nodeid.strip().replace("\\", "/")
-        if key:
-            known[key] = reason.strip()
+        parts = [part.strip() for part in line.split("|")]
+        if len(parts) != 3:
+            raise KnownSkipsError(
+                f"{source}:{lineno}: expected '<node id> | <reason> | <defect id (d-XXXX)>', got: {line!r}"
+            )
+        nodeid, reason, defect = parts
+        if not nodeid or not reason:
+            raise KnownSkipsError(f"{source}:{lineno}: node id and reason must not be empty: {line!r}")
+        if not DEFECT_ID_RE.fullmatch(defect):
+            raise KnownSkipsError(
+                f"{source}:{lineno}: missing or invalid tracked defect id {defect!r}; "
+                "every allowlist line must end with '| d-XXXX'"
+            )
+        key = nodeid.replace("\\", "/")
+        known[key] = KnownSkip(reason=reason, defect=defect.lower())
     return known
 
 
-def evaluate_known_skips(observed: dict[str, str], known: dict[str, str]) -> tuple[list[tuple[str, str]], list[str]]:
+def load_known_skips(path: Path | None = None) -> dict[str, KnownSkip]:
+    """Read the allowlist; malformed lines (including a missing defect id) raise KnownSkipsError."""
+    target = path or known_skips_path()
+    if not target.is_file():
+        return {}
+    return parse_known_skips_text(target.read_text(encoding="utf-8"), target.as_posix())
+
+
+def defects_record_path() -> Path | None:
+    """Locate the clowder defects record when this machine has one.
+
+    Explicit test override first, then CLOWDER_STATE (defects.json sits beside the
+    state file), then the real user profile via HOMEDRIVE/HOMEPATH or pwd. The
+    suite moves HOME/USERPROFILE/LOCALAPPDATA to a temp folder, so checking the
+    real profile first keeps the defect-state check working under the temp-home rule.
+    """
+    for name in ("TANCAT_DEFECTS_FILE", "CLOWDER_DEFECTS_FILE"):
+        value = os.environ.get(name, "").strip()
+        if value:
+            candidate = Path(value)
+            return candidate if candidate.is_file() else None
+    state = os.environ.get("CLOWDER_STATE", "").strip()
+    if state:
+        candidate = Path(state).with_name("defects.json")
+        if candidate.is_file():
+            return candidate
+    profiles: list[Path] = []
+    drive = os.environ.get("HOMEDRIVE", "")
+    home_path = os.environ.get("HOMEPATH", "")
+    if drive and home_path:
+        profiles.append(Path(drive + home_path))
+    try:
+        import pwd
+
+        profiles.append(Path(pwd.getpwuid(os.getuid()).pw_dir))  # type: ignore[attr-defined]
+    except Exception:
+        pass
+    for name in ("USERPROFILE", "HOME"):
+        value = os.environ.get(name, "").strip()
+        if value:
+            profiles.append(Path(value))
+    for profile in profiles:
+        candidate = profile / ".clowder" / "defects.json"
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def load_defect_states(path: Path | None = None) -> dict[str, str] | None:
+    """Read defect id -> state from the clowder defects record; None if unavailable."""
+    target = path or defects_record_path()
+    if target is None or not target.is_file():
+        return None
+    try:
+        data = json.loads(target.read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return None
+    defects = data.get("defects") if isinstance(data, dict) else None
+    if not isinstance(defects, dict):
+        return None
+    states: dict[str, str] = {}
+    for defect_id, record in defects.items():
+        if isinstance(record, dict):
+            states[str(defect_id).lower()] = str(record.get("state", "")).strip().lower()
+    return states
+
+
+def evaluate_known_defects(known: dict[str, KnownSkip], states: dict[str, str] | None) -> list[tuple[str, str, str]]:
+    """Return (nodeid, defect id, state) entries whose defect is missing or no longer open."""
+    if states is None:
+        return []
+    problems: list[tuple[str, str, str]] = []
+    for nodeid, entry in sorted(known.items()):
+        state = states.get(entry.defect)
+        if state != "open":
+            problems.append((nodeid, entry.defect, state or "not in the defects record"))
+    return problems
+
+
+def evaluate_known_skips(
+    observed: dict[str, str], known: dict[str, KnownSkip]
+) -> tuple[list[tuple[str, str]], list[str]]:
     """Return (unexpected skips, stale allowlist entries) for one session.
 
     A skip is allowed only by exact pytest node id. An allowlisted entry that did
@@ -269,8 +370,6 @@ def pytest_sessionfinish(session: Any, exitstatus: int) -> None:
     """
     if hasattr(session.config, "workerinput"):
         return
-    known = load_known_skips()
-    unexpected, stale = evaluate_known_skips(dict(_OBSERVED_SKIPS), known)
     reporter = session.config.pluginmanager.get_plugin("terminalreporter")
 
     def emit(message: str, **kwargs: Any) -> None:
@@ -279,6 +378,16 @@ def pytest_sessionfinish(session: Any, exitstatus: int) -> None:
         else:
             print(message)
 
+    try:
+        known = load_known_skips()
+    except (OSError, KnownSkipsError) as exc:
+        emit("")
+        emit(f"Known-skips allowlist is invalid: {exc}")
+        emit("Every line must be '<node id> | <reason> | <d-XXXX>' with a tracked defect id.")
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED
+        return
+
+    unexpected, stale = evaluate_known_skips(dict(_OBSERVED_SKIPS), known)
     if stale:
         for nodeid in stale:
             message = (
@@ -287,12 +396,21 @@ def pytest_sessionfinish(session: Any, exitstatus: int) -> None:
             )
             emit(message, yellow=True)
             warnings.warn(message, UserWarning, stacklevel=1)
+    defect_problems = evaluate_known_defects(known, load_defect_states())
+    for nodeid, defect_id, state in defect_problems:
+        message = (
+            f"WARNING: known-skips entry {nodeid} names defect {defect_id}, which is not open "
+            f"(state is {state}). Remove the entry or reopen {defect_id}."
+        )
+        emit(message, yellow=True)
+        warnings.warn(message, UserWarning, stacklevel=1)
     if unexpected:
         emit("")
         emit(f"Known-skips gate: {len(unexpected)} skipped test(s) are not in {known_skips_path().as_posix()}:")
         for nodeid, reason in unexpected:
             emit(f"  {nodeid} - {reason}")
         emit(
-            "Fix the test so it runs, or add an explicit decision line to tests/known_skips.txt: <node id> - <reason>."
+            "Fix the test so it runs, or add an explicit decision line to tests/known_skips.txt: "
+            "<node id> | <reason> | <d-XXXX>."
         )
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
