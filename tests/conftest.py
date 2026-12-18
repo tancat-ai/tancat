@@ -1,8 +1,13 @@
 """Pytest configuration and fixtures for test suite."""
 
+import json
 import os
+import re
+import warnings
 from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -65,11 +70,41 @@ def _isolated_data_folder(tmp_path_factory: pytest.TempPathFactory) -> Iterator[
     # Playwright finds its browsers through the real profile; point it there before the data
     # folder moves, or every browser test errors at setup (and so does a subprocess pytest a
     # test runs).
-    if not previous["PLAYWRIGHT_BROWSERS_PATH"]:
-        local = previous["LOCALAPPDATA"] or ""
-        real_home = os.environ.get("USERPROFILE") or os.environ.get("HOME") or ""
-        browsers = Path(local) / "ms-playwright" if local else Path(real_home) / ".cache" / "ms-playwright"
-        os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(browsers)
+    # d-0360: find the installed Chromium even when the temp-home rule (or the caller's
+    # temp environment) moved LOCALAPPDATA/HOME: prefer an existing ms-playwright dir
+    # from the original environment, the real Windows profile (HOMEDRIVE/HOMEPATH) or
+    # the OS user database before falling back to the usual temp path.
+    candidates: list[Path] = []
+    old_browsers = previous["PLAYWRIGHT_BROWSERS_PATH"]
+    if old_browsers:
+        candidates.append(Path(old_browsers))
+    local = previous["LOCALAPPDATA"] or ""
+    real_home = previous["USERPROFILE"] or previous["HOME"] or ""
+    if local:
+        candidates.append(Path(local) / "ms-playwright")
+    if real_home:
+        candidates.append(Path(real_home) / "AppData" / "Local" / "ms-playwright")
+        candidates.append(Path(real_home) / ".cache" / "ms-playwright")
+    drive = os.environ.get("HOMEDRIVE", "")
+    home_path = os.environ.get("HOMEPATH", "")
+    if drive and home_path:
+        profile = Path(drive + home_path)
+        candidates.append(profile / "AppData" / "Local" / "ms-playwright")
+        candidates.append(profile / ".cache" / "ms-playwright")
+    try:
+        import pwd
+
+        profile = Path(pwd.getpwuid(os.getuid()).pw_dir)  # type: ignore[attr-defined]
+        candidates.append(profile / ".cache" / "ms-playwright")
+        candidates.append(profile / "AppData" / "Local" / "ms-playwright")
+    except Exception:
+        pass
+    existing = [path for path in candidates if path.is_dir() and any(path.glob("chromium*"))]
+    if existing:
+        os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(existing[0])
+    elif not old_browsers:
+        fallback = Path(local) / "ms-playwright" if local else Path(real_home) / ".cache" / "ms-playwright"
+        os.environ["PLAYWRIGHT_BROWSERS_PATH"] = str(fallback)
     os.environ["LOCALAPPDATA"] = str(base / "localappdata")
     os.environ["XDG_DATA_HOME"] = str(base / "xdg")
     # The HOME too, not just the data folder: a CHILD process (a test that runs `python -m
@@ -155,3 +190,227 @@ def mock_page_with_elements(mock_page: MagicMock) -> MagicMock:
     locator_collection.nth.side_effect = [first, second]
     mock_page.locator.return_value = locator_collection
     return mock_page
+
+
+# ---------------------------------------------------------------------------
+# Known-skips allowlist (d-0361): a new skip fails the session; a stale entry warns;
+# every entry names a tracked defect that must still be open (d-0364/d-0365)
+# ---------------------------------------------------------------------------
+
+KNOWN_SKIPS_FILENAME = "known_skips.txt"
+DEFECT_ID_RE = re.compile(r"^d-\d{4}$")
+_OBSERVED_SKIPS: dict[str, str] = {}
+
+
+class KnownSkipsError(ValueError):
+    """A tests/known_skips.txt line does not have the required three fields."""
+
+
+@dataclass(frozen=True)
+class KnownSkip:
+    reason: str
+    defect: str
+
+
+def known_skips_path() -> Path:
+    """The allowlist beside this conftest (tests/known_skips.txt)."""
+    return Path(__file__).with_name(KNOWN_SKIPS_FILENAME)
+
+
+def parse_known_skips_text(text: str, source: str = KNOWN_SKIPS_FILENAME) -> dict[str, KnownSkip]:
+    """Parse allowlist lines: `<node id> | <reason> | <d-XXXX>`; # comments allowed."""
+    known: dict[str, KnownSkip] = {}
+    for lineno, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = [part.strip() for part in line.split("|")]
+        if len(parts) != 3:
+            raise KnownSkipsError(
+                f"{source}:{lineno}: expected '<node id> | <reason> | <defect id (d-XXXX)>', got: {line!r}"
+            )
+        nodeid, reason, defect = parts
+        if not nodeid or not reason:
+            raise KnownSkipsError(f"{source}:{lineno}: node id and reason must not be empty: {line!r}")
+        if not DEFECT_ID_RE.fullmatch(defect):
+            raise KnownSkipsError(
+                f"{source}:{lineno}: missing or invalid tracked defect id {defect!r}; "
+                "every allowlist line must end with '| d-XXXX'"
+            )
+        key = nodeid.replace("\\", "/")
+        known[key] = KnownSkip(reason=reason, defect=defect.lower())
+    return known
+
+
+def load_known_skips(path: Path | None = None) -> dict[str, KnownSkip]:
+    """Read the allowlist; malformed lines (including a missing defect id) raise KnownSkipsError."""
+    target = path or known_skips_path()
+    if not target.is_file():
+        return {}
+    return parse_known_skips_text(target.read_text(encoding="utf-8"), target.as_posix())
+
+
+def defects_record_path() -> Path | None:
+    """Locate the clowder defects record when this machine has one.
+
+    Explicit test override first, then CLOWDER_STATE (defects.json sits beside the
+    state file), then the real user profile via HOMEDRIVE/HOMEPATH or pwd. The
+    suite moves HOME/USERPROFILE/LOCALAPPDATA to a temp folder, so checking the
+    real profile first keeps the defect-state check working under the temp-home rule.
+    """
+    for name in ("TANCAT_DEFECTS_FILE", "CLOWDER_DEFECTS_FILE"):
+        value = os.environ.get(name, "").strip()
+        if value:
+            candidate = Path(value)
+            return candidate if candidate.is_file() else None
+    state = os.environ.get("CLOWDER_STATE", "").strip()
+    if state:
+        candidate = Path(state).with_name("defects.json")
+        if candidate.is_file():
+            return candidate
+    profiles: list[Path] = []
+    drive = os.environ.get("HOMEDRIVE", "")
+    home_path = os.environ.get("HOMEPATH", "")
+    if drive and home_path:
+        profiles.append(Path(drive + home_path))
+    try:
+        import pwd
+
+        profiles.append(Path(pwd.getpwuid(os.getuid()).pw_dir))  # type: ignore[attr-defined]
+    except Exception:
+        pass
+    for name in ("USERPROFILE", "HOME"):
+        value = os.environ.get(name, "").strip()
+        if value:
+            profiles.append(Path(value))
+    for profile in profiles:
+        candidate = profile / ".clowder" / "defects.json"
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def load_defect_states(path: Path | None = None) -> dict[str, str] | None:
+    """Read defect id -> state from the clowder defects record; None if unavailable."""
+    target = path or defects_record_path()
+    if target is None or not target.is_file():
+        return None
+    try:
+        data = json.loads(target.read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return None
+    defects = data.get("defects") if isinstance(data, dict) else None
+    if not isinstance(defects, dict):
+        return None
+    states: dict[str, str] = {}
+    for defect_id, record in defects.items():
+        if isinstance(record, dict):
+            states[str(defect_id).lower()] = str(record.get("state", "")).strip().lower()
+    return states
+
+
+def evaluate_known_defects(known: dict[str, KnownSkip], states: dict[str, str] | None) -> list[tuple[str, str, str]]:
+    """Return (nodeid, defect id, state) entries whose defect is missing or no longer open."""
+    if states is None:
+        return []
+    problems: list[tuple[str, str, str]] = []
+    for nodeid, entry in sorted(known.items()):
+        state = states.get(entry.defect)
+        if state != "open":
+            problems.append((nodeid, entry.defect, state or "not in the defects record"))
+    return problems
+
+
+def evaluate_known_skips(
+    observed: dict[str, str], known: dict[str, KnownSkip]
+) -> tuple[list[tuple[str, str]], list[str]]:
+    """Return (unexpected skips, stale allowlist entries) for one session.
+
+    A skip is allowed only by exact pytest node id. An allowlisted entry that did
+    not skip is stale (warn, do not fail); a skip not on the list is unexpected
+    (the session fails with the list).
+    """
+    unexpected = [(nodeid, observed[nodeid]) for nodeid in sorted(observed) if nodeid.replace("\\", "/") not in known]
+    stale = sorted(nodeid for nodeid in known if nodeid not in observed)
+    return unexpected, stale
+
+
+def _skip_reason(report: Any) -> str:
+    longrepr = getattr(report, "longrepr", None)
+    if isinstance(longrepr, tuple) and len(longrepr) >= 3:
+        text = str(longrepr[2])
+    elif longrepr is not None:
+        text = str(longrepr)
+    else:
+        text = str(getattr(report, "wasxfail", "") or "")
+    return " ".join(text.split())
+
+
+def pytest_sessionstart(session: Any) -> None:
+    """Fresh skip ledger for this session (workers are ignored; controller sees all reports)."""
+    if not hasattr(session.config, "workerinput"):
+        _OBSERVED_SKIPS.clear()
+
+
+def pytest_runtest_logreport(report: Any) -> None:
+    """Record every skipped report's node id and reason (d-0361)."""
+    if not report.skipped:
+        return
+    nodeid = str(getattr(report, "nodeid", "") or "").strip().replace("\\", "/")
+    if nodeid:
+        _OBSERVED_SKIPS.setdefault(nodeid, _skip_reason(report))
+
+
+def pytest_sessionfinish(session: Any, exitstatus: int) -> None:
+    """Fail on any skip not in tests/known_skips.txt; warn about stale entries.
+
+    With pytest-xdist the workers do not run this gate; the controller receives
+    every report via pytest_runtest_logreport and owns the exit status. A plain
+    single-process run uses the same controller path.
+    """
+    if hasattr(session.config, "workerinput"):
+        return
+    reporter = session.config.pluginmanager.get_plugin("terminalreporter")
+
+    def emit(message: str, **kwargs: Any) -> None:
+        if reporter is not None:
+            reporter.write_line(message, **kwargs)
+        else:
+            print(message)
+
+    try:
+        known = load_known_skips()
+    except (OSError, KnownSkipsError) as exc:
+        emit("")
+        emit(f"Known-skips allowlist is invalid: {exc}")
+        emit("Every line must be '<node id> | <reason> | <d-XXXX>' with a tracked defect id.")
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED
+        return
+
+    unexpected, stale = evaluate_known_skips(dict(_OBSERVED_SKIPS), known)
+    if stale:
+        for nodeid in stale:
+            message = (
+                f"WARNING: known-skips entry is stale (no longer skipped): {nodeid}. "
+                f"Remove it from {known_skips_path().as_posix()}."
+            )
+            emit(message, yellow=True)
+            warnings.warn(message, UserWarning, stacklevel=1)
+    defect_problems = evaluate_known_defects(known, load_defect_states())
+    for nodeid, defect_id, state in defect_problems:
+        message = (
+            f"WARNING: known-skips entry {nodeid} names defect {defect_id}, which is not open "
+            f"(state is {state}). Remove the entry or reopen {defect_id}."
+        )
+        emit(message, yellow=True)
+        warnings.warn(message, UserWarning, stacklevel=1)
+    if unexpected:
+        emit("")
+        emit(f"Known-skips gate: {len(unexpected)} skipped test(s) are not in {known_skips_path().as_posix()}:")
+        for nodeid, reason in unexpected:
+            emit(f"  {nodeid} - {reason}")
+        emit(
+            "Fix the test so it runs, or add an explicit decision line to tests/known_skips.txt: "
+            "<node id> | <reason> | <d-XXXX>."
+        )
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED

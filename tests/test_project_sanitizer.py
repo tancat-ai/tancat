@@ -131,3 +131,15 @@ class TestTheBaselineIsDataNotJunk:
     def test_the_repo_check_reports_no_junk(self, sanitizer: Any) -> None:
         found = [path.name for path in sanitizer.purge_junk_check()]
         assert "dead_code_baseline.txt" not in found
+
+
+class TestTheKnownSkipsAllowlistIsDataNotJunk:
+    """t-2059: tests/known_skips.txt is committed test data, not temporary scratch."""
+
+    def test_the_known_skips_name_is_whitelisted(self, sanitizer: Any) -> None:
+        assert "known_skips.txt" in sanitizer.TXT_WHITELIST
+
+    def test_the_repo_check_reports_no_known_skips_junk(self, sanitizer: Any) -> None:
+        found = [path.relative_to(sanitizer.PROJECT_ROOT).as_posix() for path in sanitizer.purge_junk_check()]
+        assert "tests/known_skips.txt" not in found
+        assert (sanitizer.PROJECT_ROOT / "tests" / "known_skips.txt").is_file()
