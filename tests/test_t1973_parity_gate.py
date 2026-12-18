@@ -615,3 +615,69 @@ def test_compare_legs_catches_a_report_fact_missing_from_one_leg(tmp_path: Path)
     failed2 = {r.artefact for r in report2.failures}
     assert "leg_other json test_tc01_01_product_list_displayed facts" in failed2
     assert "json test_tc01_01_product_list_displayed report facts (leg_other vs leg_ref)" in failed2
+
+
+# ---------------------------------------------------------------------------
+# d-0367: one leg's env and storage must not leak into later tests/roots
+# ---------------------------------------------------------------------------
+
+
+def test_a_leg_env_restores_previous_env_values_including_unset(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    gate = _load_gate()
+    from src.storage import get_storage, init_storage, reset_storage
+
+    reset_storage()
+    prior = init_storage(root=tmp_path / "old-root", workspace="old-ws")
+    monkeypatch.setenv("AITEST_ENFORCE_FREE_TIER", "1")
+    monkeypatch.setenv("AITEST_STORAGE_ROOT", str(tmp_path / "old-root"))
+    monkeypatch.delenv("TANCAT_WORKSPACE", raising=False)
+
+    leg_root = tmp_path / "leg"
+    with gate._set_leg_env(leg_root):
+        assert os.environ["AITEST_ENFORCE_FREE_TIER"] == "0"
+        assert os.environ["AITEST_STORAGE_ROOT"] == str(leg_root)
+        assert os.environ["TANCAT_WORKSPACE"] == "parity"
+        assert get_storage().workspace == "parity"
+        assert get_storage().root == leg_root
+
+    assert os.environ["AITEST_ENFORCE_FREE_TIER"] == "1"
+    assert os.environ["AITEST_STORAGE_ROOT"] == str(tmp_path / "old-root")
+    assert "TANCAT_WORKSPACE" not in os.environ
+    assert get_storage() is prior
+    assert get_storage().workspace == "old-ws"
+    reset_storage()
+
+
+def test_single_output_path_expectation_holds_after_a_parity_leg(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """After a headless parity leg, run_paths(root=tmp) still writes tmp/runs/<id>."""
+    gate = _load_gate()
+    from src.paths import run_paths
+    from src.storage import reset_storage
+
+    for name in ("TANCAT_WORKSPACE", "AITEST_STORAGE_ROOT", "TANCAT_STORAGE_ROOT", "TANCAT_DEV_STORAGE"):
+        monkeypatch.delenv(name, raising=False)
+    reset_storage()
+    ctx = _ctx(tmp_path, gate)
+    package, _ = _make_package(tmp_path)
+
+    def fake_run(args: Any) -> int:
+        print(json.dumps({"package": str(package / "test_a.py"), "ok": True}))
+        return 0
+
+    def fake_run_tests(args: Any) -> int:
+        return 0
+
+    monkeypatch.setattr("src.cli.headless.run", fake_run)
+    monkeypatch.setattr("src.cli.run_tests.run", fake_run_tests)
+    gate.run_headless_leg(ctx, name="headless_flat", pom=False)
+
+    assert "TANCAT_WORKSPACE" not in os.environ
+    assert "AITEST_STORAGE_ROOT" not in os.environ
+    paths = run_paths(kind="generate", slug="login flow", root=tmp_path, create=True)
+    assert paths.run_dir == tmp_path / "runs" / paths.run_id
+    assert paths.package_dir == paths.run_dir / "package"
+    assert paths.evidence_dir == paths.run_dir / "evidence"
