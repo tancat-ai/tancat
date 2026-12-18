@@ -92,7 +92,10 @@ def isolate_eval_store(root: Path | None = None) -> Path:
     from src import storage as storage_mod
 
     if not os.environ.get("AITEST_STORAGE_ROOT", "").strip():
-        os.environ["AITEST_STORAGE_ROOT"] = str(root or EVAL_STORE_ROOT)
+        # d-0348: honour the canonical TANCAT_STORAGE_ROOT too, so a run and a
+        # later compare resolve the same storage root when only it is set.
+        canonical = os.environ.get("TANCAT_STORAGE_ROOT", "").strip()
+        os.environ["AITEST_STORAGE_ROOT"] = canonical or str(root or EVAL_STORE_ROOT)
     if not os.environ.get("TANCAT_WORKSPACE", "").strip():
         os.environ["TANCAT_WORKSPACE"] = "default"
     storage_mod.reset_storage()
