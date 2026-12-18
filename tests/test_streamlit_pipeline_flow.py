@@ -13,6 +13,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from tests.apptest_support import APPTEST_TIMEOUT
+
 APP_PATH = str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
 
 
@@ -43,7 +45,7 @@ def _app_test() -> Generator[AppTest]:
         patch("src.llm_discovery.first_run_suggestion", return_value=None),
     ):
         at = AppTest.from_file(APP_PATH)
-        at.run(timeout=20)
+        at.run(timeout=APPTEST_TIMEOUT)
         yield at
 
 

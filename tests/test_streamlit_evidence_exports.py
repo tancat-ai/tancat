@@ -12,6 +12,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from src.usage_meter import FreeTierLimitError
+from tests.apptest_support import APPTEST_TIMEOUT
 
 
 def _panel() -> None:  # pragma: no cover - executed by AppTest
@@ -37,8 +38,8 @@ def _run(monkeypatch: pytest.MonkeyPatch, *, refuse: bool) -> AppTest:
     else:
         monkeypatch.setattr(meter_module.UsageMeter, "assert_export_allowed", lambda self, name: None)
 
-    at = AppTest.from_function(_panel, default_timeout=15)
-    at.run(timeout=15)
+    at = AppTest.from_function(_panel, default_timeout=APPTEST_TIMEOUT)
+    at.run(timeout=APPTEST_TIMEOUT)
     return at
 
 

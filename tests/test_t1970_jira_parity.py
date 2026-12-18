@@ -22,6 +22,7 @@ from streamlit.testing.v1 import AppTest
 from src.pipeline_report_service import PipelineReportService
 from src.pytest_output_parser import RunResult
 from src.report_formats import SURFACE_FORMATS
+from tests.apptest_support import APPTEST_TIMEOUT
 from tests.test_usage_meter import _paid_license
 
 _CRITERIA = "1. Backpack in cart"
@@ -255,9 +256,9 @@ def test_ui_stores_the_refusal_and_shows_it_as_a_warning(tmp_path: Path) -> None
 
         RenderDownloads.render()
 
-    at = AppTest.from_function(_panel, default_timeout=15)
+    at = AppTest.from_function(_panel, default_timeout=APPTEST_TIMEOUT)
     at.session_state["pipeline_jira_blocked"] = state.get("pipeline_jira_blocked")
-    at.run(timeout=15)
+    at.run(timeout=APPTEST_TIMEOUT)
     assert not at.exception
     assert [w.value for w in at.warning] == [f"Jira report: not produced - {bundle.jira_blocked}"]
 
