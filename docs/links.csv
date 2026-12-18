@@ -2692,7 +2692,9 @@ source,target,type
 ./tests/test_t1970_jira_parity.py,./src/ui_pipeline.py,import
 ./tests/test_t1970_jira_parity.py,./tests/test_usage_meter.py,import
 ./tests/test_t1973_parity_gate.py,./src/cli/headless.py,import
+./tests/test_t1973_parity_gate.py,./src/paths.py,import
 ./tests/test_t1973_parity_gate.py,./src/spec_analyzer.py,import
+./tests/test_t1973_parity_gate.py,./src/storage.py,import
 ./tests/test_t1973_parity_gate.py,./src/ui_pipeline.py,import
 ./tests/test_t1986_evidence_search_and_report.py,./cli/evidence_cli.py,import
 ./tests/test_t1986_evidence_search_and_report.py,./src/evidence_index.py,import

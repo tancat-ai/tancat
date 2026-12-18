@@ -41,7 +41,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from itertools import combinations
@@ -291,13 +291,34 @@ def generate_fixed_skeleton(*, provider: str, model_name: str, model_url: str, s
 # ---------------------------------------------------------------------------
 
 
-def _set_leg_env(leg_root: Path, workspace: str = "parity") -> None:
+@contextlib.contextmanager
+def _set_leg_env(leg_root: Path, workspace: str = "parity") -> Iterator[None]:
+    """Set one leg's storage env and restore the previous env + storage on exit.
+
+    d-0367: the env vars used to leak into later tests in the same pytest worker
+    (TANCAT_WORKSPACE='parity'), so run_paths without an explicit workspace wrote
+    under <tmp>/parity. Restore every value, including unset ones, and the prior
+    storage singleton when the leg is done.
+    """
+    from src import storage as storage_module
     from src.storage import init_storage
 
-    os.environ["AITEST_ENFORCE_FREE_TIER"] = "0"
-    os.environ["AITEST_STORAGE_ROOT"] = str(leg_root)
-    os.environ["TANCAT_WORKSPACE"] = workspace
-    init_storage(root=leg_root, workspace=workspace)
+    watched = ("AITEST_ENFORCE_FREE_TIER", "AITEST_STORAGE_ROOT", "TANCAT_WORKSPACE")
+    previous_env = {name: os.environ.get(name) for name in watched}
+    previous_storage = storage_module._storage
+    try:
+        os.environ["AITEST_ENFORCE_FREE_TIER"] = "0"
+        os.environ["AITEST_STORAGE_ROOT"] = str(leg_root)
+        os.environ["TANCAT_WORKSPACE"] = workspace
+        init_storage(root=leg_root, workspace=workspace)
+        yield
+    finally:
+        storage_module._storage = previous_storage
+        for name, value in previous_env.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
 
 
 def _package_report_formats(package: Path) -> dict[str, Path]:
@@ -339,142 +360,138 @@ def run_headless_leg(ctx: LiveContext, *, name: str, pom: bool) -> LegResult:
     """Headless tancat run + tancat run-tests, with the fixed skeleton/conditions."""
     import src.cli.headless as headless
     import src.cli.run_tests as run_tests
-    from src.storage import reset_storage
 
     leg_root = ctx.scratch_run / "legs" / name
     leg_root.mkdir(parents=True, exist_ok=True)
-    reset_storage()
-    _set_leg_env(leg_root)
-    argv = [
-        "--story",
-        str(ctx.story_file),
-        "--url",
-        ctx.site_url,
-        "--criteria",
-        criteria_text(),
-        "--provider",
-        ctx.provider,
-        "--model",
-        ctx.model_name,
-        "--llm-base-url",
-        ctx.model_url,
-        "--storage-root",
-        str(leg_root),
-        "--workspace",
-        "parity",
-        "--skeleton-file",
-        str(ctx.skeleton_file),
-        "--conditions-file",
-        str(ctx.conditions_file),
-        "--json",
-    ]
-    if pom:
-        argv.append("--pom")
-    args = headless.build_parser().parse_args(argv)
-    buffer = io.StringIO()
-    with contextlib.redirect_stdout(buffer):
-        gen_rc = headless.run(args)
-    payload: dict[str, Any] = {}
-    for line in reversed(buffer.getvalue().splitlines()):
-        line = line.strip()
-        if line.startswith("{"):
-            try:
-                payload = json.loads(line)
-                break
-            except ValueError:
-                continue
-    package_file = Path(str(payload.get("package") or ""))
-    package_dir = package_file if package_file.is_dir() else package_file.parent
-    if gen_rc != 0 or not package_dir.is_dir():
+    with _set_leg_env(leg_root):
+        argv = [
+            "--story",
+            str(ctx.story_file),
+            "--url",
+            ctx.site_url,
+            "--criteria",
+            criteria_text(),
+            "--provider",
+            ctx.provider,
+            "--model",
+            ctx.model_name,
+            "--llm-base-url",
+            ctx.model_url,
+            "--storage-root",
+            str(leg_root),
+            "--workspace",
+            "parity",
+            "--skeleton-file",
+            str(ctx.skeleton_file),
+            "--conditions-file",
+            str(ctx.conditions_file),
+            "--json",
+        ]
+        if pom:
+            argv.append("--pom")
+        args = headless.build_parser().parse_args(argv)
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            gen_rc = headless.run(args)
+        payload: dict[str, Any] = {}
+        for line in reversed(buffer.getvalue().splitlines()):
+            line = line.strip()
+            if line.startswith("{"):
+                try:
+                    payload = json.loads(line)
+                    break
+                except ValueError:
+                    continue
+        package_file = Path(str(payload.get("package") or ""))
+        package_dir = package_file if package_file.is_dir() else package_file.parent
+        if gen_rc != 0 or not package_dir.is_dir():
+            return LegResult(
+                name=name,
+                surface="headless",
+                mode="pom" if pom else "flat",
+                work_dir=leg_root,
+                package_dir=package_dir,
+                evidence_dir=package_dir / "evidence",
+                exit_code=gen_rc,
+                note=str(payload.get("error") or "generation failed"),
+            )
+        run_buffer = io.StringIO()
+        with contextlib.redirect_stdout(run_buffer):
+            test_rc = run_tests.run(argparse.Namespace(package=str(package_dir), test="", json=True))
+        evidence = _evidence_dir(package_dir)
+        formats = _package_report_formats(package_dir)
         return LegResult(
             name=name,
             surface="headless",
             mode="pom" if pom else "flat",
             work_dir=leg_root,
             package_dir=package_dir,
-            evidence_dir=package_dir / "evidence",
-            exit_code=gen_rc,
-            note=str(payload.get("error") or "generation failed"),
+            evidence_dir=evidence,
+            formats=formats,
+            exit_code=test_rc,
         )
-    run_buffer = io.StringIO()
-    with contextlib.redirect_stdout(run_buffer):
-        test_rc = run_tests.run(argparse.Namespace(package=str(package_dir), test="", json=True))
-    evidence = _evidence_dir(package_dir)
-    formats = _package_report_formats(package_dir)
-    return LegResult(
-        name=name,
-        surface="headless",
-        mode="pom" if pom else "flat",
-        work_dir=leg_root,
-        package_dir=package_dir,
-        evidence_dir=evidence,
-        formats=formats,
-        exit_code=test_rc,
-    )
 
 
 def run_streamlit_leg(ctx: LiveContext) -> LegResult:
     """Streamlit service path: run_pipeline + run_saved_test + report store (no browser)."""
     from src.pipeline_run_service import PipelineRunService
-    from src.storage import reset_storage
     from src.ui.shared import store_run_report_in_session
     from src.ui_pipeline import PipelineSessionState, run_pipeline
 
     leg_root = ctx.scratch_run / "legs" / "streamlit"
     leg_root.mkdir(parents=True, exist_ok=True)
-    reset_storage()
-    _set_leg_env(leg_root)
-    session = PipelineSessionState()
-    conditions = fixed_conditions()
-    asyncio.run(
-        run_pipeline(
-            user_story=STORY,
-            criteria=criteria_text(),
-            provider=ctx.provider,
-            provider_base_url=ctx.model_url,
-            model_name=ctx.model_name,
-            target_urls=[ctx.site_url],
-            consent_mode="auto-dismiss",
-            reviewed_conditions=conditions,
-            session=session,
-            pom_mode=False,
-            prebuilt_skeleton=ctx.skeleton_file.read_text(encoding="utf-8"),
+    with _set_leg_env(leg_root):
+        session = PipelineSessionState()
+        conditions = fixed_conditions()
+        asyncio.run(
+            run_pipeline(
+                user_story=STORY,
+                criteria=criteria_text(),
+                provider=ctx.provider,
+                provider_base_url=ctx.model_url,
+                model_name=ctx.model_name,
+                target_urls=[ctx.site_url],
+                consent_mode="auto-dismiss",
+                reviewed_conditions=conditions,
+                session=session,
+                pom_mode=False,
+                prebuilt_skeleton=ctx.skeleton_file.read_text(encoding="utf-8"),
+            )
         )
-    )
-    saved_path = str(session.get("pipeline_saved_path") or "")
-    if not saved_path:
+        saved_path = str(session.get("pipeline_saved_path") or "")
+        if not saved_path:
+            return LegResult(
+                name="streamlit",
+                surface="streamlit",
+                mode="flat",
+                work_dir=leg_root,
+                package_dir=leg_root / "missing",
+                evidence_dir=leg_root / "missing-evidence",
+                exit_code=1,
+                note="pipeline produced no saved test file",
+            )
+        exec_result = PipelineRunService().run_saved_test(saved_path)
+        store_run_report_in_session(
+            session,
+            criteria_text=str(session.get("pipeline_criteria") or criteria_text()),
+            generated_code=str(session.get("pipeline_results") or ""),
+            run_result=exec_result.run_result,
+            saved_path=saved_path,
+        )
+        package_dir = Path(saved_path).resolve().parent
+        evidence = _evidence_dir(package_dir)
+        formats = _package_report_formats(package_dir)
+        formats.update(export_gate_formats(evidence, leg_root / "downloads"))
         return LegResult(
             name="streamlit",
             surface="streamlit",
             mode="flat",
             work_dir=leg_root,
-            package_dir=leg_root / "missing",
-            evidence_dir=leg_root / "missing-evidence",
-            exit_code=1,
-            note="pipeline produced no saved test file",
+            package_dir=package_dir,
+            evidence_dir=evidence,
+            formats=formats,
+            exit_code=exec_result.return_code,
         )
-    exec_result = PipelineRunService().run_saved_test(saved_path)
-    store_run_report_in_session(
-        session,
-        criteria_text=str(session.get("pipeline_criteria") or criteria_text()),
-        generated_code=str(session.get("pipeline_results") or ""),
-        run_result=exec_result.run_result,
-        saved_path=saved_path,
-    )
-    package_dir = Path(saved_path).resolve().parent
-    evidence = _evidence_dir(package_dir)
-    formats = _package_report_formats(package_dir)
-    formats.update(export_gate_formats(evidence, leg_root / "downloads"))
-    return LegResult(
-        name="streamlit",
-        surface="streamlit",
-        mode="flat",
-        work_dir=leg_root,
-        package_dir=package_dir,
-        evidence_dir=evidence,
-        formats=formats,
-        exit_code=exec_result.return_code,
-    )
 
 
 def _requirements_block() -> str:
@@ -485,71 +502,69 @@ def run_menu_leg(ctx: LiveContext) -> LegResult:
     """Menu service path: pipeline_runner.run_pipeline + run tests + generate reports."""
     import src.cli.pipeline_runner as pipeline_runner
     from src.cli.session import Session
-    from src.storage import reset_storage
     from src.test_plan import TestPlan
 
     leg_root = ctx.scratch_run / "legs" / "menu"
     leg_root.mkdir(parents=True, exist_ok=True)
-    reset_storage()
-    _set_leg_env(leg_root)
-    session = Session()
-    session.raw_requirements = _requirements_block()
-    session.provider = ctx.provider
-    session.provider_base_url = ctx.model_url
-    session.model_name = ctx.model_name
-    session.starting_url = ctx.site_url
-    session.additional_urls = ""
-    session.consent_mode = "auto-dismiss"
-    session.pom_mode = False
-    session.jira_project_key = "TEST"
-    conditions = fixed_conditions()
-    session.pipeline_conditions = conditions
-    session.test_plan = TestPlan.from_conditions(story_ref="S01", sprint="parity", conditions=conditions)
-    session.plan_confirmed = True
-    buffer = io.StringIO()
-    with contextlib.redirect_stdout(buffer):
-        asyncio.run(
-            pipeline_runner.run_pipeline(
-                session,
-                prebuilt_skeleton=ctx.skeleton_file.read_text(encoding="utf-8"),
+    with _set_leg_env(leg_root):
+        session = Session()
+        session.raw_requirements = _requirements_block()
+        session.provider = ctx.provider
+        session.provider_base_url = ctx.model_url
+        session.model_name = ctx.model_name
+        session.starting_url = ctx.site_url
+        session.additional_urls = ""
+        session.consent_mode = "auto-dismiss"
+        session.pom_mode = False
+        session.jira_project_key = "TEST"
+        conditions = fixed_conditions()
+        session.pipeline_conditions = conditions
+        session.test_plan = TestPlan.from_conditions(story_ref="S01", sprint="parity", conditions=conditions)
+        session.plan_confirmed = True
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            asyncio.run(
+                pipeline_runner.run_pipeline(
+                    session,
+                    prebuilt_skeleton=ctx.skeleton_file.read_text(encoding="utf-8"),
+                )
             )
-        )
-        pipeline_runner.run_generated_tests(session)
-        pipeline_runner.generate_reports(session)
-    if not session.pipeline_saved_path:
+            pipeline_runner.run_generated_tests(session)
+            pipeline_runner.generate_reports(session)
+        if not session.pipeline_saved_path:
+            return LegResult(
+                name="menu",
+                surface="cli_menu",
+                mode="flat",
+                work_dir=leg_root,
+                package_dir=leg_root / "missing",
+                evidence_dir=leg_root / "missing-evidence",
+                exit_code=1,
+                note=str(session.pipeline_error or "menu pipeline produced no saved test"),
+            )
+        package_dir = Path(str(session.pipeline_saved_path)).resolve().parent
+        evidence = _evidence_dir(package_dir)
+        formats = _package_report_formats(package_dir)
+        for key, name in (
+            ("csv", "report_evidence.csv"),
+            ("ndjson", "report_evidence.ndjson"),
+            ("junit", "report_evidence.xml"),
+        ):
+            path = package_dir / name
+            if path.is_file():
+                formats[key] = path
+        rc = session.pipeline_run_return_code if session.pipeline_run_return_code is not None else 0
         return LegResult(
             name="menu",
             surface="cli_menu",
             mode="flat",
             work_dir=leg_root,
-            package_dir=leg_root / "missing",
-            evidence_dir=leg_root / "missing-evidence",
-            exit_code=1,
-            note=str(session.pipeline_error or "menu pipeline produced no saved test"),
+            package_dir=package_dir,
+            evidence_dir=evidence,
+            formats=formats,
+            exit_code=int(rc),
+            note=str(session.pipeline_error or ""),
         )
-    package_dir = Path(str(session.pipeline_saved_path)).resolve().parent
-    evidence = _evidence_dir(package_dir)
-    formats = _package_report_formats(package_dir)
-    for key, name in (
-        ("csv", "report_evidence.csv"),
-        ("ndjson", "report_evidence.ndjson"),
-        ("junit", "report_evidence.xml"),
-    ):
-        path = package_dir / name
-        if path.is_file():
-            formats[key] = path
-    rc = session.pipeline_run_return_code if session.pipeline_run_return_code is not None else 0
-    return LegResult(
-        name="menu",
-        surface="cli_menu",
-        mode="flat",
-        work_dir=leg_root,
-        package_dir=package_dir,
-        evidence_dir=evidence,
-        formats=formats,
-        exit_code=int(rc),
-        note=str(session.pipeline_error or ""),
-    )
 
 
 def run_ci_leg(ctx: LiveContext) -> LegResult:
