@@ -106,7 +106,8 @@ flaky rather than averaged away. `--repeats 1` is a smoke run, labelled as such.
 - Compare with:
   `eval_harness.py e2e-compare <baseline-repeat-group> <candidate-repeat-group> --db <db>`.
   It prints median/range deltas and returns 6 when not comparable, 2 when a regression is
-  flagged, 0 otherwise. Regressions are: a criterion that passed in every baseline repeat
+  flagged, 0 otherwise. A missing database on a fresh storage root returns 6 with a
+  NOT COMPARABLE message and is never created by the compare command. Regressions are: a criterion that passed in every baseline repeat
   failing now, a new false positive, or criteria coverage/tests generated below the
   baseline minimum. The static 90% target is not inherited.
 

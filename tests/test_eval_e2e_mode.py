@@ -745,6 +745,31 @@ def test_e2e_compare_cli_without_db_uses_storage_resolver(
     assert "NOT COMPARABLE" in capsys.readouterr().out
 
 
+def test_e2e_compare_cli_fresh_storage_root_does_not_create_database(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fresh_root = tmp_path / "fresh_storage"
+    fresh_root.mkdir()
+    monkeypatch.setenv("TANCAT_STORAGE_ROOT", str(fresh_root))
+    monkeypatch.setenv("AITEST_STORAGE_ROOT", str(fresh_root))
+    monkeypatch.setenv("TANCAT_WORKSPACE", "default")
+    from src import storage as storage_mod
+
+    storage_mod.reset_storage()
+    expected_db = fresh_root / "evidence" / "run_results.sqlite"
+    assert not expected_db.parent.exists()
+    try:
+        rc = eval_harness.main(["e2e-compare", "base", "cand"])
+    finally:
+        storage_mod.reset_storage()
+    captured = capsys.readouterr()
+    assert rc == 6
+    assert "NOT COMPARABLE" in captured.out
+    assert str(expected_db) in captured.out
+    assert not expected_db.exists()
+    assert not expected_db.parent.exists()
+
+
 def test_cli_run_e2e_with_fake_product_path_writes_tables_and_evidence(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

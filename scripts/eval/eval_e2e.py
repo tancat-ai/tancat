@@ -905,10 +905,14 @@ def _parse_settings(row: dict[str, Any]) -> dict[str, Any]:
 
 def load_e2e_repeat_groups(db_path: Path) -> dict[str, list[dict[str, Any]]]:
     """Group e2e eval_runs rows by repeat_group (fallback: run_group)."""
+    db = Path(db_path)
+    if not db.is_file():
+        # Never let load_eval_history connect/create a missing database.
+        return {}
     from eval_runner import load_eval_history
 
     groups: dict[str, list[dict[str, Any]]] = {}
-    for row in load_eval_history(Path(db_path)):
+    for row in load_eval_history(db):
         if str(row.get("mode") or "") != "e2e":
             continue
         settings = _parse_settings(row)
@@ -1086,6 +1090,16 @@ def compare_e2e_baseline(
     Returns {"comparable", "why", "text", "exit", "regressions", ...}.
     """
     db = Path(db_path)
+    if not db.is_file():
+        if not db.parent.is_dir():
+            reason = "its folder does not exist"
+        else:
+            reason = "the file does not exist"
+        text = (
+            f"NOT COMPARABLE: no eval results database found at {db} ({reason}; no e2e leg recorded yet). "
+            "Run 'python scripts/eval/eval_harness.py run --mode e2e' first."
+        )
+        return {"comparable": False, "why": text, "text": text, "exit": 6, "regressions": []}
     groups = load_e2e_repeat_groups(db)
     missing = [name for name in (baseline_repeat_group, candidate_repeat_group) if not groups.get(name)]
     if missing:
