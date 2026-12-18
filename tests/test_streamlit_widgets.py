@@ -21,6 +21,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from tests.apptest_support import APPTEST_TIMEOUT
 from tests.streamlit_app_test_helpers import EXACT_SET_HINT, build_sidebar_app, expected_text_input_labels
 
 APP_PATH = str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
@@ -116,10 +117,10 @@ class TestProviderSelector:
             patch("src.settings_store._load_settings", return_value={}),
             patch("src.settings_store._save_settings"),
         ):
-            at = AppTest.from_file(APP_PATH, default_timeout=15)
-            at.run(timeout=15)
+            at = AppTest.from_file(APP_PATH, default_timeout=APPTEST_TIMEOUT)
+            at.run(timeout=APPTEST_TIMEOUT)
             at.sidebar.selectbox[0].select("openai-compatible")
-            at.run(timeout=15)
+            at.run(timeout=APPTEST_TIMEOUT)
 
             key_fields = [t for t in at.sidebar.text_input if t.key == "openai_api_key"]
             assert key_fields, "expected an API key field for the compatible provider"
@@ -145,10 +146,10 @@ class TestProviderSelector:
             patch("src.settings_store._load_settings", return_value={}),
             patch("src.settings_store._save_settings"),
         ):
-            at = AppTest.from_file(APP_PATH, default_timeout=15)
-            at.run(timeout=15)
+            at = AppTest.from_file(APP_PATH, default_timeout=APPTEST_TIMEOUT)
+            at.run(timeout=APPTEST_TIMEOUT)
             at.sidebar.selectbox[0].select("azure-openai")
-            at.run(timeout=15)
+            at.run(timeout=APPTEST_TIMEOUT)
 
             key_fields = [t for t in at.sidebar.text_input if t.key == "openai_api_key"]
             assert key_fields, "expected an API key field for Azure OpenAI"
@@ -287,13 +288,13 @@ class TestBaselineConfig:
             patch("src.settings_store._load_settings", return_value={}),
             patch("src.settings_store._save_settings"),
         ):
-            at = AppTest.from_file(APP_PATH, default_timeout=15)
-            at.run(timeout=15)
+            at = AppTest.from_file(APP_PATH, default_timeout=APPTEST_TIMEOUT)
+            at.run(timeout=APPTEST_TIMEOUT)
             requirements = [t for t in at.text_area if t.label == "Requirements"][0]
             requirements.set_value(
                 "## User Story\nAs a user I want to log in\n\n## Acceptance Criteria\n1. Login works\n"
             )
-            at.run(timeout=15)
+            at.run(timeout=APPTEST_TIMEOUT)
 
             run_buttons = [b for b in at.button if b.label == "Run Intelligent Pipeline"]
             assert run_buttons, "Run Intelligent Pipeline button missing"
