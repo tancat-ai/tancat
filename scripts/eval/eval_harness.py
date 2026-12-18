@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """eval_harness.py — CLI entry point for the Automated Evaluation Harness.
 
-Three evaluation modes, three purposes:
+Four evaluation modes, four purposes:
 
     static     CI gate — validates captured code against golden keys.
                Deterministic. No LLM, no browser. Use for pre-commit.
@@ -9,14 +9,18 @@ Three evaluation modes, three purposes:
                using pre-scraped page data. Supports RAG on/off comparison.
     full       Full validation — captured code validation + pytest execution
                against live sites (requires running servers).
+    e2e        Buyer product-path evaluation — ui_pipeline -> package ->
+               PipelineRunService -> pytest, with a running local model.
+               Manual/pre-release only; never CI.
 
 Also: --regenerate runs the full pipeline from scratch (LLM → scrape → resolve).
 Nondeterministic due to LLM variability. Use for E2E pipeline regressions.
 
 Subcommands:
-    run         Execute evaluation (mode: static, resolver, full)
+    run         Execute evaluation (mode: static, resolver, full, e2e)
     baseline    Save current results as the reference baseline
     compare     Compare current results against the baseline
+    e2e-compare Compare two e2e repeat-groups (baseline vs candidate)
     rebuild     Rebuild eval_runs rows from a run's kept evidence
     report      Rollup over eval_runs + eval_criteria for one story
     runs        List every leg in the store, with the settings it ran at
@@ -469,7 +473,7 @@ def _cmd_e2e_compare(args: argparse.Namespace) -> int:
     """Compare an e2e repeat-group against a recorded baseline repeat-group."""
     from eval_e2e import compare_e2e_baseline
 
-    db_path = _DB_PATH if getattr(args, "db", None) is None else Path(args.db)
+    db_path = _resolve_db_path(getattr(args, "db", None))
     result = compare_e2e_baseline(
         db_path,
         args.baseline,

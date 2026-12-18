@@ -348,6 +348,7 @@ def test_e2e_runner_calls_real_ui_pipeline_entry_and_persists_tables(
     story = report.stories[0]
     assert story.e2e_status == "ok"
     assert story.tests_count_source == "junit"
+    assert story.tests_collected == 2
     assert story.execution_duration_s >= 0.0
 
     rows = load_eval_history(config.db_path)
@@ -442,6 +443,77 @@ def test_e2e_generation_error_is_recorded_not_zeroed(tmp_path: Path) -> None:
     raw = json.loads(row["raw_report"])["stories"][0]
     assert raw["e2e_status"] == "generation_error"
     assert raw["tests_executed"] == 0
+
+
+def test_e2e_package_missing_is_recorded_with_its_own_status(tmp_path: Path) -> None:
+    def no_package(golden: dict[str, Any], cfg: E2EConfig, session: Any) -> None:
+        session.set("pipeline_saved_path", str(tmp_path / "missing" / "package" / "test_eval_900.py"))
+
+    config = _config(tmp_path)
+    engine = E2ERunner(config, product_runner=no_package, executor=_fake_executor())
+    report = engine.run(persist=True)
+    story = report.stories[0]
+    assert story.e2e_status == eval_e2e.E2E_PACKAGE_MISSING == "package_missing"
+    assert "package" in story.e2e_error.lower()
+    assert engine.failures
+    row = load_eval_history(config.db_path)[0]
+    raw = json.loads(row["raw_report"])["stories"][0]
+    assert raw["e2e_status"] == "package_missing"
+    assert raw["tests_executed"] == 0
+    outcome = json.loads((tmp_path / "evidence" / "e2e" / "eval-900" / "outcome.json").read_text(encoding="utf-8"))
+    assert outcome["e2e_status"] == "package_missing"
+    assert (tmp_path / "evidence" / "junit" / "test_eval-900.xml").is_file()
+
+
+def test_e2e_package_dir_missing_when_saved_path_not_recorded(tmp_path: Path) -> None:
+    def no_saved_path(golden: dict[str, Any], cfg: E2EConfig, session: Any) -> None:
+        session.set("pipeline_results", _product_code())
+
+    config = _config(tmp_path)
+    engine = E2ERunner(config, product_runner=no_saved_path, executor=_fake_executor())
+    report = engine.run(persist=True)
+    assert report.stories[0].e2e_status == "package_missing"
+
+
+def test_e2e_executor_error_is_recorded_as_run_error(tmp_path: Path) -> None:
+    def broken_executor(package_dir: Path, config: E2EConfig) -> Any:
+        raise RuntimeError("pytest crashed")
+
+    config = _config(tmp_path)
+    engine = E2ERunner(config, product_runner=_fake_product_runner(), executor=broken_executor)
+    report = engine.run(persist=True)
+    story = report.stories[0]
+    assert story.e2e_status == eval_e2e.E2E_RUN_ERROR == "run_error"
+    assert "pytest crashed" in story.e2e_error
+    assert engine.failures
+    row = load_eval_history(config.db_path)[0]
+    raw = json.loads(row["raw_report"])["stories"][0]
+    assert raw["e2e_status"] == "run_error"
+    assert raw["tests_executed"] == 0
+
+
+def test_e2e_preflight_model_unavailable_is_recorded_not_raised(tmp_path: Path) -> None:
+    def no_model(config: E2EConfig) -> dict[str, Any]:
+        raise eval_e2e.E2EModelUnavailableError("no local model answered at 127.0.0.1:8080")
+
+    config = _config(tmp_path)
+    engine = E2ERunner(
+        config,
+        product_runner=_fake_product_runner(),
+        executor=_fake_executor(),
+        preflight=no_model,
+    )
+    report = engine.run(persist=True)
+    story = report.stories[0]
+    assert story.e2e_status == eval_e2e.E2E_MODEL_UNAVAILABLE == "model_unavailable"
+    assert "no local model" in story.e2e_error
+    assert engine.failures
+    row = load_eval_history(config.db_path)[0]
+    assert row["mode"] == "e2e"
+    raw = json.loads(row["raw_report"])["stories"][0]
+    assert raw["e2e_status"] == "model_unavailable"
+    outcome = json.loads((tmp_path / "evidence" / "e2e" / "eval-900" / "outcome.json").read_text(encoding="utf-8"))
+    assert outcome["e2e_status"] == "model_unavailable"
 
 
 def test_eval_runner_run_e2e_uses_eval_e2e_bridge(tmp_path: Path) -> None:
@@ -656,6 +728,23 @@ def test_e2e_compare_cli_prints_and_returns_exit_code(tmp_path: Path, capsys: py
     assert "COMPARABLE: same dataset" in out
 
 
+def test_e2e_compare_cli_without_db_uses_storage_resolver(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "run_results.sqlite"
+    seen: list[str | None] = []
+
+    def fake_resolver(explicit: str | None = None) -> Path:
+        seen.append(explicit)
+        return db
+
+    monkeypatch.setattr(eval_harness, "_resolve_db_path", fake_resolver)
+    rc = eval_harness.main(["e2e-compare", "base", "cand"])
+    assert seen == [None]
+    assert rc == 6
+    assert "NOT COMPARABLE" in capsys.readouterr().out
+
+
 def test_cli_run_e2e_with_fake_product_path_writes_tables_and_evidence(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -699,4 +788,53 @@ def test_cli_run_e2e_with_fake_product_path_writes_tables_and_evidence(
     assert "E2E product path" in out
     rows = load_eval_history(db)
     assert len(rows) == 1 and rows[0]["mode"] == "e2e" and rows[0]["run_group"] == "cli-leg"
+    assert (evidence / "manifest.json").is_file()
+
+
+def test_cli_run_e2e_preflight_unavailable_records_status_and_exits_3(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    dataset = _write_dataset(tmp_path)
+    db = tmp_path / "evidence" / "run_results.sqlite"
+    db.parent.mkdir(parents=True)
+    evidence = tmp_path / "ev"
+
+    def no_model(config: E2EConfig) -> dict[str, Any]:
+        raise eval_e2e.E2EModelUnavailableError("no local model answered")
+
+    original_init = eval_e2e.E2ERunner.__init__
+
+    def patched_init(self: E2ERunner, config: E2EConfig, **kwargs: Any) -> None:
+        kwargs.setdefault("product_runner", _fake_product_runner())
+        kwargs.setdefault("executor", _fake_executor(junit=True))
+        kwargs.setdefault("preflight", no_model)
+        original_init(self, config, **kwargs)
+
+    monkeypatch.setattr(eval_e2e.E2ERunner, "__init__", patched_init)
+    rc = eval_harness.main(
+        [
+            "run",
+            "--mode",
+            "e2e",
+            "--dataset",
+            str(dataset),
+            "--run-group",
+            "cli-nomodel",
+            "--repeats",
+            "1",
+            "--db",
+            str(db),
+            "--evidence-dir",
+            str(evidence),
+            "--log",
+            str(tmp_path / "run.log"),
+        ]
+    )
+    assert rc == 3
+    captured = capsys.readouterr()
+    assert "PARTIAL RUN" in captured.err
+    rows = load_eval_history(db)
+    assert len(rows) == 1 and rows[0]["mode"] == "e2e"
+    raw = json.loads(rows[0]["raw_report"])["stories"][0]
+    assert raw["e2e_status"] == "model_unavailable"
     assert (evidence / "manifest.json").is_file()

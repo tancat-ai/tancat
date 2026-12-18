@@ -52,7 +52,9 @@ Per story and aggregate, the mode records:
   such as `test_tc01_01_...` are mapped by the evidence marker/name, not a numeric-name
   regex).
 - criteria per test: the condition -> test-name map, including conditions with no test.
-- `tests_generated`: emitted test functions (and collected count if different).
+- `tests_generated`: emitted test functions. The runner's collected/outcome total is
+  recorded as `tests_collected` when the runner reported one (a parametrised test can
+  differ from the emitted function count); `tests_count_source` says where it came from.
 - fresh `resolution_accuracy`: golden placeholders matched by the fresh generated code,
   through the existing golden matcher (never captured code).
 - `executed_total/passed/failed/skipped/errors`: outcomes from the product JUnit (or
@@ -61,8 +63,10 @@ Per story and aggregate, the mode records:
   test passed while its golden assertion was not matched/verified.
 - `generation_duration_s`, `execution_duration_s`, `total_wall_s`.
 - verification split (golden/element, page arrival, unverified), plus explicit run-health
-  statuses: model unreachable / generation error / package missing / run error are not
-  zero-valued results.
+  statuses: `model_unavailable` (preflight model endpoint failed), `generation_error`
+  (product generation failed), `package_missing` (no package directory or saved test
+  path), `run_error` (executor failed or its outcome could not be read). These are
+  recorded as statuses, never zero-valued results; a healthy story records `ok`.
 
 ## Dataset, settings and repeatability
 
@@ -90,8 +94,8 @@ flaky rather than averaged away. `--repeats 1` is a smoke run, labelled as such.
   `tests_failed`, `tests_errors`, `execution_duration_s`; full per-story detail is in
   `raw_report`. `eval_criteria` is unchanged: one row per golden placeholder, with the
   outcome of its own executed test and the usual miss classes.
-- `run_group` names one leg; `run_settings` records `repeat_group`, `repeat_index`, split
-  key, product flags and model/server settings. Evidence keeps the existing layout plus
+- `run_group` names one leg; `run_settings` records `repeat_group`, `repeat_index`,
+  product flags and model/server settings. Evidence keeps the existing layout plus
   `e2e/<story>/conditions.json`, generation-time verdict snapshot and outcome JSON;
   `write_run_evidence` gives `manifest.json`/`results.json`/`emitted/`/`junit/`.
 - A **valid e2e baseline** is a complete dataset leg (all dataset stories present in every

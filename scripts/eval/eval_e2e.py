@@ -47,6 +47,7 @@ DEFAULT_E2E_REPEATS = 3
 DEFAULT_PROVIDER = "openai-local"
 DEFAULT_MODEL_URL = "http://127.0.0.1:8080/v1"
 E2E_OK = "ok"
+E2E_MODEL_UNAVAILABLE = "model_unavailable"
 E2E_GENERATION_ERROR = "generation_error"
 E2E_PACKAGE_MISSING = "package_missing"
 E2E_RUN_ERROR = "run_error"
@@ -69,6 +70,25 @@ class E2EModelUnavailableError(RuntimeError):
 
 class E2EError(RuntimeError):
     """A story's product-path e2e run could not complete."""
+
+
+class E2EPackageMissingError(E2EError):
+    """The product path recorded no package directory (or no saved test path)."""
+
+
+class E2ERunError(E2EError):
+    """The product execution stage raised or its outcome could not be read."""
+
+
+def _e2e_status_for_exception(exc: BaseException) -> str:
+    """Map a stage exception to the explicit run-health status it records."""
+    if isinstance(exc, E2EModelUnavailableError):
+        return E2E_MODEL_UNAVAILABLE
+    if isinstance(exc, E2EPackageMissingError):
+        return E2E_PACKAGE_MISSING
+    if isinstance(exc, E2ERunError):
+        return E2E_RUN_ERROR
+    return E2E_GENERATION_ERROR
 
 
 @dataclass
@@ -360,6 +380,41 @@ def _write_outcomes_junit(per_test: dict[str, str], path: Path) -> None:
     ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
 
 
+def _write_failure_evidence(evidence_dir: Path, story: StoryResult) -> None:
+    """Keep an explicit outcome record for a story that failed a health stage."""
+    story_dir = evidence_dir / "e2e" / story.story_id
+    story_dir.mkdir(parents=True, exist_ok=True)
+    (story_dir / "outcome.json").write_text(
+        json.dumps(
+            {
+                "story_id": story.story_id,
+                "e2e_status": story.e2e_status,
+                "e2e_error": story.e2e_error,
+                "tests_generated": story.tests_generated,
+                "tests_collected": story.tests_collected,
+                "tests_executed": story.tests_executed,
+                "tests_passed": story.tests_passed,
+                "tests_failed": story.tests_failed,
+                "tests_skipped": story.tests_skipped,
+                "tests_errors": story.tests_errors,
+                "generation_duration_s": story.generation_duration_s,
+                "execution_duration_s": story.execution_duration_s,
+                "total_wall_s": story.total_wall_s,
+            },
+            indent=2,
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    junit_dir = evidence_dir / "junit"
+    junit_dir.mkdir(parents=True, exist_ok=True)
+    junit_path = junit_dir / f"test_{story.story_id}.xml"
+    if not junit_path.exists():
+        # No tests ran at this stage; keep an explicit zero-test record so the
+        # evidence verifier can distinguish an empty run from lost files.
+        _write_outcomes_junit({}, junit_path)
+
+
 # ---------------------------------------------------------------------------
 # E2E runner
 # ---------------------------------------------------------------------------
@@ -436,11 +491,15 @@ class E2ERunner:
             _call_product_runner(runner, golden, config, session)
             generation_duration = time.monotonic() - generation_start
 
-            saved_path = str(session.get("pipeline_saved_path", "") or "")
-            package_dir = Path(saved_path).resolve().parent if saved_path else Path("")
+            saved_path = str(session.get("pipeline_saved_path", "") or "").strip()
+            if not saved_path:
+                raise E2EPackageMissingError(f"product package path was not recorded for {story_id}")
+            package_dir = Path(saved_path).resolve().parent
+            if not package_dir.is_dir():
+                raise E2EPackageMissingError(f"product package directory was not written for {story_id}: {package_dir}")
             conditions = _condition_dicts(session.get("pipeline_conditions", []))
             code = ""
-            if saved_path and Path(saved_path).is_file():
+            if Path(saved_path).is_file():
                 code = Path(saved_path).read_text(encoding="utf-8")
             elif package_dir.is_dir():
                 candidates = sorted(package_dir.glob("test_*.py"))
@@ -450,8 +509,6 @@ class E2ERunner:
                 final_code = str(session.get("pipeline_results", "") or "")
                 if final_code.strip():
                     code = final_code
-            if not package_dir or not package_dir.is_dir():
-                raise E2EError(f"product package directory was not written for {story_id}")
             if not code.strip():
                 raise E2EError(f"product path produced no test code for {story_id}")
 
@@ -470,27 +527,33 @@ class E2ERunner:
 
             execution_start = time.monotonic()
             exec_fn = self.executor or default_executor
-            execution = exec_fn(package_dir, config)
+            try:
+                execution = exec_fn(package_dir, config)
+            except Exception as exc:
+                raise E2ERunError(f"product run failed for {story_id}: {exc}") from exc
             execution_duration = time.monotonic() - execution_start
 
-            per_test, counts, junit_path = _read_junit_outcomes(package_dir)
-            per_test_results, total, passed, failed, skipped, errors, source, log_output = _outcome_from_results(
-                execution
-            )
-            if counts is not None:
-                total, passed, failed, skipped = counts
-                source = "junit"
-                if not per_test:
+            try:
+                per_test, counts, junit_path = _read_junit_outcomes(package_dir)
+                per_test_results, total, passed, failed, skipped, errors, source, log_output = _outcome_from_results(
+                    execution
+                )
+                if counts is not None:
+                    total, passed, failed, skipped = counts
+                    source = "junit"
+                    if not per_test:
+                        per_test = per_test_results
+                elif per_test:
+                    # No product JUnit: use the parsed per-test outcomes as truth.
+                    total = len(per_test)
+                    failed = sum(1 for value in per_test.values() if value in ("FAILED", "ERROR"))
+                    skipped = sum(1 for value in per_test.values() if value == "SKIPPED")
+                    passed = max(total - failed - skipped, 0)
+                    source = "product-run"
+                else:
                     per_test = per_test_results
-            elif per_test:
-                # No product JUnit: use the parsed per-test outcomes as truth.
-                total = len(per_test)
-                failed = sum(1 for value in per_test.values() if value in ("FAILED", "ERROR"))
-                skipped = sum(1 for value in per_test.values() if value == "SKIPPED")
-                passed = max(total - failed - skipped, 0)
-                source = "product-run"
-            else:
-                per_test = per_test_results
+            except Exception as exc:
+                raise E2ERunError(f"could not read product run outcome for {story_id}: {exc}") from exc
 
             story = validate_story(
                 code,
@@ -506,6 +569,7 @@ class E2ERunner:
             story.tests_skipped = skipped
             story.tests_errors = errors
             story.tests_count_source = source
+            story.tests_collected = total if source in ("junit", "product-run") else None
             story.execution_duration_s = execution_duration
             story.total_wall_s = time.monotonic() - total_start
             story.e2e_status = E2E_OK
@@ -536,6 +600,7 @@ class E2ERunner:
                             "package_dir": str(package_dir),
                             "per_test_outcomes": per_test,
                             "tests_generated": story.tests_generated,
+                            "tests_collected": story.tests_collected,
                             "tests_executed": total,
                             "tests_passed": passed,
                             "tests_failed": failed,
@@ -572,7 +637,14 @@ class E2ERunner:
                 log_output=log_output,
             )
 
-    def _failure_story(self, golden: dict[str, Any], exc: BaseException, start: float) -> StoryResult:
+    def _failure_story(
+        self,
+        golden: dict[str, Any],
+        exc: BaseException,
+        start: float,
+        *,
+        status: str | None = None,
+    ) -> StoryResult:
         conditions_total = len(golden.get("conditions", []) or [])
         return StoryResult(
             story_id=str(golden.get("id") or "unknown"),
@@ -584,7 +656,7 @@ class E2ERunner:
             conditions_aligned=False,
             generation_duration_s=0.0,
             total_wall_s=time.monotonic() - start,
-            e2e_status=E2E_GENERATION_ERROR,
+            e2e_status=status or _e2e_status_for_exception(exc),
             e2e_error=str(exc),
         )
 
@@ -602,10 +674,14 @@ class E2ERunner:
         base_run_group = str(config.run_group).strip()
         base_repeat_group = str(config.repeat_group or base_run_group).strip()
 
-        if self.preflight is not None:
-            self.preflight_info = self.preflight(config) or {}
-        elif self.product_runner is None:
-            self.preflight_info = preflight_model_endpoint(config)
+        preflight_error: E2EModelUnavailableError | None = None
+        try:
+            if self.preflight is not None:
+                self.preflight_info = self.preflight(config) or {}
+            elif self.product_runner is None:
+                self.preflight_info = preflight_model_endpoint(config)
+        except E2EModelUnavailableError as exc:
+            preflight_error = exc
 
         if not config.model_name:
             config.model_name = self._effective_model_name()
@@ -658,6 +734,17 @@ class E2ERunner:
                 golden = load_golden_key(golden_file)
                 story_id = str(golden["id"])
                 start = time.monotonic()
+                if preflight_error is not None:
+                    failure = self._failure_story(golden, preflight_error, start, status=E2E_MODEL_UNAVAILABLE)
+                    results.append(failure)
+                    code_map.setdefault(story_id, "")
+                    outcomes_map.setdefault(story_id, {})
+                    verdict_map.setdefault(story_id, [])
+                    conditions_by_story.setdefault(story_id, [])
+                    self.failures.append(f"{leg_run_group}:{story_id}: {E2E_MODEL_UNAVAILABLE}: {preflight_error}")
+                    if evidence_leg_dir is not None:
+                        _write_failure_evidence(evidence_leg_dir, failure)
+                    continue
                 try:
                     outcome = self._run_one_story(golden, leg=leg_run_group, evidence_dir=evidence_leg_dir)
                     results.append(outcome.result)
@@ -673,7 +760,9 @@ class E2ERunner:
                     outcomes_map.setdefault(story_id, {})
                     verdict_map.setdefault(story_id, [])
                     conditions_by_story.setdefault(story_id, [])
-                    self.failures.append(f"{leg_run_group}:{story_id}: {exc}")
+                    self.failures.append(f"{leg_run_group}:{story_id}: {failure.e2e_status}: {exc}")
+                    if evidence_leg_dir is not None:
+                        _write_failure_evidence(evidence_leg_dir, failure)
 
             report = HarnessReport(stories=results)
             settings: dict[str, Any] = {
