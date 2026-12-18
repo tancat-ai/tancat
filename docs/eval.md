@@ -62,11 +62,46 @@ Per story and aggregate, the mode records:
 - `false_positives`: the gate-2 rule against golden criteria - a criterion whose own
   test passed while its golden assertion was not matched/verified.
 - `generation_duration_s`, `execution_duration_s`, `total_wall_s`.
+- RAG preparation and retrieval: the measured `rag_store`, per-story prep counts and
+  `doc_chunks_retrieved` / `doc_retrieved` for eval-005 (see RAG preparation below).
 - verification split (golden/element, page arrival, unverified), plus explicit run-health
   statuses: `model_unavailable` (preflight model endpoint failed), `generation_error`
   (product generation failed), `package_missing` (no package directory or saved test
   path), `run_error` (executor failed or its outcome could not be read). These are
   recorded as statuses, never zero-valued results; a healthy story records `ok`.
+
+## RAG preparation (customer defaults)
+
+Each story runs in its own isolated store with fresh-customer RAG defaults forced on in
+that environment (`RAG_ENABLED=1`, `RAG_GOLDEN=1`, `RAG_DOC_CHUNKS=1`, `RAG_LEARNED=1`,
+`RAG_NEGATIVES=1`, `AI059_DISABLE_AUTO_LEARN=0`), so an outer shell override cannot change
+the measured leg.
+
+- **No-document customer (every story except eval-005):** the isolated store is seeded by
+the product's own `ensure_bundled_seeded()` (the orchestrator's first-run seed): bundled
+golden patterns plus the Playwright docs from `docs/rag_corpus/playwright/`. Nothing else
+is ingested.
+- **Document-fed customer (eval-005 / lv_insurance):** after the same bundled seed, the
+LV documents in `docs/rag_corpus/lv_docs/` are ingested through the product's own
+ingestion functions: Markdown via `src.rag_bundled.load_docs` (`chunk_markdown_file`) and
+PDFs via `src.pdf_ingest.ingest_pdf_directory` (the functions `scripts/rag_ingest.py
+--pdfs --docs` uses), added to the same isolated store with `RAGStore.add_docs`. No
+network or OCR fallback is needed; the LV PDFs carry native text.
+
+Counts are measured from the store after seeding/ingestion, not taken from flags. The
+leg's `rag_store` column and `run_settings.rag_store` carry the actual value, e.g.
+`bundled:<g> golden + <d> docs` for a no-document leg or
+`bundled+lv_docs:<g> golden + <d> docs` for eval-005 (mixed legs group by store string with
+their story ids). Per-story details live in `run_settings.rag_prep` and evidence
+`e2e/<story>/rag.json`. A `--rag-store` passed on the command line is recorded only as
+`rag_store_declared`, never as the measured value.
+
+For retrieval, the isolated environment points the product's `AI059_RAG_DIAGNOSTICS_PATH`
+at the story work dir's `rag_diagnostics.ndjson`. After generation the
+leg records `doc_chunks_retrieved`, `doc_retrieved` (bool), `retrieval_calls` and
+`diagnostics_available` per story in `run_settings.rag_prep`, `run_settings.rag_doc_retrieval`
+and `run_settings.doc_chunks_retrieved`, plus `e2e/<story>/rag.json`. For eval-005 a zero
+is recorded explicitly when no doc chunk was retrieved.
 
 ## Dataset, settings and repeatability
 
@@ -96,7 +131,7 @@ flaky rather than averaged away. `--repeats 1` is a smoke run, labelled as such.
   outcome of its own executed test and the usual miss classes.
 - `run_group` names one leg; `run_settings` records `repeat_group`, `repeat_index`,
   product flags and model/server settings. Evidence keeps the existing layout plus
-  `e2e/<story>/conditions.json`, generation-time verdict snapshot and outcome JSON;
+  `e2e/<story>/conditions.json`, generation-time verdict snapshot, `rag.json` and outcome JSON;
   `write_run_evidence` gives `manifest.json`/`results.json`/`emitted/`/`junit/`.
 - A **valid e2e baseline** is a complete dataset leg (all dataset stories present in every
   repeat, no failed/incomplete stories), at least 3 repeats, and matching dataset key,

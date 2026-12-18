@@ -212,6 +212,45 @@ def _preflight(config: E2EConfig) -> dict[str, Any]:
     }
 
 
+def _fake_rag_preparer(golden: dict[str, Any], config: E2EConfig) -> dict[str, Any]:
+    profile = eval_e2e.story_rag_profile(golden)
+    if profile == "lv_docs":
+        return {
+            "profile": "lv_docs",
+            "documents_ingested": True,
+            "golden": 114,
+            "docs": 80,
+            "learned": 0,
+            "total": 194,
+            "rag_store": "bundled+lv_docs:114 golden + 80 docs",
+            "seed_status": "seeded",
+            "seed_golden": 114,
+            "seed_docs": 35,
+            "lv_md_chunks": 4,
+            "lv_pdf_chunks": 41,
+            "lv_chunks_added": 45,
+            "lv_chunks_skipped": 0,
+            "rag_enabled": True,
+        }
+    return {
+        "profile": "bundled",
+        "documents_ingested": False,
+        "golden": 114,
+        "docs": 35,
+        "learned": 0,
+        "total": 149,
+        "rag_store": "bundled:114 golden + 35 docs",
+        "seed_status": "seeded",
+        "seed_golden": 114,
+        "seed_docs": 35,
+        "lv_md_chunks": 0,
+        "lv_pdf_chunks": 0,
+        "lv_chunks_added": 0,
+        "lv_chunks_skipped": 0,
+        "rag_enabled": True,
+    }
+
+
 def _config(tmp_path: Path, **overrides: Any) -> E2EConfig:
     values: dict[str, Any] = {
         "dataset_dir": _write_dataset(tmp_path),
@@ -225,6 +264,7 @@ def _config(tmp_path: Path, **overrides: Any) -> E2EConfig:
         "model_name": "fake-model",
         "model_url": "http://127.0.0.1:8080/v1",
         "preflight": _preflight,
+        "rag_preparer": _fake_rag_preparer,
     }
     values.update(overrides)
     return E2EConfig(**values)
@@ -538,6 +578,7 @@ def test_eval_runner_run_e2e_uses_eval_e2e_bridge(tmp_path: Path) -> None:
         kwargs.setdefault("product_runner", _fake_product_runner())
         kwargs.setdefault("executor", _fake_executor())
         kwargs.setdefault("preflight", _preflight)
+        kwargs.setdefault("rag_preparer", _fake_rag_preparer)
         original_init(self, config, **kwargs)
 
     import pytest as _pytest
@@ -784,6 +825,7 @@ def test_cli_run_e2e_with_fake_product_path_writes_tables_and_evidence(
         kwargs.setdefault("product_runner", _fake_product_runner())
         kwargs.setdefault("executor", _fake_executor(junit=True))
         kwargs.setdefault("preflight", _preflight)
+        kwargs.setdefault("rag_preparer", _fake_rag_preparer)
         original_init(self, config, **kwargs)
 
     monkeypatch.setattr(eval_e2e.E2ERunner, "__init__", patched_init)
@@ -833,6 +875,7 @@ def test_cli_run_e2e_preflight_unavailable_records_status_and_exits_3(
         kwargs.setdefault("product_runner", _fake_product_runner())
         kwargs.setdefault("executor", _fake_executor(junit=True))
         kwargs.setdefault("preflight", no_model)
+        kwargs.setdefault("rag_preparer", _fake_rag_preparer)
         original_init(self, config, **kwargs)
 
     monkeypatch.setattr(eval_e2e.E2ERunner, "__init__", patched_init)
@@ -863,3 +906,202 @@ def test_cli_run_e2e_preflight_unavailable_records_status_and_exits_3(
     raw = json.loads(rows[0]["raw_report"])["stories"][0]
     assert raw["e2e_status"] == "model_unavailable"
     assert (evidence / "manifest.json").is_file()
+
+
+# ---------------------------------------------------------------------------
+# Customer RAG preparation (t-2092)
+# ---------------------------------------------------------------------------
+
+
+class _FakeRagStore:
+    def __init__(self, golden: int = 0, docs: int = 0) -> None:
+        self.golden = golden
+        self.docs = docs
+        self.added: list[Any] = []
+
+    def counts_by_type(self) -> dict[str, int]:
+        return {"golden": self.golden, "doc": self.docs, "learned": 0, "total": self.golden + self.docs}
+
+    def add_docs(self, chunks: list[Any]) -> tuple[int, int]:
+        self.added.extend(chunks)
+        self.docs += len(chunks)
+        return len(chunks), 0
+
+
+def test_prepare_story_rag_default_seeds_bundled_only() -> None:
+    store = _FakeRagStore()
+    seed_calls: list[Any] = []
+
+    def fake_seed(*, store: Any = None) -> dict[str, Any]:
+        seed_calls.append(store)
+        store.golden = 113
+        store.docs = 35
+        return {"status": "seeded", "golden": 113, "docs": 35}
+
+    def should_not_load(_path: Path) -> list[Any]:
+        raise AssertionError("LV docs must not be loaded for a no-document story")
+
+    info = eval_e2e.prepare_story_rag(
+        _golden(),
+        store=store,
+        seed_fn=fake_seed,
+        load_markdown_fn=should_not_load,
+        ingest_pdf_fn=should_not_load,
+    )
+    assert seed_calls == [store]
+    assert info["profile"] == "bundled"
+    assert info["documents_ingested"] is False
+    assert info["golden"] == 113 and info["docs"] == 35
+    assert info["seed_status"] == "seeded"
+    assert info["rag_store"] == "bundled:113 golden + 35 docs"
+    assert info["lv_md_chunks"] == 0 and info["lv_pdf_chunks"] == 0
+    assert store.added == []
+    assert isinstance(info["rag_enabled"], bool)
+
+
+def test_prepare_story_rag_eval_005_ingests_lv_pdf_and_markdown_through_product_path(
+    tmp_path: Path,
+) -> None:
+    golden = {**_golden(), "id": "eval-005", "site": "lv_insurance"}
+    store = _FakeRagStore()
+    calls: list[tuple[str, Path]] = []
+
+    def fake_seed(*, store: Any = None) -> dict[str, Any]:
+        store.golden = 114
+        store.docs = 35
+        return {"status": "seeded", "golden": 114, "docs": 35}
+
+    def fake_load_md(path: Path) -> list[str]:
+        calls.append(("markdown", Path(path)))
+        return ["certificate-md", "schedule-md"]
+
+    def fake_ingest_pdf(path: Path) -> list[str]:
+        calls.append(("pdf", Path(path)))
+        return ["policy-pdf-1", "policy-pdf-2"]
+
+    lv_dir = tmp_path / "lv_docs"
+    info = eval_e2e.prepare_story_rag(
+        golden,
+        store=store,
+        seed_fn=fake_seed,
+        load_markdown_fn=fake_load_md,
+        ingest_pdf_fn=fake_ingest_pdf,
+        lv_docs_dir=lv_dir,
+    )
+    assert calls == [("markdown", lv_dir), ("pdf", lv_dir)]
+    assert store.added == ["certificate-md", "schedule-md", "policy-pdf-1", "policy-pdf-2"]
+    assert info["profile"] == "lv_docs"
+    assert info["documents_ingested"] is True
+    assert info["golden"] == 114 and info["docs"] == 39
+    assert info["lv_md_chunks"] == 2 and info["lv_pdf_chunks"] == 2
+    assert info["lv_chunks_added"] == 4 and info["lv_chunks_skipped"] == 0
+    assert info["rag_store"] == "bundled+lv_docs:114 golden + 39 docs"
+
+
+def test_e2e_records_measured_rag_store_and_doc_chunk_retrieval_for_eval_005(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("RAG_ENABLED", "0")
+    dataset = _write_dataset(
+        tmp_path,
+        {
+            "eval-900": _golden(),
+            "eval-005": {**_golden(), "id": "eval-005", "site": "lv_insurance"},
+        },
+    )
+    env_seen: list[dict[str, str]] = []
+
+    def product(golden: dict[str, Any], cfg: E2EConfig, session: Any) -> None:
+        story_id = str(golden["id"])
+        env_seen.append(
+            {
+                "story_id": story_id,
+                "RAG_ENABLED": os.environ.get("RAG_ENABLED", ""),
+                "RAG_GOLDEN": os.environ.get("RAG_GOLDEN", ""),
+                "RAG_DOC_CHUNKS": os.environ.get("RAG_DOC_CHUNKS", ""),
+                "AI059_DISABLE_AUTO_LEARN": os.environ.get("AI059_DISABLE_AUTO_LEARN", ""),
+                "diagnostics_path": os.environ.get("AI059_RAG_DIAGNOSTICS_PATH", ""),
+            }
+        )
+        _, test_file = _write_package(story_id, _product_code())
+        session.set("pipeline_conditions", _conditions())
+        session.set("pipeline_saved_path", str(test_file))
+        session.set("pipeline_results", _product_code())
+        if story_id == "eval-005":
+            diag_path = Path(os.environ["AI059_RAG_DIAGNOSTICS_PATH"])
+            diag_path.write_text(
+                json.dumps(
+                    {
+                        "action": "ASSERT",
+                        "description": "policy price",
+                        "results": [
+                            {"source": "doc", "description": "policy wording"},
+                            {"source": "golden", "description": "price"},
+                        ],
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+    config = _config(
+        tmp_path,
+        dataset_dir=dataset,
+        rag_preparer=_fake_rag_preparer,
+        rag_store="declared-stale",
+    )
+    engine = E2ERunner(config, product_runner=product, executor=_fake_executor(junit=True))
+    report = engine.run(persist=True)
+    assert os.environ.get("RAG_ENABLED") == "0"
+    assert len(report.stories) == 2
+    assert all(story.e2e_status == "ok" for story in report.stories)
+    assert len(env_seen) == 2
+    for seen in env_seen:
+        assert seen["RAG_ENABLED"] == "1"
+        assert seen["RAG_GOLDEN"] == "1"
+        assert seen["RAG_DOC_CHUNKS"] == "1"
+        assert seen["AI059_DISABLE_AUTO_LEARN"] == "0"
+        assert seen["diagnostics_path"].endswith("rag_diagnostics.ndjson")
+
+    rows = load_eval_history(config.db_path)
+    assert len(rows) == 2
+    assert {row["story_id"] for row in rows} == {"eval-900", "eval-005"}
+    row = rows[0]
+    assert row["mode"] == "e2e"
+    assert row["rag_enabled"] == 1
+    rag_store = row["rag_store"]
+    assert all(other["rag_store"] == rag_store for other in rows)
+    assert rag_store != "declared-stale"
+    assert "bundled:114 golden + 35 docs" in rag_store
+    assert "bundled+lv_docs:114 golden + 80 docs" in rag_store
+    assert "eval-005" in rag_store
+
+    settings = json.loads(row["run_settings"])
+    assert settings["rag_store"] == rag_store
+    assert settings["rag_store_declared"] == "declared-stale"
+    assert settings["rag_enabled"] is True
+    prep = settings["rag_prep"]
+    assert prep["eval-900"]["profile"] == "bundled"
+    assert prep["eval-900"]["documents_ingested"] is False
+    assert prep["eval-005"]["profile"] == "lv_docs"
+    assert prep["eval-005"]["documents_ingested"] is True
+    assert prep["eval-005"]["rag_store"] == "bundled+lv_docs:114 golden + 80 docs"
+    assert prep["eval-005"]["doc_chunks_retrieved"] == 1
+    assert prep["eval-005"]["doc_retrieved"] is True
+    assert prep["eval-900"]["doc_chunks_retrieved"] == 0
+    assert prep["eval-900"]["doc_retrieved"] is False
+    assert settings["doc_chunks_retrieved"]["eval-005"] == 1
+    assert settings["doc_chunks_retrieved"]["eval-900"] == 0
+    assert settings["rag_doc_retrieval"]["eval-005"]["doc_retrieved"] is True
+    assert settings["rag_doc_retrieval"]["eval-900"]["doc_retrieved"] is False
+
+    evidence = config.evidence_dir
+    assert evidence is not None
+    rag_005 = json.loads((evidence / "e2e" / "eval-005" / "rag.json").read_text(encoding="utf-8"))
+    rag_900 = json.loads((evidence / "e2e" / "eval-900" / "rag.json").read_text(encoding="utf-8"))
+    assert rag_005["profile"] == "lv_docs"
+    assert rag_005["doc_chunks_retrieved"] == 1
+    assert rag_005["doc_retrieved"] is True
+    assert rag_900["profile"] == "bundled"
+    assert rag_900["doc_chunks_retrieved"] == 0
+    assert rag_900["doc_retrieved"] is False
