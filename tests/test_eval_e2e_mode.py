@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import json
 import os
+import socket
 import sqlite3
 import sys
+import urllib.request
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -253,7 +255,6 @@ def _fake_rag_preparer(golden: dict[str, Any], config: E2EConfig) -> dict[str, A
 
 def _config(tmp_path: Path, **overrides: Any) -> E2EConfig:
     values: dict[str, Any] = {
-        "dataset_dir": _write_dataset(tmp_path),
         "db_path": tmp_path / "run_results.sqlite",
         "run_group": "leg",
         "repeats": 1,
@@ -266,6 +267,8 @@ def _config(tmp_path: Path, **overrides: Any) -> E2EConfig:
         "preflight": _preflight,
         "rag_preparer": _fake_rag_preparer,
     }
+    if "dataset_dir" not in overrides:
+        values["dataset_dir"] = _write_dataset(tmp_path)
     values.update(overrides)
     return E2EConfig(**values)
 
@@ -1105,3 +1108,170 @@ def test_e2e_records_measured_rag_store_and_doc_chunk_retrieval_for_eval_005(
     assert rag_900["profile"] == "bundled"
     assert rag_900["doc_chunks_retrieved"] == 0
     assert rag_900["doc_retrieved"] is False
+
+
+# ---------------------------------------------------------------------------
+# Per-story mock server management (t-2096)
+# ---------------------------------------------------------------------------
+
+
+def test_e2e_build_mock_dirs_maps_declared_and_legacy_mock_stories(tmp_path: Path) -> None:
+    dataset = _write_dataset(
+        tmp_path,
+        {
+            "eval-021": {
+                **_golden(),
+                "id": "eval-021",
+                "site": "mock_a",
+                "base_url": "http://localhost:8781/index.html",
+                "mock_dir": "mock_sites/banking",
+            },
+            "eval-022": {
+                **_golden(),
+                "id": "eval-022",
+                "site": "lv_insurance",
+                "base_url": "http://localhost:8781/generated_tests/mock_insurance_site.html",
+            },
+            "eval-023": {
+                **_golden(),
+                "id": "eval-023",
+                "site": "live_site",
+                "base_url": "https://example.com",
+            },
+        },
+    )
+    config = _config(tmp_path, dataset_dir=dataset)
+    engine = E2ERunner(
+        config,
+        product_runner=_fake_product_runner(),
+        executor=_fake_executor(),
+    )
+    dirs = engine._build_mock_dirs(repo_root=tmp_path)
+    assert dirs == {
+        "eval-021": str((tmp_path / "mock_sites" / "banking").resolve()),
+        "eval-022": str(tmp_path.resolve()),
+    }
+
+
+def test_e2e_mock_server_swaps_between_story_dirs_and_stops_at_end(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dataset = _write_dataset(
+        tmp_path,
+        {
+            "eval-021": {
+                **_golden(),
+                "id": "eval-021",
+                "site": "mock_a",
+                "base_url": "http://localhost:8781/index.html",
+                "mock_dir": "mock_sites/a",
+            },
+            "eval-022": {
+                **_golden(),
+                "id": "eval-022",
+                "site": "mock_a2",
+                "base_url": "http://localhost:8781/index.html",
+                "mock_dir": "mock_sites/a",
+            },
+            "eval-023": {
+                **_golden(),
+                "id": "eval-023",
+                "site": "mock_b",
+                "base_url": "http://localhost:8781/index.html",
+                "mock_dir": "mock_sites/b",
+            },
+        },
+    )
+    started: list[tuple[int, str]] = []
+    stopped: list[str] = []
+
+    class _FakeMockServer:
+        def __init__(self, port: int, directory: str) -> None:
+            self.port = port
+            self.directory = directory
+
+        @classmethod
+        def start(cls, port: int = 8781, directory: str | Path = ".") -> _FakeMockServer:
+            started.append((port, str(directory)))
+            return cls(port, str(directory))
+
+        def stop(self) -> None:
+            stopped.append(self.directory)
+
+    monkeypatch.setattr("scripts.mock_server.MockServer", _FakeMockServer)
+    config = _config(tmp_path, dataset_dir=dataset)
+    engine = E2ERunner(
+        config,
+        product_runner=_fake_product_runner(),
+        executor=_fake_executor(junit=True),
+    )
+    report = engine.run(persist=True)
+    assert all(story.e2e_status == "ok" for story in report.stories)
+    dirs = engine._story_mock_dirs
+    assert started == [
+        (8781, dirs["eval-021"]),
+        (8781, dirs["eval-023"]),
+    ]
+    assert stopped == [dirs["eval-021"], dirs["eval-023"]]
+    assert engine._mock_server is None
+    assert engine._mock_serving_dir is None
+
+
+def test_e2e_real_local_mock_server_serves_each_story_and_scores_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo_root = tmp_path / "repo"
+    for name, body in (("a", "MOCK A HOME"), ("b", "MOCK B HOME")):
+        directory = repo_root / "mock_sites" / name
+        directory.mkdir(parents=True)
+        (directory / "index.html").write_text(f"<html><body>{body}</body></html>", encoding="utf-8")
+    monkeypatch.setattr(eval_e2e, "_PROJECT_ROOT", repo_root)
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = int(sock.getsockname()[1])
+    dataset = _write_dataset(
+        tmp_path,
+        {
+            "eval-021": {
+                **_golden(),
+                "id": "eval-021",
+                "site": "mock_a",
+                "base_url": f"http://localhost:{port}/index.html",
+                "mock_dir": "mock_sites/a",
+            },
+            "eval-022": {
+                **_golden(),
+                "id": "eval-022",
+                "site": "mock_b",
+                "base_url": f"http://localhost:{port}/index.html",
+                "mock_dir": "mock_sites/b",
+            },
+        },
+    )
+    observed: list[tuple[str, str]] = []
+
+    def product(golden: dict[str, Any], cfg: E2EConfig, session: Any) -> None:
+        story_id = str(golden["id"])
+        with urllib.request.urlopen(str(golden["base_url"]), timeout=5) as response:
+            observed.append((story_id, response.read().decode("utf-8")))
+        _, test_file = _write_package(story_id, _product_code())
+        session.set("pipeline_conditions", _conditions())
+        session.set("pipeline_saved_path", str(test_file))
+        session.set("pipeline_results", _product_code())
+
+    config = _config(tmp_path, dataset_dir=dataset, mock_port=port)
+    engine = E2ERunner(config, product_runner=product, executor=_fake_executor(junit=True))
+    report = engine.run(persist=True)
+    assert [story_id for story_id, _ in observed] == ["eval-021", "eval-022"]
+    assert "MOCK A HOME" in observed[0][1]
+    assert "MOCK B HOME" in observed[1][1]
+    for story in report.stories:
+        assert story.e2e_status == "ok"
+        assert story.tests_executed == 2
+        assert story.tests_passed == 2
+        assert story.tests_skipped == 0
+        assert sum(item.matched for item in story.resolutions) == len(story.resolutions) == 2
+    assert engine._mock_server is None
+    with socket.socket() as sock:
+        sock.settimeout(0.5)
+        assert sock.connect_ex(("127.0.0.1", port)) != 0

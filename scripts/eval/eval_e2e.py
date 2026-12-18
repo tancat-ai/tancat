@@ -113,6 +113,8 @@ class E2EConfig:
     settings_declared: dict[str, Any] = field(default_factory=dict)
     # Declared value from --rag-store; the leg records the MEASURED store string.
     rag_store: str | None = None
+    # Port for the localhost mock-site server (product mock datasets use 8781).
+    mock_port: int = 8781
     # Injectable for unit tests; None selects the real product path.
     product_runner: Callable[..., Any] | None = None
     executor: Callable[..., Any] | None = None
@@ -644,6 +646,11 @@ class E2ERunner:
         self.failures: list[str] = []
         self.preflight_info: dict[str, Any] = {}
         self.legs: list[dict[str, Any]] = []
+        # Same per-story mock-server contract as eval_runner full mode: one
+        # :8781 server, swapped to each mock story's root and stopped at end.
+        self._story_mock_dirs: dict[str, str] = {}
+        self._mock_server: Any | None = None
+        self._mock_serving_dir: str | None = None
 
     def _effective_model_name(self) -> str:
         return self.config.model_name or str(self.preflight_info.get("served_model") or "")
@@ -671,6 +678,63 @@ class E2ERunner:
             base = _PROJECT_ROOT / "scratch" / "eval_e2e"
         return base / leg / story_id
 
+    def _build_mock_dirs(self, repo_root: Path | None = None) -> dict[str, str]:
+        """Map each localhost-mock story to the directory it must serve.
+
+        Mirrors ``EvalRunner._build_mock_dirs``: a story opts in via its
+        ``base_url`` on localhost:<mock_port>; an optional ``mock_dir`` is
+        served as the root, and legacy datasets without one (eval-005) serve
+        the repo root so ``/generated_tests/mock_insurance_site.html`` resolves.
+        """
+        root = (Path(repo_root) if repo_root is not None else _PROJECT_ROOT).resolve()
+        port = int(getattr(self.config, "mock_port", 8781) or 8781)
+        needles = (f"localhost:{port}", f"127.0.0.1:{port}")
+        result: dict[str, str] = {}
+        for dataset_file in sorted(Path(self.config.dataset_dir).glob("*.json")):
+            try:
+                data = json.loads(dataset_file.read_text(encoding="utf-8"))
+            except OSError, json.JSONDecodeError:
+                continue
+            base_url = str(data.get("base_url") or "")
+            if not any(needle in base_url for needle in needles):
+                continue
+            story_id = str(data.get("id") or dataset_file.stem)
+            mock_dir = str(data.get("mock_dir") or "").strip()
+            if mock_dir:
+                candidate = Path(mock_dir)
+                result[story_id] = str(candidate.resolve() if candidate.is_absolute() else (root / candidate).resolve())
+            else:
+                result[story_id] = str(root)
+        return result
+
+    def stop_mock_server(self) -> None:
+        """Shut down the current per-story mock server, if one is running."""
+        server = self._mock_server
+        self._mock_server = None
+        self._mock_serving_dir = None
+        if server is not None:
+            server.stop()
+
+    def _ensure_mock_serves(self, mock_dir: str | None) -> None:
+        """Swap the localhost mock server to *mock_dir* (None stops it)."""
+        if mock_dir is None:
+            self.stop_mock_server()
+            return
+        if self._mock_server is not None and self._mock_serving_dir == mock_dir:
+            return
+        if self._mock_server is not None:
+            self.stop_mock_server()
+        from scripts.mock_server import MockServer
+
+        self._mock_server = MockServer.start(
+            port=int(getattr(self.config, "mock_port", 8781) or 8781), directory=mock_dir
+        )
+        self._mock_serving_dir = mock_dir
+
+    def _on_story_mock_swap(self, story_id: str) -> None:
+        """Serve the right mock root for *story_id* (no-op for live sites)."""
+        self._ensure_mock_serves(self._story_mock_dirs.get(story_id))
+
     def _run_one_story(
         self,
         golden: dict[str, Any],
@@ -691,6 +755,10 @@ class E2ERunner:
         if not config.model_name:
             config.model_name = self._effective_model_name()
         session: Any = None
+        try:
+            self._ensure_mock_serves(self._story_mock_dirs.get(story_id))
+        except Exception as exc:
+            raise E2EError(f"mock server could not start for {story_id}: {exc}") from exc
         with isolated_e2e_environment(
             work_dir,
             workspace=f"e2e-{story_id}",
@@ -901,6 +969,13 @@ class E2ERunner:
         )
 
     def run(self, *, persist: bool = True) -> HarnessReport:
+        try:
+            self._story_mock_dirs = self._build_mock_dirs()
+            return self._run_with_mock_server(persist=persist)
+        finally:
+            self.stop_mock_server()
+
+    def _run_with_mock_server(self, *, persist: bool = True) -> HarnessReport:
         config = self.config
         if not str(config.run_group or "").strip():
             raise ValueError("--mode e2e requires --run-group <id>")
@@ -1049,6 +1124,8 @@ class E2ERunner:
                 "rag_doc_retrieval": doc_retrieval,
                 "doc_chunks_retrieved": {sid: value["doc_chunks_retrieved"] for sid, value in doc_retrieval.items()},
                 "pytest_timeout": config.pytest_timeout,
+                "mock_port": int(getattr(config, "mock_port", 8781) or 8781),
+                "story_mock_dirs": dict(self._story_mock_dirs),
                 "conditions_alignment": {story.story_id: story.conditions_aligned for story in results},
                 "declared": config.settings_declared,
             }

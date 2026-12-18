@@ -103,6 +103,21 @@ leg records `doc_chunks_retrieved`, `doc_retrieved` (bool), `retrieval_calls` an
 and `run_settings.doc_chunks_retrieved`, plus `e2e/<story>/rag.json`. For eval-005 a zero
 is recorded explicitly when no doc chunk was retrieved.
 
+## Mock-site serving (:8781)
+
+The e2e runner manages the localhost mock server the way full-mode `eval_runner.py`
+does. Stories whose dataset `base_url` points at `localhost:8781` are mapped to a
+served root: a declared `mock_dir` resolves against the repo root (`mock_sites/banking`,
+`mock_sites/ambiguous`, ...), and legacy stories without one (eval-005) serve the repo
+root so `/generated_tests/mock_insurance_site.html` resolves. Before a mock story's RAG
+prep and product generation, the server is started on `:8781` for that story's
+`mock_dir`; it stays up through test execution. When the next story needs a different
+root it is stopped and restarted for that root; a story with no mock root (or the end
+of the run) stops it. The server is in-process/daemon and serves only localhost; the
+leg records `mock_port` and `story_mock_dirs` in `run_settings`. If the mock server
+cannot start, that story records `generation_error` with a clear message rather than
+silently scraping a dead port.
+
 ## Dataset, settings and repeatability
 
 The dataset is the existing 9-story golden set in `scripts/eval/dataset/` (62 conditions,
