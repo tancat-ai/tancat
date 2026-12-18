@@ -578,12 +578,25 @@ class PageScraper:
                 continue
             try:
                 loc = page.locator(selector).first
-                element["is_visible"] = loc.is_visible()
-                element["disabled"] = bool(loc.is_disabled())
+                if loc.count() == 0:
+                    # Missing selector (e.g. a synthetic ARIA-only container): the old
+                    # is_disabled() call waited its default 30 s timeout per element and
+                    # marked the element visible in the exception handler; keep that
+                    # fallback without the wait (d-0363: 2 missing selectors = 60 s,
+                    # past the scraper subprocess bound).
+                    element["is_visible"] = True
+                    element["disabled"] = False
+                    continue
+                element["is_visible"] = bool(loc.is_visible())
+                try:
+                    element["disabled"] = bool(loc.is_disabled(timeout=1000))
+                except Exception:
+                    element["disabled"] = False
             except Exception:
                 # If visibility check fails (e.g., invalid selector), default to True
                 # rather than blocking the pipeline. The resolver's scoring still applies.
                 element["is_visible"] = True
+                element["disabled"] = False
         return elements
 
     @staticmethod

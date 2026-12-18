@@ -86,6 +86,10 @@ TXT_WHITELIST: set[str] = {
     # to purge. It stays beside the checker that reads it; the only whitelisted
     # directory (src/data/ocr) holds vendored OCR models and would be a false home.
     "dead_code_baseline.txt",
+    # t-2059: the committed skip allowlist tests/known_skips.txt is test data read
+    # by tests/conftest.py, not scratch output. Keep the entry narrow (exact name)
+    # so any other temporary .txt is still purged.
+    "known_skips.txt",
 }
 
 # Whitelisted .log files to keep (none by default)

@@ -9,7 +9,8 @@ rendering the shipped report in headless Chromium and are pinned here:
 - the frames were laid out at their full height, so a report with one overlay
   per test grew from 4,000 px to 35,000 px.
 
-Chromium is skipped when it is not installed; the CI test job installs it.
+Chromium is required: CI installs it, and tests/conftest.py points
+PLAYWRIGHT_BROWSERS_PATH at the installed browsers for temp-home runs (d-0360).
 """
 
 from __future__ import annotations
@@ -35,10 +36,7 @@ _PNG = (
 @pytest.fixture(scope="module")
 def browser() -> Generator[Browser]:
     with sync_playwright() as p:
-        try:
-            instance = p.chromium.launch()
-        except Exception as exc:  # pragma: no cover - environment dependent
-            pytest.skip(f"chromium is not available: {exc}")
+        instance = p.chromium.launch()
         yield instance
         instance.close()
 
