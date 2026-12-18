@@ -2,35 +2,62 @@
 
 **What the dead-node view lost (d-0234).** It used to print each vanished node's
 recorded line count, which was never information about the file - the file is gone -
-only how big it was when the map last saw it. The committed map no longer carries line
-counts at all (owner, 2026-12-10), so that figure is gone. What replaces it is the one
-thing this view is for: **how many links still point at the vanished path, and of what
-type** - "still referenced by 3 links (references, proximity)" tells a reader whether
-the stale entry matters, and "no links" says it can go. The line counts still exist for
-the live map, in the gitignored sidecar the viewer draws from; nothing here reads them.
+only how big it was when the map last saw it. The generated map no longer carries line
+counts at all (owner, 2026-12-10; outputs are local and gitignored since 2026-12-18), so
+that figure is gone. What replaces it is the one thing this view is for: **how many
+links still point at the vanished path, and of what type** - "still referenced by 3
+links (references, proximity)" tells a reader whether the stale entry matters, and "no
+links" says it can go. The line counts stay in the local sidecar the viewer draws from;
+nothing here reads them.
 """
 
+import argparse
 import csv
 import os
+import sys
 from collections import defaultdict
 
 BASE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+
+def _data_paths(argv: list[str] | None = None) -> tuple[str, str]:
+    parser = argparse.ArgumentParser(description="Audit the generated local 3D map.")
+    parser.add_argument(
+        "--output-dir",
+        default=None,
+        help="Read nodes.csv and links.csv from the directory used with generate_3d_map.py --output-dir.",
+    )
+    args = parser.parse_args(argv)
+    if args.output_dir:
+        return os.path.join(args.output_dir, "nodes.csv"), os.path.join(args.output_dir, "links.csv")
+    return os.path.join(BASE, "docs/nodes.csv"), os.path.join(BASE, "docs/links.csv")
+
+
+NODES_PATH, LINKS_PATH = _data_paths()
+
 # ── 1. Load nodes ──────────────────────────────────────────────────────
 nodes_by_label = {}
 nodes_by_clean = {}
-with open(os.path.join(BASE, "docs/nodes.csv")) as f:
-    for row in csv.DictReader(f):
-        label = row["label"]
-        nodes_by_label[label] = row
-        clean = label.removeprefix("./")
-        nodes_by_clean[clean] = row
+try:
+    with open(NODES_PATH, encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            label = row["label"]
+            nodes_by_label[label] = row
+            clean = label.removeprefix("./")
+            nodes_by_clean[clean] = row
 
-# ── 2. Load links ──────────────────────────────────────────────────────
-links = []
-with open(os.path.join(BASE, "docs/links.csv")) as f:
-    for row in csv.DictReader(f):
-        links.append(row)
+    # ── 2. Load links ──────────────────────────────────────────────────
+    links = []
+    with open(LINKS_PATH, encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            links.append(row)
+except FileNotFoundError:
+    print(
+        "3D map data is not generated yet (looked for "
+        f"{NODES_PATH} and {LINKS_PATH}).\n"
+        "Run `python scripts/map_3d/generate_3d_map.py` first; the outputs are local and gitignored."
+    )
+    sys.exit(1)
 
 
 def normalize(label: str) -> str | None:

@@ -1,4 +1,4 @@
-"""Generate 3D map data (nodes.csv, links.csv, 3d_map_data.json) for Cosmograph.
+"""Generate local 3D map data (nodes.csv, links.csv, 3d_map_data.json) for Cosmograph.
 
 Improvements (2026-05-20):
 - Dynamic import scanning via AST instead of hardcoded lists
@@ -6,15 +6,16 @@ Improvements (2026-05-20):
 - Dynamic test → source link detection
 - Scripts README gets proximity links to files it documents
 
-**No line counts in the committed map (owner, 2026-12-10, d-0234).** Every stored
-file's line count changed on every edit, so the three committed files conflicted on
-every merge that touched the branch. The committed map is now the file list and the
-links only; the line counts still exist, in ``scripts/3d_map_sizes.json``, which is
-**gitignored** and rebuilt here every run for the viewer to draw sizes from. A merge
-then conflicts on this map only when files are added or removed, where the answer is
-always a regeneration.
+**Generated map outputs are not committed (owner, 2026-12-18, d-0234).** They are a
+developer aid, rebuilt on demand. By default this writes the three map files to their
+gitignored local paths (``docs/nodes.csv``, ``docs/links.csv``,
+``scripts/3d_map_data.json``) and the line-count sidecar ``scripts/3d_map_sizes.json``;
+``--output-dir DIR`` writes ``nodes.csv``, ``links.csv``, ``3d_map_data.json`` and
+``3d_map_sizes.json`` into DIR instead. The outputs are the file list and links only -
+line counts live in the separate sidecar for the viewer, never inside nodes/links/JSON.
 """
 
+import argparse
 import ast
 import csv
 import json
@@ -23,8 +24,45 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-#: Where the line counts go: a local, gitignored sidecar, never the committed map.
+#: Default gitignored locations when --output-dir is not given.
 SIZES_FILE = "scripts/3d_map_sizes.json"
+DEFAULT_NODES_FILE = "docs/nodes.csv"
+DEFAULT_LINKS_FILE = "docs/links.csv"
+DEFAULT_MAP_FILE = "scripts/3d_map_data.json"
+
+
+def _output_paths(argv: list[str] | None = None) -> tuple[Path, Path, Path, Path, str]:
+    """Resolve the four generated outputs; default paths are gitignored local files."""
+    parser = argparse.ArgumentParser(description="Generate the local 3D architecture map.")
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=None,
+        help="Write nodes.csv, links.csv, 3d_map_data.json and 3d_map_sizes.json into DIR.",
+    )
+    args = parser.parse_args(argv)
+    if args.output_dir is None:
+        return (
+            Path(DEFAULT_NODES_FILE),
+            Path(DEFAULT_LINKS_FILE),
+            Path(DEFAULT_MAP_FILE),
+            Path(SIZES_FILE),
+            "default gitignored paths",
+        )
+    out = args.output_dir
+    out.mkdir(parents=True, exist_ok=True)
+    return (
+        out / "nodes.csv",
+        out / "links.csv",
+        out / "3d_map_data.json",
+        out / "3d_map_sizes.json",
+        f"output directory {out}",
+    )
+
+
+NODES_OUT, LINKS_OUT, MAP_OUT, SIZES_OUT, OUTPUT_MODE = _output_paths()
+for _out_path in (NODES_OUT, LINKS_OUT, MAP_OUT, SIZES_OUT):
+    _out_path.parent.mkdir(parents=True, exist_ok=True)
 
 ###############################################################################
 # 1. LAYER MAP — all .py files → group
@@ -631,7 +669,7 @@ for md_file in sorted(ALL_FILES):
 ###############################################################################
 # 7. WRITE nodes.csv
 ###############################################################################
-with open("docs/nodes.csv", "w", newline="", encoding="utf-8") as f:
+with open(NODES_OUT, "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f)
     # No "size" column: a line count moves on every edit and would make every merge
     # conflict (d-0234). Sizes live in the gitignored sidecar written in step 7b.
@@ -645,7 +683,7 @@ with open("docs/nodes.csv", "w", newline="", encoding="utf-8") as f:
 # The viewer draws node size from this file at render time. It is not committed, so
 # a fresh clone has no sizes and the viewer falls back to a uniform node size until
 # someone runs this generator. Nothing else reads it. (d-0234)
-with open(SIZES_FILE, "w", encoding="utf-8") as f:
+with open(SIZES_OUT, "w", encoding="utf-8") as f:
     json.dump(
         {
             "note": "Line counts at build time. Not committed: numbers here would conflict on every merge.",
@@ -656,19 +694,19 @@ with open(SIZES_FILE, "w", encoding="utf-8") as f:
         indent=2,
     )
 
-print(f"{SIZES_FILE}: {len(NODES)} line counts (gitignored, for the viewer)")
+print(f"{SIZES_OUT}: {len(NODES)} line counts (local sidecar, for the viewer)")
 
 ###############################################################################
 # 8. WRITE links.csv
 ###############################################################################
-with open("docs/links.csv", "w", newline="", encoding="utf-8") as f:
+with open(LINKS_OUT, "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f)
     w.writerow(["source", "target", "type"])
     for s, t, v in sorted(LINKS):
         w.writerow([s, t, v])
 
-print(f"docs/nodes.csv: {len(NODES)} nodes")
-print(f"docs/links.csv: {len(LINKS)} links")
+print(f"{NODES_OUT}: {len(NODES)} nodes")
+print(f"{LINKS_OUT}: {len(LINKS)} links")
 
 gc = Counter(n[1] for n in NODES)
 print("Group breakdown:", dict(gc))
@@ -717,7 +755,8 @@ map_data = {
     "links": links_json,
 }
 
-with open("scripts/3d_map_data.json", "w", encoding="utf-8") as f:
+with open(MAP_OUT, "w", encoding="utf-8") as f:
     json.dump(map_data, f, indent=2)
 
-print(f"scripts/3d_map_data.json: {len(nodes_json)} nodes, {len(links_json)} links written")
+print(f"{MAP_OUT}: {len(nodes_json)} nodes, {len(links_json)} links written")
+print(f"Output mode: {OUTPUT_MODE}")

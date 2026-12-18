@@ -2,6 +2,8 @@
 
 Local bare remotes only: no network. The real 3D generator is replaced with a
 tiny deterministic one, so the tests never pay the 16-second regeneration.
+Generated map outputs are gitignored and untracked; the script regenerates them
+locally and stages nothing.
 """
 
 from __future__ import annotations
@@ -19,8 +21,16 @@ Path("scripts").mkdir(exist_ok=True)
 Path("docs/nodes.csv").write_text("nodes\\n", encoding="utf-8")
 Path("docs/links.csv").write_text("links\\n", encoding="utf-8")
 Path("scripts/3d_map_data.json").write_text("{}\\n", encoding="utf-8")
+Path("scripts/3d_map_sizes.json").write_text("{}", encoding="utf-8")
 """
-FAKE_CONTENT = {"docs/nodes.csv": "nodes\n", "docs/links.csv": "links\n", "scripts/3d_map_data.json": "{}\n"}
+FAKE_CONTENT = {
+    "docs/nodes.csv": "nodes\n",
+    "docs/links.csv": "links\n",
+    "scripts/3d_map_data.json": "{}\n",
+    "scripts/3d_map_sizes.json": "{}",
+}
+MAP_OUTPUTS = tuple(FAKE_CONTENT)
+GITIGNORE = "\n".join(MAP_OUTPUTS) + "\n"
 
 
 def _git(cwd: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
@@ -37,7 +47,7 @@ def _commit_all(repo: Path, message: str) -> None:
     _git(repo, "commit", "-m", message)
 
 
-def _make_repo(tmp_path: Path, *, map_content: dict[str, str] | None = None) -> tuple[Path, Path]:
+def _make_repo(tmp_path: Path) -> tuple[Path, Path]:
     """Return (repo, bare origin). The repo is a clone-like checkout with origin set."""
     bare = tmp_path / "origin.git"
     _git(tmp_path, "init", "--bare", str(bare))
@@ -48,10 +58,7 @@ def _make_repo(tmp_path: Path, *, map_content: dict[str, str] | None = None) -> 
 
     _write(repo / "README.md", "base\n")
     _write(repo / "conflict.txt", "base\n")
-    for path, text in (
-        map_content or {"docs/nodes.csv": "old\n", "docs/links.csv": "old\n", "scripts/3d_map_data.json": "old\n"}
-    ).items():
-        _write(repo / path, text)
+    _write(repo / ".gitignore", GITIGNORE)
     _write(repo / "scripts" / "maintenance" / "sync_and_refresh.py", SCRIPT.read_text(encoding="utf-8"))
     _write(repo / "scripts" / "map_3d" / "generate_3d_map.py", FAKE_MAP)
     _commit_all(repo, "base")
@@ -81,6 +88,13 @@ def _run(repo: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
+def _assert_map_generated_locally_and_untracked(repo: Path) -> None:
+    for path, expected in FAKE_CONTENT.items():
+        assert (repo / path).read_text(encoding="utf-8") == expected, path
+    assert _git(repo, "diff", "--cached", "--name-only").stdout.strip() == "", "sync staged something"
+    assert _git(repo, "status", "--porcelain").stdout.strip() == "", "generated map outputs dirtied git status"
+
+
 def test_refuses_a_detached_head(tmp_path: Path) -> None:
     repo, _bare = _make_repo(tmp_path)
     _git(repo, "checkout", "--detach", "HEAD")
@@ -103,17 +117,19 @@ def test_refuses_a_dirty_tree_and_names_the_file(tmp_path: Path) -> None:
     assert "README.md" in result.stdout
 
 
-def test_up_to_date_says_nothing_to_do(tmp_path: Path) -> None:
-    repo, _bare = _make_repo(tmp_path, map_content=FAKE_CONTENT)
+def test_up_to_date_regenerates_local_map_and_stages_nothing(tmp_path: Path) -> None:
+    repo, _bare = _make_repo(tmp_path)
 
     result = _run(repo)
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert "already up to date" in result.stdout
-    assert "Nothing to do" in result.stdout
+    assert "Map: regenerated local" in result.stdout
+    assert "nothing staged" in result.stdout
+    _assert_map_generated_locally_and_untracked(repo)
 
 
-def test_behind_merges_refreshes_and_stages_then_is_idempotent(tmp_path: Path) -> None:
+def test_behind_merges_regenerates_without_staging_and_is_idempotent(tmp_path: Path) -> None:
     repo, bare = _make_repo(tmp_path)
     _advance_remote(tmp_path, bare, path="README.md", text="main change\n")
 
@@ -121,18 +137,17 @@ def test_behind_merges_refreshes_and_stages_then_is_idempotent(tmp_path: Path) -
 
     assert first.returncode == 0, first.stdout + first.stderr
     assert "brought 1 commit" in first.stdout
-    assert "Map: changed and staged 3 file(s)" in first.stdout
+    assert "Map: regenerated local" in first.stdout
     assert "Next: run the tests" in first.stdout
-    for path in FAKE_CONTENT:
-        assert (repo / path).read_text(encoding="utf-8") == FAKE_CONTENT[path]
+    _assert_map_generated_locally_and_untracked(repo)
     _git(repo, "merge-base", "--is-ancestor", "origin/main", "HEAD")
 
     second = _run(repo)
 
     assert second.returncode == 0, second.stdout + second.stderr
     assert "already up to date" in second.stdout
-    assert "Nothing to do" in second.stdout
-    assert "already staged" in second.stdout
+    assert "Map: regenerated local" in second.stdout
+    _assert_map_generated_locally_and_untracked(repo)
 
 
 def test_conflict_aborts_and_names_the_files(tmp_path: Path) -> None:

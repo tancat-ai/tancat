@@ -1,26 +1,29 @@
 """The 3D map indexes describe the repository, not somebody's working tree (t-1440).
 
 ``scripts/map_3d/generate_3d_map.py`` used to walk the filesystem, so whatever
-happened to be in the working tree went into files that are committed and published:
+happened to be in the working tree went into the generated map:
 1,102 of the 2,457 node paths existed only on the machine that ran it - 1,077 under
 ``exported_tests/``, 21 captured scrapes under ``scripts/eval/scraped_pages/`` and 4
-private research notes under ``docs/private/``. The public map named internal notes,
+private research notes under ``docs/private/``. A shared map named internal notes,
 and nobody else could reproduce the files.
 
-Three invariants now hold, and this test is the one that fails if they stop holding:
+The generated outputs are local and gitignored now (owner, 2026-12-18, d-0234),
+rebuilt on demand with ``--output-dir`` into a temporary directory. Three invariants
+still hold for any future publish, and this test is the one that fails if they stop
+holding:
 
-1. every path in the indexes is a **tracked** path - so the generator's output
+1. every path in the indexes is a **tracked** path - so the generated output
    depends only on the repository;
 2. no path under a directory that must never be indexed appears, even if a file in
    it were tracked one day;
-3. the committed pair carries **no line counts** (d-0234) - a number that moves on
-   every edit made every merge conflict, so the counts live in a gitignored sidecar
-   and the freshness check asks about the file list instead.
+3. the generated index carries **no line counts** (d-0234) - a number that moves on
+   every edit made every merge conflict; counts stay in the separate sidecar.
 """
 
 from __future__ import annotations
 
 import csv
+import importlib.util
 import json
 import subprocess
 import sys
@@ -28,14 +31,45 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 MAP_DIR = ROOT / "scripts" / "map_3d"
-NODES = ROOT / "docs" / "nodes.csv"
-LINKS = ROOT / "docs" / "links.csv"
-MAP_JSON = ROOT / "scripts" / "3d_map_data.json"
+GENERATOR = MAP_DIR / "generate_3d_map.py"
+AUDIT = MAP_DIR / "audit_3d_map.py"
+OUTPUT_NAMES = {
+    "nodes": "nodes.csv",
+    "links": "links.csv",
+    "json": "3d_map_data.json",
+    "sizes": "3d_map_sizes.json",
+}
+TRACKED_OUTPUTS = (
+    "docs/nodes.csv",
+    "docs/links.csv",
+    "scripts/3d_map_data.json",
+    "scripts/3d_map_sizes.json",
+)
 
 #: Directories that are internal or captured, and must never reach a published map.
 NEVER_INDEXED = ("docs/private/", "exported_tests/", "scripts/eval/scraped_pages/", "graphify-out/")
+
+
+@pytest.fixture(scope="module")
+def generated_map(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
+    """Run the real generator once into a temp output dir (the new on-demand layout)."""
+    out = tmp_path_factory.mktemp("map3d")
+    result = subprocess.run(
+        [sys.executable, str(GENERATOR), "--output-dir", str(out)],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+    assert result.returncode == 0, f"generator failed:\n{result.stdout}\n{result.stderr}"
+    paths = {key: out / name for key, name in OUTPUT_NAMES.items()}
+    for key, path in paths.items():
+        assert path.is_file(), f"generator did not write {key}: {path}\n{result.stdout}"
+    return paths
 
 
 def _tracked() -> set[str]:
@@ -47,44 +81,42 @@ def _label(value: str) -> str:
     return value[2:] if value.startswith("./") else value
 
 
-def _node_labels() -> list[str]:
-    with NODES.open(encoding="utf-8", newline="") as handle:
+def _node_labels(nodes_path: Path) -> list[str]:
+    with nodes_path.open(encoding="utf-8", newline="") as handle:
         return [_label(row["label"]) for row in csv.DictReader(handle)]
 
 
-def _link_rows() -> list[dict[str, str]]:
-    with LINKS.open(encoding="utf-8", newline="") as handle:
+def _link_rows(links_path: Path) -> list[dict[str, str]]:
+    with links_path.open(encoding="utf-8", newline="") as handle:
         return list(csv.DictReader(handle))
 
 
-def test_the_index_matches_the_repository_exactly() -> None:
+def test_the_index_matches_the_repository_exactly(generated_map: dict[str, Path]) -> None:
     """Both directions: nothing indexed that git lacks, nothing tracked that is missing.
 
-    One direction (indexed must be tracked) let a stale index pass: a file added since
-    the last regeneration was simply absent, and absence is not a broken reference
-    (t-1446). The expectation is the generator's own selection, imported rather than
+    The expectation is the generator's own selection, imported rather than
     re-implemented, so the two cannot drift.
     """
     sys.path.insert(0, str(MAP_DIR))
     from index_selection import select_indexed_files
 
     expected = {_label(label) for label in select_indexed_files(ROOT)}
-    indexed = set(_node_labels())
+    indexed = set(_node_labels(generated_map["nodes"]))
 
     extra = sorted(indexed - expected)
     missing = sorted(expected - indexed)
 
     assert extra == [] and missing == [], (
-        "the 3D map is out of date with the repository - regenerate it from a clean checkout. "
+        "the freshly generated 3D map disagrees with the repository file list. "
         f"indexed but not selectable ({len(extra)}): " + ", ".join(extra[:10]) + " | "
         f"selectable but not indexed ({len(missing)}): " + ", ".join(missing[:10])
     )
 
 
-def test_every_link_endpoint_is_tracked() -> None:
+def test_every_link_endpoint_is_tracked(generated_map: dict[str, Path]) -> None:
     tracked = _tracked()
     dangling: list[str] = []
-    for row in _link_rows():
+    for row in _link_rows(generated_map["links"]):
         for column in ("source", "target"):
             label = _label(row[column])
             if label not in tracked:
@@ -96,73 +128,71 @@ def test_every_link_endpoint_is_tracked() -> None:
     )
 
 
-def test_no_internal_directory_reaches_the_map() -> None:
+def test_no_internal_directory_reaches_the_map(generated_map: dict[str, Path]) -> None:
     """Private notes and captured data are not architecture, tracked or not."""
     offenders: list[str] = []
-    for label in _node_labels():
+    for label in _node_labels(generated_map["nodes"]):
         if label.startswith(NEVER_INDEXED):
             offenders.append(label)
-    for row in _link_rows():
+    for row in _link_rows(generated_map["links"]):
         for column in ("source", "target"):
             label = _label(row[column])
             if label.startswith(NEVER_INDEXED):
                 offenders.append(label)
 
-    assert offenders == [], f"{len(offenders)} internal path(s) in the published map: " + ", ".join(
+    assert offenders == [], f"{len(offenders)} internal path(s) in the generated map: " + ", ".join(
         sorted(set(offenders))[:10]
     )
 
 
-def test_the_json_and_the_csvs_agree() -> None:
+def test_the_json_and_the_csvs_agree(generated_map: dict[str, Path]) -> None:
     """Three files, one graph: a refresh that writes only some of them is a lie."""
-    data = json.loads(MAP_JSON.read_text(encoding="utf-8"))
-    labels = _node_labels()
+    data = json.loads(generated_map["json"].read_text(encoding="utf-8"))
+    labels = _node_labels(generated_map["nodes"])
 
     assert len(data["nodes"]) == len(labels), f"{len(data['nodes'])} JSON nodes vs {len(labels)} in nodes.csv"
-    assert len(data["links"]) == len(_link_rows()), "the JSON and links.csv disagree on the link count"
+    assert len(data["links"]) == len(_link_rows(generated_map["links"])), (
+        "the JSON and links.csv disagree on the link count"
+    )
 
     json_labels = {_label(node["label"]) for node in data["nodes"]}
     assert json_labels == set(labels), "the JSON and nodes.csv describe different files"
 
 
-def test_the_index_records_no_line_counts() -> None:
-    """The committed map is the file list, never numbers that move on every edit (d-0234).
-
-    Three merges in one day conflicted on ``scripts/3d_map_data.json`` because every
-    node carried a line count, and a line count changes whenever any file is edited.
-    The counts live in a gitignored sidecar now; if one comes back into the committed
-    pair, this fails before the next merge does.
-    """
-    with NODES.open(encoding="utf-8", newline="") as handle:
+def test_the_index_records_no_line_counts(generated_map: dict[str, Path]) -> None:
+    """The map is the file list, never numbers that move on every edit (d-0234)."""
+    with generated_map["nodes"].open(encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle)
         assert reader.fieldnames == ["label", "group", "color"], (
-            "docs/nodes.csv must hold label, group and color only - a size column makes every merge conflict"
+            "nodes.csv must hold label, group and color only - a size column makes every merge conflict"
         )
         rows = list(reader)
 
     with_size = [row["label"] for row in rows if "size" in row and row["size"]]
     assert with_size == [], f"{len(with_size)} node(s) carry a line count in nodes.csv: {with_size[:5]}"
 
-    data = json.loads(MAP_JSON.read_text(encoding="utf-8"))
+    data = json.loads(generated_map["json"].read_text(encoding="utf-8"))
     sized = [node["label"] for node in data["nodes"] if "size" in node]
     assert sized == [], f"{len(sized)} node(s) carry a line count in 3d_map_data.json: {sized[:5]}"
 
+    sizes = json.loads(generated_map["sizes"].read_text(encoding="utf-8"))
+    assert len(sizes["sizes"]) == len(rows), "the local sidecar must cover every generated node"
+    assert all(isinstance(value, int) for value in sizes["sizes"].values())
 
-def test_the_sizes_sidecar_is_not_tracked() -> None:
-    """The counts exist for the viewer, not for git - that is the whole point."""
-    result = subprocess.run(
-        ["git", "ls-files", "--error-unmatch", "scripts/3d_map_sizes.json"], cwd=ROOT, capture_output=True
-    )
-    assert result.returncode != 0, "scripts/3d_map_sizes.json is tracked - it holds numbers that move on every edit"
+
+def test_the_generated_map_outputs_are_not_tracked() -> None:
+    """Owner decision 2026-12-18 (d-0234): the map is a local aid, never git data."""
+    result = subprocess.run(["git", "ls-files", "--", *TRACKED_OUTPUTS], cwd=ROOT, capture_output=True, text=True)
+    assert result.returncode == 0
+    assert result.stdout.strip() == "", f"generated map output(s) are tracked: {result.stdout.splitlines()}"
+
+    for path in TRACKED_OUTPUTS:
+        ignored = subprocess.run(["git", "check-ignore", "-q", path], cwd=ROOT)
+        assert ignored.returncode == 0, f"{path} is not gitignored"
 
 
 def test_a_changed_line_count_keeps_the_map_fresh() -> None:
-    """An edit must not demand a regeneration - that was the whole cost (d-0234).
-
-    The old check failed on any changed count, so a branch that touched one file
-    needed a map rebuild before it could merge. This one asks about the file list, so
-    a file that grows or shrinks keeps the map fresh.
-    """
+    """An edit must not demand a regeneration - that was the whole cost (d-0234)."""
     check = _freshness_module()
 
     tmp = Path(tempfile.mkdtemp())
@@ -182,7 +212,7 @@ def test_a_changed_line_count_keeps_the_map_fresh() -> None:
 
 
 def test_an_added_file_fails_until_the_map_is_regenerated() -> None:
-    """A new tracked file is invisible on the map until the generator runs."""
+    """A new tracked file is invisible on the local map until the generator runs."""
     check = _freshness_module()
 
     tmp = Path(tempfile.mkdtemp())
@@ -212,10 +242,57 @@ def test_a_deleted_file_fails_until_the_map_is_regenerated() -> None:
     assert "no longer exist" in message
 
 
+def test_the_freshness_check_passes_after_a_fresh_local_generation(generated_map: dict[str, Path]) -> None:
+    check = _freshness_module()
+    sys.path.insert(0, str(MAP_DIR))
+    from index_selection import select_indexed_files
+
+    ok, message = check.check(generated_map["nodes"], select_indexed_files(ROOT))
+
+    assert ok is True, message
+
+
+def test_check_map_freshness_passes_when_no_local_map_exists(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    check = _freshness_module()
+    monkeypatch.setattr(check, "NODES", tmp_path / "missing-nodes.csv")
+    monkeypatch.setattr(check, "tracked_outputs", lambda: [])
+
+    assert check.main() == 0
+    out = capsys.readouterr().out
+    assert "not committed" in out
+    assert "generate_3d_map.py" in out
+
+
+def test_check_map_freshness_refuses_tracked_map_outputs(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    check = _freshness_module()
+    monkeypatch.setattr(check, "tracked_outputs", lambda: ["docs/nodes.csv"])
+
+    assert check.main() == 1
+    out = capsys.readouterr().out
+    assert "must not be tracked" in out
+    assert "git rm --cached" in out
+
+
+def test_the_audit_script_reads_a_generated_output_dir(generated_map: dict[str, Path]) -> None:
+    result = subprocess.run(
+        [sys.executable, str(AUDIT), "--output-dir", str(generated_map["nodes"].parent)],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "3D MAP ARCHITECTURAL AUDIT" in result.stdout
+    assert "Total nodes:" in result.stdout
+
+
 def _freshness_module() -> Any:
     """The pre-commit check, imported the way the hook runs it."""
-    import importlib.util
-
     path = ROOT / "scripts" / "maintenance" / "check_map_freshness.py"
     spec = importlib.util.spec_from_file_location("check_map_freshness", path)
     assert spec is not None and spec.loader is not None
