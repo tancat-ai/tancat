@@ -167,8 +167,7 @@ A licence is perpetual for the version you receive. It includes all updates
 released within 12 months of purchase; updates released after that can be bought
 separately. Nothing renews automatically, and security fixes and bug fixes for
 the version you hold are free. Updates are released as installable Python packages on the
-[releases page](https://github.com/tancat-ai/tancat/releases), and you upgrade the
-way you upgrade any Python tool. You choose when to install one.
+[releases page](https://github.com/tancat-ai/tancat/releases). You choose when to install one.
 
 TanCat calls our licence service at two moments only: when you activate your licence key, and when
 you install a new version. Between those it works offline. It also makes a version check at most once
@@ -176,6 +175,21 @@ a day if you leave it on (nothing about you is sent; settings turns it off). No 
 you choose when to install one.
 
 To activate a key, see [Activate your licence key](../reference/licensing.md#activate-your-licence-key).
+
+### Installed with TanCat-Setup.exe (Windows)
+
+When TanCat reports that a newer version is available, download the new `TanCat-Setup.exe` from the
+[releases page](https://github.com/tancat-ai/tancat/releases/latest) and run it.
+Double-click the downloaded file; setup upgrades TanCat in place, keeps your
+licence, settings and saved work, and starts the app again. You do not need a
+terminal or any commands.
+
+### Installed with uv, or from a source checkout
+
+If you installed with `uv tool install tancat`, upgrade with `uv tool upgrade
+tancat` (or use the exact command `tancat update` prints for your install).
+`tancat update --check` is the manual version check and says when a newer
+version exists.
 
 From a source checkout:
 

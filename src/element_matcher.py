@@ -11,7 +11,13 @@ import logging
 import re
 from typing import Any
 
-from src.content_scoping import kind_matches, scope_pages_to_headings, scope_pages_to_images
+from src.content_scoping import (
+    kind_matches,
+    scope_pages_to_headings,
+    scope_pages_to_images,
+    scope_pages_to_product_names,
+    scope_pages_to_product_prices,
+)
 from src.intent_matcher import SemanticFillStrategy, _is_fillable
 from src.link_scoping import is_link_criterion, link_name_matches, scope_pages_to_links
 from src.locator_builder import build_robust_locator
@@ -1117,6 +1123,10 @@ class ElementMatcher:
         # may only match headings — never a nearby paragraph or tab button.
         pages_data = scope_pages_to_images(action, description, pages_data)
         pages_data = scope_pages_to_headings(action, description, pages_data)
+        # d-0355: "product names" / "product prices" must see name/price
+        # elements, not the "All Products" page heading that shares "product".
+        pages_data = scope_pages_to_product_names(action, description, pages_data)
+        pages_data = scope_pages_to_product_prices(action, description, pages_data)
 
         # Pass 0 — exact text match for ASSERT:"exact text"
         # ── AI-052 S5: penalty-first role gate on the fast passes ──────
@@ -1410,6 +1420,9 @@ class ElementMatcher:
             # B-092: same kind-gate for image and heading criteria.
             request_pages = scope_pages_to_images(action, description, request_pages)
             request_pages = scope_pages_to_headings(action, description, request_pages)
+            # d-0355: product names/prices target name/price elements.
+            request_pages = scope_pages_to_product_names(action, description, request_pages)
+            request_pages = scope_pages_to_product_prices(action, description, request_pages)
 
             # AI-052 S5: penalty-first role gate (same contract as the single
             # resolution path) — role-contradicted fast matches are deferred

@@ -1158,7 +1158,10 @@ def _update_command(argv: list[str]) -> int:
             return 0
         if result.newer:
             print(f"TanCat {result.latest} is available; you have {result.current}.")
-            print(f"Run: tancat update   (then: {version_check.upgrade_command()})")
+            if version_check.installed_windows_app():
+                print(version_check.INSTALLER_UPDATE_LINE)
+            else:
+                print(f"Run: tancat update   (then: {version_check.upgrade_command()})")
         else:
             print(f"You have the latest version, {result.current}.")
         return 0
@@ -1171,6 +1174,11 @@ def _update_command(argv: list[str]) -> int:
         # The check could not be made: proceeding is the right answer, and the
         # buyer is told rather than left to wonder.
         print(decision.message)
+    if version_check.installed_windows_app():
+        print("A newer TanCat is available.")
+        print(f"  {version_check.INSTALLER_UPDATE_LINE}")
+        print("The setup upgrades TanCat in place and keeps your licence and settings.")
+        return 0
     print(f"Upgrade TanCat {version_check.current_version()} with:")
     print(f"  {version_check.upgrade_command()}")
     print("Then run 'tancat --version' to confirm.")
