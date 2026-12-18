@@ -855,14 +855,29 @@ class PlaceholderResolver:
         never reached is not a destination a real user would have, so choosing
         one is a guess dressed as a resolution.
         """
-        # 1. Direct URL match - but validate it exists in scraped data
+        from src.url_resolver import normalize_url
+
+        # 1. Direct URL match - validate it exists in scraped data OR is one of
+        #    the human-provided known URLs. A GOTO naming the entry URL (e.g.
+        #    {{GOTO:https://automationexercise.com}}) is a navigation, not an
+        #    instruction to click the page's own home link (d-0368).
         if description.startswith("http") or (description.startswith("/") and len(description) > 1):
-            # Validate the URL exists in scraped data before returning it
-            if pages_data and description in pages_data:
-                return description
-            # URL not in scraped data - fall through to keyword matching
+            if pages_data:
+                if description in pages_data:
+                    return description
+                target_norm = normalize_url(description)
+                for url in pages_data:
+                    if normalize_url(url) == target_norm:
+                        return url
+            if known_urls:
+                target_norm = normalize_url(description)
+                for url in known_urls:
+                    if normalize_url(url) == target_norm:
+                        return url
+            # URL not in scraped data or the human's input - fall through to
+            # keyword matching. It stays unresolved unless the page names it.
             logger.debug(
-                "URL '%s' not found in scraped data, falling back to keyword matching",
+                "URL '%s' not found in scraped data or the human's URLs, falling back to keyword matching",
                 description,
             )
 
