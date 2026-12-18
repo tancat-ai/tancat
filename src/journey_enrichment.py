@@ -47,10 +47,23 @@ def capture_element_visibility_sync(
             continue
         try:
             loc = page.locator(selector).first
-            elem["is_visible"] = loc.is_visible()
-            elem["disabled"] = bool(loc.is_disabled())
+            if loc.count() == 0:
+                # A selector that vanished between HTML extraction and this
+                # check (e.g. a removed ad slot) has no control to disable.
+                # is_disabled() waits its default 30 s timeout for a missing
+                # element; three such slots held every journey past the 120 s
+                # subprocess bound in the first e2e run (t-2099). Keep the
+                # scrape fallback without the wait (d-0363).
+                elem["is_visible"] = True
+                elem["disabled"] = False
+                continue
+            elem["is_visible"] = bool(loc.is_visible())
+            try:
+                elem["disabled"] = bool(loc.is_disabled(timeout=1000))
+            except Exception:
+                elem["disabled"] = False
         except Exception:
-            pass  # Keep default is_visible value on lookup failure
+            elem["disabled"] = False  # Keep default is_visible value on lookup failure
     return elements
 
 

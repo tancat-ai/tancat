@@ -184,6 +184,22 @@ def insert_consolidated_skips(
     result_lines: list[str] = []
     inserted_for: set[str] = set()
 
+    def _body_end(def_index: int) -> int:
+        """Index of the first top-level line after this test's def.
+
+        The pre-existing skip probe below used a fixed 15-line window over the
+        whole file. A pytest.skip() in a LATER test inside that window made it
+        believe this test already had one, so this test got no consolidated
+        skip; its raw placeholders were then stripped and left an empty def
+        body, failing syntax validation at the next decorator (t-2099, eval-006
+        and eval-008). Stop at the next top-level statement.
+        """
+        for scan_index in range(def_index + 1, len(lines)):
+            raw = lines[scan_index]
+            if raw.strip() and not raw[:1].isspace():
+                return scan_index
+        return len(lines)
+
     for index, line in enumerate(lines):
         result_lines.append(line)
         stripped = line.strip()
@@ -191,14 +207,15 @@ def insert_consolidated_skips(
             test_name = stripped.split("(")[0].replace("def ", "").strip()
             if test_name in skip_messages and test_name not in inserted_for:
                 next_line = lines[index + 1].strip() if index + 1 < len(lines) else ""
-                if next_line.startswith("pytest.skip(") or next_line.startswith("@"):
+                if next_line.startswith("pytest.skip("):
                     continue
 
                 indent = "    "
                 skip_line = f"{indent}pytest.skip({skip_messages[test_name]!r})"
 
                 insert_after = index
-                for scan_idx in range(index + 1, min(index + 15, len(lines))):
+                body_end = _body_end(index)
+                for scan_idx in range(index + 1, min(index + 15, body_end)):
                     scan_stripped = lines[scan_idx].strip()
                     if "pytest.skip(" in scan_stripped:
                         inserted_for.add(test_name)

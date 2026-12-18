@@ -124,6 +124,85 @@ class TestSkipMessage:
         assert "unresolved placeholders for: 'missing'" in skip_lines[0]
         assert ". 1 of 2 placeholders resolved" in skip_lines[0]
 
+    def test_a_later_tests_skip_does_not_suppress_this_tests_consolidated_skip(self) -> None:
+        """t-2099: the 15-line pre-existing skip probe must stay inside this test.
+
+        eval-006/008 failed syntax validation at the next decorator because a
+        later test's page-arrival pytest.skip sat inside the old whole-file
+        15-line window, so this test got no skip and its raw placeholders were
+        stripped to an empty def body.
+        """
+        from src.skeleton_parser import SkeletonParser
+
+        code = (
+            "import pytest\n"
+            "\n"
+            "def test_tc01_02_add_blue_top_to_cart(page: Page):\n"
+            "    {{GOTO:http://localhost:8781/index.html}}\n"
+            "    {{CLICK:Add to cart for Blue Top}}\n"
+            "\n"
+            "def test_tc01_03_confirmation_message_appears(page: Page):\n"
+            "    {{GOTO:http://localhost:8781/index.html}}\n"
+            "    {{CLICK:Add to cart}}\n"
+            "\n"
+            "def test_tc01_04_click_cart_link(page: Page):\n"
+            '    pytest.skip("page arrival not asserted: no link")\n'
+        )
+        lines = code.splitlines()
+        journeys = SkeletonParser().parse_test_journeys(code)
+        unresolved = {
+            "test_tc01_02_add_blue_top_to_cart": ["http://localhost:8781/index.html", "Add to cart for Blue Top"],
+            "test_tc01_03_confirmation_message_appears": ["http://localhost:8781/index.html", "Add to cart"],
+        }
+
+        emitted = insert_consolidated_skips(lines, journeys, unresolved, lines)
+
+        first_def = emitted.index("def test_tc01_02_add_blue_top_to_cart(page: Page):")
+        next_def = emitted.index("def test_tc01_03_confirmation_message_appears(page: Page):")
+        body = emitted[first_def:next_def]
+        assert any("Skipping: unresolved placeholders for:" in line for line in body), body
+
+    def test_unresolved_placeholders_still_parse_after_raw_lines_are_removed(self) -> None:
+        """t-2099 end-to-end on the skip pass: no empty def body, valid Python."""
+        import ast
+
+        from src.skeleton_parser import SkeletonParser
+        from src.skip_manager import remove_raw_placeholder_lines
+
+        code = (
+            "import pytest\n"
+            "\n"
+            "def test_tc01_01_home(page: Page):\n"
+            "    {{GOTO:http://localhost:8781/index.html}}\n"
+            "    {{ASSERT:home page loaded}}\n"
+            "\n"
+            "def test_tc01_02_add_blue_top_to_cart(page: Page):\n"
+            "    {{GOTO:http://localhost:8781/index.html}}\n"
+            "    {{CLICK:Add to cart for Blue Top}}\n"
+            "\n"
+            "def test_tc01_03_confirmation_message_appears(page: Page):\n"
+            "    {{GOTO:http://localhost:8781/index.html}}\n"
+            "    {{CLICK:Add to cart}}\n"
+            "\n"
+            "def test_tc01_04_click_cart_link(page: Page):\n"
+            "    {{GOTO:http://localhost:8781/index.html}}\n"
+            '    pytest.skip("page arrival not asserted: no link")\n'
+        )
+        lines = code.splitlines()
+        journeys = SkeletonParser().parse_test_journeys(code)
+        unresolved = {
+            journey.test_name: [placeholder.description for placeholder in journey.placeholders] for journey in journeys
+        }
+
+        emitted = insert_consolidated_skips(lines, journeys, unresolved, lines)
+        emitted = remove_raw_placeholder_lines(emitted)
+
+        parsed = ast.parse("\n".join(emitted))
+        funcs = [node for node in parsed.body if isinstance(node, ast.FunctionDef)]
+        assert len(funcs) == 4
+        for func in funcs:
+            assert func.body, f"{func.name} has an empty body"
+
     def test_no_counts_keeps_the_old_message(self) -> None:
         """Backward compatible: no counts passed -> no suffix appended."""
         journey = _journey("test_01", [("ASSERT", "missing")])
