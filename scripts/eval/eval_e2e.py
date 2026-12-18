@@ -46,6 +46,9 @@ logger = logging.getLogger(__name__)
 DEFAULT_E2E_REPEATS = 3
 DEFAULT_PROVIDER = "openai-local"
 DEFAULT_MODEL_URL = "http://127.0.0.1:8080/v1"
+LV_DOCS_STORY_ID = "eval-005"
+LV_DOCS_SITE = "lv_insurance"
+LV_DOCS_DIR = _PROJECT_ROOT / "docs" / "rag_corpus" / "lv_docs"
 E2E_OK = "ok"
 E2E_MODEL_UNAVAILABLE = "model_unavailable"
 E2E_GENERATION_ERROR = "generation_error"
@@ -108,11 +111,13 @@ class E2EConfig:
     work_root: Path | None = None
     pytest_timeout: float = 700.0
     settings_declared: dict[str, Any] = field(default_factory=dict)
+    # Declared value from --rag-store; the leg records the MEASURED store string.
     rag_store: str | None = None
     # Injectable for unit tests; None selects the real product path.
     product_runner: Callable[..., Any] | None = None
     executor: Callable[..., Any] | None = None
     preflight: Callable[[E2EConfig], dict[str, Any]] | None = None
+    rag_preparer: Callable[..., Any] | None = None
 
 
 @dataclass
@@ -124,6 +129,7 @@ class _StoryOutcome:
     conditions: list[dict[str, Any]]
     package_dir: str = ""
     log_output: str = ""
+    rag_info: dict[str, Any] = field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------
@@ -180,7 +186,13 @@ def preflight_model_endpoint(config: E2EConfig, timeout: float = 5.0) -> dict[st
 
 
 @contextlib.contextmanager
-def isolated_e2e_environment(root: Path, workspace: str = "e2e", *, pytest_timeout: float = 700.0) -> Iterator[Path]:
+def isolated_e2e_environment(
+    root: Path,
+    workspace: str = "e2e",
+    *,
+    pytest_timeout: float = 700.0,
+    rag_diagnostics_path: Path | None = None,
+) -> Iterator[Path]:
     """Give one story a fresh temp home/storage and restore everything after."""
     root = Path(root).resolve()
     for sub in ("home", "appdata", "localappdata", "temp"):
@@ -200,6 +212,14 @@ def isolated_e2e_environment(root: Path, workspace: str = "e2e", *, pytest_timeo
         "TANCAT_LICENCE_FILE",
         "AITEST_LLM_TEMPERATURE",
         "PIPELINE_TEST_TIMEOUT",
+        # Fresh-customer RAG defaults: RAG on, all parts on, no external overrides.
+        "RAG_ENABLED",
+        "RAG_GOLDEN",
+        "RAG_DOC_CHUNKS",
+        "RAG_LEARNED",
+        "RAG_NEGATIVES",
+        "AI059_DISABLE_AUTO_LEARN",
+        "AI059_RAG_DIAGNOSTICS_PATH",
     )
     previous = {name: os.environ.get(name) for name in keys}
     os.environ.update(
@@ -218,6 +238,13 @@ def isolated_e2e_environment(root: Path, workspace: str = "e2e", *, pytest_timeo
             "TANCAT_LICENCE_FILE": str(root / "no-licence.json"),
             "AITEST_LLM_TEMPERATURE": "0.0",
             "PIPELINE_TEST_TIMEOUT": str(int(pytest_timeout)),
+            "RAG_ENABLED": "1",
+            "RAG_GOLDEN": "1",
+            "RAG_DOC_CHUNKS": "1",
+            "RAG_LEARNED": "1",
+            "RAG_NEGATIVES": "1",
+            "AI059_DISABLE_AUTO_LEARN": "0",
+            "AI059_RAG_DIAGNOSTICS_PATH": str(rag_diagnostics_path) if rag_diagnostics_path is not None else "",
         }
     )
     from src import storage as storage_mod
@@ -262,6 +289,181 @@ def default_executor(package_dir: Path, config: E2EConfig) -> Any:
     from src.pipeline_run_service import PipelineRunService
 
     return PipelineRunService().run_saved_test(str(package_dir))
+
+
+# ---------------------------------------------------------------------------
+# Customer RAG preparation (t-2092)
+# ---------------------------------------------------------------------------
+
+
+def story_rag_profile(golden: dict[str, Any]) -> str:
+    """Which customer's RAG store this story models.
+
+    ``bundled`` = no documents fed (fresh install); ``lv_docs`` = the
+    document-fed eval-005 (lv_insurance) customer whose LV docs are ingested.
+    """
+    story_id = str(golden.get("id") or "").strip()
+    site = str(golden.get("site") or "").strip().lower()
+    if story_id == LV_DOCS_STORY_ID or site == LV_DOCS_SITE:
+        return "lv_docs"
+    return "bundled"
+
+
+def prepare_story_rag(
+    golden: dict[str, Any],
+    config: E2EConfig | None = None,
+    *,
+    store: Any | None = None,
+    seed_fn: Callable[..., Any] | None = None,
+    load_markdown_fn: Callable[[Path], list[Any]] | None = None,
+    ingest_pdf_fn: Callable[[Path], list[Any]] | None = None,
+    lv_docs_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Prepare one isolated story's RAG store like the matching customer.
+
+    Every story gets the product's fresh-install bundled seed (golden patterns
+    + Playwright docs via ``ensure_bundled_seeded``). Only the lv_docs profile
+    (eval-005) additionally ingests ``docs/rag_corpus/lv_docs`` through the
+    product's ingestion functions (markdown ``load_docs`` + PDF
+    ``ingest_pdf_directory``) and adds those chunks to the same store.
+
+    Fetched counts are measured from the store after preparation and returned;
+    dependencies are injectable so unit tests use fake stores/ingesters.
+    """
+    profile = story_rag_profile(golden)
+    if store is None:
+        from src.rag_bundled import build_default_store
+
+        store = build_default_store()
+    seeder = seed_fn
+    if seeder is None:
+        from src.rag_bundled import ensure_bundled_seeded
+
+        seeder = ensure_bundled_seeded
+    seed_result = seeder(store=store)
+    seed_payload: dict[str, Any] = seed_result if isinstance(seed_result, dict) else {}
+    seed_status = str(seed_payload.get("status", ""))
+    seed_golden = int(seed_payload.get("golden", 0) or 0)
+    seed_docs = int(seed_payload.get("docs", 0) or 0)
+
+    lv_md_chunks: list[Any] = []
+    lv_pdf_chunks: list[Any] = []
+    lv_added = 0
+    lv_skipped = 0
+    if profile == "lv_docs":
+        docs_dir = Path(lv_docs_dir) if lv_docs_dir is not None else LV_DOCS_DIR
+        if load_markdown_fn is not None:
+            lv_md_chunks = list(load_markdown_fn(docs_dir))
+        else:
+            from src.rag_bundled import load_docs
+
+            lv_md_chunks = list(load_docs(docs_dir))
+        if ingest_pdf_fn is not None:
+            lv_pdf_chunks = list(ingest_pdf_fn(docs_dir))
+        else:
+            from src.pdf_ingest import ingest_pdf_directory
+
+            lv_pdf_chunks = list(ingest_pdf_directory(docs_dir))
+        lv_chunks = lv_md_chunks + lv_pdf_chunks
+        if lv_chunks:
+            add_result = store.add_docs(lv_chunks)
+            if isinstance(add_result, tuple) and len(add_result) >= 2:
+                lv_added = int(add_result[0] or 0)
+                lv_skipped = int(add_result[1] or 0)
+            elif isinstance(add_result, int):
+                lv_added = add_result
+
+    counts = store.counts_by_type() or {}
+    golden_count = int(counts.get("golden", 0) or 0)
+    docs_count = int(counts.get("doc", 0) or 0)
+    learned_count = int(counts.get("learned", 0) or 0)
+    total = int(counts.get("total", golden_count + docs_count + learned_count) or 0)
+    label = "bundled+lv_docs" if profile == "lv_docs" else "bundled"
+    from src.orchestrator import rag_enabled_by_config
+
+    return {
+        "profile": profile,
+        "documents_ingested": profile == "lv_docs",
+        "golden": golden_count,
+        "docs": docs_count,
+        "learned": learned_count,
+        "total": total,
+        "rag_store": f"{label}:{golden_count} golden + {docs_count} docs",
+        "seed_status": seed_status,
+        "seed_golden": seed_golden,
+        "seed_docs": seed_docs,
+        "lv_md_chunks": len(lv_md_chunks),
+        "lv_pdf_chunks": len(lv_pdf_chunks),
+        "lv_chunks_added": lv_added,
+        "lv_chunks_skipped": lv_skipped,
+        "rag_enabled": bool(rag_enabled_by_config()),
+    }
+
+
+def summarize_rag_diagnostics(path: Path) -> dict[str, Any]:
+    """Read the product's AI059 RAG diagnostics log for one story."""
+    summary: dict[str, Any] = {
+        "diagnostics_available": False,
+        "retrieval_calls": 0,
+        "doc_chunks_retrieved": 0,
+        "doc_retrieved": False,
+        "golden_patterns_retrieved": 0,
+    }
+    diagnostics = Path(path)
+    if not diagnostics.is_file():
+        return summary
+    summary["diagnostics_available"] = True
+    calls = 0
+    doc_hits = 0
+    golden_hits = 0
+    try:
+        lines = diagnostics.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return summary
+    for line in lines:
+        if not line.strip():
+            continue
+        try:
+            payload = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(payload, dict):
+            continue
+        calls += 1
+        results = payload.get("results") or []
+        if not isinstance(results, list):
+            continue
+        for item in results:
+            if not isinstance(item, dict):
+                continue
+            source = str(item.get("source") or "")
+            if source == "doc":
+                doc_hits += 1
+            elif source in ("golden", "learned"):
+                golden_hits += 1
+    summary["retrieval_calls"] = calls
+    summary["doc_chunks_retrieved"] = doc_hits
+    summary["doc_retrieved"] = doc_hits > 0
+    summary["golden_patterns_retrieved"] = golden_hits
+    return summary
+
+
+def aggregate_rag_store(rag_by_story: dict[str, dict[str, Any]]) -> str | None:
+    """Actual measured store string for one leg (grouped when stories differ)."""
+    by_store: dict[str, list[str]] = {}
+    for story_id, info in rag_by_story.items():
+        if not isinstance(info, dict):
+            continue
+        store_text = str(info.get("rag_store") or "").strip()
+        if store_text:
+            by_store.setdefault(store_text, []).append(story_id)
+    if not by_store:
+        return None
+    if len(by_store) == 1:
+        return next(iter(by_store))
+    return "; ".join(
+        f"{store_text} [{', '.join(sorted(story_ids))}]" for store_text, story_ids in sorted(by_store.items())
+    )
 
 
 def _call_product_runner(runner: Callable[..., Any], golden: dict[str, Any], config: E2EConfig, session: Any) -> None:
@@ -430,11 +632,13 @@ class E2ERunner:
         product_runner: Callable[..., Any] | None = None,
         executor: Callable[..., Any] | None = None,
         preflight: Callable[[E2EConfig], dict[str, Any]] | None = None,
+        rag_preparer: Callable[..., Any] | None = None,
     ) -> None:
         self.config = config
         self.product_runner = product_runner or config.product_runner
         self.executor = executor or config.executor
         self.preflight = preflight or config.preflight
+        self.rag_preparer = rag_preparer or config.rag_preparer
         self.reports: list[HarnessReport] = []
         self.evidence_dirs: list[Path] = []
         self.failures: list[str] = []
@@ -477,19 +681,50 @@ class E2ERunner:
         story_id = str(golden["id"])
         work_dir = self._work_dir(leg, story_id)
         work_dir.mkdir(parents=True, exist_ok=True)
+        diagnostics_path = work_dir / "rag_diagnostics.ndjson"
+        try:
+            diagnostics_path.unlink()
+        except FileNotFoundError:
+            pass
         total_start = time.monotonic()
-        generation_start = time.monotonic()
         config = self.config
         if not config.model_name:
             config.model_name = self._effective_model_name()
         session: Any = None
-        with isolated_e2e_environment(work_dir, workspace=f"e2e-{story_id}", pytest_timeout=config.pytest_timeout):
+        with isolated_e2e_environment(
+            work_dir,
+            workspace=f"e2e-{story_id}",
+            pytest_timeout=config.pytest_timeout,
+            rag_diagnostics_path=diagnostics_path,
+        ):
             from src.ui_pipeline import PipelineSessionState
 
             session = PipelineSessionState()
+            prep_start = time.monotonic()
+            try:
+                preparer = self.rag_preparer or prepare_story_rag
+                raw_rag_info = preparer(golden, config)
+            except Exception as exc:
+                raise E2EError(f"RAG preparation failed for {story_id}: {exc}") from exc
+            rag_info: dict[str, Any] = dict(raw_rag_info) if isinstance(raw_rag_info, dict) else {}
+            rag_info["prep_duration_s"] = time.monotonic() - prep_start
+            if "rag_enabled" not in rag_info:
+                from src.orchestrator import rag_enabled_by_config
+
+                rag_info["rag_enabled"] = bool(rag_enabled_by_config())
+
             runner = self.product_runner or default_product_runner
+            generation_start = time.monotonic()
             _call_product_runner(runner, golden, config, session)
             generation_duration = time.monotonic() - generation_start
+            diagnostics = summarize_rag_diagnostics(diagnostics_path)
+            if diagnostics["diagnostics_available"] or not any(
+                key in rag_info for key in ("doc_chunks_retrieved", "doc_retrieved")
+            ):
+                rag_info.update(diagnostics)
+            else:
+                rag_info.setdefault("diagnostics_available", diagnostics["diagnostics_available"])
+                rag_info.setdefault("retrieval_calls", diagnostics["retrieval_calls"])
 
             saved_path = str(session.get("pipeline_saved_path", "") or "").strip()
             if not saved_path:
@@ -522,6 +757,10 @@ class E2ERunner:
                 )
                 (eval_evidence_dir / "conditions.json").write_text(
                     json.dumps({"story_id": story_id, "conditions": conditions}, indent=2, ensure_ascii=False),
+                    encoding="utf-8",
+                )
+                (eval_evidence_dir / "rag.json").write_text(
+                    json.dumps({"story_id": story_id, **rag_info}, indent=2, ensure_ascii=False),
                     encoding="utf-8",
                 )
 
@@ -635,6 +874,7 @@ class E2ERunner:
                 conditions=conditions,
                 package_dir=str(package_dir),
                 log_output=log_output,
+                rag_info=rag_info,
             )
 
     def _failure_story(
@@ -730,6 +970,7 @@ class E2ERunner:
             outcomes_map: dict[str, dict[str, str]] = {}
             verdict_map: dict[str, list[dict[str, Any]]] = {}
             conditions_by_story: dict[str, list[dict[str, Any]]] = {}
+            rag_by_story: dict[str, dict[str, Any]] = {}
             for golden_file in golden_files:
                 golden = load_golden_key(golden_file)
                 story_id = str(golden["id"])
@@ -741,6 +982,7 @@ class E2ERunner:
                     outcomes_map.setdefault(story_id, {})
                     verdict_map.setdefault(story_id, [])
                     conditions_by_story.setdefault(story_id, [])
+                    rag_by_story.setdefault(story_id, {})
                     self.failures.append(f"{leg_run_group}:{story_id}: {E2E_MODEL_UNAVAILABLE}: {preflight_error}")
                     if evidence_leg_dir is not None:
                         _write_failure_evidence(evidence_leg_dir, failure)
@@ -752,6 +994,7 @@ class E2ERunner:
                     outcomes_map[story_id] = outcome.per_test_outcomes
                     verdict_map[story_id] = outcome.generation_verdicts
                     conditions_by_story[story_id] = outcome.conditions
+                    rag_by_story[story_id] = outcome.rag_info
                 except Exception as exc:
                     logger.exception("e2e story %s failed", story_id)
                     failure = self._failure_story(golden, exc, start)
@@ -760,11 +1003,24 @@ class E2ERunner:
                     outcomes_map.setdefault(story_id, {})
                     verdict_map.setdefault(story_id, [])
                     conditions_by_story.setdefault(story_id, [])
+                    rag_by_story.setdefault(story_id, {})
                     self.failures.append(f"{leg_run_group}:{story_id}: {failure.e2e_status}: {exc}")
                     if evidence_leg_dir is not None:
                         _write_failure_evidence(evidence_leg_dir, failure)
 
             report = HarnessReport(stories=results)
+            measured_rag_store = aggregate_rag_store(rag_by_story)
+            rag_infos = [info for info in rag_by_story.values() if info]
+            measured_rag_enabled = bool(rag_infos) and all(bool(info.get("rag_enabled")) for info in rag_infos)
+            doc_retrieval = {
+                sid: {
+                    "doc_chunks_retrieved": int(info.get("doc_chunks_retrieved", 0) or 0),
+                    "doc_retrieved": bool(info.get("doc_retrieved", False)),
+                    "diagnostics_available": bool(info.get("diagnostics_available", False)),
+                }
+                for sid, info in rag_by_story.items()
+                if info
+            }
             settings: dict[str, Any] = {
                 "mode": "e2e",
                 "product_path": "ui_pipeline",
@@ -786,7 +1042,12 @@ class E2ERunner:
                     "models": self.preflight_info.get("models", []),
                     "served_model": self.preflight_info.get("served_model", ""),
                 },
-                "rag_store": config.rag_store,
+                "rag_enabled": measured_rag_enabled,
+                "rag_store": measured_rag_store,
+                "rag_store_declared": config.rag_store,
+                "rag_prep": rag_by_story,
+                "rag_doc_retrieval": doc_retrieval,
+                "doc_chunks_retrieved": {sid: value["doc_chunks_retrieved"] for sid, value in doc_retrieval.items()},
                 "pytest_timeout": config.pytest_timeout,
                 "conditions_alignment": {story.story_id: story.conditions_aligned for story in results},
                 "declared": config.settings_declared,
@@ -798,7 +1059,7 @@ class E2ERunner:
                     "e2e",
                     pipeline="linear",
                     generation_mode="product-path",
-                    rag_enabled=True,
+                    rag_enabled=measured_rag_enabled,
                     pom_mode=False,
                     provider=provider,
                     model=model,
@@ -811,7 +1072,7 @@ class E2ERunner:
                     run_group=leg_run_group,
                     dataset_key=dkey,
                     dataset_size=dsize,
-                    rag_store=config.rag_store,
+                    rag_store=measured_rag_store,
                     run_settings=json.dumps(settings, ensure_ascii=False, sort_keys=True),
                 )
             if evidence_leg_dir is not None:
@@ -833,6 +1094,10 @@ class E2ERunner:
                         "repeat_group": base_repeat_group,
                         "repeat_index": repeat_index,
                         "conditions": conditions_by_story,
+                        "rag_enabled": measured_rag_enabled,
+                        "rag_store": measured_rag_store,
+                        "rag_prep": rag_by_story,
+                        "rag_doc_retrieval": doc_retrieval,
                     },
                 )
                 # write_run_evidence overwrote the manifest; keep per-repeat dirs usable.
