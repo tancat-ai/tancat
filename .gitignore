@@ -176,9 +176,13 @@ services/licence-relay/.wrangler/
 # The Streamlit logo ships inside the package.
 !src/ui/assets/*.png
 
-# The 3D map's line counts: rebuilt by scripts/map_3d/generate_3d_map.py and drawn by
-# the viewer. Not committed - the committed map holds the file list only, so a merge
-# conflicts on it only when files are added or removed (d-0234, owner 2026-12-10).
+# The 3D map is a local developer aid (owner, 2026-12-18, d-0234): rebuilt on demand
+# by scripts/map_3d/generate_3d_map.py into these gitignored outputs, never committed.
+# Every PR used to rewrite them and collide on merges. The generator, viewer,
+# index_selection.py and audit_3d_map.py stay tracked; the four outputs do not.
+docs/nodes.csv
+docs/links.csv
+scripts/3d_map_data.json
 scripts/3d_map_sizes.json
 
 # j-0435: working files kept on a developer's disk, not part of the product

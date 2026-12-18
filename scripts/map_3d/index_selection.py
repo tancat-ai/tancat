@@ -1,11 +1,11 @@
 """Which files the 3D map indexes - one rule, shared by the generator and its test.
 
-The indexes are committed and published, so they must describe the REPOSITORY, not
-whoever's working tree ran the generator. A filesystem walk did the opposite: it
-indexed 1,102 paths that existed only on one machine - exported test output, captured
-scrapes under ``scripts/eval/scraped_pages/`` and the private research notes under
-``docs/private/`` - so the public map leaked internal note names and nobody else could
-reproduce the files (t-1440).
+The indexes are generated locally and may be published, so they must describe the
+REPOSITORY, not whoever's working tree ran the generator. A filesystem walk did the
+opposite: it indexed 1,102 paths that existed only on one machine - exported test
+output, captured scrapes under ``scripts/eval/scraped_pages/`` and the private research
+notes under ``docs/private/`` - so a shared map leaked internal note names and nobody
+else could reproduce the files (t-1440).
 
 The rule is "only paths git knows about". This module is the single place it lives,
 so the generator cannot drift from the test that checks its output: the test asks for
@@ -103,7 +103,7 @@ SKIP_EXTENSIONS = (
 )
 
 #: Paths that are outputs of this generator itself.
-SELF_OUTPUTS = frozenset({"3d_map_data.json", "nodes.csv", "links.csv"})
+SELF_OUTPUTS = frozenset({"3d_map_data.json", "nodes.csv", "links.csv", "3d_map_sizes.json"})
 
 #: Noise that has no place on the map.
 SKIP_FRAGMENTS = ("mock_insurance_site", "cart.html", "cline-mcp-memory-bank")

@@ -1,27 +1,26 @@
 #!/usr/bin/env python3
-"""Fast check: does docs/nodes.csv list exactly the files the repository has?
+"""Check the local (untracked) 3D map against the repository file list.
 
-The map's index is the file list. Every stored line count used to be checked here,
-and that was the wrong question: a count changes on every edit, so a commit that
-touched any file needed a regeneration, and three merges in one day conflicted on the
-generated data (d-0234, owner 2026-12-10). The counts are no longer committed
-(``scripts/3d_map_sizes.json``, gitignored), so this check asks the one thing that
-still matters:
+The generated map outputs are a developer aid and are **not committed** (owner,
+2026-12-18, d-0234): ``docs/nodes.csv``, ``docs/links.csv`` and
+``scripts/3d_map_data.json`` are gitignored and rebuilt on demand by
+``scripts/map_3d/generate_3d_map.py``. A clean checkout has none of them.
 
-- every tracked file the map selects is **in** ``docs/nodes.csv``; and
-- every label in ``docs/nodes.csv`` is still a tracked file the map selects.
+This script therefore:
 
-A file added or removed therefore still fails until the map is regenerated - the case
-where a regeneration is always the right answer - and a hundred edited files with the
-same names pass without touching the map.
+- fails if someone tracks a generated map output again;
+- passes with a note on a clean checkout where no local map exists;
+- when a local ``docs/nodes.csv`` exists, asks whether it lists exactly the tracked
+  files the generator selects (a miss means run the generator locally - nothing is
+  staged or committed).
 
-It never runs the generator: ``git ls-files`` plus the shared selection rule, so it
-stays a fraction of a second.
+The pure :func:`check` helper is still used by the map tests with temporary files.
 """
 
 from __future__ import annotations
 
 import csv
+import subprocess
 import sys
 from collections.abc import Iterable
 from pathlib import Path
@@ -29,9 +28,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 NODES = ROOT / "docs" / "nodes.csv"
 MAP_DIR = ROOT / "scripts" / "map_3d"
+TRACKED_OUTPUTS = (
+    "docs/nodes.csv",
+    "docs/links.csv",
+    "scripts/3d_map_data.json",
+    "scripts/3d_map_sizes.json",
+)
 FIX = (
-    "the file map is stale - run python scripts/map_3d/generate_3d_map.py "
-    "and stage docs/nodes.csv, docs/links.csv and scripts/3d_map_data.json"
+    "the local map is stale - run python scripts/map_3d/generate_3d_map.py "
+    "to rebuild the gitignored map (nothing is staged or committed)"
 )
 
 
@@ -44,9 +49,9 @@ def _plain(label: str) -> str:
 def map_drift(indexed: Iterable[str], expected: Iterable[str]) -> tuple[list[str], list[str]]:
     """``(vanished, missing)``: stale labels, and files the map has never listed.
 
-    Both are one answer - regenerate - but they read differently to a person: a
-    vanished file's entry is a path the repository no longer has, and a missing file is
-    architecture nobody can see on the map.
+    Both are one answer - regenerate locally - but they read differently to a person:
+    a vanished file's entry is a path the repository no longer has, and a missing file
+    is architecture nobody can see on the local map.
     """
     have = {_plain(label) for label in indexed if _plain(label)}
     want = {_plain(label) for label in expected if _plain(label)}
@@ -74,7 +79,36 @@ def check(nodes_path: Path, expected: Iterable[str]) -> tuple[bool, str]:
     return False, "\n".join(lines)
 
 
+def tracked_outputs() -> list[str]:
+    """Generated map outputs that are currently tracked in git (must stay empty)."""
+    result = subprocess.run(
+        ["git", "ls-files", "-z", "--", *TRACKED_OUTPUTS],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        return []
+    return sorted(name for name in result.stdout.split("\0") if name)
+
+
 def main() -> int:
+    tracked = tracked_outputs()
+    if tracked:
+        print("3D map freshness failed: generated map outputs must not be tracked:")
+        for name in tracked:
+            print(f"  {name}")
+        print("Remove them from git with: git rm --cached " + " ".join(tracked))
+        return 1
+
+    if not NODES.exists():
+        print(
+            "3D map freshness: generated map outputs are not committed; nothing to check. "
+            "Run python scripts/map_3d/generate_3d_map.py to build the local map on demand."
+        )
+        return 0
+
     sys.path.insert(0, str(MAP_DIR))
     from index_selection import select_indexed_files
 

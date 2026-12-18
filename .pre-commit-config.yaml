@@ -88,12 +88,12 @@ repos:
         files: ^(uv\.lock|pyproject\.toml|docs/licenses/DEPENDENCIES\.md|scripts/maintenance/licence_record\.py)$
 
       - id: map-freshness
-        name: 3D Map Freshness (file list)
+        name: 3D Map Freshness (local, untracked)
         description: >-
-          Blocks a commit when docs/nodes.csv and the locked file list disagree -
-          a tracked file the map lacks, or a mapped path that no longer exists.
-          Line counts are no longer committed (d-0234), so an edit never fails
-          this. Fast check; does not regenerate.
+          The generated 3D map outputs are gitignored and rebuilt on demand; a clean
+          checkout has none and passes. Refuses a tracked map output; if a local map
+          exists, checks its file list against git and says when to regenerate it
+          locally (d-0234, owner 2026-12-18). Fast check; never stages or generates.
         entry: python scripts/maintenance/check_map_freshness.py
         language: system
         pass_filenames: false
