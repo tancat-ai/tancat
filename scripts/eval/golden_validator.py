@@ -71,7 +71,14 @@ _TO_HAVE_URL_RE = re.compile(
     r"""expect\(page\)\.to_have_url\(\s*['"]([^'"]*)['"]\s*\)""",
 )
 
-_TEST_FUNC_RE = re.compile(r"^def\s+test_\d+_\w+", re.MULTILINE)
+_TEST_FUNC_RE = re.compile(r"^def\s+(test_\w+)", re.MULTILINE)
+
+#: Product-path tests carry their condition at the evidence marker; generated
+#: eval tests use the numeric test_01_... form. Both are mapped by
+#: :func:`map_product_tests_to_conditions`.
+_CONDITION_REF_RE = re.compile(r"""condition_ref\s*=\s*[\"']([^\"']+)[\"']""")
+
+# POM calls: xxx_page.method("description", ...)
 
 # POM calls: xxx_page.method("description", ...)
 _POM_CALL_RE = re.compile(
@@ -179,15 +186,107 @@ def extract_locators_per_test(code: str) -> list[tuple[str, list[dict[str, str]]
     criterion index it belongs to. Gate 2 (B-093) uses this to attribute
     each golden placeholder's resolution to its own test: a locator that
     only matches in a different test does not verify this criterion.
+    Supports both the historical ``test_01_...`` names and the product-path
+    ``test_tc01_01_...`` names; e2e maps product tests by condition_ref.
     """
     per_test: list[tuple[str, list[dict[str, str]]]] = []
     starts: list[tuple[str, int]] = []
     for m in _TEST_FUNC_RE.finditer(code):
-        starts.append((m.group(0)[4:].strip(), m.start()))
+        starts.append((m.group(1), m.start()))
     for i, (name, start) in enumerate(starts):
         end = starts[i + 1][1] if i + 1 < len(starts) else len(code)
         per_test.append((name, _extract_locators_from_chunk(code[start:end])))
     return per_test
+
+
+def extract_test_function_blocks(code: str) -> list[dict[str, Any]]:
+    """Return one block per test function: name, decorators/body and condition_ref."""
+    starts = [(m.group(1), m.start()) for m in _TEST_FUNC_RE.finditer(code)]
+    blocks: list[dict[str, Any]] = []
+    lines = code.splitlines(keepends=True)
+    offsets: list[int] = []
+    running = 0
+    for line in lines:
+        offsets.append(running)
+        running += len(line)
+    for i, (name, start) in enumerate(starts):
+        # Include decorator lines immediately above the ``def`` so the evidence
+        # marker belongs to this test, not the previous function's chunk.
+        block_start = start
+        line_index = next((idx for idx, off in enumerate(offsets) if off == start), None)
+        if line_index is not None:
+            header_start = line_index
+            probe = line_index - 1
+            while probe >= 0 and lines[probe].lstrip().startswith("@"):
+                header_start = probe
+                probe -= 1
+            block_start = offsets[header_start]
+        end = starts[i + 1][1] if i + 1 < len(starts) else len(code)
+        # The next test's decorators start before its def; keep them with it.
+        if i + 1 < len(starts):
+            next_line_index = next((idx for idx, off in enumerate(offsets) if off == starts[i + 1][1]), None)
+            if next_line_index is not None:
+                probe = next_line_index - 1
+                while probe >= 0 and lines[probe].lstrip().startswith("@"):
+                    probe -= 1
+                end = offsets[probe + 1] if probe + 1 < next_line_index else starts[i + 1][1]
+        chunk = code[block_start:end]
+        marker = _CONDITION_REF_RE.search(chunk)
+        blocks.append(
+            {
+                "name": name,
+                "condition_ref": marker.group(1) if marker else "",
+                "start": start,
+                "end": end,
+                "chunk": chunk,
+            }
+        )
+    return blocks
+
+
+def _condition_token(value: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", value.strip().lower()).strip("_")
+
+
+def map_product_tests_to_conditions(
+    code: str, conditions: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], dict[str, str], dict[str, list[str]]]:
+    """Map emitted product tests to product conditions by condition_ref.
+
+    Preferred order: the ``@pytest.mark.evidence(condition_ref="TC01.01")``
+    marker; then the condition id embedded in the test name (``test_tc01_01_``
+    for condition ``TC01.01``); a positional assignment is used only when the
+    code has no markers/name matches and the counts are equal. A test that
+    cannot be mapped stays unmapped; no silent index guess.
+    """
+    blocks = extract_test_function_blocks(code)
+    by_id = {str(condition.get("id") or ""): condition for condition in conditions}
+    token_to_id = {
+        _condition_token(str(condition.get("id") or "")): str(condition.get("id") or "") for condition in conditions
+    }
+    test_refs: dict[str, str] = {}
+    condition_tests: dict[str, list[str]] = {cid: [] for cid in by_id}
+    any_ref = False
+    for block in blocks:
+        name = str(block["name"])
+        ref = str(block.get("condition_ref") or "")
+        if not ref:
+            for token, cid in sorted(token_to_id.items(), key=lambda pair: len(pair[0]), reverse=True):
+                if token and (name == f"test_{token}" or name.startswith(f"test_{token}_")):
+                    ref = cid
+                    break
+        if ref:
+            any_ref = True
+        test_refs[name] = ref
+        if ref in condition_tests:
+            condition_tests[ref].append(name)
+    if not any_ref and len(blocks) == len(conditions):
+        # Legacy numeric style with no markers: order is the only mapping.
+        for index, block in enumerate(blocks):
+            ref = str(conditions[index].get("id") or "")
+            test_refs[str(block["name"])] = ref
+            condition_tests.setdefault(ref, []).append(str(block["name"]))
+    return blocks, test_refs, condition_tests
 
 
 def extract_skipped_descriptions(code: str) -> list[str]:
@@ -688,6 +787,9 @@ def validate_story(
     golden: dict[str, Any],
     generation_duration_s: float = 0.0,
     verdicts: list[dict[str, Any]] | None = None,
+    *,
+    conditions: list[dict[str, Any]] | None = None,
+    per_test_outcomes: dict[str, str] | None = None,
 ) -> StoryResult:
     """Validate a single story's generated code against its golden key.
 
@@ -695,26 +797,116 @@ def validate_story(
     in criterion order. When absent, gate 2 reports every non-golden criterion
     as unverified with a reason instead of guessing.
 
+    For the product-path e2e mode, pass ``conditions`` (the SpecAnalyzer
+    conditions recorded in the session) and ``per_test_outcomes`` (JUnit
+    outcomes by product test name). Product test functions are mapped to
+    golden criteria by condition_ref/name, not by a numeric-name regex.
+
     Returns a StoryResult with all resolution outcomes.
     """
     generated = extract_locators_from_code(code)
-    generated_per_test = [locs for _, locs in extract_locators_per_test(code)]
     golden_ph = _build_golden_lookup(golden)
-    test_count = extract_test_function_count(code)
+    golden_conditions = [str(item) for item in golden.get("conditions", [])]
+    if conditions is None:
+        generated_per_test = [locs for _, locs in extract_locators_per_test(code)]
+        resolutions = _match_generated_to_golden(generated, golden_ph, generated_per_test, verdicts)
+        return StoryResult(
+            story_id=golden["id"],
+            site=golden["site"],
+            total_criteria=len(golden_conditions),
+            criteria_with_skeletons=extract_test_function_count(code),
+            resolutions=resolutions,
+            generation_duration_s=generation_duration_s,
+            test_resolution_counts=extract_test_resolution_counts(code),
+        )
 
-    total_criteria = len(golden.get("conditions", []))
-    criteria_with_skeletons = test_count
+    product_conditions = [
+        dict(item.to_dict()) if hasattr(item, "to_dict") else dict(item)
+        for item in conditions
+        if isinstance(item, dict) or hasattr(item, "to_dict")
+    ]
+    blocks, test_refs, condition_tests = map_product_tests_to_conditions(code, product_conditions)
+    locators_by_test = dict(extract_locators_per_test(code))
+    outcomes = {str(k): str(v) for k, v in (per_test_outcomes or {}).items()}
 
-    resolutions = _match_generated_to_golden(generated, golden_ph, generated_per_test, verdicts)
+    # Map each golden criterion to its product condition and tests. Prefer an
+    # exact text match; fall back to the condition id expected by position
+    # only when the product condition at that index matches by token.
+    def _norm_text(value: str) -> str:
+        cleaned = re.sub(r"^\d+[.)]\s*", "", str(value or "").strip())
+        return re.sub(r"\s+", " ", cleaned).strip().lower()
+
+    condition_by_text = {_norm_text(str(c.get("text") or "")): c for c in product_conditions}
+    criterion_test_names: list[str] = []
+    criterion_outcomes: list[str] = []
+    per_test_locators: list[list[dict[str, str]]] = []
+    conditions_covered = 0
+    for index, condition_text in enumerate(golden_conditions):
+        key = _norm_text(condition_text)
+        product_condition = condition_by_text.get(key)
+        if product_condition is None and index < len(product_conditions):
+            candidate = product_conditions[index]
+            if _condition_token(str(candidate.get("id") or ".")) == f"tc01_{index + 1:02d}":
+                product_condition = candidate
+        cid = str(product_condition.get("id") or "") if product_condition else ""
+        names = list(condition_tests.get(cid, [])) if cid else []
+        if names:
+            conditions_covered += 1
+        criterion_test_names.append(names[0] if names else "")
+        test_outcome = ""
+        if names:
+            values = [outcomes.get(name, "") for name in names]
+            if any(value in ("FAILED", "ERROR") for value in values):
+                test_outcome = "FAILED"
+            elif any(value == "SKIPPED" for value in values):
+                test_outcome = "SKIPPED"
+            elif all(value == "PASSED" for value in values):
+                test_outcome = "PASSED"
+            else:
+                test_outcome = next((value for value in values if value), "")
+        criterion_outcomes.append(test_outcome)
+        criterion_locators: list[dict[str, str]] = []
+        for name in names:
+            criterion_locators.extend(locators_by_test.get(name, []))
+        per_test_locators.append(criterion_locators)
+
+    # Product verdicts are per test; place each on its golden criterion index.
+    verdict_map: dict[str, dict[str, Any]] = {
+        str(item.get("test_name") or ""): item for item in (verdicts or []) if isinstance(item, dict)
+    }
+    max_index = max((int(gp.get("criterion_index") or 0) for gp in golden_ph), default=-1)
+    verdicts_by_index: list[dict[str, Any] | None] = [None] * (max_index + 1)
+    for index, name in enumerate(criterion_test_names):
+        if name and name in verdict_map and index < len(verdicts_by_index):
+            verdicts_by_index[index] = verdict_map[name]
+    ordered_verdicts: list[dict[str, Any]] = [item or {} for item in verdicts_by_index]
+    resolutions = _match_generated_to_golden(generated, golden_ph, per_test_locators, ordered_verdicts)
+
+    conditions_info: list[dict[str, Any]] = []
+    for condition in product_conditions:
+        cid = str(condition.get("id") or "")
+        names = list(condition_tests.get(cid, []))
+        item = dict(condition)
+        item["test_names"] = names
+        item["covered"] = bool(names)
+        item["outcomes"] = {name: outcomes.get(name, "") for name in names}
+        conditions_info.append(item)
 
     return StoryResult(
         story_id=golden["id"],
         site=golden["site"],
-        total_criteria=total_criteria,
-        criteria_with_skeletons=criteria_with_skeletons,
+        total_criteria=len(product_conditions) or len(golden_conditions),
+        criteria_with_skeletons=conditions_covered,
         resolutions=resolutions,
         generation_duration_s=generation_duration_s,
         test_resolution_counts=extract_test_resolution_counts(code),
+        conditions_total=len(product_conditions) or len(golden_conditions),
+        conditions_covered=conditions_covered,
+        conditions=conditions_info,
+        criterion_test_names=criterion_test_names,
+        criterion_outcomes=criterion_outcomes,
+        conditions_aligned=len(product_conditions) == len(golden_conditions),
+        tests_generated=len(blocks),
     )
 
 

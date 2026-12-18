@@ -131,6 +131,9 @@ def _cmd_run(args: argparse.Namespace) -> int:
     if refusal is not None:
         print(f"ERROR: {refusal}", file=sys.stderr)
         return 2
+    if args.mode == "e2e" and args.regenerate:
+        print("ERROR: --regenerate is implicit in --mode e2e and cannot be combined with it", file=sys.stderr)
+        return 2
 
     # t-0515: keep the eval's RAG reads/writes (and the generated-test
     # conftest's learning, which inherits the env) in the eval's own store.
@@ -179,7 +182,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
     if not dataset_dir.exists():
         print(f"ERROR: Dataset directory not found: {dataset_dir}", file=sys.stderr)
         return 1
-    if not captures_dir.exists():
+    if args.mode != "e2e" and not captures_dir.exists():
         print(f"ERROR: Captures directory not found: {captures_dir}", file=sys.stderr)
         return 1
 
@@ -194,6 +197,12 @@ def _cmd_run(args: argparse.Namespace) -> int:
         run_group=getattr(args, "run_group", None),
         rag_store=getattr(args, "rag_store", None),
         settings_declared=_load_settings_json(getattr(args, "settings_json", None)),
+        e2e_repeats=getattr(args, "repeats", None) if args.mode == "e2e" else None,
+        e2e_repeat_group=getattr(args, "repeat_group", None) if args.mode == "e2e" else None,
+        e2e_story_filter=getattr(args, "story_filter", "") if args.mode == "e2e" else "",
+        e2e_model_url=getattr(args, "model_url", "") if args.mode == "e2e" else "",
+        e2e_model_name=getattr(args, "model", "") if args.mode == "e2e" else "",
+        e2e_provider=getattr(args, "provider", "") if args.mode == "e2e" else "",
     )
 
     report = runner.run(
@@ -203,6 +212,11 @@ def _cmd_run(args: argparse.Namespace) -> int:
     )
 
     print(report.to_summary())
+    e2e_runner = getattr(runner, "e2e_runner", None)
+    if args.mode == "e2e" and e2e_runner is not None:
+        repeat_text = e2e_runner.render_repeat_summary()
+        if repeat_text:
+            print(repeat_text)
     print(run_paths.where())
 
     # B-093: a run that did not keep its evidence cannot be re-scored. Say so
@@ -211,7 +225,12 @@ def _cmd_run(args: argparse.Namespace) -> int:
     if evidence_dir is not None:
         from eval_evidence import verify_run_evidence
 
-        problems = verify_run_evidence(evidence_dir)
+        evidence_dirs_to_verify = [evidence_dir]
+        if e2e_runner is not None and getattr(e2e_runner, "evidence_dirs", None):
+            evidence_dirs_to_verify = list(e2e_runner.evidence_dirs)
+        problems: list[str] = []
+        for kept in evidence_dirs_to_verify:
+            problems.extend(f"{kept}: {problem}" for problem in verify_run_evidence(kept))
         if problems:
             print("\n" + "=" * 70, file=sys.stderr)
             print("EVIDENCE INCOMPLETE — this run cannot be re-scored:", file=sys.stderr)
@@ -219,17 +238,21 @@ def _cmd_run(args: argparse.Namespace) -> int:
                 print(f"  {problem}", file=sys.stderr)
             print("=" * 70, file=sys.stderr)
             return 4
-        print(f"\nEvidence kept in {evidence_dir}")
-        print(f"Re-score it with: python scripts/eval/rescore.py --run-dir {evidence_dir}")
+        for kept in evidence_dirs_to_verify:
+            print(f"\nEvidence kept in {kept}")
+            print(f"Re-score it with: python scripts/eval/rescore.py --run-dir {kept}")
 
     # Gate-2 measurement integrity (B-093): a run in which any story's
     # regeneration failed is PARTIAL. Its metrics mix real stories with
     # empty-code rows and must not be read as a gate score — say so loudly
     # and exit non-zero (3, distinct from the accuracy-fail code 2).
-    if runner.regeneration_failures:
+    failed_stories = list(runner.regeneration_failures)
+    if e2e_runner is not None:
+        failed_stories.extend(getattr(e2e_runner, "failures", []) or [])
+    if failed_stories:
         print("\n" + "=" * 70, file=sys.stderr)
         print("PARTIAL RUN — regeneration FAILED for:", file=sys.stderr)
-        for failed_id in runner.regeneration_failures:
+        for failed_id in failed_stories:
             print(f"  {failed_id}", file=sys.stderr)
         print(
             "The report above contains empty-code rows for these stories. "
@@ -413,6 +436,22 @@ def _cmd_diff_runs(args: argparse.Namespace) -> int:
 # ---------------------------------------------------------------------------
 
 
+def _cmd_e2e_compare(args: argparse.Namespace) -> int:
+    """Compare an e2e repeat-group against a recorded baseline repeat-group."""
+    from eval_e2e import compare_e2e_baseline
+
+    db_path = _DB_PATH if getattr(args, "db", None) is None else Path(args.db)
+    result = compare_e2e_baseline(
+        db_path,
+        args.baseline,
+        args.candidate,
+        expected_repeats=getattr(args, "expected_repeats", 3),
+        expected_stories=getattr(args, "expected_stories", None),
+    )
+    print(result["text"])
+    return int(result["exit"])
+
+
 def _cmd_dataset(args: argparse.Namespace) -> int:
     """Validate golden key files."""
     errors: list[str] = []
@@ -561,6 +600,29 @@ def main(argv: list[str] | None = None) -> int:
         "--settings-json",
         help="JSON file of settings this run cannot see itself (launch config, box notes)",
     )
+    # j-0480: product-path e2e flags (manual/pre-release only).
+    run_parser.add_argument(
+        "--repeats",
+        type=int,
+        default=3,
+        help="E2E: fresh repeats per leg for repeatability (default 3; smoke use 1)",
+    )
+    run_parser.add_argument(
+        "--repeat-group",
+        help="E2E: repeat-group name shared by the repeated legs (default: --run-group)",
+    )
+    run_parser.add_argument(
+        "--story-filter",
+        default="",
+        help="E2E: only run stories whose id/file contains this text (e.g. eval-002)",
+    )
+    run_parser.add_argument(
+        "--model-url",
+        default="",
+        help="E2E: local model base URL (default http://127.0.0.1:8080)",
+    )
+    run_parser.add_argument("--model", default="", help="E2E: served model id/name")
+    run_parser.add_argument("--provider", default="", help="E2E: LLM provider (default openai-local)")
     run_parser.add_argument(
         "--semantic",
         action="store_true",
@@ -568,7 +630,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     run_parser.add_argument(
         "--mode",
-        choices=["static", "resolver", "full", "semantic"],
+        choices=["static", "resolver", "full", "semantic", "e2e"],
         default="static",
         help="Evaluation mode",
     )
@@ -628,6 +690,21 @@ def main(argv: list[str] | None = None) -> int:
     diff_parser.add_argument("leg_b", help="Second leg (a --run-group value)")
     diff_parser.add_argument("--db", help="Path to the SQLite database")
 
+    # --- e2e baseline comparison (j-0480) ---
+    e2e_compare_parser = subparsers.add_parser(
+        "e2e-compare",
+        help="Compare an e2e repeat-group against a recorded e2e baseline repeat-group",
+    )
+    e2e_compare_parser.add_argument("baseline", help="Baseline repeat-group name")
+    e2e_compare_parser.add_argument("candidate", help="Candidate repeat-group name")
+    e2e_compare_parser.add_argument("--db", help="Path to the SQLite database")
+    e2e_compare_parser.add_argument(
+        "--expected-repeats", type=int, default=3, help="Minimum baseline repeats (default 3)"
+    )
+    e2e_compare_parser.add_argument(
+        "--expected-stories", type=int, default=None, help="Expected story count (default: read from dataset key)"
+    )
+
     # --- dataset ---
     dataset_parser = subparsers.add_parser("dataset", help="Validate golden keys")
     dataset_parser.add_argument("--validate", action="store_true", help="Deep-validate all golden key fields")
@@ -647,6 +724,7 @@ def main(argv: list[str] | None = None) -> int:
         "rebuild": _cmd_rebuild,
         "runs": _cmd_runs,
         "diff-runs": _cmd_diff_runs,
+        "e2e-compare": _cmd_e2e_compare,
         "dataset": _cmd_dataset,
     }
 

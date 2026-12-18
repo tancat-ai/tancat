@@ -75,7 +75,14 @@ CREATE TABLE IF NOT EXISTS eval_runs (
     -- run's own numerator: a run that missed a story must not look smaller.
     dataset_size INTEGER,
     rag_store    TEXT,
-    run_settings TEXT
+    run_settings TEXT,
+    -- e2e (j-0480): buyer product-path columns; NULL/0 on older modes.
+    conditions_total INTEGER,
+    conditions_covered INTEGER,
+    tests_generated INTEGER,
+    tests_failed INTEGER,
+    tests_errors INTEGER,
+    execution_duration_s REAL
 )
 """
 
@@ -114,7 +121,7 @@ def persist_policy_error(mode: str, no_persist: bool, run_group: str | None) -> 
 
     Returns one sentence naming the rule and the fix, so the CLI prints it as-is.
     """
-    model_bearing = mode in ("full", "resolver")
+    model_bearing = mode in ("full", "resolver", "e2e")
     if no_persist and model_bearing:
         return (
             f"--no-persist is not allowed with --mode {mode}: a model-bearing run is a "
@@ -288,6 +295,13 @@ def _ensure_eval_table(conn: sqlite3.Connection) -> None:
         "dataset_size INTEGER",
         "rag_store TEXT",
         "run_settings TEXT",
+        # e2e: buyer product-path metrics (j-0480).
+        "conditions_total INTEGER",
+        "conditions_covered INTEGER",
+        "tests_generated INTEGER",
+        "tests_failed INTEGER",
+        "tests_errors INTEGER",
+        "execution_duration_s REAL",
     ):
         try:
             conn.execute(f"ALTER TABLE eval_runs ADD COLUMN {column_decl}")
@@ -849,8 +863,10 @@ def persist_results(
                      pipeline, generation_mode, rag_enabled, pom_mode, provider, model, git_commit,
                      temperature_sent, server_defaults, thinking,
                      verified_by_element, verified_by_page, unverified,
-                     run_group, dataset_key, dataset_size, rag_store, run_settings)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     run_group, dataset_key, dataset_size, rag_store, run_settings,
+                     conditions_total, conditions_covered, tests_generated, tests_failed,
+                     tests_errors, execution_duration_s)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     run_id,
@@ -887,6 +903,12 @@ def persist_results(
                     dataset_size,
                     rag_store,
                     run_settings,
+                    int(getattr(story, "conditions_total", 0) or 0),
+                    int(getattr(story, "conditions_covered", 0) or 0),
+                    int(getattr(story, "tests_generated", 0) or 0),
+                    story.tests_failed,
+                    int(getattr(story, "tests_errors", 0) or 0),
+                    float(getattr(story, "execution_duration_s", 0.0) or 0.0),
                 ),
             )
             run_ids.append(run_id)
@@ -1466,6 +1488,13 @@ class EvalRunner:
         run_group: str | None = None,
         rag_store: str | None = None,
         settings_declared: dict[str, Any] | None = None,
+        e2e_repeats: int | None = None,
+        e2e_repeat_group: str | None = None,
+        e2e_story_filter: str = "",
+        e2e_model_url: str = "",
+        e2e_model_name: str = "",
+        e2e_provider: str = "",
+        e2e_work_root: Path | None = None,
     ) -> None:
         self.dataset_dir = dataset_dir
         self.code_dir = code_dir
@@ -1484,6 +1513,16 @@ class EvalRunner:
         # score can be recomputed with no model and no live run. See
         # eval_evidence.py.
         self.evidence_dir = evidence_dir
+        # j-0480: product-path e2e settings. None repeats means the e2e module's
+        # default (3); a plain run without them keeps the historical modes.
+        self.e2e_repeats = e2e_repeats
+        self.e2e_repeat_group = e2e_repeat_group
+        self.e2e_story_filter = e2e_story_filter or ""
+        self.e2e_model_url = e2e_model_url or ""
+        self.e2e_model_name = e2e_model_name or ""
+        self.e2e_provider = e2e_provider or ""
+        self.e2e_work_root = e2e_work_root
+        self.e2e_runner: Any = None
         # Phase 6 6a follow-up (eval fix): per-story mock serving. ``story_id``
         # -> served directory for localhost-mock datasets; the single mock
         # server on :8781 is (re)started per story so each mock family is
@@ -1677,6 +1716,15 @@ class EvalRunner:
         refusal = persist_policy_error(mode, no_persist=not persist, run_group=self.run_group)
         if refusal is not None:
             raise ValueError(refusal)
+
+        if mode == "e2e":
+            # j-0480: the buyer product path is its own driver (eval_e2e.py); it
+            # still persists into the same eval_runs + eval_criteria tables.
+            from eval_e2e import run_e2e_for_runner
+
+            if self.regenerate:
+                raise ValueError("--regenerate is implicit in --mode e2e and cannot be combined with it")
+            return run_e2e_for_runner(self, persist=persist, pytest_timeout=pytest_timeout)
 
         # Auto-manage mock serving (Phase 6 6a follow-up): the :8781 server is
         # (re)started per story so each mock family is served at root (golden
