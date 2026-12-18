@@ -1,17 +1,24 @@
 # Evaluation Harness — Usage Guide
 
-## Three evaluation modes, three purposes
+## Four evaluation modes, four purposes
 
-The eval harness has **three distinct modes** — use the right one for your question:
+The eval harness has **four distinct modes** — use the right one for your question.
+The human overview of what each mode measures and how to read it is `docs/eval.md`.
 
 | Mode | Command | Tests | Deterministic? |
 |------|---------|-------|----------------|
 | **static** | `--mode static` | Captured code vs golden keys — **code regression gate** | ✅ Yes |
 | **resolver** | `--mode resolver` | Resolution accuracy in isolation — **RAG on/off benchmark** | ✅ Yes |
-| **full** | `--mode full` | Static validation + pytest execution — **end-to-end** | ❌ Live sites |
+| **full** | `--mode full` | Captured code (or direct orchestrator) + pytest execution — **direct eval path** | ❌ Live sites |
+| **e2e** | `--mode e2e` | Buyer product path: ui_pipeline -> package -> PipelineRunService -> pytest | ❌ Live model + browser |
 
 > ⚠️ **`--regenerate`** runs the full pipeline from scratch (LLM → scrape → resolve).
 > Results vary run-to-run due to LLM nondeterminism. Use only for E2E pipeline debugging.
+>
+> **`--mode e2e`** drives the buyer product path (SpecAnalyzer -> reviewed conditions ->
+> per-condition generation -> package -> evidence tracker -> `PipelineRunService`)
+> with a running local model and browser. It is manual / pre-release only, never CI.
+> See `docs/eval.md` and `scripts/eval/eval_e2e.py`.
 
 ---
 
@@ -27,6 +34,11 @@ RAG_ENABLED=1 python scripts/eval/eval_resolver.py --mode static
 
 # Full E2E — needs running servers
 python scripts/eval/eval_harness.py run --mode full
+
+# Buyer-path e2e (manual/pre-release; local model + browser; never CI)
+python scripts/eval/eval_harness.py run --mode e2e --run-group <leg> --repeats 3 \
+  --provider openai-local --model-url http://127.0.0.1:8080/v1 --model <served-model>
+python scripts/eval/eval_harness.py e2e-compare <baseline-repeat-group> <candidate-repeat-group>
 
 # AI-059: read-only learning-impact metrics from existing sidecars
 python scripts/eval/learning_impact.py metrics --evidence-dir evidence
@@ -130,12 +142,25 @@ python scripts/eval/eval_resolver.py --mode live
 ## Mode: `full` — Full E2E Validation
 
 **Purpose:** Validate resolution accuracy AND execute generated tests against live sites.
+This is the direct-orchestrator path; for the buyer product path use `--mode e2e`.
 
 ```bash
 python scripts/eval/eval_harness.py run --mode full
 ```
 
 **When to run:** Before releases, after major pipeline changes. Requires live demo sites.
+
+---
+
+## Mode: `e2e` — Buyer-path evaluation
+
+**Purpose:** Measure what a buyer gets from story to executed tests through the product
+path (SpecAnalyzer -> reviewed conditions -> per-condition generation -> package ->
+evidence tracker -> `PipelineRunService` execution). Manual/pre-release only; needs the
+real local model and browser and records in the same `eval_runs`/`eval_criteria` tables
+under `run_group` + `repeat_group`. Baseline is its own (not the static one); compare with
+`e2e-compare`. Full details, metrics, repeatability and known current failures:
+`docs/eval.md`.
 
 ---
 

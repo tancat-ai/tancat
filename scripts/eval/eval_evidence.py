@@ -168,7 +168,7 @@ def verify_run_evidence(run_dir: str | Path) -> list[str]:
         except json.JSONDecodeError, OSError:
             problems.append(f"unreadable {MANIFEST_FILENAME}")
             manifest = {}
-        if str(manifest.get("mode", "")) == "full":
+        if str(manifest.get("mode", "")) in ("full", "e2e"):
             junit_dir = run_dir / JUNIT_DIR
             junit = sorted(junit_dir.glob("*.xml")) if junit_dir.is_dir() else []
             if not junit:

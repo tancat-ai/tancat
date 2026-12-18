@@ -175,13 +175,19 @@ def criterion_rows(
     one test per criterion, in order).
     """
     per_test = per_test or {}
-    test_names = re.findall(r"^def (test_\d+_\w+)", code, re.MULTILINE)
+    test_names = list(getattr(story, "criterion_test_names", []) or [])
+    if not test_names:
+        test_names = re.findall(r"^def (test_\w+)", code, re.MULTILINE)
+    criterion_outcomes = list(getattr(story, "criterion_outcomes", []) or [])
     now = datetime.now(UTC).isoformat()
     rows: list[dict[str, Any]] = []
     for r in story.resolutions:
         idx = r.criterion_index
         owner = test_names[idx] if isinstance(idx, int) and 0 <= idx < len(test_names) else ""
-        outcome = per_test.get(owner) if owner else None
+        if isinstance(idx, int) and 0 <= idx < len(criterion_outcomes) and criterion_outcomes[idx]:
+            outcome: str | None = str(criterion_outcomes[idx])
+        else:
+            outcome = per_test.get(owner) if owner else None
         rows.append(
             {
                 "story_id": story.story_id,

@@ -96,6 +96,20 @@ class StoryResult:
     # skipped as a whole. Each entry: {"test_name", "resolved", "unresolved",
     # "total"}. Empty when every test fully resolved.
     test_resolution_counts: list[dict[str, Any]] = field(default_factory=list)
+    # e2e (j-0480): results from the buyer product path. Existing modes leave
+    # these at their defaults; the to_dict/from_dict round-trip keeps them.
+    conditions_total: int = 0
+    conditions_covered: int = 0
+    conditions: list[dict[str, Any]] = field(default_factory=list)
+    criterion_test_names: list[str] = field(default_factory=list)
+    criterion_outcomes: list[str] = field(default_factory=list)
+    conditions_aligned: bool = True
+    tests_generated: int = 0
+    tests_errors: int = 0
+    execution_duration_s: float = 0.0
+    total_wall_s: float = 0.0
+    e2e_status: str = ""
+    e2e_error: str = ""
 
 
 @dataclass
@@ -132,6 +146,37 @@ class HarnessReport:
     @property
     def total_false_positives(self) -> int:
         return sum(s.tests_false_positive for s in self.stories)
+
+    @property
+    def total_conditions(self) -> int:
+        return sum(s.conditions_total for s in self.stories)
+
+    @property
+    def total_conditions_covered(self) -> int:
+        return sum(s.conditions_covered for s in self.stories)
+
+    def conditions_coverage(self) -> float:
+        """% of product-path conditions that have at least one generated test."""
+        if not self.total_conditions:
+            return 0.0
+        return self.total_conditions_covered / self.total_conditions * 100
+
+    @property
+    def total_tests_generated(self) -> int:
+        return sum(s.tests_generated for s in self.stories)
+
+    @property
+    def total_tests_failed(self) -> int:
+        return sum(int(s.tests_failed or 0) for s in self.stories)
+
+    @property
+    def total_tests_errors(self) -> int:
+        return sum(s.tests_errors for s in self.stories)
+
+    def mean_execution_duration(self) -> float:
+        if not self.stories:
+            return 0.0
+        return sum(s.execution_duration_s for s in self.stories) / len(self.stories)
 
     @property
     def tests_count_source(self) -> str:
@@ -264,6 +309,15 @@ class HarnessReport:
                 f"{self.alignment.get('rate_pct', 0.0)}%)"
             )
         lines += [f"  Checks skipped (no evidence): {self.total_skipped}"]
+        if self.total_conditions or self.total_tests_generated:
+            lines += [
+                "",
+                "  E2E product path:",
+                f"    Conditions covered:       {self.total_conditions_covered}/{self.total_conditions} ({self.conditions_coverage():.1f}%)",
+                f"    Tests generated:          {self.total_tests_generated}",
+                f"    Tests failed/errors:      {self.total_tests_failed}/{self.total_tests_errors}",
+                f"    Mean execution duration:  {self.mean_execution_duration():.1f}s",
+            ]
         if self.total_skipped:
             # t-1240: a pass rate printed alone over a set that included skips
             # reads as the whole story. Say what the figure covers.
@@ -369,6 +423,18 @@ class HarnessReport:
                     tests_kill_limit_s=s_data.get("tests_kill_limit_s"),
                     tests_kill_elapsed_s=s_data.get("tests_kill_elapsed_s"),
                     test_resolution_counts=s_data.get("test_resolution_counts", []),
+                    conditions_total=s_data.get("conditions_total", 0),
+                    conditions_covered=s_data.get("conditions_covered", 0),
+                    conditions=s_data.get("conditions", []),
+                    criterion_test_names=s_data.get("criterion_test_names", []),
+                    criterion_outcomes=s_data.get("criterion_outcomes", []),
+                    conditions_aligned=s_data.get("conditions_aligned", True),
+                    tests_generated=s_data.get("tests_generated", 0),
+                    tests_errors=s_data.get("tests_errors", 0),
+                    execution_duration_s=s_data.get("execution_duration_s", 0.0),
+                    total_wall_s=s_data.get("total_wall_s", 0.0),
+                    e2e_status=s_data.get("e2e_status", ""),
+                    e2e_error=s_data.get("e2e_error", ""),
                 )
             )
         return cls(stories=stories, alignment=data.get("alignment"))
@@ -398,7 +464,8 @@ def count_false_greens(
     ``scripts/eval/rescore.py`` calls this on the kept per-test outcomes, so a
     re-score and a live run apply the exact same rule.
     """
-    test_names = re.findall(r"^def (test_\d+_\w+)", code, re.MULTILINE)
+    test_names = list(story.criterion_test_names or []) or re.findall(r"^def (test_\w+)", code, re.MULTILINE)
+    criterion_outcomes = list(story.criterion_outcomes or [])
     per_test_known = bool(per_test)
     false_greens = 0
     for r in story.resolutions:
@@ -412,11 +479,26 @@ def count_false_greens(
         # (golden_validator._gate2_verified).
         if r.gate2_verified:
             continue
-        if not per_test_known or r.criterion_index is None or not (0 <= r.criterion_index < len(test_names)):
-            # No attribution possible — conservative story-level rule.
+        criterion_index = r.criterion_index
+        own_outcome = ""
+        if isinstance(criterion_index, int) and 0 <= criterion_index < len(criterion_outcomes):
+            own_outcome = str(criterion_outcomes[criterion_index] or "")
+        if (
+            not own_outcome
+            and per_test_known
+            and isinstance(criterion_index, int)
+            and 0 <= criterion_index < len(test_names)
+        ):
+            own_outcome = str(per_test.get(test_names[criterion_index]) or "")
+        if not per_test_known and not own_outcome:
+            # No attribution possible - conservative story-level rule.
             if passed > 0:
                 false_greens += 1
-        elif per_test.get(test_names[r.criterion_index]) == "PASSED":
+        elif criterion_index is None or not (0 <= criterion_index < len(test_names)) and not own_outcome:
+            # No attribution possible - conservative story-level rule.
+            if passed > 0:
+                false_greens += 1
+        elif own_outcome == "PASSED":
             false_greens += 1
     return false_greens
 
