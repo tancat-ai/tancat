@@ -62,9 +62,23 @@ if str(_PROJECT_ROOT) not in sys.path:
 
 _DATASET_DIR = _PROJECT_ROOT / "scripts" / "eval" / "dataset"
 _CAPTURES_DIR = _PROJECT_ROOT / "scripts" / "eval" / "captures"
-_DB_PATH = _PROJECT_ROOT / "evidence" / "run_results.sqlite"
 _TEST_OUTPUT_DIR = _PROJECT_ROOT / "generated_tests"
 _BASELINE_PATH = _PROJECT_ROOT / "scripts" / "eval" / "baseline.json"
+
+
+def _resolve_db_path(explicit: str | None = None) -> Path:
+    """Resolve the eval database path the same way a run does (d-0348).
+
+    ``src.paths.run_paths`` applies the one storage-root/workspace resolver
+    (explicit, initialised storage, TANCAT_STORAGE_ROOT/AITEST_STORAGE_ROOT,
+    TANCAT_WORKSPACE, user data folder) - never a hardcoded repo-root path.
+    This does not create a run directory; callers mkdir the parent when writing.
+    """
+    if explicit:
+        return Path(explicit)
+    from src.paths import run_paths
+
+    return run_paths(kind="eval", slug="eval").results_db
 
 
 def _setup_logging(verbose: bool = False) -> None:
@@ -168,6 +182,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
     test_output.mkdir(parents=True, exist_ok=True)
     evidence_dir.mkdir(parents=True, exist_ok=True)
     log_path.parent.mkdir(parents=True, exist_ok=True)
+    db_path.parent.mkdir(parents=True, exist_ok=True)
     file_handler = logging.FileHandler(log_path, encoding="utf-8")
     file_handler.setLevel(logging.INFO)
     logging.getLogger().addHandler(file_handler)
@@ -281,10 +296,12 @@ def _cmd_baseline(args: argparse.Namespace) -> int:
     if args.save:
         from eval_runner import EvalRunner
 
+        db_path = _resolve_db_path()
+        db_path.parent.mkdir(parents=True, exist_ok=True)
         runner = EvalRunner(
             dataset_dir=_DATASET_DIR,
             code_dir=_CAPTURES_DIR,
-            db_path=_DB_PATH,
+            db_path=db_path,
         )
         report = runner.run(mode="static", persist=True)
         _BASELINE_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -310,13 +327,25 @@ def _cmd_baseline(args: argparse.Namespace) -> int:
 
 def _cmd_compare(args: argparse.Namespace) -> int:
     """Compare current results against the baseline, or two runs' criteria."""
+    # d-0348: compare must read/write the same storage-root database as ``run``
+    # (src/paths.py resolver), and create its parent when writing.
+    db_path = _resolve_db_path(getattr(args, "db", None))
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    if not db_path.is_file():
+        mode = getattr(args, "mode", "static")
+        print(
+            f"No eval results database found at {db_path} (no run recorded yet). "
+            f"Run 'python scripts/eval/eval_harness.py run --mode {mode}' first.",
+            file=sys.stderr,
+        )
+        return 1
+
     # B-093: --story compares the latest two PERSISTED runs of one story by
     # criterion identity, from the eval DB (no parallel comparison path).
     if getattr(args, "story", None):
         from eval_criteria import compare_criteria
         from eval_runner import load_eval_history
 
-        db_path = _DB_PATH if getattr(args, "db", None) is None else Path(args.db)
         history = load_eval_history(db_path, args.story)
         if len(history) < 2:
             print(
@@ -345,7 +374,7 @@ def _cmd_compare(args: argparse.Namespace) -> int:
     runner = EvalRunner(
         dataset_dir=_DATASET_DIR,
         code_dir=_CAPTURES_DIR,
-        db_path=_DB_PATH,
+        db_path=db_path,
     )
     current = runner.run(mode=args.mode, persist=True)
 
@@ -368,7 +397,7 @@ def _cmd_report(args: argparse.Namespace) -> int:
     """Print the eval rollup: per story, per site, over time, plus miss classes."""
     from eval_runner import eval_rollup
 
-    db_path = _DB_PATH if getattr(args, "db", None) is None else Path(args.db)
+    db_path = _resolve_db_path(getattr(args, "db", None))
     print(eval_rollup(db_path, getattr(args, "story", None)))
     return 0
 
@@ -377,7 +406,7 @@ def _cmd_rebuild(args: argparse.Namespace) -> int:
     """Rebuild an eval_runs row + criteria from a run's kept evidence (no model)."""
     from eval_runner import rebuild_run_from_evidence
 
-    db_path = _DB_PATH if getattr(args, "db", None) is None else Path(args.db)
+    db_path = _resolve_db_path(getattr(args, "db", None))
     dataset_dir = Path(args.dataset) if getattr(args, "dataset", None) else None
     # j-0273: every value the evidence cannot carry must be declared here, or it
     # stays unknown. `--rag-enabled` is tri-state: omitted means "not recorded".
@@ -416,7 +445,7 @@ def _cmd_runs(args: argparse.Namespace) -> int:
     """List every leg in the store, with the settings each ran at (j-0273)."""
     from eval_runner import render_runs
 
-    db_path = _DB_PATH if getattr(args, "db", None) is None else Path(args.db)
+    db_path = _resolve_db_path(getattr(args, "db", None))
     print(render_runs(db_path))
     return 0
 
@@ -425,7 +454,7 @@ def _cmd_diff_runs(args: argparse.Namespace) -> int:
     """Compare two legs; refuse when they are not the same sample (j-0273)."""
     from eval_runner import compare_run_groups
 
-    db_path = _DB_PATH if getattr(args, "db", None) is None else Path(args.db)
+    db_path = _resolve_db_path(getattr(args, "db", None))
     result = compare_run_groups(db_path, args.leg_a, args.leg_b)
     print(result["text"])
     return int(result["exit"])
