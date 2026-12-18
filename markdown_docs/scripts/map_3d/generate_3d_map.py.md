@@ -1,34 +1,40 @@
-# `scripts/3d map/generate_3d_map.py`
+# `scripts/map_3d/generate_3d_map.py`
 
 ## High-Level Purpose
 
-**3D architecture map generator** — produces the nodes/links dataset the
-Cosmograph 3D graph visualizer consumes:
+**3D architecture map generator** — produces the local nodes/links dataset the
+Cosmograph 3D graph visualizer consumes. The outputs are a developer aid and are
+**gitignored, not committed** (owner, 2026-12-18, d-0234); build them on demand:
 
 - `docs/nodes.csv` — every tracked project file as a node (label, layer/group,
-  path)
+  path), default gitignored location
 - `docs/links.csv` — edges: import links (AST-extracted), proximity links
   (same-directory neighbours), and reference links (markdown_docs ↔ source)
-- `scripts/3d_map_data.json` — the merged payload for Cosmograph
+- `scripts/3d_map_data.json` — the merged payload for `viewer.html`
+- `scripts/3d_map_sizes.json` — line counts for the viewer's node sizing, also
+  gitignored
 
-The `LAYER_MAP` classifies files into architecture layers (interface /
+With `--output-dir DIR`, all four files are written flat into DIR (`nodes.csv`,
+`links.csv`, `3d_map_data.json`, `3d_map_sizes.json`) instead of the default
+locations. The `LAYER_MAP` classifies files into architecture layers (interface /
 orchestration / intelligence / context / refinement / output / utility); files
 not mapped fall back to their directory convention. Kept current with the
-module set — regenerate after adding/removing `src/` modules:
+module set — regenerate after adding/removing `src/` modules (nothing is staged or
+committed):
 
 ```
-python "scripts/3d map/generate_3d_map.py"
+python scripts/map_3d/generate_3d_map.py
+python scripts/map_3d/generate_3d_map.py --output-dir /tmp/tancat-map
 ```
 
 ## Module Metadata
 
-- **Lines:** ~640
-- **Imports:** `ast`, `csv`, `json`, `os`, `collections`
+- **Lines:** ~680
+- **Imports:** `argparse`, `ast`, `csv`, `json`, `os`, `sys`, `collections`
 - **Spec:** architecture-visualization utility; the interactive alternative is
   `graphify-out/callflow.html` (graphify, Mermaid-based)
-- **Maintained:** 2026-08-12 (LAYER_MAP caught up to the current module set —
-  intelligence 11→24, refinement 7→21, output 5→15, context 4→15,
-  orchestration 5→10)
+- **Maintained:** 2026-12-18 (generated outputs moved out of git; `--output-dir`
+  supported for temp builds; earlier 2026-08-12 LAYER_MAP update)
 
 ## Public API
 
@@ -46,15 +52,14 @@ Every project file discovered by directory scan (git-tracked, filtered for
 artifacts: `.xml`, `.lock`, logs, mock HTML).
 
 ### Output writers
-- nodes: label, layer group, colour - **no line count** (d-0234, owner
-  2026-12-10). Every stored count changed on every edit, so the committed map
-  conflicted on every merge that touched a branch.
+- nodes: label, layer group, colour - **no line count** (d-0234)
 - links: source → target with `link_type` (`import` | `proximity` |
   `references`)
 - `3d_map_data.json`: `{nodes, links}` for Cosmograph, same rule - no `size`
-- `scripts/3d_map_sizes.json`: the line counts, **gitignored**, rebuilt on every
+- `3d_map_sizes.json`: the line counts, local and **gitignored**, rebuilt on every
   run and fetched by `viewer.html` so node size is drawn from the local tree.
-  A fresh clone has no sidecar: the viewer draws uniform nodes and says so.
+  A fresh clone has no map or sidecar: run the generator first, then serve it;
+  missing data shows the generation command rather than a broken page.
 
 ## Design Notes
 
@@ -65,8 +70,9 @@ artifacts: `.xml`, `.lock`, logs, mock HTML).
   shows neighbourhoods, not just imports.
 - **markdown_docs proximity:** each doc references its source module, so the
   3D map shows the documentation layer connected to the code it documents.
-- **Audit companion:** `scripts/3d map/audit_3d_map.py` checks the generated
-  CSV for architectural invariants (orphan nodes, layer sanity).
+- **Audit companion:** `scripts/map_3d/audit_3d_map.py` checks the generated
+  CSV for architectural invariants (orphan nodes, layer sanity); pass
+  `--output-dir` for a temp build.
 
 ## Public API Additions
 

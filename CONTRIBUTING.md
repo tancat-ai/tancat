@@ -145,7 +145,7 @@ cp .env.example .env
    pytest tests/ -v     # unit tests — must be green
    ```
 
-   Before pushing, run `python scripts/maintenance/sync_and_refresh.py`. It fetches and merges `origin/main`, regenerates the 3D map, and stages the map outputs. It does not commit; run the tests, then commit.
+   Before pushing, run `python scripts/maintenance/sync_and_refresh.py`. It fetches and merges `origin/main` and regenerates the local 3D map (gitignored, built on demand). It stages and commits nothing; run the tests, then commit.
 
 4. **Stage and review your changes:**
    ```bash

@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
-"""Sync the branch with origin/main and refresh the 3D map, without committing.
+"""Sync the branch with origin/main and regenerate the local 3D map, without committing.
 
-One command for the three steps people skip before pushing:
+One command for the steps people skip before pushing:
 
 1. fetch origin and merge origin/main (never rebase, force or amend);
-2. regenerate the 3D map with scripts/map_3d/generate_3d_map.py;
-3. stage the three map outputs if they changed.
+2. regenerate the local, gitignored 3D map with ``scripts/map_3d/generate_3d_map.py``.
 
-The generator also rewrites ``scripts/3d_map_sizes.json`` - the line counts the
-viewer draws node size from. It is gitignored and deliberately not staged: numbers
-in the committed map are what made every merge conflict (d-0234).
+The generated map outputs (``docs/nodes.csv``, ``docs/links.csv``,
+``scripts/3d_map_data.json`` and ``scripts/3d_map_sizes.json``) are **not tracked**
+(owner, 2026-12-18, d-0234): they are developer aids rebuilt on demand, so this script
+stages nothing and never commits. The working tree stays clean because the outputs
+are gitignored.
 
-It refuses on a detached HEAD and on a dirty tree, aborts a conflicted merge
+It refuses on a detached HEAD and on a dirty tracked tree, aborts a conflicted merge
 and names the files (the branch owner resolves them by hand), and never commits
-anything itself. Running it twice is safe: the second run says there is nothing
-to do.
+anything itself. Running it twice is safe: the second run merges nothing and rebuilds
+the local map again.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ORIGIN = "origin/main"
-MAP_OUTPUTS = ("docs/nodes.csv", "docs/links.csv", "scripts/3d_map_data.json")
+MAP_OUTPUTS = ("docs/nodes.csv", "docs/links.csv", "scripts/3d_map_data.json", "scripts/3d_map_sizes.json")
 
 
 def _run(args: list[str]) -> subprocess.CompletedProcess[str]:
@@ -56,16 +57,13 @@ def _refuse_detached() -> bool:
 
 def _refuse_dirty() -> bool:
     rows = _status_rows()
-    # The map outputs from an earlier run are this script's own work; every
-    # other change is the person's and must not be folded into the merge.
-    dirty = [(code, path) for code, path in rows if path not in MAP_OUTPUTS]
-    if not dirty:
+    if not rows:
         return False
     print("Refusing: the working tree has staged or unstaged changes:")
-    for code, path in dirty[:20]:
+    for code, path in rows[:20]:
         print(f"  {code} {path}")
-    if len(dirty) > 20:
-        print(f"  ... and {len(dirty) - 20} more")
+    if len(rows) > 20:
+        print(f"  ... and {len(rows) - 20} more")
     print("Commit or stash them first. This script will not mix your work into a merge.")
     return True
 
@@ -98,8 +96,8 @@ def _merge() -> tuple[int, int] | None:
     return None
 
 
-def _refresh_map() -> tuple[list[str], list[str]] | None:
-    """Regenerate and stage changed map outputs. Returns (changed_now, already_staged)."""
+def _refresh_map() -> bool:
+    """Regenerate the ignored local map outputs; never stage or commit them."""
     gen = subprocess.run(
         [sys.executable, str(ROOT / "scripts" / "map_3d" / "generate_3d_map.py")],
         cwd=ROOT,
@@ -109,15 +107,8 @@ def _refresh_map() -> tuple[list[str], list[str]] | None:
     if gen.returncode != 0:
         print("Map regeneration failed:")
         print(gen.stderr.strip() or gen.stdout.strip())
-        return None
-
-    changed = [p for p in _run(["git", "diff", "--name-only", "--", *MAP_OUTPUTS]).stdout.splitlines() if p]
-    already_staged = [
-        p for p in _run(["git", "diff", "--cached", "--name-only", "--", *MAP_OUTPUTS]).stdout.splitlines() if p
-    ]
-    if changed:
-        _run(["git", "add", *changed])
-    return changed, already_staged
+        return False
+    return True
 
 
 def main() -> int:
@@ -131,36 +122,19 @@ def main() -> int:
         return 1
     brought, _ = merged
 
-    refreshed = _refresh_map()
-    if refreshed is None:
+    if not _refresh_map():
         return 1
-    changed, already_staged = refreshed
 
     if brought:
         print(f"Main: brought {brought} commit(s).")
     else:
         print("Main: already up to date.")
 
-    if changed:
-        print(f"Map: changed and staged {len(changed)} file(s):")
-        for path in changed:
-            print(f"  {path}")
-    elif already_staged:
-        print(f"Map: already staged from an earlier run ({len(already_staged)} file(s)).")
-    else:
-        print("Map: unchanged.")
+    print("Map: regenerated local gitignored outputs (nothing staged):")
+    for path in MAP_OUTPUTS:
+        print(f"  {path}")
 
-    if brought == 0 and not changed:
-        if already_staged:
-            print(
-                "Nothing to do: the branch is level with origin/main and the map is already staged. "
-                "Run the tests, then commit."
-            )
-        else:
-            print("Nothing to do: the branch is level with origin/main and the map is fresh.")
-        return 0
-
-    print("Next: run the tests, then commit. This script does not commit.")
+    print("Next: run the tests, then commit. This script does not stage or commit map outputs.")
     return 0
 
 
