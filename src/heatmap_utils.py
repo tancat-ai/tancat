@@ -16,6 +16,7 @@ from typing import Any, Literal
 import plotly.graph_objects as go
 
 from src.evidence_image import embed_preview_data_uri
+from src.evidence_loader import effective_test_status
 from src.report_builder import EVIDENCE_FONT_FAMILY, escape_html, json_for_script
 
 
@@ -181,7 +182,7 @@ def build_story_confidence(
         test_block = sc.get("test", {})
         condition_refs.add(str(test_block.get("condition_ref", "unknown")))
         story_refs.add(str(test_block.get("story_ref", "unknown")))
-        status = str(test_block.get("status", "unknown"))
+        status = effective_test_status(test_block, sc.get("steps", []) if isinstance(sc.get("steps"), list) else [])
         tests.append(
             (
                 str(test_block.get("condition_ref", "")),
@@ -401,7 +402,7 @@ def _extract_step_points_by_url(
     if not isinstance(test_block, dict):
         test_block = {}
     test_name = str(test_block.get("name", "") or "")
-    test_status = str(test_block.get("status", "") or "")
+    test_status = effective_test_status(test_block, steps)
 
     points_by_url: dict[str, list[dict[str, Any]]] = {}
     frames_by_url: dict[str, list[dict[str, Any]]] = {}

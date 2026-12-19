@@ -34,7 +34,6 @@ from xml.etree.ElementTree import Element, SubElement, tostring
 if TYPE_CHECKING:
     from src.evidence_index import EvidenceIndex
 
-
 # ---------------------------------------------------------------------------
 # CSV
 # ---------------------------------------------------------------------------
@@ -206,6 +205,12 @@ def _ndjson_text(
         sidecar = _load_sidecar(index, r.sidecar_path)
         if sidecar is None:
             continue
+        from src.evidence_loader import effective_test_status
+
+        test = sidecar.get("test", {}) if isinstance(sidecar.get("test"), dict) else {}
+        honest = effective_test_status(test, sidecar.get("steps", []) if isinstance(sidecar.get("steps"), list) else [])
+        if honest != str(test.get("status") or ""):
+            sidecar = {**sidecar, "test": {**test, "status": honest}}
         lines.append(json.dumps(sidecar, ensure_ascii=False))
 
     ndjson_text = "\n".join(lines)
@@ -380,6 +385,10 @@ def _verdict_for(sidecar: dict | None, status: str) -> str:
         return status
     test = sidecar.get("test", {}) or {}
     verdict = test.get("verdict")
+    if status == "failed":
+        # d-0304: a stale skipped verdict cannot hide a failed result.
+        if not (isinstance(verdict, dict) and str(verdict.get("status") or "") in ("failed", "error")):
+            return "failed - not verified"
     if isinstance(verdict, dict):
         label = str(verdict.get("label") or verdict.get("status") or "")
         if label:

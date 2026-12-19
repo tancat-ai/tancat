@@ -22,6 +22,7 @@ from src.credential_redaction import (
 )
 from src.evidence_image import encode_evidence_image
 from src.evidence_loader import (
+    effective_test_status,
     load_selector_reuses,
     load_verification_strength,
     match_verification_to_test,
@@ -2997,6 +2998,9 @@ class EvidenceTracker:
     def write(self, status: str = "passed", skip_reason: str = "") -> str:
         """Writes the sidecar and updates history."""
         self._mark_off_course_steps()
+        # d-0304: a failed step must surface as failed even if a caller claims
+        # the test was skipped or passed - the skip/pass cannot hide it.
+        status = effective_test_status({"status": status}, self.steps)
         self.skip_reason = str(skip_reason or getattr(self, "skip_reason", "") or "")
         self.finished_at = datetime.now(UTC).isoformat()
         self.run_history["total_runs"] = int(self.run_history.get("total_runs", 0)) + 1

@@ -169,14 +169,17 @@ def test_every_test_status_maps_to_the_right_badge_and_banner(
         assert reason in html
 
 
-def test_skipped_status_wins_even_when_a_step_failed(tmp_path: Path) -> None:
-    """A skipped sidecar with a failed step still reads SKIPPED, never all steps passed."""
+def test_failed_step_beats_skipped_status(tmp_path: Path) -> None:
+    """d-0304: a skipped sidecar with a failed step reads FAILED, never a clean skip."""
     sidecar = _sidecar(status="skipped", skip_reason="check not reached", step_status="failed")
     _package, sidecar_path = _write_evidence(tmp_path, sidecar)
 
     html = generate_annotated_journey(sidecar_path=sidecar_path, title="demo")
 
-    assert ">SKIPPED</span>" in html
+    assert ">FAILED</span>" in html
+    assert ">SKIPPED</span>" not in html
+    assert "Test skipped" not in html
+    assert "A step failed before the test skipped" in html
     assert "check not reached" in html
     assert "All steps passed" not in html
 

@@ -16,6 +16,7 @@ from typing import Any, Literal
 from urllib.parse import urlsplit, urlunsplit
 
 from src.evidence_image import embed_preview_data_uri
+from src.evidence_loader import effective_test_status, is_failed_step
 from src.report_builder import EVIDENCE_FONT_FAMILY, escape_html, json_for_script
 
 _EVIDENCE_STEP_COLORS: dict[str, str] = {
@@ -113,10 +114,7 @@ def _format_label(label: str, matched_text: str | None = None, truncate: int = 8
 
 def _is_failed_step(step: dict[str, Any]) -> bool:
     """Check if a step resulted in a failure."""
-    result = step.get("result", {})
-    if not isinstance(result, dict):
-        return False
-    return result.get("status") in ("failed", "error") or bool(result.get("error"))
+    return is_failed_step(step)
 
 
 def _humanize_error(error: str) -> str:
@@ -171,21 +169,22 @@ def _locator_relevant(candidate: dict[str, Any], failed_locator: str, label: str
 def _effective_test_status(test_info: dict[str, Any], steps: list[dict[str, Any]]) -> str:
     """Return the test-level outcome the viewer must show.
 
-    The sidecar's ``test.status`` is the top-level truth (j-0455/d-0330). A
-    skipped test whose recorded steps happened to pass before the skip must
-    still read SKIPPED, not PASSED. A failed/error status, or a failed step on
-    a test that did not claim to be skipped, reads FAILED; partial_pass keeps
-    its own badge.
+    A skipped test whose recorded steps happened to pass before the skip must
+    still read SKIPPED, not PASSED (d-0330). A failed step always beats a
+    skipped or passed claim (d-0304): the failure must not hide behind a skip
+    or a pass. Failed/error statuses read FAILED; partial_pass keeps its own
+    badge.
     """
-    raw = str(test_info.get("status") or "").strip().lower()
-    if raw == "skipped":
-        return "skipped"
-    if raw in ("failed", "error"):
+    status = effective_test_status(test_info, steps)
+    if status == "failed":
         return "failed"
-    if raw == "partial_pass":
+    if status == "skipped":
+        return "skipped"
+    if status == "partial_pass":
         return "partial_pass"
-    has_failure = any(_is_failed_step(s) for s in steps if isinstance(s, dict))
-    return "failed" if has_failure else "passed"
+    if status == "error":
+        return "failed"
+    return "passed"
 
 
 def _skip_reason(test_info: dict[str, Any]) -> str:
@@ -1013,6 +1012,7 @@ def generate_annotated_journey(
         return _build_bug_report_text(sidecar_path, sidecar, "", title)
 
     effective_status = _effective_test_status(test_info, steps)
+    raw_status = str(test_info.get("status") or "").strip().lower()
     skip_reason = _skip_reason(test_info) if effective_status == "skipped" else ""
 
     # ── screenshot ────────────────────────────────────────────────────────
@@ -1081,6 +1081,13 @@ def generate_annotated_journey(
             "<div style='margin-bottom:12px;padding:10px 14px;background:#fffbeb;border:1px solid #fcd34d;"
             "border-radius:8px;color:#92400e;font-size:13px;font-weight:500;'>"
             "◐ Partial pass — see the step details below.</div>"
+        )
+    elif effective_status == "failed" and raw_status == "skipped":
+        reason_html = escape_html(_skip_reason(test_info)) if _skip_reason(test_info) else "no skip reason recorded"
+        success_banner = (
+            "<div style='margin-bottom:12px;padding:10px 14px;background:#fef2f2;border:1px solid #fecaca;"
+            "border-radius:8px;color:#991b1b;font-size:13px;font-weight:500;'>"
+            f"A step failed before the test skipped - {reason_html}</div>"
         )
     else:
         success_banner = ""
@@ -1167,7 +1174,8 @@ def _build_bug_report_text(
     if not isinstance(steps, list):
         steps = []
 
-    status = str(test_info.get("status", "unknown"))
+    status = _effective_test_status(test_info, steps)
+    raw_status = str(test_info.get("status") or "").strip().lower()
     name = title or str(test_info.get("name", "unknown"))
     condition_ref = str(test_info.get("condition_ref", "N/A"))
     story_ref = str(test_info.get("story_ref", "N/A"))
@@ -1184,6 +1192,8 @@ def _build_bug_report_text(
     ]
     if status == "skipped":
         lines.append(f"  Skip reason:   {_skip_reason(test_info) or 'not recorded'}")
+    elif status == "failed" and raw_status == "skipped":
+        lines.append(f"  Skip reason:   {_skip_reason(test_info) or 'not recorded'} (a step failed before the skip)")
     lines.extend(
         [
             f"  Sidecar:       {sidecar_path}",
@@ -1294,11 +1304,11 @@ def list_evidence_from_package(package_dir: Path) -> TestPackageEvidence | None:
         if not isinstance(test_info, dict):
             test_info = {}
 
-        status = str(test_info.get("status", "unknown"))
         steps = data.get("steps", [])
         if not isinstance(steps, list):
             steps = []
 
+        status = effective_test_status(test_info, steps)
         screenshots = [str(s.get("screenshot", "")) for s in steps if isinstance(s, dict) and s.get("screenshot")]
         has_fallback = any(str(s.get("locator", "")).startswith("{{{{") for s in steps if isinstance(s, dict))
         has_failure = any(_is_failed_step(s) for s in steps if isinstance(s, dict))
