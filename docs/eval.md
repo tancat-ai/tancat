@@ -161,6 +161,50 @@ flaky rather than averaged away. `--repeats 1` is a smoke run, labelled as such.
   failing now, a new false positive, or criteria coverage/tests generated below the
   baseline minimum. The static 90% target is not inherited.
 
+### Recorded e2e baseline (2026-12-18)
+
+The repo's first recorded e2e baseline is repeat-group `e2e-2026-12-18-baseline`, run on
+main `484ff34d` (2026-12-18) with Qwen3.8-27B GGUF (llama.cpp build `b13368-7b923e60a`) at
+127.0.0.1:8080. It is one model configuration repeated 3 times at temperature 0.0
+(server default seed): three fresh repeats
+(`e2e-2026-12-18-baseline-r1`..`r3`), all 9 stories / 62 conditions / 114 placeholders,
+and all 27 story-runs are `e2e_status: ok`. Every repeat: 62/62 conditions covered,
+90/114 placeholders correct (78.9%), 62 tests generated and executed, 12 skipped, 0
+errors, and 7 false positives (11.3%). Tests passed median 48 (range 46..48), failed
+median 2 (range 2..4); the only repeat-to-repeat variation was eval-002's test outcomes
+from a site ad overlay. Median generation time 1047.50 s and execution time 608.86 s;
+about 28-29 min wall per repeat (1686.15-1730.30 s wall sum), 1h25m40s overall. RAG:
+eval-005 was `bundled+lv_docs:114 golden + 130 docs` with 9 doc chunks retrieved; every
+other story was `bundled:114 golden + 35 docs` with 0. `e2e-compare
+e2e-2026-12-18-baseline e2e-2026-12-18-baseline` returned 0 (`COMPARABLE: same dataset
+9:f618e7b1155f of 114 placeholders`, no regressions) - a validity/self-compare check,
+not a delta against an earlier baseline.
+
+Per-story baseline (identical across all three repeats unless noted; all `e2e_status: ok`):
+
+| Story | Tests gen/exec | Placeholders | Passed/Failed/Skipped | False positives |
+|---|---|---|---|---|
+| eval-001 saucedemo | 6 / 6 | 18/20 (90.0%) | 5 / 0 / 1 | 1 |
+| eval-002 automationexercise | 6 / 6 | 6/8 (75.0%) | r1 3/3/0; r2-r3 5/1/0 | 1 |
+| eval-003 demoqa | 6 / 6 | 6/8 (75.0%) | 5 / 1 / 0 | 2 |
+| eval-004 theinternet | 5 / 5 | 6/7 (85.7%) | 5 / 0 / 0 | 1 |
+| eval-005 lv_insurance | 10 / 10 | 10/25 (40.0%) | 0 / 0 / 10 (all 10 skipped) | 0 |
+| eval-006 ecommerce_mock | 8 / 8 | 15/16 (93.8%) | 7 / 0 / 1 | 2 |
+| eval-007 banking_mock | 8 / 8 | 13/13 (100.0%) | 8 / 0 / 0 | 0 |
+| eval-008 banking_mock | 9 / 9 | 12/13 (92.3%) | 9 / 0 / 0 | 0 |
+| eval-010 ambiguous_mock | 4 / 4 | 4/4 (100.0%) | 4 / 0 / 0 | 0 |
+
+The row is indexed in `fixtures/heldout_runs/RUNS.md`, the repo's one table of recorded
+eval legs: an e2e baseline is a recorded eval leg, not a separate score store, so its
+summary row belongs there. The detailed e2e baseline record lives here because these
+metrics (conditions, tests, false positives, RAG retrieval) are not the static/full gate
+cells `known_gate_scores.json` holds. Evidence is kept outside the repo at
+`code/_reports/extracts/t-2103-e2e-baseline/` (`e2e-evidence/r1..r3`,
+`fresh-packs/r1..r3`, `run_results.sqlite`, `e2e-compare.txt`); the full run report is
+`code/_reports/t-2103-e2e-baseline.md`. It is not committed as a
+`fixtures/heldout_runs/<date>/` directory because the fresh product packs are 204 MB and
+reproducing it needs the local model.
+
 ## Running e2e manually
 
 ```bash
