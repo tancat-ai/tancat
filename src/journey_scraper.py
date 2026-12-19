@@ -53,6 +53,7 @@ from src.locator_builder import build_robust_locator
 from src.placeholder_resolver import PlaceholderResolver
 from src.placeholder_scorers import PlaceholderScorer
 from src.scraper import PageScraper
+from src.semantic_matcher import SemanticMatcher
 from src.url_guard import UrlGuard
 
 logger = logging.getLogger(__name__)
@@ -802,6 +803,7 @@ class JourneyScraper:
         except Exception:
             pass
 
+        description = self._discovery_match_description(action, description)
         norm_desc = re.sub(r"[^\w\s]", " ", description).lower().split()
         if not norm_desc:
             return None
@@ -810,6 +812,8 @@ class JourneyScraper:
             # t-1929: a relaxed match is still a real click/fill — never a
             # control the page hides from a person.
             if action.upper() in ("CLICK", "FILL") and element.get("is_visible") is False:
+                continue
+            if not self._element_matches_description(element, description):
                 continue
             raw = (element.get("accessible_name") or element.get("aria_label") or element.get("text", "")).strip()
             norm_text = re.sub(r"[^\x00-\x7f]", "", raw).strip().lower()
@@ -870,6 +874,98 @@ class JourneyScraper:
         "pick",
         "dropdown",
     )
+    # B-054 parity: the FILL role whitelist must accept the same date/time roles
+    # as PlaceholderScorer._is_fillable, or a date-of-birth input takes the -50
+    # penalty and discovery fills a month-typed text field instead (lv_insurance).
+    _FILL_TARGET_ROLES: frozenset[str] = frozenset(
+        {
+            "text",
+            "password",
+            "searchbox",
+            "textbox",
+            "combobox",
+            "email",
+            "tel",
+            "number",
+            "select",
+            "textarea",
+            "url",
+            "date",
+            "time",
+            "spinbutton",
+        }
+    )
+
+    @staticmethod
+    def _discovery_match_description(action: str, description: str) -> str:
+        """Return the label part of a FILL step, without its ``:value`` payload."""
+        if action.upper() == "FILL" and ":" in description:
+            return description.split(":", 1)[0].strip()
+        return description
+
+    @staticmethod
+    def _element_matches_description(element: dict[str, Any], description: str) -> bool:
+        """True when the element's own identity has real lexical overlap with the step.
+
+        ``_discover_selector`` scores every visible button/fillable element, so
+        role and commit bonuses alone give an unrelated control a nonzero score
+        ("Car Insurance" scored 6 on #accountNext, a Next button on the account
+        step). Discovery must not record that as the observed selector: the
+        trail then replays the wrong control in the generated test.
+        """
+        desc_words = SemanticMatcher.get_words(description, expand_aliases=False)
+        if not desc_words:
+            return True
+        # Generic action/control words do not identify a target ("select" in
+        # "select item", "add" in "add to cart"); a multi-word description can
+        # only match when every remaining content word is present. Otherwise a
+        # tax note containing the single word "Insurance" wins a "Car
+        # Insurance" click on the account step.
+        generic_action_words = PlaceholderResolver.ACTION_VERBS | {
+            "click",
+            "tap",
+            "press",
+            "select",
+            "choose",
+            "pick",
+            "fill",
+            "enter",
+            "type",
+            "go",
+            "open",
+        }
+        required = desc_words - generic_action_words
+        if not required:
+            required = desc_words
+        fields = (
+            "text",
+            "aria_label",
+            "accessible_name",
+            "placeholder",
+            "title",
+            "alt",
+            "name",
+            "id",
+            "heading",
+            "parent_text",
+            "visual_description",
+            "aria_icon_label",
+            "value",
+            "href",
+            "data_test",
+        )
+        haystack = SemanticMatcher._split_camel_case(" ".join(str(element.get(key, "") or "") for key in fields))
+        if not haystack.strip():
+            return False
+        haystack_words = SemanticMatcher.get_words(haystack, expand_aliases=False)
+        normalized_desc = " ".join(description.lower().split())
+        normalized_haystack = " ".join(haystack.lower().split())
+        phrase_match = bool(normalized_desc) and normalized_desc in normalized_haystack
+        if phrase_match:
+            return True
+        if len(required) >= 2:
+            return required <= haystack_words
+        return bool(required & haystack_words)
 
     @staticmethod
     def _has_product_intent(description: str) -> bool:
@@ -1048,6 +1144,8 @@ class JourneyScraper:
 
         # B-028: scorer branches on uppercase action values.
         action = action.upper()
+        display_description = description
+        description = self._discovery_match_description(action, description)
 
         html = page.content()
         elements = self._html_scraper._extract_elements_from_html(html, base_url=page.url)  # noqa: SLF001
@@ -1057,7 +1155,7 @@ class JourneyScraper:
         except Exception:
             pass
 
-        self._debug(f"Scraped {len(elements)} elements for discovery of '{description}'")
+        self._debug(f"Scraped {len(elements)} elements for discovery of '{display_description}'")
 
         best_element: dict[str, Any] | None = None
         best_score: float = -1
@@ -1085,6 +1183,10 @@ class JourneyScraper:
             # generic descriptions via raw word overlap.
             if action in ("CLICK", "FILL") and element.get("is_visible") is False:
                 continue
+            if action in ("CLICK", "FILL") and not self._element_matches_description(element, description):
+                # Role/commit bonuses give every button a small nonzero score;
+                # never let zero-overlap chrome win the observed selector.
+                continue
 
             score = PlaceholderScorer.compute_element_score(
                 action=action,
@@ -1099,19 +1201,7 @@ class JourneyScraper:
             in_modal = element.get("in_modal", False)
             if action == "CLICK" and page_has_visible_modal and not in_modal:
                 score -= 30
-            if action == "FILL" and role not in (
-                "text",
-                "password",
-                "searchbox",
-                "textbox",
-                "combobox",
-                "email",
-                "tel",
-                "number",
-                "select",
-                "textarea",
-                "url",
-            ):
+            if action == "FILL" and role not in self._FILL_TARGET_ROLES:
                 score -= 50
             elif action == "CLICK" and role not in (
                 "button",
@@ -1173,7 +1263,7 @@ class JourneyScraper:
             robust = build_robust_locator(best_element)
             if robust or best_element.get("selector"):
                 self._debug(
-                    f"Selected '{robust or best_element.get('selector')}' (score={best_score}) for '{description}'"
+                    f"Selected '{robust or best_element.get('selector')}' (score={best_score}) for '{display_description}'"
                 )
                 return robust or best_element.get("selector")
 
@@ -1194,13 +1284,23 @@ class JourneyScraper:
             )
             return None
 
-        ranked = self._resolver.rank_candidates(action, description, elements)
+        # The fallback is still a real click/fill: keep the same visibility and
+        # lexical-overlap gates as the scored loop above.
+        eligible = [
+            element
+            for element in elements
+            if not (
+                action in ("CLICK", "FILL")
+                and (element.get("is_visible") is False or not self._element_matches_description(element, description))
+            )
+        ]
+        ranked = self._resolver.rank_candidates(action, description, eligible)
         if not ranked:
             self._context_log.append(
                 {
                     "event": "locator_not_found",
                     "action": action,
-                    "description": description,
+                    "description": display_description,
                     "page_url": page.url,
                     "best_candidate_score": 0,
                     "available_elements": self._list_available_elements(page),

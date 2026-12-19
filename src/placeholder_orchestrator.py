@@ -66,6 +66,7 @@ from src.semantic_candidate_ranker import (
     AsyncGeneratorLike,
     SemanticCandidateRanker,
 )
+from src.semantic_matcher import SemanticMatcher
 from src.skip_manager import (
     build_test_resolution_counts,
     insert_consolidated_skips,
@@ -1279,21 +1280,51 @@ class PlaceholderOrchestrator:
                         and obs.selector_used
                     ):
                         ours = matched_box.get("element")
+                        observed_element = self._find_element_by_selector(obs.selector_used, current_url, scraped_data)
                         if ours is None:
                             if "pytest.skip" in resolved_value:
                                 resolved_value = repr(obs.selector_used)
                                 next_url = None
+                                if observed_element is not None:
+                                    matched_box["element"] = observed_element
+                                    resolved_elements[(placeholder.line_number, placeholder.token)] = observed_element
                         else:
                             raw_sel = str(ours.get("selector", "")).strip()
                             robust_sel = build_robust_locator(ours) or raw_sel
                             if obs.selector_used not in {raw_sel, robust_sel} and not next_url:
                                 # No href on our pick: we cannot know whether it
                                 # navigates. The proven element's behaviour is
-                                # recorded in the trail — follow it.
-                                resolved_value = repr(obs.selector_used)
-                                next_url = None
-                                if action != "ASSERT":
-                                    assertion_type = None
+                                # recorded in the trail - follow it - UNLESS the
+                                # resolver's pick actually names this step and
+                                # the discovery pick is unrelated chrome. The
+                                # trail proves a click worked, not that its
+                                # selector meant the same thing (lv_insurance
+                                # discovery clicked #accountNext for "Car
+                                # Insurance" because the real card was hidden).
+                                ours_score = self._element_description_overlap(ours, description)
+                                observed_score = (
+                                    self._element_description_overlap(observed_element, description)
+                                    if observed_element is not None
+                                    else 0
+                                )
+                                keep_ours = (
+                                    observed_element is not None
+                                    and self._element_text_matches_description(ours, description)
+                                    and (
+                                        not self._element_text_matches_description(observed_element, description)
+                                        or ours_score > observed_score
+                                    )
+                                )
+                                if not keep_ours:
+                                    resolved_value = repr(obs.selector_used)
+                                    next_url = None
+                                    if action != "ASSERT":
+                                        assertion_type = None
+                                    if observed_element is not None:
+                                        matched_box["element"] = observed_element
+                                        resolved_elements[(placeholder.line_number, placeholder.token)] = (
+                                            observed_element
+                                        )
 
                     # AI-052: the trail PROVES whether the proven click navigated.
                     # A navigation-intent click that provably stayed put (and our
@@ -1624,9 +1655,15 @@ class PlaceholderOrchestrator:
                 element_disabled = element.get("disabled")
                 element_visible = element_visibility if isinstance(element_visibility, bool) else None
                 element_is_disabled = bool(element_disabled) if element_disabled is not None else None
-                refused = action in {"CLICK", "FILL"} and (element_visible is False or element_is_disabled is True)
+                # A hidden later-step element of a multi-step SPA is emitted: its
+                # earlier steps reveal it, and refusing it skipped every
+                # lv_insurance test (B-054/B-055 target vs t-1929 refusal).
+                inactive_step_target = self._inactive_step_control(element)
+                effective_visible = True if inactive_step_target else element_visible
+                effective_disabled = False if inactive_step_target else element_is_disabled
+                refused = action in {"CLICK", "FILL"} and (effective_visible is False or effective_disabled is True)
                 if refused and owner:
-                    refused_state = "hidden" if element_visible is False else "disabled"
+                    refused_state = "hidden" if effective_visible is False else "disabled"
                     refused_actions.setdefault(owner, []).append(
                         hidden_action_reason(action, description, resolved_value, refused_state)
                     )
@@ -1670,8 +1707,8 @@ class PlaceholderOrchestrator:
                     must_move=must_move,
                     criterion=criterion_text,
                     expected_value=element.get("expected_value"),
-                    element_visible=element_visible,
-                    element_disabled=element_is_disabled,
+                    element_visible=effective_visible,
+                    element_disabled=effective_disabled,
                 )
             omitted_here = omitted_tokens_by_line.get(line_number)
             if omitted_here:
@@ -2589,6 +2626,73 @@ class PlaceholderOrchestrator:
         # visible. The element-keyword guard above has already run, so a real
         # element assertion ("cart summary loaded") is never swallowed here.
         return bool(_NOUN_LOADED_RE.fullmatch(lowered))
+
+    @staticmethod
+    def _find_element_by_selector(
+        selector: str,
+        current_url: str | None,
+        scraped_data: dict[str, list[dict[str, str]]],
+    ) -> dict[str, str] | None:
+        """Return the scraped element with *selector*, current page first."""
+        wanted = (selector or "").strip()
+        if not wanted:
+            return None
+        page_pools: list[list[dict[str, str]]] = []
+        if current_url and current_url in scraped_data:
+            page_pools.append(scraped_data[current_url])
+        page_pools.extend(elements for url, elements in scraped_data.items() if url != current_url)
+        for elements in page_pools:
+            for element in elements:
+                if str(element.get("selector", "")).strip() == wanted:
+                    return element
+        return None
+
+    def _element_text_matches_description(self, element: dict[str, Any] | None, description: str) -> bool:
+        """True when the element's visible text plausibly names the step."""
+        if not element or not description:
+            return False
+        text = str(element.get("text", "")).strip()
+        if not text:
+            return False
+        try:
+            return bool(self.resolver.text_matches_description(text, description))
+        except Exception:
+            return False
+
+    @staticmethod
+    def _element_description_overlap(element: dict[str, Any] | None, description: str) -> int:
+        """Count the description's own content words present in the element."""
+        if not element or not description:
+            return 0
+        haystack = " ".join(
+            str(element.get(key, "") or "")
+            for key in ("text", "aria_label", "accessible_name", "placeholder", "title", "id", "name")
+        )
+        desc_words = SemanticMatcher.get_words(description, expand_aliases=False)
+        haystack_words = SemanticMatcher.get_words(haystack, expand_aliases=False)
+        return len(desc_words & haystack_words)
+
+    @staticmethod
+    def _inactive_step_control(element: dict[str, Any]) -> bool:
+        """True when a recorded-hidden target is a later step of a multi-step SPA.
+
+        B-054/B-055 keep a hidden SPA later-step field in the candidate pool
+        because the earlier steps reveal it. The emit-time hidden refusal
+        (t-1929) only knows the scrape's page state, so it refused every such
+        target on lv_insurance and skipped all 10 tests. A hidden element that
+        carries a content-section heading, is not inside a modal/overlay, and
+        is not visible only because its step section is inactive is a real
+        later-step target: emit the action so the test reaches its own honest
+        outcome. A hidden field with no heading or inside a modal/overlay keeps
+        the refusal.
+        """
+        if element.get("is_visible") is not False:
+            return False
+        if element.get("in_modal") is not False:
+            return False
+        if element.get("in_overlay") is not False:
+            return False
+        return bool(str(element.get("heading", "") or "").strip())
 
     def _build_scoped_pages(
         self,

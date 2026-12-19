@@ -556,11 +556,7 @@ class TestOrchestrator:
             self._debug("phase=journey_discovery done")
 
         journey_selector_data = self._extract_journey_selectors(all_journey_scraped_data)
-        for url, elements in journey_selector_data.items():
-            if url not in scraped_data:
-                scraped_data[url] = elements
-            else:
-                scraped_data[url] = scraped_data[url] + elements
+        self._merge_journey_selectors(scraped_data, journey_selector_data)
 
         # Approach 4: Upgrade stateful pages with cart-seeding scraper.
         # This captures transient states (confirmation popups) and gated pages
@@ -698,6 +694,43 @@ class TestOrchestrator:
             pipeline_diagnostics=dict(self._pipeline_diagnostics),
         )
         return final_code
+
+    @staticmethod
+    def _merge_journey_selectors(
+        scraped_data: dict[str, list[dict[str, Any]]],
+        journey_selector_data: dict[str, list[dict[str, Any]]],
+    ) -> None:
+        """Merge journey-discovered selector flags without duplicating elements.
+
+        Journey discovery already put the full scraped elements into
+        ``scraped_data`` for a URL; appending the synthetic journey-selector
+        copies duplicated every element with a stripped record (no id/classes).
+        Those stripped duplicates changed scoring and tie-breaks: a CLICK on
+        "Car Insurance" could rank the stripped page wrapper or bare heading
+        above the card. Mark the existing record as journey-discovered instead;
+        append a synthetic record only when the page did not already have that
+        selector.
+        """
+        for url, elements in journey_selector_data.items():
+            existing = scraped_data.get(url)
+            if existing is None:
+                scraped_data[url] = list(elements)
+                continue
+            by_selector: dict[str, dict[str, Any]] = {}
+            for item in existing:
+                selector = str(item.get("selector", "")).strip()
+                if selector and selector not in by_selector:
+                    by_selector[selector] = item
+            for element in elements:
+                selector = str(element.get("selector", "")).strip()
+                if not selector:
+                    continue
+                current = by_selector.get(selector)
+                if current is not None:
+                    current["_journey_discovered"] = "true"
+                    continue
+                existing.append(element)
+                by_selector[selector] = element
 
     def _extract_journey_selectors(
         self,

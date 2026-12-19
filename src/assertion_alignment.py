@@ -94,6 +94,14 @@ _INSTANCEISH_RE = re.compile(r"[A-Za-z]+[-_][A-Za-z0-9]|[-_]\d|\d", re.ASCII)
 _BARE_CLASS_RE = re.compile(r"^\.[A-Za-z][\w-]*$")
 _BARE_ID_RE = re.compile(r"^#[A-Za-z][\w-]*$")
 _TYPE_ONLY_RE = re.compile(r"^[a-z][\w]*$", re.IGNORECASE)
+# A count/badge/quantity indicator is an aggregate property of the set, not a
+# specific item instance. An OPEN "at least one item" check on a cart badge
+# proves the property for any item; it must not be refused as if it pinned
+# one example (eval-001 shopping_cart_badge).
+_AGGREGATE_LOCATOR_RE = re.compile(
+    r"(?:^|[^a-z0-9])(?:badge|count|quantity|qty)(?:[^a-z0-9]|$)",
+    re.IGNORECASE,
+)
 
 
 def classify_openness(text: str) -> str:
@@ -109,6 +117,8 @@ def locator_is_loose(locator: str) -> bool:
     if _BARE_CLASS_RE.match(loc):
         return True
     if _TYPE_ONLY_RE.match(loc):
+        return True
+    if _AGGREGATE_LOCATOR_RE.search(loc):
         return True
     if _BARE_ID_RE.match(loc):
         # A bare id is loose unless it carries instance-like tokens
