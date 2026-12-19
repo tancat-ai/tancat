@@ -511,6 +511,19 @@ class ElementMatcher:
         desc_words = set(norm_description.split())
         has_action_verb = bool(desc_words & PlaceholderResolver.ACTION_VERBS)
 
+        def _hidden_non_assert_target(element: dict[str, str]) -> bool:
+            """Hidden controls are not CLICK fast-path targets.
+
+            A hidden container or later-step control must not win a CLICK on
+            its merged text (Pass 1 has no container demotion, so #page-product
+            beat the product card). Hidden FILL fields stay reachable here:
+            B-054/B-055 and B-096 pin a hidden SPA field being matched by its
+            label; Pass 1's FILL gate already requires a fillable element.
+            """
+            if action != "CLICK":
+                return False
+            return str(element.get("role", "")).strip().lower() == "hidden" or element.get("is_visible") is False
+
         # B-045: exact-text pre-sweep — when an element's normalized text is
         # EXACTLY the description, it wins over substring matches regardless
         # of DOM order. "Pay Bills" (nav link) must beat the "Pay Bill"
@@ -522,6 +535,8 @@ class ElementMatcher:
         for elements in pages_data.values():
             for element in elements:
                 if element.get("synthetic_id"):
+                    continue
+                if _hidden_non_assert_target(element):
                     continue
                 if action == "FILL" and not _is_fillable(element):
                     continue
@@ -592,6 +607,8 @@ class ElementMatcher:
                 # "Vehicle Usage") otherwise win fast-text matching over the
                 # real radio/button (which may have empty text).
                 if element.get("synthetic_id"):
+                    continue
+                if _hidden_non_assert_target(element):
                     continue
                 # FILL gate: containers whose accessible_name collides with a
                 # field label (e.g. a div wrapping the username input reports
@@ -1350,15 +1367,27 @@ class ElementMatcher:
             distinguishing_words = desc_words_check - PlaceholderResolver.ACTION_VERBS
             if not distinguishing_words:
                 distinguishing_words = desc_words_check
+            # Keep the original case: SemanticMatcher.get_words splits camelCase
+            # ids (lookupRegBtn -> lookup Reg Btn, mainOccupation -> main
+            # Occupation). Accessible labels matter too: a <select>'s visible
+            # text is its option list, while its label and id carry the field
+            # name (Occupation). Lowercasing first destroyed both signals and
+            # left "Occupation" / "Lookup" unresolved (eval-005).
             candidate_haystack = str(
                 top_candidate.get("text", "")
                 + " "
                 + top_candidate.get("aria_label", "")
                 + " "
+                + top_candidate.get("accessible_name", "")
+                + " "
+                + top_candidate.get("placeholder", "")
+                + " "
+                + top_candidate.get("title", "")
+                + " "
                 + top_candidate.get("id", "")
                 + " "
                 + top_candidate.get("name", "")
-            ).lower()
+            )
             candidate_words = SemanticMatcher.get_words(candidate_haystack, expand_aliases=False)
             if not distinguishing_words.intersection(candidate_words):
                 logger.debug(

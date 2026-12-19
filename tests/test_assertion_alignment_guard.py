@@ -64,6 +64,19 @@ def test_open_criterion_with_instance_pinned_check_is_refused() -> None:
     assert "evidence_tracker.assert_visible" not in code
 
 
+def test_open_criterion_with_aggregate_badge_indicator_is_aligned() -> None:
+    """A cart badge reports a count for any item; it is not a pinned instance."""
+    locator = ".shopping_cart_badge[data-test='shopping-cart-badge']"
+    decision = alignment_decision("at least one item in cart", "assert_visible", locator)
+    assert decision == AlignmentDecision(action="aligned", reason="")
+    assert locator_is_loose(locator) is True
+
+    code = _emit("at least one item in cart", locator)
+    assert "evidence_tracker.assert_visible(" in code
+    assert "shopping-cart-badge" in code
+    assert "pytest.skip(" not in code
+
+
 def test_fixed_criterion_with_generic_check_is_flagged_not_rewritten() -> None:
     """FIXED + PROPERTY -> flag only; the intended instance is not recoverable.
 

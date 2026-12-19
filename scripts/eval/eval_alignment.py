@@ -97,6 +97,12 @@ _INSTANCEISH_RE = re.compile(r"[A-Za-z]+[-_][A-Za-z0-9]|[-_]\d|\d", re.ASCII)
 _BARE_CLASS_RE = re.compile(r"^\.[A-Za-z][\w-]*$")
 _BARE_ID_RE = re.compile(r"^#[A-Za-z][\w-]*$")
 _TYPE_ONLY_RE = re.compile(r"^[a-z][\w]*$", re.IGNORECASE)
+# Aggregate count/badge/quantity indicators prove a property of the set, not
+# one item instance (mirrors src/assertion_alignment.py).
+_AGGREGATE_LOCATOR_RE = re.compile(
+    r"(?:^|[^a-z0-9])(?:badge|count|quantity|qty)(?:[^a-z0-9]|$)",
+    re.IGNORECASE,
+)
 
 
 def classify_criterion(text: str) -> str:
@@ -112,6 +118,8 @@ def _locator_is_loose(locator: str) -> bool:
     if _BARE_CLASS_RE.match(loc):
         return True
     if _TYPE_ONLY_RE.match(loc):
+        return True
+    if _AGGREGATE_LOCATOR_RE.search(loc):
         return True
     if _BARE_ID_RE.match(loc):
         # A bare id is loose unless it carries instance-like tokens

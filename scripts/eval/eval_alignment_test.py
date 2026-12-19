@@ -82,6 +82,7 @@ def test_classify_assertion_property_and_direct() -> None:
     # A loose / bare target is PROPERTY.
     assert classify_assertion("assert_visible", "#content") == "PROPERTY"
     assert classify_assertion("assert_visible", ".text") == "PROPERTY"
+    assert classify_assertion("assert_visible", ".shopping_cart_badge[data-test='shopping-cart-badge']") == "PROPERTY"
     # A URL assertion pins one page -> DIRECT.
     assert classify_assertion("to_have_url", 'expect(page).to_have_url("http://x")') == "DIRECT"
 

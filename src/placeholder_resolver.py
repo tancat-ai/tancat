@@ -434,10 +434,19 @@ class PlaceholderResolver:
                 selector choice must see the object and the claim, not only the
                 compressed placeholder phrase. An element that shares a content
                 word with the criterion earns a bounded bonus and counts as text
-                evidence, so an ambiguous phrase is decided by the claim.
+                evidence, so an ambiguous phrase is decided by the claim. This
+                boost applies to ASSERT only: for CLICK/FILL the criterion is
+                the whole test (one sentence can cover a whole form), so it
+                must not outrank the specific field or target the step names.
         """
         desc_words = SemanticMatcher.get_words(description)
-        criterion_words = SemanticMatcher.get_words(criterion) if criterion else set()
+        # t-1908 was written for an ASSERT phrase ("success message") that must
+        # be judged by the claim ("product added to cart"). A CLICK/FILL has
+        # its own specific target; applying the whole-test criterion there let
+        # "Fill in the checkout form (... card details)" outrank CVC (#cvv) and
+        # made the top candidate Cardholder Name, which failed validation.
+        use_criterion = action == "ASSERT" and bool(criterion)
+        criterion_words = SemanticMatcher.get_words(criterion) if use_criterion else set()
         if not desc_words:
             return []
 
@@ -503,13 +512,13 @@ class PlaceholderResolver:
                 golden_patterns=golden_patterns,
                 site_hash=site_hash,
             )
-            if criterion:
+            if use_criterion:
                 # t-1908: the criterion is the claim; the placeholder phrase is the
                 # model's compression of it. Score the element against the claim
                 # too, weighted above the phrase, so an ambiguous phrase ("success
                 # message") cannot outvote the object the criterion names ("product
                 # added to cart"). A criterion with no match leaves the phrase score
-                # exactly as it was.
+                # exactly as it was. ASSERT only, per the gate above.
                 criterion_score = PlaceholderScorer.compute_element_score(
                     action,
                     criterion,
@@ -545,7 +554,8 @@ class PlaceholderResolver:
             words = SemanticMatcher.get_words(haystack, expand_aliases=False)
             if desc_words & words:
                 return 1
-            # t-1908: a candidate that names the criterion is text evidence too.
+            # t-1908: a candidate that names the criterion is text evidence too,
+            # for ASSERT only (criterion_words is empty for CLICK/FILL).
             return int(bool(criterion_words & words))
 
         textual = {id(element): _text_tier(element) for _score, element in ranked}
