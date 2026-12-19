@@ -22,8 +22,12 @@ relay), `src/licensing/tiers.py` (the tier table).
   an unreachable relay lets it proceed on the cached licence.
 - **Nothing in between.** Startup, runs and premium features read
   `%LOCALAPPDATA%\TanCat/licence.json` (or `TANCAT_LICENCE_FILE`). There is no periodic check.
-- **No signed file, no vendored key, no signer.** The Ed25519 mechanism was deleted on
-  2026-11-26; `scripts/maintenance/issue_licence.py` and `signed_file.py` are gone.
+- **A signed licence file, one signer and one public key.** Since 2026-12-11 (t-1745,
+  t-1753) the relay signs the stored licence with ECDSA P-256 / SHA-256 using the Worker
+  secret `SIGNING_KEY_JWK`; the public half is compiled into `src/licensing/signature.py`
+  as `PUBLIC_KEY_B64`. The older Ed25519 signed-file mechanism was deleted on 2026-11-26;
+  `scripts/maintenance/issue_licence.py` and `signed_file.py` are gone. An unsigned or
+  edited record is refused with the reactivation sentence below.
 
 ## 1a. The store's error codes, as observed
 
