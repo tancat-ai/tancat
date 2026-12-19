@@ -141,6 +141,10 @@ def test_a_run_refreshes_the_report_and_the_manifest(tmp_path: Path) -> None:
     assert "12 Unknown" not in html, "the stale generation-time report is still standing"
     assert "0 Failed" not in html
     payload = json.loads((package / "report_local.json").read_text(encoding="utf-8"))
+    assert payload["summary"]["failed"] == 2
+    assert payload["summary"]["skipped"] == 0
+    assert payload["failed"] == 2
+    assert payload["skipped"] == 0
     rows = payload["coverage"]
     by_name = {row["test_id"].split("[")[0]: row for row in rows}
     assert by_name["test_tc01_01_passes"]["run_status"] == "passed"
@@ -149,6 +153,12 @@ def test_a_run_refreshes_the_report_and_the_manifest(tmp_path: Path) -> None:
     skipped_row = by_name["test_tc01_03_skipped"]
     assert skipped_row["run_status"] == "failed", skipped_row
     assert "skipped by the test" in (skipped_row.get("failure_note") or "").lower()
+    sidecar = json.loads(
+        (package / "evidence" / "test_tc01_03_skipped[chromium].evidence.json").read_text(encoding="utf-8")
+    )
+    assert sidecar["test"]["status"] == "failed"
+    assert sidecar["test"]["outcome"] == "failed"
+    assert sidecar["test"]["verdict"]["status"] == "failed"
     assert float(by_name["test_tc01_01_passes"]["duration"]) >= 0.02, "the run's duration is not recorded"
     markdown = (package / "report_local.md").read_text(encoding="utf-8")
     # the passing test slept 30 ms: its row prints a real duration, not the old 0.00s
@@ -157,6 +167,7 @@ def test_a_run_refreshes_the_report_and_the_manifest(tmp_path: Path) -> None:
     # --- the manifest now records the run ---
     manifest = json.loads((package / "package_manifest.json").read_text(encoding="utf-8"))
     assert manifest["run_results_count"] == 1
+    assert (manifest["total"], manifest["passed"], manifest["failed"], manifest["skipped"]) == (3, 1, 2, 0)
     assert manifest["last_run_at"], "last_run_at is still empty after a run"
     assert manifest["evidence_paths"], "evidence_paths is still empty after a run"
     assert any(p.endswith(".evidence.json") for p in manifest["evidence_paths"])

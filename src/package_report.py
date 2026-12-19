@@ -29,7 +29,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from src.evidence_loader import load_evidence_from_dir, match_evidence_to_test
+from src.evidence_loader import effective_test_status, is_failed_step, load_evidence_from_dir, match_evidence_to_test
 from src.pipeline_artifact_manager import (
     PackageManifest,
     add_report_to_manifest,
@@ -78,11 +78,7 @@ def _failed_step_evidence(evidence: dict[str, Any] | None) -> bool:
     """True when the sidecar records any step whose result is failed."""
     if not evidence:
         return False
-    for step in evidence.get("steps", []) or []:
-        result = step.get("result") if isinstance(step, dict) else None
-        if isinstance(result, dict) and result.get("status") == "failed":
-            return True
-    return False
+    return any(is_failed_step(step) for step in evidence.get("steps", []) or [])
 
 
 def _resolve_screenshot_label(raw: str, package: Path, evidence_dir: Path) -> str:
@@ -289,9 +285,29 @@ def refresh_package_after_run(
     if not manifest_path.is_file():
         return {"written": False, "reason": "no package_manifest.json in the directory"}
 
+    evidence_dir = _evidence_dir_for(package)
+    evidence_map = load_evidence_from_dir(evidence_dir)
+
+    # d-0304: a failed step inside a skipped (or passed) test must not read as a
+    # clean skip/pass. Resolve the honest status before building the run result,
+    # so the report summary, sidecars and manifest all agree.
+    original_status: dict[str, str] = {}
+    effective_results: list[dict[str, Any]] = []
+    for record in results:
+        rec = dict(record)
+        name = str(rec.get("name", ""))
+        base = _base_name(name)
+        raw_status = str(rec.get("status", "unknown"))
+        original_status.setdefault(base, raw_status)
+        evidence = match_evidence_to_test(evidence_map, name) if evidence_map else None
+        if _failed_step_evidence(evidence):
+            evidence_steps = evidence.get("steps", []) if isinstance(evidence, dict) else []
+            rec["status"] = effective_test_status({"status": raw_status}, evidence_steps)
+        effective_results.append(rec)
+
     test_results: list[TestResult] = []
     skip_reasons: dict[str, str] = {}
-    for record in results:
+    for record in effective_results:
         name = str(record.get("name", ""))
         skip_reason = str(record.get("skip_reason") or "").strip()
         if skip_reason:
@@ -315,9 +331,6 @@ def refresh_package_after_run(
         # One convention everywhere: pytest's wall duration when the caller has it.
         duration=float(wall_duration_s) if wall_duration_s is not None else sum(r.duration for r in test_results),
     )
-
-    evidence_dir = _evidence_dir_for(package)
-    evidence_map = load_evidence_from_dir(evidence_dir)
 
     # One requirement row per test function: the criterion reference from the evidence marker
     # when there is one, the test function's own words otherwise.
@@ -350,13 +363,16 @@ def refresh_package_after_run(
         test_id = str(row.get("test_id") or "")
         if evidence_map and test_id:
             evidence = match_evidence_to_test(evidence_map, test_id)
-        if _failed_step_evidence(evidence) and row.get("run_status") != "failed":
-            was = row.get("run_status")
-            row["run_status"] = "failed"
-            row["status"] = "failed"
-            note = "a step failed inside this test"
-            if was == "skipped":
-                note = "skipped by the test, but a step had failed before the skip"
+        if not _failed_step_evidence(evidence):
+            continue
+        base = _base_name(test_id)
+        was = original_status.get(base, str(row.get("run_status") or row.get("status") or ""))
+        row["run_status"] = "failed"
+        row["status"] = "failed"
+        note = "a step failed inside this test"
+        if was == "skipped":
+            note = "skipped by the test, but a step had failed before the skip"
+        if note.lower() not in str(row.get("failure_note") or "").lower():
             row["failure_note"] = note if not row.get("failure_note") else f"{note}: {row['failure_note']}"
 
     # The run's own skip reason travels with the row (a skipped row shows why).
@@ -487,8 +503,8 @@ def refresh_package_after_run(
     save_package_manifest(package_root=package, manifest=manifest)
 
     # Run-level truth in the sibling sidecars, verification and coverage files.
-    _finalize_sidecars(evidence_dir, results, manifest.run_id, run_result)
-    _finalize_verification_strength(package, results, run_result)
+    _finalize_sidecars(evidence_dir, effective_results, manifest.run_id, run_result)
+    _finalize_verification_strength(package, effective_results, run_result)
     _finalize_coverage_summary(package, run_result)
     if run_paths is not None:
         _finalize_run_json(run_paths, run_result, manifest)

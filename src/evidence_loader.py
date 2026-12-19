@@ -18,6 +18,32 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 
+def is_failed_step(step: Any) -> bool:
+    """True when a recorded step failed, whether by status or a recorded error."""
+    if not isinstance(step, dict):
+        return False
+    result = step.get("result")
+    if not isinstance(result, dict):
+        return False
+    return str(result.get("status") or "").strip().lower() in ("failed", "error") or bool(result.get("error"))
+
+
+def effective_test_status(test_info: dict[str, Any] | None, steps: list[Any] | None) -> str:
+    """The honest top-level outcome for a sidecar (d-0304).
+
+    A recorded failed step beats a skipped or passed claim: a skip (or a pass)
+    over a failed step must not hide the failure. Otherwise the recorded test
+    status is kept; an absent status stays ``unknown`` rather than guessed as
+    passed.
+    """
+    info = test_info if isinstance(test_info, dict) else {}
+    step_list = steps if isinstance(steps, list) else []
+    raw = str(info.get("status") or "").strip().lower()
+    if any(is_failed_step(step) for step in step_list):
+        return "failed"
+    return raw or "unknown"
+
+
 def load_evidence_for_package(package_dir: str) -> dict[str, dict[str, Any]]:
     """Load all evidence JSON files from a test package directory.
 
@@ -139,7 +165,7 @@ def get_failure_diagnostics(evidence: dict[str, Any]) -> dict[str, Any]:
         "failed_steps": failed_steps,
         "page_url": page_info.get("url", ""),
         "page_title": last_title,
-        "test_status": test_info.get("status", "unknown"),
+        "test_status": effective_test_status(test_info, steps),
         "test_duration_s": test_info.get("duration_s", 0.0),
         "condition_ref": test_info.get("condition_ref", ""),
         "story_ref": test_info.get("story_ref", ""),

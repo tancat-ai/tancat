@@ -24,6 +24,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from src.evidence_loader import effective_test_status
 from src.sqlite_persistence import SQLitePersistence
 
 if TYPE_CHECKING:
@@ -467,7 +468,7 @@ class EvidenceIndex:
         test_name = test.get("name", "")
         condition_ref = test.get("condition_ref", "")
         story_ref = test.get("story_ref", "")
-        status = test.get("status", "unknown")
+        status = effective_test_status(test, list(steps) if steps else [])
         page_url = page.get("url", "")
         step_labels = "|".join(s.get("label", "") or "" for s in steps)
         step_types = "|".join(s.get("type", "") or "" for s in steps)
