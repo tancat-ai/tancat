@@ -94,9 +94,10 @@ class PipelineExecutionResult:
 
 
 def _enrich_errors_from_evidence(run_result: RunResult, package_path: Path) -> None:
-    """Fill missing error_message (failure reason or skip reason) from sidecars."""
+    """Fill missing error_message from sidecars, and make a failed step beat a skip (d-0304)."""
     import json
 
+    from src.evidence_loader import effective_test_status
     from src.paths import evidence_dir_for_package
 
     evidence_dir = evidence_dir_for_package(package_path)
@@ -110,13 +111,22 @@ def _enrich_errors_from_evidence(run_result: RunResult, package_path: Path) -> N
             )
         except OSError, ValueError:
             continue
+    changed = False
     for result in run_result.results:
+        sidecar = by_base.get(result.name.split("[", 1)[0])
+        test = (sidecar.get("test", {}) if sidecar else None) or {}
+        steps = (sidecar.get("steps", []) if sidecar else None) or []
+        promoted = False
+        if sidecar and effective_test_status(test, steps) == "failed" and result.status not in ("failed", "error"):
+            # d-0304: a skipped/passed pytest outcome cannot hide a failed step.
+            result.status = "failed"
+            result.error_message = ""
+            promoted = True
+            changed = True
         if result.error_message:
             continue
-        sidecar = by_base.get(result.name.split("[", 1)[0])
         if not sidecar:
             continue
-        test = sidecar.get("test", {}) or {}
         if result.status == "skipped":
             verdict = test.get("verdict") or {}
             reason = (
@@ -127,17 +137,31 @@ def _enrich_errors_from_evidence(run_result: RunResult, package_path: Path) -> N
             if reason:
                 result.error_message = str(reason)
         elif result.status in ("failed", "error"):
-            verdict = test.get("verdict") or {}
-            reason = verdict.get("reason") if isinstance(verdict, dict) else ""
-            if not reason:
-                for step in sidecar.get("steps", []) or []:
+            reason = ""
+            if promoted:
+                for step in steps:
                     step_result = step.get("result") if isinstance(step, dict) else None
                     if isinstance(step_result, dict) and step_result.get("status") == "failed":
-                        reason = step_result.get("error") or step_result.get("failure_note")
+                        reason = step_result.get("error") or step_result.get("failure_note") or ""
+                        if reason:
+                            break
+            verdict = test.get("verdict") or {}
+            if not reason:
+                reason = verdict.get("reason") if isinstance(verdict, dict) else ""
+            if not reason:
+                for step in steps:
+                    step_result = step.get("result") if isinstance(step, dict) else None
+                    if isinstance(step_result, dict) and step_result.get("status") == "failed":
+                        reason = step_result.get("error") or step_result.get("failure_note") or ""
                         if reason:
                             break
             if reason:
                 result.error_message = str(reason)[:2000]
+    if changed:
+        run_result.passed = sum(1 for r in run_result.results if r.status == "passed")
+        run_result.failed = sum(1 for r in run_result.results if r.status == "failed")
+        run_result.skipped = sum(1 for r in run_result.results if r.status == "skipped")
+        run_result.errors = sum(1 for r in run_result.results if r.status == "error")
 
 
 class PipelineRunService:
