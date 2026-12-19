@@ -23,6 +23,7 @@ from src.credential_redaction import (
 from src.evidence_image import encode_evidence_image
 from src.evidence_loader import (
     effective_test_status,
+    is_failed_step,
     load_selector_reuses,
     load_verification_strength,
     match_verification_to_test,
@@ -1189,7 +1190,7 @@ class EvidenceTracker:
         marking does not need to know what failed - the step number is enough
         (t-1063). Idempotent: safe on every record and on the final write.
         """
-        first_failed = next((s for s in self.steps if (s.get("result") or {}).get("status") == "failed"), None)
+        first_failed = next((s for s in self.steps if is_failed_step(s)), None)
         if first_failed is None:
             return None
         failed_index = self.steps.index(first_failed)
@@ -1204,9 +1205,9 @@ class EvidenceTracker:
         """Return one entry per failed step, in order (empty when none failed)."""
         failures: list[dict[str, Any]] = []
         for index, step in enumerate(self.steps):
-            result = step.get("result") or {}
-            if result.get("status") != "failed":
+            if not is_failed_step(step):
                 continue
+            result = step.get("result") or {}
             failures.append(
                 {
                     "step": index + 1,
@@ -1374,11 +1375,12 @@ class EvidenceTracker:
             return {"status": "skipped", "label": "skipped", "checked": "", "reason": reason}
         reason = ""
         for step in self.steps:
-            result = step.get("result") if isinstance(step, dict) else None
-            if isinstance(result, dict) and result.get("status") == "failed":
-                reason = str(result.get("error") or result.get("failure_note") or "")
-                if reason:
-                    break
+            if not is_failed_step(step):
+                continue
+            result = step.get("result") or {}
+            reason = str(result.get("error") or result.get("failure_note") or "")
+            if reason:
+                break
         return {
             "status": status,
             "label": "failed - not verified" if status == "failed" else status,

@@ -128,9 +128,9 @@ def get_failure_diagnostics(evidence: dict[str, Any]) -> dict[str, Any]:
     last_title: str | None = None
 
     for step in steps:
-        result = step.get("result", {})
-        if result.get("status") != "failed":
+        if not is_failed_step(step):
             continue
+        result = step.get("result", {})
 
         diagnosis = result.get("diagnosis")
         failure_note = result.get("failure_note")
@@ -186,8 +186,7 @@ def get_screenshot_paths(evidence: dict[str, Any]) -> list[str]:
     """
     paths: list[str] = []
     for step in evidence.get("steps", []):
-        result = step.get("result", {})
-        if result.get("status") == "failed" and step.get("screenshot"):
+        if is_failed_step(step) and isinstance(step, dict) and step.get("screenshot"):
             paths.append(step["screenshot"])
     return paths
 

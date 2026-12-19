@@ -11,10 +11,43 @@ from pathlib import Path
 from typing import Any
 
 from src.evidence_image import EMBED_PREVIEW_MAX_WIDTH, embed_preview_data_uri
+from src.evidence_loader import effective_test_status
 from src.evidence_report import generate_annotated_screenshot, overlay_counts
 from src.heatmap_utils import generate_suite_heatmap, list_evidence_urls
 from src.paths import evidence_dir_for_package
 from src.report_builder import _status_icon, _status_summary, escape_html
+
+
+def _effective_row_status(test: dict[str, Any]) -> str:
+    """Return the honest status for one report row (d-0304/d-0371).
+
+    A row built from a legacy sidecar can say ``skipped`` while its journey
+    holds failed steps (or its own ``steps`` list records one). Route the row
+    through the shared helper so summary counts, badges and diagnostics agree.
+    """
+    raw = str(test.get("status") or test.get("run_status") or "unknown")
+    steps: list[Any] = []
+    own_steps = test.get("steps")
+    if isinstance(own_steps, list):
+        steps = list(own_steps)
+    if not steps:
+        journey = test.get("journey")
+        if isinstance(journey, dict):
+            failed = journey.get("failed_steps") or []
+            if isinstance(failed, list) and failed:
+                steps = [{"result": {"status": "failed"}} for _ in failed]
+    if not steps and raw in ("skipped", "passed") and test.get("failure_note"):
+        # A legacy sidecar without a journey block still carried a failed-step note.
+        steps = [{"result": {"status": "failed"}}]
+    return effective_test_status({"status": raw}, steps)
+
+
+def _effective_status_summary(coverage: list[dict[str, Any]]) -> tuple[int, int, int, int, int]:
+    """Summary counts over the honest status of every row."""
+    effective_rows = [
+        {**test, "status": _effective_row_status(test)} if isinstance(test, dict) else test for test in coverage
+    ]
+    return _status_summary(effective_rows)
 
 
 def _index_sidecars(evidence_dir: Path | None) -> dict[str, Path]:
@@ -76,7 +109,7 @@ def _overlay_block(row: dict[str, Any], sidecar_index: dict[str, Path]) -> str:
         summary = f"Annotated overlay - {markers} step(s) marked on {frames} frame(s)"
     else:
         summary = "Annotated overlay - no element positions were recorded for this test"
-    open_attr = " open" if str(row.get("status", "")) == "failed" else ""
+    open_attr = " open" if _effective_row_status(row) == "failed" else ""
     return (
         f"                <details{open_attr} style='margin:15px 0;border:1px solid #e0e0e0;border-radius:8px;padding:8px 12px;background:#fff;'>"
         f"                    <summary style='cursor:pointer;font-weight:600;color:#333;'>{escape_html(summary)}</summary>"
@@ -219,13 +252,15 @@ def intended_check_line(test: dict[str, Any]) -> str:
     reason = str(verification.get("reason") or "")
     checked = str(verification.get("checked") or "")
     if label == "unverified" or generation_status == "unverified":
-        if str(test.get("status") or "") != "failed" and not checked:
+        if _effective_row_status(test) != "failed" and not checked:
             return f"unverified - {reason}" if reason else "unverified"
-    if str(verification.get("status") or "") == "unverified" and str(test.get("status") or "") != "failed":
+    if str(verification.get("status") or "") == "unverified" and _effective_row_status(test) != "failed":
         return f"unverified - {reason}" if reason else "unverified"
     kind = _intended_check_kind(verification)
     target = f" ({checked})" if checked else ""
-    status = str(test.get("status") or verification.get("status") or "")
+    status = _effective_row_status(test)
+    if not status or status == "unknown":
+        status = str(verification.get("status") or "")
     if status == "failed" or str(verification.get("status") or "") == "failed":
         outcome = "failed - not verified"
     elif status == "skipped":
@@ -239,9 +274,9 @@ def intended_check_line(test: dict[str, Any]) -> str:
 def _verification_render_pair(test: dict[str, Any]) -> tuple[str, str]:
     """Label and wording for a row's verdict: earned only where the run earned it."""
     value = verification_line(test)
+    status = _effective_row_status(test)
     if not value:
         return "", ""
-    status = str(test.get("status", ""))
     if status == "failed" or (status == "skipped" and value.startswith("verified by ")):
         return "Intended check:", intended_check_line(test)
     return "Verification:", value
@@ -314,7 +349,7 @@ def generate_local_report(
         lines.append("")
     lines.extend(["## Summary", ""])
 
-    passed_count, failed_count, pending_count, skipped_count, unknown_count = _status_summary(coverage)
+    passed_count, failed_count, pending_count, skipped_count, unknown_count = _effective_status_summary(coverage)
 
     lines.append(f"- **Total Tests:** {len(coverage)}")
     lines.append(f"- **Passed:** {passed_count}")
@@ -335,7 +370,8 @@ def generate_local_report(
 
     for idx, test in enumerate(coverage, 1):
         test_name = test.get("test_name", "Unknown Test")
-        status = test.get("status", "unknown")
+        raw_status = str(test.get("status") or "unknown")
+        status = _effective_row_status(test)
         duration = float(test.get("duration", 0))
         screenshots = test.get("screenshots", [])
         error_message = test.get("error_message", "")
@@ -368,6 +404,8 @@ def generate_local_report(
         skip_reason = str(test.get("skip_reason") or "")
         if status == "skipped" and skip_reason:
             lines.append(f"- **Skip reason:** {skip_reason}")
+        elif status == "failed" and raw_status == "skipped" and skip_reason:
+            lines.append(f"- **Skip reason:** {skip_reason} (a step failed before the skip)")
 
         if error_message:
             lines.append(f"- **Error:** {error_message[:200]}")
@@ -460,7 +498,7 @@ def generate_jira_report(
         lines.extend([f"Project: {project_key.strip().upper()}", ""])
     lines.extend(["## Summary", ""])
 
-    passed_count, failed_count, pending_count, skipped_count, unknown_count = _status_summary(coverage)
+    passed_count, failed_count, pending_count, skipped_count, unknown_count = _effective_status_summary(coverage)
 
     lines.append(
         " | ".join(
@@ -485,7 +523,8 @@ def generate_jira_report(
 
     for idx, test in enumerate(coverage, 1):
         test_name = test.get("test_name", "Unknown Test")
-        status = test.get("status", "unknown")
+        raw_status = str(test.get("status") or "unknown")
+        status = _effective_row_status(test)
         duration = float(test.get("duration", 0))
         screenshots = test.get("screenshots", [])
         error_message = test.get("error_message", "")
@@ -510,6 +549,8 @@ def generate_jira_report(
         skip_reason = str(test.get("skip_reason") or "")
         if status == "skipped" and skip_reason:
             lines.append(f"*Skip reason:* {skip_reason}")
+        elif status == "failed" and raw_status == "skipped" and skip_reason:
+            lines.append(f"*Skip reason:* {skip_reason} (a step failed before the skip)")
 
         if error_message:
             lines.append(f"*Error:* {error_message[:200]}")
@@ -606,7 +647,7 @@ def generate_html_report(
             passed_count, failed_count, pending_count, skipped_count, unknown_count = totals[:5]
         total_tests = passed_count + failed_count + pending_count + skipped_count + unknown_count
     else:
-        passed_count, failed_count, pending_count, skipped_count, unknown_count = _status_summary(coverage)
+        passed_count, failed_count, pending_count, skipped_count, unknown_count = _effective_status_summary(coverage)
         total_tests = len(coverage)
 
     resolved_evidence: Path | None = None
@@ -756,7 +797,7 @@ def generate_html_report(
     if coverage:
         nav_links = []
         for idx, test in enumerate(coverage, 1):
-            status = test.get("status", "unknown")
+            status = _effective_row_status(test)
             short = escape_html(str(test.get("test_name", ""))[:40])
             cls = (
                 " class='nav-failed'"
@@ -770,7 +811,8 @@ def generate_html_report(
 
     for idx, test in enumerate(coverage, 1):
         test_name = test.get("test_name", "Unknown Test")
-        status = test.get("status", "unknown")
+        raw_status = str(test.get("status") or "unknown")
+        status = _effective_row_status(test)
         duration = float(test.get("duration", 0))
         screenshots = test.get("screenshots", [])
         error_message = test.get("error_message", "")
@@ -828,6 +870,11 @@ def generate_html_report(
             lines.append(
                 "                <div class='detail-row'><span class='detail-label'>Skip reason:</span>"
                 f"<span>{escape_html(skip_reason)}</span></div>"
+            )
+        elif status == "failed" and raw_status == "skipped" and skip_reason:
+            lines.append(
+                "                <div class='detail-row'><span class='detail-label'>Skip reason:</span>"
+                f"<span>{escape_html(skip_reason)} (a step failed before the skip)</span></div>"
             )
 
         if error_message:
