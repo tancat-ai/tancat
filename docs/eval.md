@@ -165,7 +165,8 @@ flaky rather than averaged away. `--repeats 1` is a smoke run, labelled as such.
 
 The repo's first recorded e2e baseline is repeat-group `e2e-2026-12-18-baseline`, run on
 main `484ff34d` (2026-12-18) with Qwen3.8-27B GGUF (llama.cpp build `b13368-7b923e60a`) at
-127.0.0.1:8080. It is one model seed x3 at temperature 0.0: three fresh repeats
+127.0.0.1:8080. It is one model configuration repeated 3 times at temperature 0.0
+(server default seed): three fresh repeats
 (`e2e-2026-12-18-baseline-r1`..`r3`), all 9 stories / 62 conditions / 114 placeholders,
 and all 27 story-runs are `e2e_status: ok`. Every repeat: 62/62 conditions covered,
 90/114 placeholders correct (78.9%), 62 tests generated and executed, 12 skipped, 0
@@ -198,9 +199,9 @@ eval legs: an e2e baseline is a recorded eval leg, not a separate score store, s
 summary row belongs there. The detailed e2e baseline record lives here because these
 metrics (conditions, tests, false positives, RAG retrieval) are not the static/full gate
 cells `known_gate_scores.json` holds. Evidence is kept outside the repo at
-`C:/Users/l_a_c/code/_reports/extracts/t-2103-e2e-baseline/` (`e2e-evidence/r1..r3`,
+`code/_reports/extracts/t-2103-e2e-baseline/` (`e2e-evidence/r1..r3`,
 `fresh-packs/r1..r3`, `run_results.sqlite`, `e2e-compare.txt`); the full run report is
-`C:/Users/l_a_c/code/_reports/t-2103-e2e-baseline.md`. It is not committed as a
+`code/_reports/t-2103-e2e-baseline.md`. It is not committed as a
 `fixtures/heldout_runs/<date>/` directory because the fresh product packs are 204 MB and
 reproducing it needs the local model.
 
