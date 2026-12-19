@@ -199,9 +199,17 @@ def test_the_sentence_beside_the_block_names_no_link() -> None:
     The sentence has to be true now and stay true when a download link is added, so it names the
     file, not a delivery mechanism.
     """
+    sentence = re.compile(
+        r"<strong[^>]*>Check the file\.</strong> That fingerprint belongs to <code[^>]*>TanCat-Setup\.exe</code> "
+        r"and to no other file\."
+    )
     for page in (INSTALL_PAGE, PDF_SOURCE):
         text = _read(page)
         assert "download link" not in text, f"{page.name} still names a download link"
+        assert "exact file the download" not in text, f"{page.name} still pins the hash to the download"
+        assert sentence.search(text), f"{page.name} does not name TanCat-Setup.exe in the file-check sentence"
+        assert "TanCat-Setup-" not in text, f"{page.name} names a versioned installer asset"
+        assert "releases/download/v" not in text, f"{page.name} names a versioned download URL"
         assert "Check the file." in text, f"{page.name} does not carry the file-check heading"
         # t-1695: the link exists now, and the rule is that it can only be the one address that
         # always resolves to the asset: the latest release's copy of TanCat-Setup.exe.
@@ -348,14 +356,21 @@ def test_the_artefact_has_a_home() -> None:
 
     The first version accepted a versioned asset and a versioned address; the page links the fixed
     name on the latest release, so following the old text would have produced a 404 that --check
-    could not see.
+    could not see. d-0237: the release instructions must not name a versioned asset or URL at all.
     """
     readme = INSTALLER / "README.md"
     assert readme.is_file(), "scripts/installer/README.md is missing"
     text = readme.read_text(encoding="utf-8")
     assert LATEST_RELEASE_URL in text, "the README does not give the address the page links"
     assert "TanCat-Setup-<version>.exe" not in text, "the README still names a versioned asset"
+    assert not re.search(r"TanCat-Setup-(?:\$|<)", text), "the README names a dynamic versioned asset"
+    assert "releases/download/v" not in text, "the README names a versioned download URL"
     assert "--from-release" in text, "the README does not name the step that follows an upload"
+
+    record = json.loads((INSTALLER / "artifact.json").read_text(encoding="utf-8"))
+    release = record.get("release") or {}
+    if release.get("state") == "uploaded" and release.get("tag"):
+        assert f"`{release['tag']}`" in text, "the README does not name the uploaded release tag"
 
     build = _read(BUILD)
     assert "releases/latest/download/TanCat-Setup.exe" in build, (
@@ -363,3 +378,5 @@ def test_the_artefact_has_a_home() -> None:
     )
     assert "--from-release" in build, "the build output does not name the step that follows an upload"
     assert "TanCat-Setup-$Version.exe" not in build, "the build output still names a versioned asset"
+    assert not re.search(r"TanCat-Setup-(?:\$|<)", build), "the build output names a dynamic versioned asset"
+    assert "releases/download/v" not in build, "the build output names a versioned download URL"
