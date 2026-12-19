@@ -97,7 +97,7 @@ def _enrich_errors_from_evidence(run_result: RunResult, package_path: Path) -> N
     """Fill missing error_message from sidecars, and make a failed step beat a skip (d-0304)."""
     import json
 
-    from src.evidence_loader import effective_test_status
+    from src.evidence_loader import effective_test_status, is_failed_step
     from src.paths import evidence_dir_for_package
 
     evidence_dir = evidence_dir_for_package(package_path)
@@ -140,8 +140,8 @@ def _enrich_errors_from_evidence(run_result: RunResult, package_path: Path) -> N
             reason = ""
             if promoted:
                 for step in steps:
-                    step_result = step.get("result") if isinstance(step, dict) else None
-                    if isinstance(step_result, dict) and step_result.get("status") == "failed":
+                    if isinstance(step, dict) and is_failed_step(step):
+                        step_result = step.get("result") or {}
                         reason = step_result.get("error") or step_result.get("failure_note") or ""
                         if reason:
                             break
@@ -150,8 +150,8 @@ def _enrich_errors_from_evidence(run_result: RunResult, package_path: Path) -> N
                 reason = verdict.get("reason") if isinstance(verdict, dict) else ""
             if not reason:
                 for step in steps:
-                    step_result = step.get("result") if isinstance(step, dict) else None
-                    if isinstance(step_result, dict) and step_result.get("status") == "failed":
+                    if isinstance(step, dict) and is_failed_step(step):
+                        step_result = step.get("result") or {}
                         reason = step_result.get("error") or step_result.get("failure_note") or ""
                         if reason:
                             break

@@ -947,9 +947,10 @@ def _render_run_evidence(package_root: str) -> None:
     status_icons = {
         "passed": ":material/check_circle:",
         "failed": ":material/error:",
+        "error": ":material/error:",
         "skipped": ":material/skip_next:",
     }
-    status_labels = {"passed": "Passed", "failed": "Failed", "skipped": "Skipped"}
+    status_labels = {"passed": "Passed", "failed": "Failed", "error": "Failed", "skipped": "Skipped"}
 
     st.divider()
     with st.expander(
@@ -965,9 +966,11 @@ def _render_run_evidence(package_root: str) -> None:
                 continue
             test_meta = data.get("test") or {}
             test_name = str(test_meta.get("name", sidecar.stem))
-            status = str(test_meta.get("status", "unknown"))
-            icon = status_icons.get(status, ":material/pending:")
             steps = data.get("steps") or []
+            from src.evidence_loader import effective_test_status
+
+            status = effective_test_status(test_meta, steps if isinstance(steps, list) else [])
+            icon = status_icons.get(status, ":material/pending:")
             screenshots: list[Path] = []
             for s in steps:
                 shot = s.get("screenshot")

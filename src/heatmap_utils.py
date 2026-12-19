@@ -16,7 +16,7 @@ from typing import Any, Literal
 import plotly.graph_objects as go
 
 from src.evidence_image import embed_preview_data_uri
-from src.evidence_loader import effective_test_status
+from src.evidence_loader import effective_test_status, is_failed_step
 from src.report_builder import EVIDENCE_FONT_FAMILY, escape_html, json_for_script
 
 
@@ -457,8 +457,10 @@ def _extract_step_points_by_url(
         result: dict[str, Any] = raw_result if isinstance(raw_result, dict) else {}
         raw_run_count = result.get("run_count")
         run_count = int(raw_run_count) if isinstance(raw_run_count, (int, float)) else 1
-        status = str(result.get("status") or "passed")
-        if status not in ("passed", "partial_pass", "failed", "skipped"):
+        status = str(result.get("status") or "passed").strip().lower()
+        if is_failed_step(step):
+            status = "failed"
+        elif status not in ("passed", "partial_pass", "failed", "skipped"):
             status = "passed"
 
         common: dict[str, Any] = {

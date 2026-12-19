@@ -11,6 +11,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 
+from src.evidence_loader import effective_test_status
 from src.report_builder import EVIDENCE_FONT_FAMILY
 
 
@@ -52,7 +53,8 @@ def load_gantt_entries(evidence_dir: Path) -> list[GanttEntry]:
         test_name = str(test_block.get("name", path.stem))
         condition_ref = str(test_block.get("condition_ref", "unknown"))
         story_ref = str(test_block.get("story_ref", "unknown"))
-        status = str(test_block.get("status", "unknown"))
+        steps = sidecar.get("steps", [])
+        status = effective_test_status(test_block, steps if isinstance(steps, list) else [])
         duration_raw = test_block.get("duration_s", 0.0)
         try:
             duration_s = float(duration_raw)
