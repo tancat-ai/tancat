@@ -97,11 +97,21 @@ def build_page_object_artifacts(
     that add noise to test imports.
     """
     generated_objects: list[GeneratedPageObject] = []
+    seen_file_paths: set[str] = set()
 
     for scraped_page in scraped_pages:
+        file_path = _page_object_builder.get_default_file_path(scraped_page.url)
+        file_key = file_path.lower()
+        if file_key in seen_file_paths:
+            logger.debug(
+                "Skipping duplicate page object module '%s' for '%s' (already generated)",
+                file_path,
+                scraped_page.url,
+            )
+            continue
         generated_obj = _page_object_builder.build_page_object(
             scraped_page,
-            file_path=_page_object_builder.get_default_file_path(scraped_page.url),
+            file_path=file_path,
             use_evidence_tracker=pom_mode,
         )
 
@@ -119,6 +129,7 @@ def build_page_object_artifacts(
                 )
                 continue
 
+        seen_file_paths.add(file_key)
         generated_objects.append(generated_obj)
 
     return generated_objects

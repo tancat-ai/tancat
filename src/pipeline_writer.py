@@ -95,8 +95,9 @@ class PipelineArtifactWriter:
         pages_dir.mkdir(parents=True, exist_ok=True)
         (pages_dir / "__init__.py").write_text("", encoding="utf-8")
 
+        unique_page_objects = self._unique_page_objects(run_result.generated_page_objects)
         page_object_paths: list[str] = []
-        for page_object in run_result.generated_page_objects:
+        for page_object in unique_page_objects:
             page_object_path = pages_dir / Path(page_object.file_path).name
             page_object_path.write_text(page_object.module_source, encoding="utf-8")
             page_object_paths.append(str(page_object_path.absolute()))
@@ -104,7 +105,7 @@ class PipelineArtifactWriter:
         test_file_path = package_dir / f"test_{slugify(story_text[:50])}.py"
         package_test_code = self._build_packaged_test_code(
             run_result.final_code,
-            generated_page_objects=run_result.generated_page_objects,
+            generated_page_objects=unique_page_objects,
         )
         test_file_path.write_text(self._build_test_file_content(package_test_code, base_url), encoding="utf-8")
 
@@ -182,7 +183,7 @@ class PipelineArtifactWriter:
         """Persist a PackageManifest alongside the generated artifacts."""
         # Derive test file names from absolute paths
         test_files = [Path(f).name for f in [str(test_file_path)]]
-        po_files = [Path(f).name for f in page_object_paths]
+        po_files = list(dict.fromkeys(Path(f).name for f in page_object_paths))
 
         run_id_value = self._run_paths.run_id if self._run_paths is not None else ""
         manifest = PackageManifest(
@@ -218,6 +219,19 @@ Base URL:  {base_url or "Not specified"}
 
 {test_code}
 '''
+
+    @staticmethod
+    def _unique_page_objects(generated_page_objects: list[Any]) -> list[Any]:
+        """One page object per module file (d-0298: never list home_page.py twice)."""
+        seen: set[str] = set()
+        unique: list[Any] = []
+        for page_object in generated_page_objects:
+            key = Path(str(getattr(page_object, "file_path", "") or "")).name.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            unique.append(page_object)
+        return unique
 
     def _build_packaged_test_code(
         self,
@@ -305,7 +319,9 @@ Base URL:  {base_url or "Not specified"}
                     "url": page_object.url,
                     "methods": page_object.methods,
                 }
-                for page_object, page_path in zip(run_result.generated_page_objects, page_object_paths, strict=False)
+                for page_object, page_path in zip(
+                    self._unique_page_objects(run_result.generated_page_objects), page_object_paths, strict=False
+                )
             ],
             "records": [record.to_dict() for record in records],
             # B-097: per-test resolved/unresolved counts, so a test that was
@@ -340,7 +356,7 @@ Base URL:  {base_url or "Not specified"}
             "generated_at": datetime.now(UTC).isoformat(),
             "journey_count": len(run_result.journeys),
             "page_count": len(run_result.scraped_page_records),
-            "page_object_count": len(run_result.generated_page_objects),
+            "page_object_count": len(PipelineArtifactWriter._unique_page_objects(run_result.generated_page_objects)),
             "unresolved_placeholder_count": len(run_result.unresolved_placeholders),
             "unresolved_placeholders": [
                 PipelineArtifactWriter._placeholder_name(item) for item in run_result.unresolved_placeholders

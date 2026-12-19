@@ -55,8 +55,10 @@ class PackageManifest:
     duration_s: float = 0.0
 
     def to_dict(self) -> dict[str, Any]:
-        """Return a JSON-friendly representation."""
-        return asdict(self)
+        """Return a JSON-friendly representation (page object files deduplicated)."""
+        data = asdict(self)
+        data["page_object_files"] = list(dict.fromkeys(self.page_object_files))
+        return data
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> PackageManifest:
