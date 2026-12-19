@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -362,8 +363,7 @@ def test_the_artefact_has_a_home() -> None:
     assert readme.is_file(), "scripts/installer/README.md is missing"
     text = readme.read_text(encoding="utf-8")
     assert LATEST_RELEASE_URL in text, "the README does not give the address the page links"
-    assert "TanCat-Setup-<version>.exe" not in text, "the README still names a versioned asset"
-    assert not re.search(r"TanCat-Setup-(?:\$|<)", text), "the README names a dynamic versioned asset"
+    assert "TanCat-Setup-" not in text, "the README names a versioned installer asset"
     assert "releases/download/v" not in text, "the README names a versioned download URL"
     assert "--from-release" in text, "the README does not name the step that follows an upload"
 
@@ -377,6 +377,35 @@ def test_the_artefact_has_a_home() -> None:
         "the build output does not name the address the page links"
     )
     assert "--from-release" in build, "the build output does not name the step that follows an upload"
-    assert "TanCat-Setup-$Version.exe" not in build, "the build output still names a versioned asset"
-    assert not re.search(r"TanCat-Setup-(?:\$|<)", build), "the build output names a dynamic versioned asset"
+    assert "TanCat-Setup-" not in build, "the build output names a versioned installer asset"
     assert "releases/download/v" not in build, "the build output names a versioned download URL"
+
+
+@pytest.mark.parametrize("planted", ["README.md", "build.ps1"])
+def test_a_concrete_versioned_asset_in_release_instructions_fails_the_guard(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, planted: str
+) -> None:
+    """j-0490 blocker: a concrete TanCat-Setup-0.1.2.exe must fail, not pass a placeholder regex."""
+    installer = tmp_path / "installer"
+    installer.mkdir()
+    readme = (INSTALLER / "README.md").read_text(encoding="utf-8")
+    build_text = (BUILD).read_text(encoding="utf-8")
+    if planted == "README.md":
+        old = "| asset | **`TanCat-Setup.exe`**"
+        assert old in readme
+        readme = readme.replace(old, "| asset | **`TanCat-Setup-0.1.2.exe`**", 1)
+    else:
+        old = "Release asset name: TanCat-Setup.exe"
+        assert old in build_text
+        build_text = build_text.replace(old, "Release asset name: TanCat-Setup-0.1.2.exe", 1)
+    (installer / "README.md").write_text(readme, encoding="utf-8")
+    (installer / "build.ps1").write_text(build_text, encoding="utf-8")
+    (installer / "artifact.json").write_text(
+        (INSTALLER / "artifact.json").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    module = sys.modules[__name__]
+    monkeypatch.setattr(module, "INSTALLER", installer)
+    monkeypatch.setattr(module, "BUILD", installer / "build.ps1")
+
+    with pytest.raises(AssertionError, match="versioned installer asset"):
+        test_the_artefact_has_a_home()
