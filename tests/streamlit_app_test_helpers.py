@@ -129,8 +129,11 @@ def build_sidebar_app(models: list[str] | None = None) -> AppTest:
         # This machine may hold one, so force "none": the inventory must describe the
         # build, not the developer's disk (same reason as the settings patch above).
         patch("src.licensing.activation.load", return_value=(None, None, "")),
-        # Saved-package widgets depend on generated_tests/ contents, not layout.
+        # Saved-package widgets depend on generated_tests/ and runs/ contents,
+        # not layout. Isolate both discovery calls so a worker that already
+        # initialised storage elsewhere cannot leak saved packages into the shell.
         patch("src.pipeline_artifact_manager.find_existing_packages", return_value=[]),
+        patch("src.pipeline_artifact_manager.find_existing_run_packages", return_value=[]),
         # The RAG/flow "Prune learned ..." buttons render only when THIS machine's
         # stores hold learned data. Isolate them so the exact inventory is
         # build-shaped, not machine-shaped - the same reason as the two patches
