@@ -45,6 +45,23 @@ one fewer hollow pass**; the record's `what_the_pair_shows` carries the per-stor
 The held-out 30 is **not a gate**: it is a static regression check ("no worse than the recorded
 12/30") reviewed as a pre-launch check. The gate is the full dataset in full `--regenerate` mode.
 
+## E2E product-path legs (`--mode e2e`; manual / pre-release)
+
+These are buyer-product-path legs recorded in the same `eval_runs` store, in a named
+`repeat_group`. Their denominator is today's 114-placeholder dataset, and the static 90% gate
+does not apply. A valid e2e baseline needs a complete dataset, 3 fresh repeats and matching
+settings (see `docs/eval.md`). Evidence for the row below is kept outside the repo (fresh
+product packs are 204 MB and are not committed re-score input); the row names the path.
+
+| date / repeat_group | evidence directory | model, seed, settings | dataset | conditions | gate 1 (resolution) | gate 2 (false positives) | tests gen / exec / passed / failed / skipped | wall clock | owner of the number |
+|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-18 / `e2e-2026-12-18-baseline` | `code/_reports/extracts/t-2103-e2e-baseline/` (`e2e-evidence/r1..r3`, `fresh-packs/r1..r3`, `run_results.sqlite`, `e2e-compare.txt`) | Qwen3.8-27B GGUF, llama.cpp `b13368-7b923e60a`, one model configuration repeated 3 times at temperature 0.0 (server default seed) on main `484ff34d`; e2e product path; RAG defaults (eval-005 `bundled+lv_docs:114 golden + 130 docs`, others `bundled:114 golden + 35 docs`) | 9 stories, 62 conditions, 114 placeholders (`9:f618e7b1155f`); all 27 story-runs `ok` | 62/62 (100.0%) every repeat | 90/114 (78.9%) every repeat | 7 (11.3%) every repeat | 62 / 62 / median 48 (46..48) / median 2 (2..4) / 12; 0 errors | ~28-29 min per repeat (1686.15-1730.30 s wall sum); median gen 1047.50 s, exec 608.86 s; 1h25m40s overall | `code/_reports/t-2103-e2e-baseline.md`; `e2e-compare` self-compare exit 0 (`COMPARABLE: same dataset 9:f618e7b1155f of 114 placeholders`, no regressions) |
+
+Only repeat-to-repeat variation was eval-002's test outcomes (3 passed / 3 failed in r1 vs
+5 passed / 1 failed in r2 and r3, from a site ad overlay); resolution accuracy and false
+positives were identical across the three repeats. This is a self-compare validity check,
+not a delta against an earlier e2e baseline.
+
 ## How to read a row, and what a row must carry
 
 A full-mode row is worth nothing without its settings. For every leg above the settings live in
