@@ -243,6 +243,7 @@ Two files track active work; each owns a different class of item. **This split i
 | **Production** | `python scripts/verify_production.py` | **Full pipeline → execute → validate evidence** | ~60s |
 | **Production (baseline)** | `python scripts/verify_production.py --baseline` | **Same run, regression verdict vs. the known-red set** | ~5–15 min |
 | **Eval harness** | `python scripts/eval/eval_harness.py run --mode static` | **Resolution accuracy vs. golden keys (79.1% baseline)** | <1s |
+| **Rerun pack (PACK)** | Manual: `docs/eval.md` -> **Pre-release rerun pack (PACK)**; temp HOME/LOCALAPPDATA only | **Same package / export / RAG / licence operation twice: one truthful state and every execution counted** | browser + model; minutes |
 
 - ✅ Run smoke → pytest → **verify_production** before declaring a feature done
 - ✅ `verify_production.py` is the single source of truth: "does the product work?"

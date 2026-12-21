@@ -228,6 +228,37 @@ Do not run e2e in CI or on every PR. It needs the real local model (~36GB VRAM f
 and 3 repeats 1.5-3 hours (measured seeds: eval-002 ~3.2 min for 6 conditions; eval-005
 generation ~205s). Static mode remains the per-change gate.
 
+## Pre-release rerun pack (PACK)
+
+Manual before a release. The full pass needs a real browser and local model; never run it
+against the owner's real `%LOCALAPPDATA%\TanCat` or `Documents\TanCat`. Use a temporary
+HOME / LOCALAPPDATA / APPDATA / TEMP and storage root. Every step runs the same operation a
+second time and expects one truthful current state: no crash, no lost passing test, no
+duplicate row or file, and a meter count equal to the number of executions.
+
+1. **Package rerun** - generate one e2e story, then run `tancat run-tests <package>` twice.
+   Run `tancat run-tests <package> --test <one test>`, then full again, then
+   `tancat run-tests <package> --test <name that matches nothing>`. Check: no
+   `sqlite3.IntegrityError`; the full result is still there after the subset and no-match
+   calls; the usage meter counts every execution (on a Free install
+   `tancat licence status` shows the free run count); package report, manifest, `run.json`
+   and SQLite agree; `report/junit.xml` is from the latest execution; no stale sidecar and
+   no orphan screenshot remains.
+2. **UI and self-heal** - fail one test, fix it, then click Run & Fix, Re-run Failed Only
+   and Self-Heal Failed Tests, repeating each. Check the table, package report, manifest,
+   SQLite row and meter all show the full suite, not only the rerun subset; a no-op heal
+   does not change run counts.
+3. **Exports and bundles** - write CSV, NDJSON, JUnit, HTML and JSON reports, export a
+   clean suite (POM and flat), and bundle evidence twice to the same destination. Check the
+   second write exits 0, the files are valid and overwritten cleanly, the export ledger
+   follows the agreed repeat policy, and a failed write records no export.
+4. **RAG and licence** - run `python scripts/rag_ingest.py --pdfs --docs` twice and
+   `python scripts/rag_ingest.py --bundled --force` twice. Check doc and golden counts do
+   not grow on the second run. With a test key on the live relay, activate, validate,
+   release and release again; check the cached licence, the agreed second-activation
+   sentence (not "could not reach"), and that a failed release leaves the cache intact.
+5. Record the command output, counts and paths in the private pre-v1 checklist.
+
 ## Known current failures it surfaces
 
 - t-2077 (eval-002 product path): 6 tests generated, 6 executed, 0 passed / 6 failed due
