@@ -415,9 +415,11 @@ class EvidenceIndex:
         if path.is_absolute():
             return path
         if self._base_dir is not None:
+            from src.paths import generated_tests_dir_for
+
             for candidate in (
                 self._base_dir / path,
-                self._base_dir / "generated_tests" / path,
+                generated_tests_dir_for(self._base_dir) / path,
                 self._base_dir.parent / path,
             ):
                 if candidate.exists():
@@ -514,9 +516,11 @@ class EvidenceIndex:
                 return path.resolve() if path.is_file() else None
             except OSError:
                 return None
+        from src.paths import generated_tests_dir_for
+
         for candidate in (
             base_dir / path,
-            base_dir / "generated_tests" / path,
+            generated_tests_dir_for(base_dir) / path,
             base_dir.parent / path,
         ):
             try:

@@ -351,6 +351,11 @@ def run_id_for_package(package_dir: str | Path) -> str | None:
     return value or None
 
 
+def generated_tests_dir_for(workspace_dir: str | Path) -> Path:
+    """The legacy ``generated_tests`` package folder under one workspace root."""
+    return Path(workspace_dir) / "generated_tests"
+
+
 def list_run_evidence_dirs(workspace_dir: str | Path) -> list[Path]:
     """Every run-layout evidence directory under one workspace, newest run id first (t-1951).
 
