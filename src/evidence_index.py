@@ -185,11 +185,16 @@ class EvidenceIndex:
     ) -> int:
         """Scan all evidence sidecars and upsert into ``evidence_index``.
 
+        Rows are keyed by one canonical absolute path, so the same sidecar found
+        through the workspace root or through ``generated_tests`` is one row.
+        A refresh also reconciles rows whose sidecar is gone or still uses an
+        old relative key.
+
         Parameters
         ----------
         base_dir:
             Root directory to scan (default: storage singleton's
-            ``generated_tests_dir()``).
+            ``workspace_dir()``).
         force:
             If ``True``, re-read every sidecar regardless of ``file_mtime``.
 
@@ -205,37 +210,36 @@ class EvidenceIndex:
             # generated_tests/<pkg>/evidence and runs/<run-id>/evidence.
             base_dir = get_storage().workspace_dir()
 
+        base_dir = Path(base_dir).resolve()
         self._base_dir = base_dir  # remember for path resolution
 
         now = datetime.now(UTC).isoformat()
         indexed = 0
 
-        sidecar_paths = self._find_sidecars(base_dir)
-        # t-1951: the run layout keeps sidecars in runs/<run-id>/evidence/.
-        # Those are absolute paths; base_dir / absolute is the absolute path.
-        from src.paths import list_run_evidence_dirs
-
-        if base_dir.name == "generated_tests":
-            for evidence_dir in list_run_evidence_dirs(base_dir.parent):
-                sidecar_paths.extend(str(p) for p in sorted(evidence_dir.glob("*.evidence.json")))
-
-        for sidecar_path in sidecar_paths:
-            abs_path = base_dir / sidecar_path
+        sidecar_abs_paths = self._find_sidecar_paths(base_dir)
+        seen: set[str] = set()
+        for abs_path in sidecar_abs_paths:
             try:
+                abs_path = abs_path.resolve()
                 file_mtime = abs_path.stat().st_mtime
             except OSError:
                 continue
+            key = str(abs_path)
+            if key in seen:
+                continue
+            seen.add(key)
 
-            if not force and not self._is_stale(sidecar_path, file_mtime):
+            if not force and not self._is_stale(key, file_mtime):
                 continue
 
             data = self._read_sidecar(abs_path)
             if data is None:
                 continue
 
-            self._upsert_sidecar(sidecar_path, data, file_mtime, now, base_dir)
+            self._upsert_sidecar(key, data, file_mtime, now, base_dir)
             indexed += 1
 
+        self._reconcile_rows(base_dir)
         return indexed
 
     # ------------------------------------------------------------------
@@ -400,12 +404,35 @@ class EvidenceIndex:
     # ------------------------------------------------------------------
 
     def get_test_package_path(self, sidecar_path: str) -> Path:
-        """Resolve a relative ``sidecar_path`` to an absolute :class:`Path`."""
+        """Resolve a row's ``sidecar_path`` to an absolute :class:`Path`.
+
+        Canonical keys are absolute already. Old relative rows are tried
+        against the scan root, its ``generated_tests`` child and its parent
+        (the workspace root) so a row saved before the canonical switch still
+        opens.
+        """
+        path = Path(sidecar_path)
+        if path.is_absolute():
+            return path
         if self._base_dir is not None:
-            return self._base_dir / sidecar_path
+            for candidate in (
+                self._base_dir / path,
+                self._base_dir / "generated_tests" / path,
+                self._base_dir.parent / path,
+            ):
+                if candidate.exists():
+                    return candidate
+            return self._base_dir / path
         from src.storage import get_storage
 
-        return get_storage().generated_tests_dir() / sidecar_path
+        storage = get_storage()
+        for candidate in (
+            storage.generated_tests_dir() / path,
+            storage.workspace_dir() / path,
+        ):
+            if candidate.exists():
+                return candidate
+        return storage.generated_tests_dir() / path
 
     def get_sidecar_detail(self, sidecar_path: str) -> dict | None:
         """Load the full sidecar JSON for a given path."""
@@ -421,17 +448,83 @@ class EvidenceIndex:
     # ------------------------------------------------------------------
 
     @staticmethod
+    def _find_sidecar_paths(base_dir: Path) -> list[Path]:
+        """Return every ``*.evidence.json`` file under *base_dir* as absolute paths."""
+        paths: list[Path] = []
+        if base_dir.exists():
+            for root, _dirs, files in os.walk(base_dir):
+                for fname in files:
+                    if fname.endswith(".evidence.json"):
+                        paths.append(Path(root) / fname)
+        # t-1951: the run layout keeps sidecars in runs/<run-id>/evidence/.
+        # A workspace scan finds those under os.walk; a generated_tests scan
+        # needs them added. Both routes yield the same canonical key.
+        from src.paths import list_run_evidence_dirs
+
+        if base_dir.name == "generated_tests":
+            for evidence_dir in list_run_evidence_dirs(base_dir.parent):
+                paths.extend(sorted(evidence_dir.glob("*.evidence.json")))
+        return paths
+
+    @staticmethod
     def _find_sidecars(base_dir: Path) -> list[str]:
         """Yield relative paths to every ``*.evidence.json`` under *base_dir*."""
-        if not base_dir.exists():
-            return []
-        results: list[str] = []
-        for root, _dirs, files in os.walk(base_dir):
-            for fname in files:
-                if fname.endswith(".evidence.json"):
-                    abs_p = Path(root) / fname
-                    results.append(str(abs_p.relative_to(base_dir)))
-        return results
+        return [str(p.relative_to(base_dir)) for p in EvidenceIndex._find_sidecar_paths(base_dir)]
+
+    def _reconcile_rows(self, base_dir: Path) -> None:
+        """Drop rows for missing sidecars and re-key old relative rows.
+
+        A row whose file no longer exists is deleted, so search, filters and
+        exports stop showing a deleted sidecar. A row stored under a non-
+        canonical path (a relative key from an older build) is re-keyed to its
+        canonical absolute path, or deleted when a canonical row already exists.
+        """
+        rows = self._execute("SELECT id, sidecar_path FROM evidence_index").fetchall()
+        if not rows:
+            return
+        changed = False
+        for row in rows:
+            stored = row["sidecar_path"]
+            resolved = self._resolve_existing_sidecar(stored, base_dir)
+            if resolved is None:
+                self._execute("DELETE FROM evidence_index WHERE id = ?", (row["id"],))
+                changed = True
+                continue
+            canonical = str(resolved)
+            if canonical == stored:
+                continue
+            existing = self._execute("SELECT 1 FROM evidence_index WHERE sidecar_path = ?", (canonical,)).fetchone()
+            if existing is not None:
+                self._execute("DELETE FROM evidence_index WHERE id = ?", (row["id"],))
+            else:
+                self._execute(
+                    "UPDATE evidence_index SET sidecar_path = ? WHERE id = ?",
+                    (canonical, row["id"]),
+                )
+            changed = True
+        if changed:
+            self._commit()
+
+    @staticmethod
+    def _resolve_existing_sidecar(sidecar_path: str, base_dir: Path) -> Path | None:
+        """Return the canonical path of an existing sidecar, else ``None``."""
+        path = Path(sidecar_path)
+        if path.is_absolute():
+            try:
+                return path.resolve() if path.is_file() else None
+            except OSError:
+                return None
+        for candidate in (
+            base_dir / path,
+            base_dir / "generated_tests" / path,
+            base_dir.parent / path,
+        ):
+            try:
+                if candidate.is_file():
+                    return candidate.resolve()
+            except OSError:
+                continue
+        return None
 
     @staticmethod
     def _read_sidecar(abs_path: Path) -> dict | None:
@@ -479,13 +572,23 @@ class EvidenceIndex:
         # sidecar paths too, and our run_at reads the sidecar's own run time.
         parts = Path(sidecar_path).parts
         test_package = ""
-        if sidecar_path:
-            if "runs" in parts:
-                run_idx = len(parts) - 1 - parts[::-1].index("runs")
-                if run_idx + 2 < len(parts) and parts[run_idx + 2] == "evidence":
-                    test_package = parts[run_idx + 1]
-            if not test_package:
-                test_package = parts[0]
+        if "runs" in parts:
+            run_idx = len(parts) - 1 - parts[::-1].index("runs")
+            if run_idx + 2 < len(parts) and parts[run_idx + 2] == "evidence":
+                test_package = parts[run_idx + 1]
+        if not test_package and "generated_tests" in parts:
+            gt_idx = len(parts) - 1 - parts[::-1].index("generated_tests")
+            if gt_idx + 1 < len(parts):
+                test_package = parts[gt_idx + 1]
+        if not test_package and "evidence" in parts:
+            ev_idx = len(parts) - 1 - parts[::-1].index("evidence")
+            if ev_idx > 0:
+                test_package = parts[ev_idx - 1]
+        if not test_package:
+            if not Path(sidecar_path).is_absolute():
+                test_package = parts[0] if parts else ""
+            else:
+                test_package = parts[-2] if len(parts) >= 2 else (parts[0] if parts else "")
         run_at = ""
         for key in ("finished_at", "run_at", "timestamp", "started_at"):
             value = data.get(key)
