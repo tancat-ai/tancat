@@ -367,9 +367,10 @@ def ensure_bundled_seeded(
       ``{"status": "marked"}``.
     * ``force`` → the bundled pack is (re-)added regardless of marker,
       golden count, or store contents (an explicit power-user action, e.g.
-      after a prune). Repeated forced runs duplicate entries (Milvus
-      auto-ids) — harmless to scoring (a direct match returns once) but
-      prefer a ``--golden`` rebuild for a clean store.
+      after a prune). Repeated forced runs skip goldens already present
+      (stable dedup key) and add no duplicates; learned and user patterns
+      are untouched. Doc chunks dedup the same way. Prefer a ``--golden``
+      rebuild for a clean store (it also drops legacy keyless rows).
 
     Failures propagate to the caller (the orchestrator wraps this in a
     try/except so RAG can never block generation).
