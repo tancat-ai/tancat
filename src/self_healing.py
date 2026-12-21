@@ -255,6 +255,76 @@ class SelfHealingRunner:
         if not test_path.exists():
             raise FileNotFoundError(f"Test file not found: {test_file}")
 
+        package_dir = test_path.parent
+        has_package_manifest = (package_dir / "package_manifest.json").is_file()
+        snapshot = None
+        if has_package_manifest:
+            from src.pipeline_run_service import _capture_package_snapshot
+
+            snapshot = _capture_package_snapshot(package_dir, include_evidence=False)
+        initial_test_names = None if test_names is None else list(test_names)
+        baseline_run: RunResult | None = None
+
+        def _previous_persisted_run() -> RunResult | None:
+            try:
+                from src.paths import run_id_for_package
+                from src.run_result_persistence import _get_db
+
+                run_id = run_id_for_package(package_dir)
+                if not run_id:
+                    return None
+                persisted = _get_db().load_run_result(run_id)
+                if persisted is None or not persisted.results:
+                    return None
+                return RunResult(
+                    results=[
+                        TestResult(r.name, r.status, r.duration, r.error_message, r.file_path)
+                        for r in persisted.results
+                    ],
+                    total=persisted.total,
+                    passed=persisted.passed,
+                    failed=persisted.failed,
+                    skipped=persisted.skipped,
+                    errors=persisted.errors,
+                    duration=persisted.duration,
+                    raw_output=persisted.raw_output,
+                )
+            except Exception:
+                return None
+
+        def _finalize_package(final_run: RunResult) -> RunResult:
+            """Persist/report the full merged suite (t-2158); never only a subset."""
+            if snapshot is None:
+                return final_run
+            from src.pipeline_run_service import (
+                PipelineRunService,
+                _restore_package_snapshot,
+                merge_rerun_results,
+            )
+
+            if not final_run.results and final_run.total == 0:
+                _restore_package_snapshot(snapshot)
+                return final_run
+            if initial_test_names is None:
+                full_base = baseline_run
+            else:
+                full_base = _previous_persisted_run()
+                if full_base is None:
+                    _restore_package_snapshot(snapshot)
+                    if final_run.results:
+                        try:
+                            PipelineRunService().record_package_execution(package_dir, final_run)
+                        except Exception:
+                            pass
+                    return final_run
+            merged = merge_rerun_results(full_base, final_run) if full_base is not None else final_run
+            _restore_package_snapshot(snapshot)
+            try:
+                PipelineRunService().save_package_result(package_dir, merged)
+            except Exception:
+                pass
+            return merged
+
         # B-068: the UI/CLI construct the runner with no scraped_data, so the
         # reviewer prompt always said "(no scraped data available)". Load the
         # package's own scrape manifest when nothing was injected (tests and
@@ -275,6 +345,8 @@ class SelfHealingRunner:
 
             # 1. Run tests
             run_result = self._run_pytest(test_path, current_test_names)
+            if iteration == 1:
+                baseline_run = run_result
             last_run = run_result
             failed = [r for r in run_result.results if r.status == "failed"]
 
@@ -286,7 +358,7 @@ class SelfHealingRunner:
                     # iterations; only first-iteration empty runs have 0.
                     _progress("Test run produced no results (timeout or collection error).")
                     report.iterations = iteration
-                    report.final_results = run_result.results
+                    report.final_results = _finalize_package(run_result).results
                     report.attempt_history = dict(per_test_attempts)
                     # Honesty: patches applied earlier in this heal were never
                     # verified by a collecting re-run, so none of them may be
@@ -301,7 +373,7 @@ class SelfHealingRunner:
                 _progress("All tests pass — healing complete!")
                 report.total_failures = report.total_failures or 0
                 report.iterations = iteration
-                report.final_results = run_result.results
+                report.final_results = _finalize_package(run_result).results
                 report.attempt_history = dict(per_test_attempts)
                 return report
 
@@ -401,7 +473,7 @@ class SelfHealingRunner:
         else:
             report.remaining = len([r for r in final_run.results if r.status == "failed"])
         report.iterations = iteration
-        report.final_results = final_run.results
+        report.final_results = _finalize_package(final_run).results
         report.attempt_history = dict(per_test_attempts)
         if self._llm_failures:
             llm_note = (
@@ -422,6 +494,7 @@ class SelfHealingRunner:
         test_names: list[str] | None = None,
     ) -> RunResult:
         """Run pytest on a test file (optionally specific tests) and return parsed results."""
+        import os
         import subprocess
         import sys
 
@@ -457,11 +530,18 @@ class SelfHealingRunner:
         else:
             cmd.append(str(test_path.absolute()))
 
+        env: dict[str, str] | None = None
+        if (test_path.parent / "package_manifest.json").is_file():
+            # t-2158: intermediate heal iterations must not rewrite report/
+            # manifest counts; the final merged result is recorded below.
+            env = os.environ.copy()
+            env["AITEST_SKIP_PACKAGE_REFRESH"] = "1"
         try:
             proc = subprocess.run(
                 cmd,
                 capture_output=True,
                 text=True,
+                env=env,
                 # pytest output is UTF-8. On Windows the default ``text=True``
                 # codec is the locale (cp1252), and a byte outside it (0x81 in
                 # a failure traceback) raised UnicodeDecodeError - the same

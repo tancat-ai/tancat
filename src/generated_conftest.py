@@ -312,6 +312,11 @@ def pytest_sessionfinish(session: Any, exitstatus: int) -> None:
     one; a directory with no package_manifest.json is left alone.
     """
     _ = exitstatus  # pytest's hook argument; the refresh does not depend on the exit code
+    if os.environ.get("AITEST_SKIP_PACKAGE_REFRESH", "") == "1":
+        # t-2158: a filtered / failed-only / self-heal iteration must not rewrite
+        # the package's full snapshot; the service or heal records the full
+        # merged result after the subprocess.
+        return
     try:
         items = list(getattr(session, "items", []) or [])
         if not items:

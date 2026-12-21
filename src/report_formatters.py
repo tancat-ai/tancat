@@ -50,11 +50,21 @@ def _effective_status_summary(coverage: list[dict[str, Any]]) -> tuple[int, int,
     return _status_summary(effective_rows)
 
 
-def _index_sidecars(evidence_dir: Path | None) -> dict[str, Path]:
-    """Map every evidence sidecar of a package to its path, keyed by test name."""
+def _index_sidecars(
+    evidence_dir: Path | None,
+    allowed_bases: set[str] | None = None,
+) -> dict[str, Path]:
+    """Map every evidence sidecar of a package to its path, keyed by test name.
+
+    t-2158: ``allowed_bases`` scopes a partial refresh to the current run's test
+    names so a stale sidecar from another execution is not shown as its evidence.
+    """
     if evidence_dir is None or not evidence_dir.is_dir():
         return {}
-    return {path.stem.replace(".evidence", ""): path for path in sorted(evidence_dir.glob("*.evidence.json"))}
+    found = {path.stem.replace(".evidence", ""): path for path in sorted(evidence_dir.glob("*.evidence.json"))}
+    if allowed_bases is None:
+        return found
+    return {key: path for key, path in found.items() if key.split("[", 1)[0] in allowed_bases}
 
 
 def _match_sidecar(row: dict[str, Any], sidecar_index: dict[str, Path]) -> Path | None:
@@ -604,6 +614,7 @@ def generate_html_report(
     totals: tuple[int, ...] | None = None,
     evidence_dir: Path | None = None,
     run_id: str = "",
+    sidecar_bases: set[str] | None = None,
 ) -> str:
     """Generate self-contained HTML report with base64 embedded screenshots.
 
@@ -632,6 +643,8 @@ def generate_html_report(
             supplied (sibling of package/ for a run, package/evidence/ day one).
         run_id: Optional product run id; rendered as the report's ``Run:`` line
             so the saved HTML says which run it belongs to even on its own.
+        sidecar_bases: Optional test-name bases whose sidecars belong to this
+            refresh (t-2158); None keeps every sidecar (legacy callers).
 
     Returns:
         HTML formatted report string as a complete standalone document
@@ -656,7 +669,7 @@ def generate_html_report(
     elif screenshots_dir is not None:
         candidate = evidence_dir_for_package(screenshots_dir)
         resolved_evidence = candidate if candidate.is_dir() else None
-    sidecar_index = _index_sidecars(resolved_evidence)
+    sidecar_index = _index_sidecars(resolved_evidence, sidecar_bases)
     evidence_urls = list_evidence_urls(resolved_evidence) if resolved_evidence is not None else []
 
     def embed_screenshot(screenshot_path: str) -> tuple[str, str]:

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from src.pytest_output_parser import RunResult, TestResult, format_pytest_output_for_display, parse_pytest_output
-from src.run_result_persistence import persist_run_result
+from src.run_result_persistence import persist_run_result, record_execution
 from src.run_utils import build_pytest_run_command, get_failed_nodeids
 
 #: Hard-ceiling floor for a generated suite, in seconds.
@@ -91,6 +91,119 @@ class PipelineExecutionResult:
     run_result: RunResult
     display_output: str
     return_code: int
+
+
+#: Generated conftest checks this and skips its package refresh while a partial
+#: run is exploring a subset (t-2158). Older conftests ignore it, so the service
+#: also snapshots/restores the package files around the subprocess.
+_PARTIAL_REFRESH_ENV = "AITEST_SKIP_PACKAGE_REFRESH"
+
+_PACKAGE_SNAPSHOT_FILES = (
+    "package_manifest.json",
+    "report.html",
+    "report_local.md",
+    "report_local.json",
+    "verification_strength.json",
+    "coverage_summary.json",
+)
+
+
+@dataclass
+class _PackageSnapshot:
+    """Files that a conftest refresh can rewrite, saved before a partial run."""
+
+    files: dict[Path, bytes | None]
+    sidecars: dict[Path, bytes | None]
+    evidence_dir: Path | None
+    evidence_files: set[Path]
+
+
+def _read_optional(path: Path) -> bytes | None:
+    try:
+        return path.read_bytes() if path.is_file() else None
+    except OSError:
+        return None
+
+
+def _write_optional(path: Path, data: bytes | None) -> None:
+    try:
+        if data is None:
+            if path.exists():
+                path.unlink()
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+    except OSError:
+        pass
+
+
+def _capture_package_snapshot(package_path: Path, *, include_evidence: bool = False) -> _PackageSnapshot:
+    """Remember the package's latest snapshot files before a pytest subprocess."""
+    from src.paths import evidence_dir_for_package, run_paths_for_package
+
+    package = Path(package_path).resolve()
+    paths = [package / name for name in _PACKAGE_SNAPSHOT_FILES]
+    run_paths = run_paths_for_package(package)
+    if run_paths is not None:
+        paths.extend([run_paths.run_json, run_paths.junit_path, run_paths.log_file])
+    files = {path.resolve(): _read_optional(path) for path in paths}
+    sidecars: dict[Path, bytes | None] = {}
+    evidence_files: set[Path] = set()
+    evidence_dir: Path | None = None
+    if include_evidence:
+        evidence_dir = evidence_dir_for_package(package)
+        if evidence_dir.is_dir():
+            evidence_files = {p.resolve() for p in evidence_dir.rglob("*") if p.is_file()}
+            for path in sorted(evidence_dir.glob("*.evidence.json")):
+                sidecars[path.resolve()] = _read_optional(path)
+    return _PackageSnapshot(files, sidecars, evidence_dir, evidence_files)
+
+
+def _restore_package_snapshot(snapshot: _PackageSnapshot, *, restore_evidence: bool = False) -> None:
+    """Restore the latest snapshot files; optionally restore the evidence dir too."""
+    for path, data in snapshot.files.items():
+        _write_optional(path, data)
+    if not restore_evidence or snapshot.evidence_dir is None:
+        return
+    evidence_dir = snapshot.evidence_dir
+    if not evidence_dir.is_dir():
+        return
+    # Remove files created by the partial run (new screenshots/sidecars).
+    for path in sorted(evidence_dir.rglob("*"), reverse=True):
+        if path.is_file() and path.resolve() not in snapshot.evidence_files:
+            try:
+                path.unlink()
+            except OSError:
+                pass
+    for path, data in snapshot.sidecars.items():
+        _write_optional(path, data)
+
+
+def _records_for_run_result(run_result: RunResult) -> list[dict[str, object]]:
+    """The record shape ``refresh_package_after_run`` takes."""
+    return [
+        {
+            "name": item.name,
+            "status": item.status,
+            "duration": item.duration,
+            "error_message": "" if item.status == "skipped" else item.error_message,
+            "file_path": item.file_path,
+            "skip_reason": item.error_message if item.status == "skipped" else "",
+        }
+        for item in run_result.results
+    ]
+
+
+def _learn_suite_flows(package_dir: str) -> None:
+    """Best-effort suite-level flow learning after a recorded run (AI-042-F3)."""
+    try:
+        from src.flow_memory import FlowMemoryStore
+        from src.paths import evidence_dir_for_package
+
+        # t-1965: runs/<id>/evidence for a run package, <package>/evidence otherwise.
+        FlowMemoryStore().learn_suite_flows(evidence_dir_for_package(package_dir))
+    except Exception:
+        pass
 
 
 def _enrich_errors_from_evidence(run_result: RunResult, package_path: Path) -> None:
@@ -199,6 +312,10 @@ class PipelineRunService:
 
         UsageMeter().assert_run_allowed()
         failed_nodeids = get_failed_nodeids(previous_run.results) if rerun_failed_only and previous_run else []
+        match_filter = match.strip()
+        subset_only = bool(match_filter)
+        failed_only = bool(rerun_failed_only and previous_run is not None and failed_nodeids) and not subset_only
+        partial = subset_only or failed_only
         pytest_command = build_pytest_run_command(
             saved_path,
             failed_nodeids=failed_nodeids or None,
@@ -222,6 +339,14 @@ class PipelineRunService:
         env = os.environ.copy()
         # Add both project root and package directory to PYTHONPATH
         env["PYTHONPATH"] = os.pathsep.join([project_root, package_dir, env.get("PYTHONPATH", "")])
+        # t-2158: a partial run must not let the conftest rewrite the package's
+        # full snapshot/report/manifest/run.json. Full runs (and persisted full
+        # outcomes) refresh normally.
+        if partial:
+            env[_PARTIAL_REFRESH_ENV] = "1"
+        else:
+            env.pop(_PARTIAL_REFRESH_ENV, None)
+        snapshot = _capture_package_snapshot(package_path, include_evidence=subset_only)
 
         # Enforce a hard timeout so the CLI never hangs forever on stuck tests.
         # Scales with the suite (see ``resolve_test_timeout``); configurable via
@@ -277,26 +402,70 @@ class PipelineRunService:
         # history DB answers "why did it fail/skip".
         _enrich_errors_from_evidence(run_result, package_path)
 
-        # The parent knows pytest's summary duration; use that one convention in
-        # the report, manifest and sidecars too (the conftest refresh runs first).
+        # A run that collected/executed nothing (pytest code 5 / no tests) is
+        # refused as a package snapshot change: restore whatever files pytest or
+        # an old conftest touched and record nothing (t-2158).
+        if not run_result.results and run_result.total == 0:
+            _restore_package_snapshot(snapshot, restore_evidence=False)
+            return PipelineExecutionResult(
+                command=command,
+                run_result=run_result,
+                display_output=format_pytest_output_for_display(raw_output),
+                return_code=completed.returncode,
+            )
+
+        if failed_only:
+            # R3: merge the rerun subset into the previous full result, then
+            # persist/report the complete suite, not the subset. Restore only
+            # the package snapshot files (evidence sidecars from the rerun tests
+            # stay; other tests keep their earlier sidecars).
+            _restore_package_snapshot(snapshot, restore_evidence=False)
+            merged = merge_rerun_results(previous_run, run_result)  # type: ignore[arg-type]
+            try:
+                from src.package_report import refresh_package_after_run
+
+                refresh_package_after_run(
+                    package_path,
+                    _records_for_run_result(merged),
+                    wall_duration_s=merged.duration,
+                    count_run=True,
+                )
+            except Exception:
+                pass
+            if persist:
+                persist_run_result(merged, test_package=package_dir)
+                _learn_suite_flows(package_dir)
+            return PipelineExecutionResult(
+                command=command,
+                run_result=merged,
+                display_output=format_pytest_output_for_display(raw_output),
+                return_code=completed.returncode,
+            )
+
+        if subset_only:
+            # R2/R4: a filtered run belongs to the execution ledger only; the
+            # package's full snapshot, report, manifest, run.json and evidence
+            # are restored exactly (t-2158).
+            _restore_package_snapshot(snapshot, restore_evidence=True)
+            if persist:
+                record_execution(run_result, test_package=package_dir)
+            return PipelineExecutionResult(
+                command=command,
+                run_result=run_result,
+                display_output=format_pytest_output_for_display(raw_output),
+                return_code=completed.returncode,
+            )
+
+        # Full run: the parent knows pytest's summary duration; use that one
+        # convention in the report, manifest and sidecars too (the conftest
+        # refresh runs first).
         if run_paths is not None and (package_path / "package_manifest.json").is_file():
             try:
                 from src.package_report import refresh_package_after_run
 
-                records = [
-                    {
-                        "name": item.name,
-                        "status": item.status,
-                        "duration": item.duration,
-                        "error_message": "" if item.status == "skipped" else item.error_message,
-                        "file_path": item.file_path,
-                        "skip_reason": item.error_message if item.status == "skipped" else "",
-                    }
-                    for item in run_result.results
-                ]
                 refresh_package_after_run(
                     package_path,
-                    records,
+                    _records_for_run_result(run_result),
                     wall_duration_s=run_result.duration,
                     count_run=False,
                 )
@@ -309,20 +478,7 @@ class PipelineRunService:
         # else (t-1783).
         if persist:
             persist_run_result(run_result, test_package=package_dir)
-            # AI-042-F3: suite-level flow chaining — after a real run, chain
-            # the package's fully-passing tests into GOTO transitions (terminal
-            # of test N → entry of test N+1). Within-test flows are learned per
-            # test by the conftest hook; this closes the suite-level shape for
-            # the UI/CLI product paths (synthesize_stories does it for training
-            # runs). Best-effort — never breaks the run.
-            try:
-                from src.flow_memory import FlowMemoryStore
-                from src.paths import evidence_dir_for_package
-
-                # t-1965: runs/<id>/evidence for a run package, <package>/evidence otherwise.
-                FlowMemoryStore().learn_suite_flows(evidence_dir_for_package(package_dir))
-            except Exception:
-                pass
+            _learn_suite_flows(package_dir)
 
         return PipelineExecutionResult(
             command=command,
@@ -330,6 +486,44 @@ class PipelineRunService:
             display_output=format_pytest_output_for_display(raw_output),
             return_code=completed.returncode,
         )
+
+    @staticmethod
+    def _package_path(saved_path: str | Path) -> Path:
+        saved = Path(saved_path)
+        return (saved if saved.is_dir() else saved.parent).resolve()
+
+    def record_package_execution(self, saved_path: str | Path, run_result: RunResult) -> None:
+        """Append one execution without replacing the package's latest snapshot."""
+        package_path = self._package_path(saved_path)
+        record_execution(run_result, test_package=str(package_path))
+
+    def save_package_result(
+        self,
+        saved_path: str | Path,
+        run_result: RunResult,
+        *,
+        count_manifest_run: bool = True,
+    ) -> None:
+        """Refresh the package report/manifest and persist one merged run result.
+
+        The one service entry point for a caller that already has a complete
+        result (self-heal's merged final suite, t-2158).
+        """
+        package_path = self._package_path(saved_path)
+        if (package_path / "package_manifest.json").is_file():
+            try:
+                from src.package_report import refresh_package_after_run
+
+                refresh_package_after_run(
+                    package_path,
+                    _records_for_run_result(run_result),
+                    wall_duration_s=run_result.duration,
+                    count_run=count_manifest_run,
+                )
+            except Exception:
+                pass
+        persist_run_result(run_result, test_package=str(package_path))
+        _learn_suite_flows(str(package_path))
 
 
 @dataclass(frozen=True)
