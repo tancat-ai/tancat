@@ -106,7 +106,7 @@ class SavedPackagePanel:
         return found
 
     def render_sidebar(self) -> None:
-        from src.run_result_persistence import compute_run_history, get_flaky_tests, load_all_run_results
+        from src.run_result_persistence import compute_run_history, get_flaky_tests, load_all_executions
 
         st.sidebar.divider()
         st.sidebar.subheader("Saved Packages")
@@ -151,7 +151,7 @@ class SavedPackagePanel:
 
             save_setting(SETTING_LAST_PACKAGE, chosen.run_id or chosen.package_name)
 
-            all_runs = load_all_run_results(package_root)
+            all_runs = load_all_executions(package_root)
             st.session_state.loaded_package_runs = [asdict(run_item) for run_item in all_runs]
 
             if all_runs:
@@ -382,9 +382,9 @@ class SavedPackagePanel:
             st.rerun()
 
     def _load_previous_run(self, package_root: str) -> Any | None:
-        from src.run_result_persistence import load_all_run_results
+        from src.run_result_persistence import load_all_executions
 
-        runs = load_all_run_results(Path(package_root))
+        runs = load_all_executions(Path(package_root))
         return runs[-1] if runs else None
 
     def _store_run_report(self) -> None:

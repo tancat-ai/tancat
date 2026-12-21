@@ -1,9 +1,10 @@
 """Per-deployment usage meter + free-tier cap (Phase 6e, spec §5.5).
 
 A "run" = one pytest execution of a generated package (the value moment). The
-meter reads the **existing** ``evidence/run_results.sqlite`` (runs are already
-persisted there by ``run_result_persistence``) plus a small local ledger for
-**evidence exports** (which had no persisted record). Storage used is computed
+meter reads the **existing** ``evidence/run_results.sqlite`` (every execution is
+in the ``run_executions`` ledger, with an old ``runs`` row counted once until
+back-filled) plus a small local ledger for **evidence exports** (which had no
+persisted record). Storage used is computed
 on demand from the workspace. LLM tokens are reported as ``None`` (the customer
 may run a provider that reports no ``usage`` — §9 Q6 accepts unknown).
 
@@ -140,7 +141,7 @@ class UsageSummary:
 
 
 class UsageMeter:
-    """Local usage accounting: runs (from run_results.sqlite), exports (ledger)."""
+    """Local usage accounting: executions (from run_results.sqlite), exports (ledger)."""
 
     def __init__(
         self,
@@ -223,16 +224,47 @@ class UsageMeter:
         try:
             conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=5)
             try:
-                row = conn.execute(
-                    "SELECT COUNT(*) FROM runs WHERE created_at >= ?",
-                    (start_iso,),
-                ).fetchone()
-                return int(row[0]) if row else 0
+                return self._count_run_executions(conn, start_iso)
             finally:
                 conn.close()
         except sqlite3.Error as exc:  # pragma: no cover - defensive
             logger.warning("UsageMeter cannot read run history at %s: %s", db, exc)
             return 0
+
+    @staticmethod
+    def _count_run_executions(conn: sqlite3.Connection, start_iso: str) -> int:
+        """Count executions in the window, plus un-migrated legacy ``runs`` rows.
+
+        t-2150: new DBs keep every execution in ``run_executions`` and the
+        latest package snapshot in ``runs``. An old DB has no execution table
+        (or old rows not yet back-filled): each such ``runs`` row counts once,
+        never twice once an execution exists for its ``run_id``.
+        """
+        has_executions = (
+            conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='run_executions'").fetchone()
+            is not None
+        )
+        if not has_executions:
+            row = conn.execute(
+                "SELECT COUNT(*) FROM runs WHERE created_at >= ?",
+                (start_iso,),
+            ).fetchone()
+            return int(row[0]) if row else 0
+        row = conn.execute(
+            """
+            SELECT
+                (SELECT COUNT(*) FROM run_executions WHERE created_at >= ?)
+                + (
+                    SELECT COUNT(*) FROM runs r
+                    WHERE r.created_at >= ?
+                      AND NOT EXISTS (
+                          SELECT 1 FROM run_executions e WHERE e.run_id = r.run_id
+                      )
+                )
+            """,
+            (start_iso, start_iso),
+        ).fetchone()
+        return int(row[0]) if row else 0
 
     # -- evidence exports (local ledger) --------------------------------------
     def _load_ledger(self) -> dict[str, Any]:
@@ -283,11 +315,31 @@ class UsageMeter:
         try:
             conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=5)
             try:
-                row = conn.execute(
-                    "SELECT created_at FROM runs WHERE created_at >= ? ORDER BY created_at ASC LIMIT 1",
-                    (start_iso,),
-                ).fetchone()
-                return _parse_iso(row[0]) if row else None
+                has_executions = (
+                    conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='run_executions'").fetchone()
+                    is not None
+                )
+                if has_executions:
+                    row = conn.execute(
+                        """
+                        SELECT MIN(created_at) FROM (
+                            SELECT created_at FROM run_executions WHERE created_at >= ?
+                            UNION ALL
+                            SELECT r.created_at FROM runs r
+                            WHERE r.created_at >= ?
+                              AND NOT EXISTS (
+                                  SELECT 1 FROM run_executions e WHERE e.run_id = r.run_id
+                              )
+                        )
+                        """,
+                        (start_iso, start_iso),
+                    ).fetchone()
+                else:
+                    row = conn.execute(
+                        "SELECT MIN(created_at) FROM runs WHERE created_at >= ?",
+                        (start_iso,),
+                    ).fetchone()
+                return _parse_iso(row[0]) if row and row[0] else None
             finally:
                 conn.close()
         except sqlite3.Error as exc:  # pragma: no cover - defensive

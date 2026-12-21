@@ -75,6 +75,43 @@ _SCHEMA_SQL: list[str] = [
     "CREATE INDEX IF NOT EXISTS idx_test_results_name ON test_results(name)",
     "CREATE INDEX IF NOT EXISTS idx_test_results_status ON test_results(status)",
     "CREATE INDEX IF NOT EXISTS idx_test_results_name_status ON test_results(name, status)",
+    # -- t-2150: every execution, separate from the latest package snapshot --
+    # ``runs`` keeps one row per package run_id for today's readers; these
+    # tables keep every execution so the meter, history and flaky detection do
+    # not lose a package rerun.  Additive only: old DB files gain them on open.
+    """
+    CREATE TABLE IF NOT EXISTS run_executions (
+        execution_id  INTEGER PRIMARY KEY AUTOINCREMENT,
+        run_id        TEXT    NOT NULL,
+        test_package  TEXT    NOT NULL DEFAULT '',
+        total         INTEGER NOT NULL DEFAULT 0,
+        passed        INTEGER NOT NULL DEFAULT 0,
+        failed        INTEGER NOT NULL DEFAULT 0,
+        skipped       INTEGER NOT NULL DEFAULT 0,
+        errors        INTEGER NOT NULL DEFAULT 0,
+        duration      REAL    NOT NULL DEFAULT 0.0,
+        raw_output    TEXT,
+        created_at    TEXT    NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS run_execution_results (
+        id            INTEGER PRIMARY KEY AUTOINCREMENT,
+        execution_id  INTEGER NOT NULL,
+        name          TEXT    NOT NULL,
+        status        TEXT    NOT NULL,
+        duration      REAL    NOT NULL DEFAULT 0.0,
+        error_message TEXT,
+        file_path     TEXT,
+        FOREIGN KEY (execution_id) REFERENCES run_executions(execution_id) ON DELETE CASCADE
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_run_executions_run_id ON run_executions(run_id)",
+    "CREATE INDEX IF NOT EXISTS idx_run_executions_created_at ON run_executions(created_at)",
+    "CREATE INDEX IF NOT EXISTS idx_run_execution_results_execution_id ON run_execution_results(execution_id)",
+    "CREATE INDEX IF NOT EXISTS idx_run_execution_results_name ON run_execution_results(name)",
+    "CREATE INDEX IF NOT EXISTS idx_run_execution_results_status ON run_execution_results(status)",
+    "CREATE INDEX IF NOT EXISTS idx_run_execution_results_name_status ON run_execution_results(name, status)",
     # ── AI-028: evidence index for search, filter & export ──────────────
     """
     CREATE TABLE IF NOT EXISTS evidence_index (
@@ -194,10 +231,110 @@ class SQLitePersistence:
             except sqlite3.OperationalError:
                 pass  # Column likely already exists
         self._conn.commit()
+        self._backfill_legacy_executions()
+
+    def _backfill_legacy_executions(self) -> None:
+        """Treat each old ``runs`` row as one execution, once (t-2150).
+
+        Old DB files have only ``runs`` and ``test_results``.  On first open an
+        execution row is created for every old run that has no execution yet;
+        repeated opens are a no-op (``NOT EXISTS``).  Existing rows are never
+        rewritten, so the latest snapshot and ``load_run_result`` stay intact.
+        """
+        rows = self._conn.execute(
+            """
+            SELECT r.run_id, r.test_package, r.total, r.passed, r.failed, r.skipped,
+                   r.errors, r.duration, r.raw_output, r.created_at
+            FROM runs r
+            WHERE NOT EXISTS (SELECT 1 FROM run_executions e WHERE e.run_id = r.run_id)
+            ORDER BY r.created_at, r.run_id
+            """
+        ).fetchall()
+        if not rows:
+            return
+        with self._conn:
+            for row in rows:
+                cursor = self._conn.execute(
+                    """
+                    INSERT INTO run_executions
+                        (run_id, test_package, total, passed, failed, skipped, errors,
+                         duration, raw_output, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        row["run_id"],
+                        row["test_package"],
+                        row["total"],
+                        row["passed"],
+                        row["failed"],
+                        row["skipped"],
+                        row["errors"],
+                        row["duration"],
+                        row["raw_output"],
+                        row["created_at"],
+                    ),
+                )
+                execution_id = int(cursor.lastrowid or 0)
+                self._conn.execute(
+                    """
+                    INSERT INTO run_execution_results
+                        (execution_id, name, status, duration, error_message, file_path)
+                    SELECT ?, name, status, duration, error_message, file_path
+                    FROM test_results WHERE run_id = ? ORDER BY id
+                    """,
+                    (execution_id, row["run_id"]),
+                )
 
     # ------------------------------------------------------------------
     # CRUD — persist run result
     # ------------------------------------------------------------------
+
+    def _append_execution(
+        self,
+        run_result: RunResult,
+        test_package: str,
+        run_id: str,
+        timestamp: str,
+    ) -> int:
+        """Insert one execution and its per-test rows; caller owns transaction."""
+        cursor = self._conn.execute(
+            """
+            INSERT INTO run_executions
+                (run_id, test_package, total, passed, failed, skipped, errors,
+                 duration, raw_output, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                run_id,
+                test_package,
+                run_result.total,
+                run_result.passed,
+                run_result.failed,
+                run_result.skipped,
+                run_result.errors,
+                run_result.duration,
+                run_result.raw_output,
+                timestamp,
+            ),
+        )
+        execution_id = int(cursor.lastrowid or 0)
+        for r in run_result.results:
+            self._conn.execute(
+                """
+                INSERT INTO run_execution_results
+                    (execution_id, name, status, duration, error_message, file_path)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    execution_id,
+                    r.name,
+                    r.status,
+                    r.duration,
+                    r.error_message,
+                    r.file_path,
+                ),
+            )
+        return execution_id
 
     def persist_run_result(
         self,
@@ -207,17 +344,20 @@ class SQLitePersistence:
     ) -> str:
         """Write a run to the database.
 
-        Returns the ``run_id``: the run folder's id when the package belongs to a run (j-0430), so
-        the results row and the package share one identity; otherwise an ISO-8601 timestamp.
+        Updates the latest package snapshot (``runs`` + ``test_results``) and
+        appends one execution to the additive ledger (``run_executions`` +
+        ``run_execution_results``) in one transaction.
+
+        Returns the ``run_id``: the run folder's id when the package belongs to
+        a run (j-0430), so the results row and the package share one identity;
+        otherwise an ISO-8601 timestamp.
         """
         timestamp = datetime.now(UTC).isoformat()
         row_id = (run_id or "").strip() or timestamp
 
-        # t-2148: one runs row per run_id. Re-running the same generated package
-        # (same run.json id) updates that row with the latest execution and
-        # replaces its test_results rows, all in one transaction: no UNIQUE
-        # failure, no stale/orphan test rows, and a failed insert leaves the old
-        # execution intact.
+        # t-2148: one runs row per run_id, latest execution wins (no UNIQUE
+        # failure). t-2150: every execution is also appended to the ledger so
+        # the meter, history and flaky detection keep all repeat executions.
         with self._conn:
             self._conn.execute(
                 """
@@ -250,7 +390,8 @@ class SQLitePersistence:
                 ),
             )
 
-            # Replace this run's per-test rows so the row set is the latest execution only.
+            # Replace this run's latest-snapshot rows; prior executions stay in
+            # run_execution_results and are never deleted here.
             self._conn.execute("DELETE FROM test_results WHERE run_id = ?", (row_id,))
             for r in run_result.results:
                 self._conn.execute(
@@ -268,8 +409,28 @@ class SQLitePersistence:
                         r.file_path,
                     ),
                 )
+            self._append_execution(run_result, test_package, row_id, timestamp)
 
         return row_id
+
+    def record_execution(
+        self,
+        run_result: RunResult,
+        test_package: str = "",
+        run_id: str | None = None,
+    ) -> int:
+        """Append one execution to the ledger without changing the latest snapshot.
+
+        Returns the new ``execution_id``.  ``persist_run_result`` calls this
+        inside its snapshot transaction; a caller that must record an execution
+        without replacing the package's latest full result (filtered runs,
+        failed-only or partial runs, next job package-rerun-truth) can call
+        this method directly.
+        """
+        timestamp = datetime.now(UTC).isoformat()
+        row_id = (run_id or "").strip() or timestamp
+        with self._conn:
+            return self._append_execution(run_result, test_package, row_id, timestamp)
 
     # ------------------------------------------------------------------
     # CRUD — load single run
@@ -295,6 +456,7 @@ class SQLitePersistence:
             errors=row["errors"],
             duration=row["duration"],
             raw_output=row["raw_output"] or "",
+            created_at=row["created_at"],
         )
 
         # Load individual test results for this run
@@ -312,6 +474,50 @@ class SQLitePersistence:
             )
 
         return run
+
+    def _load_execution(self, row: sqlite3.Row) -> PersistedRunResult:
+        """Build a ``PersistedRunResult`` from one ``run_executions`` row."""
+        execution = PersistedRunResult(
+            run_id=row["run_id"],
+            test_package=row["test_package"],
+            total=row["total"],
+            passed=row["passed"],
+            failed=row["failed"],
+            skipped=row["skipped"],
+            errors=row["errors"],
+            duration=row["duration"],
+            raw_output=row["raw_output"] or "",
+            execution_id=int(row["execution_id"]),
+            created_at=row["created_at"],
+        )
+        cursor = self._conn.execute(
+            "SELECT * FROM run_execution_results WHERE execution_id = ? ORDER BY id",
+            (row["execution_id"],),
+        )
+        for tr_row in cursor.fetchall():
+            execution.results.append(
+                PersistedTestResult(
+                    name=tr_row["name"],
+                    status=tr_row["status"],
+                    duration=tr_row["duration"],
+                    error_message=tr_row["error_message"] or "",
+                    file_path=tr_row["file_path"] or "",
+                )
+            )
+        return execution
+
+    def load_run_executions(self, run_id: str) -> list[PersistedRunResult]:
+        """Every execution recorded for one package ``run_id`` (oldest first)."""
+        rows = self._conn.execute(
+            "SELECT * FROM run_executions WHERE run_id = ? ORDER BY created_at, execution_id",
+            (run_id,),
+        ).fetchall()
+        return [self._load_execution(row) for row in rows]
+
+    def load_all_executions(self) -> list[PersistedRunResult]:
+        """Every execution across all packages (oldest first)."""
+        rows = self._conn.execute("SELECT * FROM run_executions ORDER BY created_at, execution_id").fetchall()
+        return [self._load_execution(row) for row in rows]
 
     # ------------------------------------------------------------------
     # CRUD — list runs
@@ -348,7 +554,7 @@ class SQLitePersistence:
             SELECT test_package,
                    COUNT(*)        AS cnt,
                    MAX(created_at) AS last_run_at
-            FROM runs
+            FROM run_executions
             GROUP BY test_package
             """
         ).fetchall()
@@ -371,7 +577,7 @@ class SQLitePersistence:
                 COALESCE(SUM(failed), 0)  as total_failed,
                 COALESCE(SUM(skipped), 0) as total_skipped,
                 COALESCE(SUM(errors), 0)  as total_errors
-            FROM runs
+            FROM run_executions
             """
         ).fetchone()
 
@@ -391,7 +597,7 @@ class SQLitePersistence:
                 SUM(CASE WHEN status = 'failed'  THEN 1 ELSE 0 END) as failed,
                 SUM(CASE WHEN status = 'skipped' THEN 1 ELSE 0 END) as skipped,
                 SUM(CASE WHEN status = 'error'   THEN 1 ELSE 0 END) as errors
-            FROM test_results
+            FROM run_execution_results
             GROUP BY name
             """
         ).fetchall()
@@ -426,7 +632,7 @@ class SQLitePersistence:
                 SUM(CASE WHEN status = 'failed'  THEN 1 ELSE 0 END) as failed,
                 SUM(CASE WHEN status = 'error'   THEN 1 ELSE 0 END) as errors,
                 SUM(CASE WHEN status = 'skipped' THEN 1 ELSE 0 END) as skipped
-            FROM test_results
+            FROM run_execution_results
             GROUP BY name
             HAVING COUNT(*) >= {min_runs}
                AND SUM(CASE WHEN status = 'passed' THEN 1 ELSE 0 END) > 0
@@ -473,49 +679,34 @@ class SQLitePersistence:
     ) -> list[dict[str, Any]]:
         """Rich query returning structured dicts for flexible consumption.
 
-        Designed for human-readable API output, Jira/heatmap/Gantt exporters,
-        and future LLM semantic search integration.
+        Reads the execution ledger, so a package rerun appears as a separate
+        observation instead of replacing the prior one.
 
-        Parameters
-        ----------
-        test_name_pattern :
-            SQL LIKE pattern for test name filtering (default: ``"%"`` = all).
-        status :
-            Filter by test result status (``"passed"``, ``"failed"``, etc.).
-        date_from / date_to :
-            ISO-8601 date range boundaries (inclusive).
-        include_flaky :
-            If ``True``, only returns tests that appear in the flaky set.
-
-        Returns
-        -------
-        list[dict]
-            Each dict has keys: run_id, test_name, status, duration,
-            error_message, file_path, created_at.
+        Returns each dict with keys: run_id, test_name, status, duration,
+        error_message, file_path, created_at.
         """
         conditions: list[str] = []
         params: list[Any] = []
 
-        conditions.append("tr.name LIKE ?")
+        conditions.append("er.name LIKE ?")
         params.append(test_name_pattern)
 
         if status is not None:
-            conditions.append("tr.status = ?")
+            conditions.append("er.status = ?")
             params.append(status)
 
         if date_from is not None:
-            conditions.append("r.created_at >= ?")
+            conditions.append("e.created_at >= ?")
             params.append(date_from)
 
         if date_to is not None:
-            conditions.append("r.created_at <= ?")
+            conditions.append("e.created_at <= ?")
             params.append(date_to)
 
         if include_flaky:
-            # Subquery: tests that have both passes and failures/errors
             conditions.append(
-                "tr.name IN ("
-                "SELECT name FROM test_results"
+                "er.name IN ("
+                "SELECT name FROM run_execution_results"
                 " GROUP BY name"
                 " HAVING SUM(CASE WHEN status = 'passed' THEN 1 ELSE 0 END) > 0"
                 "    AND (SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) > 0"
@@ -527,17 +718,17 @@ class SQLitePersistence:
 
         sql = f"""
         SELECT
-            r.run_id,
-            tr.name        AS test_name,
-            tr.status,
-            tr.duration,
-            tr.error_message,
-            tr.file_path,
-            r.created_at
-        FROM test_results tr
-        JOIN runs r ON tr.run_id = r.run_id
+            e.run_id,
+            er.name        AS test_name,
+            er.status,
+            er.duration,
+            er.error_message,
+            er.file_path,
+            e.created_at
+        FROM run_execution_results er
+        JOIN run_executions e ON er.execution_id = e.execution_id
         {where_clause}
-        ORDER BY r.created_at, tr.id
+        ORDER BY e.created_at, er.id
         """
 
         rows = self._conn.execute(sql, params).fetchall()
@@ -548,21 +739,10 @@ class SQLitePersistence:
         date_from: str | None = None,
         date_to: str | None = None,
     ) -> list[dict[str, Any]]:
-        """Chart-optimized aggregation query.
+        """Chart-optimized aggregation query, one row per execution.
 
-        Returns one row per run with aggregated stats, suitable for feeding
-        directly into a stacked bar chart builder.
-
-        Parameters
-        ----------
-        date_from / date_to :
-            ISO-8601 date range boundaries (inclusive).
-
-        Returns
-        -------
-        list[dict]
-            Each dict has keys: run_id, passed, failed, skipped, errors,
-            total, pass_rate, duration, created_at.
+        Returns each dict with keys: run_id, passed, failed, skipped, errors,
+        total, pass_rate, duration, created_at.
         """
         conditions: list[str] = []
         params: list[Any] = []
@@ -592,9 +772,9 @@ class SQLitePersistence:
             END AS pass_rate,
             duration,
             created_at
-        FROM runs
+        FROM run_executions
         {where_clause}
-        ORDER BY created_at
+        ORDER BY created_at, execution_id
         """
 
         rows = self._conn.execute(sql, params).fetchall()
@@ -607,8 +787,9 @@ class SQLitePersistence:
     def delete_old_runs(self, keep: int = 50) -> int:
         """Delete oldest runs, keeping the most recent ``keep`` runs.
 
-        Returns the number of runs deleted.  Foreign-key CASCADE ensures
-        child ``test_results`` rows are removed automatically.
+        Returns the number of runs deleted.  Foreign-key CASCADE removes child
+        ``test_results`` rows; the matching execution-ledger rows are removed
+        too so deleted packages do not stay in the meter or history.
         """
         # Find run_ids to delete (oldest first, everything beyond ``keep``)
         # Secondary sort on run_id ensures deterministic order when timestamps match
@@ -623,6 +804,7 @@ class SQLitePersistence:
 
         deleted = len(rows)
         for row in rows:
+            self._conn.execute("DELETE FROM run_executions WHERE run_id = ?", (row["run_id"],))
             self._conn.execute("DELETE FROM runs WHERE run_id = ?", (row["run_id"],))
 
         self._conn.commit()

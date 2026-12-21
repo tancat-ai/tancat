@@ -36,8 +36,13 @@ def format_run_history_table(
     if not runs:
         return f"{_HEADER}\nNo run history available\n"
 
-    # Sort by run_id descending (most recent first)
-    sorted_runs = sorted(runs, key=lambda r: r.run_id, reverse=True)
+    # Sort by execution time (then run_id), most recent first. t-2150: a
+    # package rerun shares run_id, so created_at/execution_id break the tie.
+    sorted_runs = sorted(
+        runs,
+        key=lambda r: (r.created_at or r.run_id, r.run_id, r.execution_id or 0),
+        reverse=True,
+    )
     displayed = sorted_runs[:max_rows]
     total_runs = len(sorted_runs)
 
@@ -192,10 +197,10 @@ def format_full_history_summary(
     from src.run_result_persistence import (
         compute_run_history,
         get_flaky_tests,
-        load_all_run_results,
+        load_all_executions,
     )
 
-    runs = load_all_run_results(directory=Path(directory) if directory else None)
+    runs = load_all_executions(directory=Path(directory) if directory else None)
 
     parts: list[str] = []
     parts.append(format_run_history_table(runs, max_rows=max_rows))
@@ -206,7 +211,11 @@ def format_full_history_summary(
         parts.append(format_flaky_tests_table(flaky))
 
         # Compare last two runs
-        sorted_runs = sorted(runs, key=lambda r: r.run_id, reverse=True)
+        sorted_runs = sorted(
+            runs,
+            key=lambda r: (r.created_at or r.run_id, r.run_id, r.execution_id or 0),
+            reverse=True,
+        )
         comparison = history.get("last_comparison") if isinstance(history, dict) else None
         if comparison is None and len(sorted_runs) >= 2:
             from src.run_result_persistence import compare_runs
