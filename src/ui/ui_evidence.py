@@ -338,12 +338,13 @@ class EvidenceViewer:
 
     def _render_dashboard(self, current_evidence_dir: Path | None) -> None:
         from src.run_history_chart import build_run_history_chart
-        from src.run_result_persistence import get_flaky_tests, load_all_run_results
+        from src.run_result_persistence import get_flaky_tests, load_all_executions
 
         st.subheader("📊 Test Pack Overview")
 
         generated_tests_dir = get_storage().generated_tests_dir()
-        runs = load_all_run_results(generated_tests_dir)
+        # t-2150: dashboard totals/flaky markers count every execution.
+        runs = load_all_executions(generated_tests_dir)
         if not runs:
             st.info("No run history available. Run tests first to see trends here.")
             return
@@ -684,9 +685,9 @@ class EvidenceViewer:
             st.error(f"Failed to render the suite heatmap: {e}")
 
     def _render_test_run_history(self, test_name: str) -> None:
-        from src.run_result_persistence import load_all_run_results
+        from src.run_result_persistence import load_all_executions
 
-        runs = load_all_run_results(get_storage().generated_tests_dir())
+        runs = load_all_executions(get_storage().generated_tests_dir())
         history_data = _history_rows_for_test(test_name, runs)
 
         if not history_data:

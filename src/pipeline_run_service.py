@@ -303,9 +303,10 @@ class PipelineRunService:
             except Exception:
                 pass
 
-        # Persist run result to disk: this row is BOTH the run history and what the usage
-        # meter counts (``count_runs_this_month`` reads this table), which is why the
-        # recording happens here and nowhere else (t-1783).
+        # Persist run result to disk: this updates the package's latest snapshot and
+        # appends the execution ledger row (t-2150). The usage meter counts executions
+        # (``count_runs_this_month``), which is why recording happens here and nowhere
+        # else (t-1783).
         if persist:
             persist_run_result(run_result, test_package=package_dir)
             # AI-042-F3: suite-level flow chaining — after a real run, chain

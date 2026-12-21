@@ -193,7 +193,12 @@ def build_run_history_chart(
         return fig
 
     # --- Sort chronologically (defensive) ----------------------------------
-    sorted_runs = sorted(runs, key=lambda r: _parse_run_id(r.run_id))
+    # t-2150: an execution carries created_at so two reruns of one package
+    # order correctly even though both share its run_id.
+    def _run_moment(run: PersistedRunResult) -> datetime:
+        return _parse_run_id(run.created_at or run.run_id)
+
+    sorted_runs = sorted(runs, key=lambda r: (_run_moment(r), r.execution_id or 0))
 
     # --- Compute flaky-set across all runs (for markers) -------------------
     flaky_test_names: set[str] = set()
@@ -209,7 +214,7 @@ def build_run_history_chart(
                 flaky_test_names.add(name)
 
     # --- Build data arrays -------------------------------------------------
-    labels = [_format_timestamp(_parse_run_id(r.run_id)) for r in sorted_runs]
+    labels = [_format_timestamp(_run_moment(r)) for r in sorted_runs]
     total_counts = [r.passed + r.failed + r.skipped + r.errors for r in sorted_runs]
 
     pass_rates: list[float] = []
@@ -367,7 +372,7 @@ def build_chart_from_db(
     pass_details: list[str] = []
 
     for row in stats_rows:
-        labels.append(_format_timestamp(_parse_run_id(row["run_id"])))
+        labels.append(_format_timestamp(_parse_run_id(row.get("created_at") or row["run_id"])))
         total_counts.append(row["passed"] + row["failed"] + row["skipped"] + row["errors"])
         pass_rates.append(row["pass_rate"])
         pass_details.append(
