@@ -213,47 +213,63 @@ class SQLitePersistence:
         timestamp = datetime.now(UTC).isoformat()
         row_id = (run_id or "").strip() or timestamp
 
-        self._conn.execute(
-            """
-            INSERT INTO runs
-                (run_id, test_package, total, passed, failed, skipped, errors,
-                 duration, raw_output, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                row_id,
-                test_package,
-                run_result.total,
-                run_result.passed,
-                run_result.failed,
-                run_result.skipped,
-                run_result.errors,
-                run_result.duration,
-                run_result.raw_output,
-                timestamp,
-            ),
-        )
-
-        # Insert individual test results
-        for r in run_result.results:
+        # t-2148: one runs row per run_id. Re-running the same generated package
+        # (same run.json id) updates that row with the latest execution and
+        # replaces its test_results rows, all in one transaction: no UNIQUE
+        # failure, no stale/orphan test rows, and a failed insert leaves the old
+        # execution intact.
+        with self._conn:
             self._conn.execute(
                 """
-                INSERT INTO test_results
-                    (run_id, name, status, duration, error_message, file_path)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO runs
+                    (run_id, test_package, total, passed, failed, skipped, errors,
+                     duration, raw_output, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(run_id) DO UPDATE SET
+                    test_package = excluded.test_package,
+                    total = excluded.total,
+                    passed = excluded.passed,
+                    failed = excluded.failed,
+                    skipped = excluded.skipped,
+                    errors = excluded.errors,
+                    duration = excluded.duration,
+                    raw_output = excluded.raw_output,
+                    created_at = excluded.created_at
                 """,
                 (
                     row_id,
-                    r.name,
-                    r.status,
-                    r.duration,
-                    r.error_message,
-                    r.file_path,
+                    test_package,
+                    run_result.total,
+                    run_result.passed,
+                    run_result.failed,
+                    run_result.skipped,
+                    run_result.errors,
+                    run_result.duration,
+                    run_result.raw_output,
+                    timestamp,
                 ),
             )
 
-        self._conn.commit()
-        return timestamp
+            # Replace this run's per-test rows so the row set is the latest execution only.
+            self._conn.execute("DELETE FROM test_results WHERE run_id = ?", (row_id,))
+            for r in run_result.results:
+                self._conn.execute(
+                    """
+                    INSERT INTO test_results
+                        (run_id, name, status, duration, error_message, file_path)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        row_id,
+                        r.name,
+                        r.status,
+                        r.duration,
+                        r.error_message,
+                        r.file_path,
+                    ),
+                )
+
+        return row_id
 
     # ------------------------------------------------------------------
     # CRUD — load single run
