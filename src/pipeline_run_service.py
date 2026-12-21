@@ -110,12 +110,13 @@ _PACKAGE_SNAPSHOT_FILES = (
 
 @dataclass
 class _PackageSnapshot:
-    """Files that a conftest refresh can rewrite, saved before a partial run."""
+    """Files that a conftest refresh or test run can rewrite, saved before a partial run."""
 
     files: dict[Path, bytes | None]
-    sidecars: dict[Path, bytes | None]
     evidence_dir: Path | None
-    evidence_files: set[Path]
+    evidence_bytes: dict[Path, bytes | None]
+    evidence_dirs: set[Path]
+    evidence_existed: bool = False
 
 
 def _read_optional(path: Path) -> bytes | None:
@@ -147,16 +148,24 @@ def _capture_package_snapshot(package_path: Path, *, include_evidence: bool = Fa
     if run_paths is not None:
         paths.extend([run_paths.run_json, run_paths.junit_path, run_paths.log_file])
     files = {path.resolve(): _read_optional(path) for path in paths}
-    sidecars: dict[Path, bytes | None] = {}
-    evidence_files: set[Path] = set()
+    evidence_bytes: dict[Path, bytes | None] = {}
+    evidence_dirs: set[Path] = set()
     evidence_dir: Path | None = None
+    evidence_existed = False
     if include_evidence:
         evidence_dir = evidence_dir_for_package(package)
         if evidence_dir.is_dir():
-            evidence_files = {p.resolve() for p in evidence_dir.rglob("*") if p.is_file()}
-            for path in sorted(evidence_dir.glob("*.evidence.json")):
-                sidecars[path.resolve()] = _read_optional(path)
-    return _PackageSnapshot(files, sidecars, evidence_dir, evidence_files)
+            evidence_existed = True
+            evidence_dirs.add(evidence_dir.resolve())
+            for path in sorted(evidence_dir.rglob("*")):
+                resolved = path.resolve()
+                if path.is_dir():
+                    evidence_dirs.add(resolved)
+                elif path.is_file():
+                    # t-2165: every evidence file's exact bytes, not just sidecars;
+                    # a subset run can overwrite a deterministic screenshot name.
+                    evidence_bytes[resolved] = _read_optional(path)
+    return _PackageSnapshot(files, evidence_dir, evidence_bytes, evidence_dirs, evidence_existed)
 
 
 def _restore_package_snapshot(snapshot: _PackageSnapshot, *, restore_evidence: bool = False) -> None:
@@ -168,14 +177,27 @@ def _restore_package_snapshot(snapshot: _PackageSnapshot, *, restore_evidence: b
     evidence_dir = snapshot.evidence_dir
     if not evidence_dir.is_dir():
         return
-    # Remove files created by the partial run (new screenshots/sidecars).
-    for path in sorted(evidence_dir.rglob("*"), reverse=True):
-        if path.is_file() and path.resolve() not in snapshot.evidence_files:
+    # Remove files created by the partial run, then restore every original file
+    # byte-for-byte (screenshots included) so the directory is identical again.
+    for path in list(evidence_dir.rglob("*")):
+        if path.is_file() and path.resolve() not in snapshot.evidence_bytes:
             try:
                 path.unlink()
             except OSError:
                 pass
-    for path, data in snapshot.sidecars.items():
+    for path in sorted((p for p in evidence_dir.rglob("*") if p.is_dir()), key=lambda p: len(p.parts), reverse=True):
+        if path.resolve() not in snapshot.evidence_dirs:
+            try:
+                path.rmdir()
+            except OSError:
+                pass
+    if not snapshot.evidence_existed:
+        try:
+            evidence_dir.rmdir()
+        except OSError:
+            pass
+        return
+    for path, data in snapshot.evidence_bytes.items():
         _write_optional(path, data)
 
 

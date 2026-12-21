@@ -203,6 +203,52 @@ def test_failed_only_persists_merged_full_result(
     assert UsageMeter().count_runs_this_month() == 2
 
 
+def test_subset_rerun_restores_evidence_bytes_exactly(
+    _isolated_package_workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.cli.run_tests import run
+
+    root = _isolated_package_workspace
+    package = _make_package(root, "def test_one():\n    assert True\n")
+    assert run(Namespace(package=str(package), test="", json=True)) == 0
+    evidence = package.parent / "evidence"
+    evidence.mkdir(parents=True, exist_ok=True)
+    old_shot = b"OLD-FULL-RUN-SCREENSHOT-BYTES"
+    old_sidecar = b'{"schema_version": 2, "test": {"name": "test_one", "status": "passed"}, "steps": []}'
+    (evidence / "test_x_0_navigate.png").write_bytes(old_shot)
+    (evidence / "test_one.evidence.json").write_bytes(old_sidecar)
+    (evidence / "notes.txt").write_bytes(b"keep-me")
+    before = {
+        path.relative_to(evidence).as_posix(): path.read_bytes()
+        for path in sorted(evidence.rglob("*"))
+        if path.is_file()
+    }
+    assert before["test_x_0_navigate.png"] == old_shot
+
+    # A subset test that overwrites a deterministic screenshot name and adds a file.
+    (package / "test_demo.py").write_text(
+        "from pathlib import Path\n\n"
+        "def test_one():\n"
+        "    ev = Path(__file__).resolve().parent.parent / 'evidence'\n"
+        "    (ev / 'test_x_0_navigate.png').write_bytes(b'NEW-SCREENSHOT-FROM-SUBSET')\n"
+        "    (ev / 'subset_created.png').write_bytes(b'NEW-FILE-FROM-SUBSET')\n"
+        "    assert True\n\n"
+        "def test_two():\n"
+        "    assert True\n",
+        encoding="utf-8",
+    )
+    assert run(Namespace(package=str(package), test="test_one", json=True)) == 0
+
+    after = {
+        path.relative_to(evidence).as_posix(): path.read_bytes()
+        for path in sorted(evidence.rglob("*"))
+        if path.is_file()
+    }
+    assert after == before
+    assert after["test_x_0_navigate.png"] == old_shot
+    assert "subset_created.png" not in after
+
+
 def test_stale_sidecar_not_reported_after_subset_run(tmp_path: Path) -> None:
     from src.package_report import refresh_package_after_run
 
@@ -222,14 +268,23 @@ def test_stale_sidecar_not_reported_after_subset_run(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     (package / "test_demo.py").write_text(_two_passing(), encoding="utf-8")
-    for name in ("test_one", "test_two"):
+    urls = {"test_one": "https://example.com/one", "test_two": "https://example.com/two"}
+    for name, url in urls.items():
         (evidence / f"{name}.evidence.json").write_text(
             json.dumps(
                 {
                     "schema_version": 2,
                     "test": {"name": name, "status": "passed", "condition_ref": name},
-                    "page": {"url": "https://example.com"},
-                    "steps": [{"type": "navigate", "label": "go", "result": {"status": "passed"}}],
+                    "page": {"url": url},
+                    "steps": [
+                        {
+                            "type": "navigate",
+                            "label": "go",
+                            "value": url,
+                            "url": url,
+                            "result": {"status": "passed"},
+                        }
+                    ],
                     "finished_at": "2026-12-21T13:40:00+00:00",
                 }
             ),
@@ -253,6 +308,36 @@ def test_stale_sidecar_not_reported_after_subset_run(tmp_path: Path) -> None:
     manifest = _manifest(package)
     assert manifest["evidence_paths"] == ["evidence/test_one.evidence.json"]
     assert all("test_two" not in path for path in manifest["evidence_paths"])
+
+    # t-2165: the HTML report, URL list and suite heatmap use the same scoped set.
+    from src.heatmap_utils import generate_suite_heatmap, list_evidence_urls
+
+    scoped = [evidence / "test_one.evidence.json"]
+    html = (package / "report.html").read_text(encoding="utf-8")
+    assert "https://example.com/one" in html
+    assert "https://example.com/two" not in html
+    assert list_evidence_urls(evidence) == ["https://example.com/one", "https://example.com/two"]
+    assert list_evidence_urls(evidence, sidecar_paths=scoped) == ["https://example.com/one"]
+    stale_heatmap = generate_suite_heatmap(
+        evidence_dir=evidence,
+        page_url="https://example.com/two",
+        sidecar_paths=scoped,
+    )
+    assert "No evidence points found" in stale_heatmap
+    assert "test_two.evidence.json" not in html
+
+
+def test_fresh_storage_no_match_does_not_create_run_db(
+    _isolated_package_workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.cli.run_tests import run
+
+    root = _isolated_package_workspace
+    package = _make_package(root, _two_passing(), with_conftest=False)
+    db_path = _db_path(root)
+    assert not db_path.exists()
+    assert run(Namespace(package=str(package), test="no_such_test", json=True)) == 5
+    assert not db_path.exists()
 
 
 def test_self_heal_repeat_records_full_run_without_manifest_drift(

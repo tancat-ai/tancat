@@ -128,7 +128,11 @@ def _overlay_block(row: dict[str, Any], sidecar_index: dict[str, Path]) -> str:
     )
 
 
-def _suite_heatmap_lines(evidence_dir: Path | None, urls: list[str]) -> list[str]:
+def _suite_heatmap_lines(
+    evidence_dir: Path | None,
+    urls: list[str],
+    sidecar_paths: list[Path] | None = None,
+) -> list[str]:
     """Return the HTML lines for the per-URL suite heatmap section."""
     if evidence_dir is None or not evidence_dir.is_dir() or not urls:
         return []
@@ -144,6 +148,7 @@ def _suite_heatmap_lines(evidence_dir: Path | None, urls: list[str]) -> list[str
                 evidence_dir=evidence_dir,
                 page_url=url,
                 max_width=EMBED_PREVIEW_MAX_WIDTH,
+                sidecar_paths=sidecar_paths,
             )
         except Exception:
             continue
@@ -670,7 +675,12 @@ def generate_html_report(
         candidate = evidence_dir_for_package(screenshots_dir)
         resolved_evidence = candidate if candidate.is_dir() else None
     sidecar_index = _index_sidecars(resolved_evidence, sidecar_bases)
-    evidence_urls = list_evidence_urls(resolved_evidence) if resolved_evidence is not None else []
+    # t-2165: URL list and heatmaps use the same filtered sidecar set as the
+    # overlay, so a stale sidecar's URL or points cannot appear in the report.
+    scoped_sidecars = sorted(sidecar_index.values())
+    evidence_urls = (
+        list_evidence_urls(resolved_evidence, sidecar_paths=scoped_sidecars) if resolved_evidence is not None else []
+    )
 
     def embed_screenshot(screenshot_path: str) -> tuple[str, str]:
         """Embed screenshot as base64 data URI or return placeholder.
@@ -803,7 +813,7 @@ def generate_html_report(
         "",
     ]
 
-    lines.extend(_suite_heatmap_lines(resolved_evidence, evidence_urls))
+    lines.extend(_suite_heatmap_lines(resolved_evidence, evidence_urls, scoped_sidecars))
     if evidence_urls:
         lines.append("")
 

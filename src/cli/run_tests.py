@@ -75,11 +75,21 @@ def run(args: argparse.Namespace) -> int:
         return EXIT_REFUSED
 
     from src.paths import run_id_for_package
-    from src.run_result_persistence import _get_db
+    from src.sqlite_persistence import default_db_file
 
     run_id = run_id_for_package(package) or ""
-    db_path = str(_get_db().db_path)
-    where = f"Run {run_id} results written to {db_path}" if run_id else f"Results written to {db_path}"
+    # t-2165: resolve the configured path without opening/creating the state
+    # DB, so a no-match run (nothing persisted) leaves a fresh storage root
+    # with no run_results.sqlite at all.
+    db_file = default_db_file()
+    db_path = str(db_file)
+    no_results = not result.run_result.results and result.run_result.total == 0
+    if no_results:
+        where = "No tests ran; package result unchanged (no results written)."
+    elif db_file.exists():
+        where = f"Run {run_id} results written to {db_path}" if run_id else f"Results written to {db_path}"
+    else:
+        where = f"Results written to {db_path}"
     if args.json:
         print(
             json.dumps(
