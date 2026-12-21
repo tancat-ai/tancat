@@ -32,6 +32,7 @@ Usage::
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import time
@@ -199,6 +200,28 @@ class GoldenPattern:
     def query_text(self) -> str:
         """Text used for embedding: action + description."""
         return f"{self.action}: {self.description}"
+
+
+def golden_dedup_key(pattern: GoldenPattern) -> str:
+    """Stable dedup key for a golden pattern (t-2152).
+
+    Namespaced as ``golden`` and built from the fields that define the
+    mapping (site, action, description, selector, page) plus the embedded
+    text, so the same bundled pattern always gets the same key while two
+    distinct goldens never collide. Used by ``RAGStore.add_patterns`` to
+    skip goldens already present on a repeated seed.
+    """
+    payload = "\x00".join(
+        (
+            "golden",
+            pattern.site_hash,
+            pattern.action,
+            pattern.description,
+            pattern.expected_locator,
+            pattern.expected_page,
+        )
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 @dataclass(slots=True)
@@ -1183,6 +1206,14 @@ class RAGStore:
     def add_patterns(self, patterns: list[GoldenPattern]) -> int:
         """Embed and store golden locator patterns. Returns count inserted.
 
+        Dedups by :func:`golden_dedup_key`: a golden whose key already exists
+        in the store is skipped, so a repeated seed (for example a second
+        ``ensure_bundled_seeded(force=True)``) adds no duplicate rows. Golden
+        rows written before dedup-key tracking carry no key and are not seen;
+        a rebuild (``rag_ingest.py --reindex``) clears them, as with doc
+        chunks. Learned and user rows have other entry types and are never
+        touched here.
+
         Inert when the golden part is switched off (``RAG_GOLDEN=0``): nothing
         is embedded and nothing is written, so the part cannot leak into a
         measurement through a later retrieval.
@@ -1193,7 +1224,18 @@ class RAGStore:
             logger.debug("RAG_GOLDEN=0 - %d golden pattern(s) not written", len(patterns))
             return 0
         self._ensure_embedder_match()
-        texts = [p.query_text for p in patterns]
+        existing_keys = set(self._backend.query_dedup_keys("golden"))
+        seen: set[str] = set()
+        fresh: list[tuple[GoldenPattern, str]] = []
+        for pattern in patterns:
+            key = golden_dedup_key(pattern)
+            if key in existing_keys or key in seen:
+                continue
+            seen.add(key)
+            fresh.append((pattern, key))
+        if not fresh:
+            return 0
+        texts = [p.query_text for p, _key in fresh]
         vectors = self._embedder.embed_batch(texts)
         entries = [
             KnowledgeEntry(
@@ -1207,9 +1249,10 @@ class RAGStore:
                     # B-047 residual: site-scoped goldens only earn a bonus
                     # on their own site (empty = legacy agnostic).
                     "site_hash": p.site_hash,
+                    "dedup_key": key,
                 },
             )
-            for vec, p in zip(vectors, patterns, strict=True)
+            for vec, (p, key) in zip(vectors, fresh, strict=True)
         ]
         return self._backend.upsert(entries)
 
