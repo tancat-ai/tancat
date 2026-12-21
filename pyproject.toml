@@ -123,8 +123,8 @@ docs = [
     "mkdocs-material>=9.6.0",
 ]
 dev = [
-    "ruff==0.17.7",
-    "mypy==2.4.1",
+    "ruff==0.17.8",
+    "mypy==2.5.0",
     "pytest>=8.3.0",
     "pytest-cov>=6.0.0",
     "pytest-xdist>=3.6.0",
