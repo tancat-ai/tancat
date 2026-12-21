@@ -115,9 +115,14 @@ def storage_root(explicit: str | Path | None = None) -> Path:
     return state_root(explicit)
 
 
+def _is_windows() -> bool:
+    """True on Windows; a helper so tests patch this instead of global os.name."""
+    return os.name == "nt"
+
+
 def _windows_documents_dir() -> Path | None:
     """The Windows Known Folder Documents, via SHGetKnownFolderPath; None off Windows/failure."""
-    if os.name != "nt":
+    if not _is_windows():
         return None
     try:
         import ctypes
@@ -155,7 +160,7 @@ def _windows_documents_dir() -> Path | None:
 
 def _default_artefacts_root() -> Path:
     """The visible default artefacts folder: Documents/TanCat on Windows, ~/TanCat elsewhere."""
-    if os.name == "nt":
+    if _is_windows():
         documents = _windows_documents_dir()
         if documents is not None:
             return documents / ARTEFACTS_DIR_NAME

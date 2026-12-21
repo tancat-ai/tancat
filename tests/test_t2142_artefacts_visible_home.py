@@ -57,7 +57,7 @@ def test_artefacts_root_default_uses_the_windows_known_folder_and_honours_env(
     _clear_storage_env(monkeypatch)
     fake_documents = tmp_path / "OneDrive" / "Documents"
     monkeypatch.setattr(paths_mod, "_windows_documents_dir", lambda: fake_documents)
-    monkeypatch.setattr(paths_mod.os, "name", "nt")
+    monkeypatch.setattr(paths_mod, "_is_windows", lambda: True)
     assert artefacts_root() == fake_documents / "TanCat"
 
     override = tmp_path / "custom-artefacts"
@@ -70,7 +70,7 @@ def test_artefacts_root_falls_back_to_home_documents_when_known_folder_is_unavai
 ) -> None:
     _clear_storage_env(monkeypatch)
     monkeypatch.setattr(paths_mod, "_windows_documents_dir", lambda: None)
-    monkeypatch.setattr(paths_mod.os, "name", "nt")
+    monkeypatch.setattr(paths_mod, "_is_windows", lambda: True)
     home = tmp_path / "home"
     monkeypatch.setenv("USERPROFILE", str(home))
     monkeypatch.setenv("HOME", str(home))
@@ -83,7 +83,7 @@ def test_artefacts_root_non_windows_is_home_tancat(tmp_path: Path, monkeypatch: 
     home = tmp_path / "home"
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("USERPROFILE", str(home))
-    monkeypatch.setattr(paths_mod.os, "name", "posix")
+    monkeypatch.setattr(paths_mod, "_is_windows", lambda: False)
     monkeypatch.setattr(paths_mod.Path, "home", classmethod(lambda cls: home))
     assert artefacts_root() == home / "TanCat"
 
