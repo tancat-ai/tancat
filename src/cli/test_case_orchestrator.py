@@ -18,7 +18,6 @@ from datetime import datetime
 from src.analyzer import AnalysisResult, AnalyzedTestCase, KeywordAnalyzer
 from src.cli.config import AnalysisMode
 from src.cli.input_parser import ParsedInput
-from src.config import GENERATED_TESTS_DIR
 from src.user_story_parser import FeatureParser
 
 
@@ -51,12 +50,21 @@ class TestCaseOrchestrator:
         self.analyzer = KeywordAnalyzer()
         self.generated_files: list[str] = []
 
+    @staticmethod
+    def _resolve_output_dir(output_dir: str | None) -> str:
+        """The output folder: explicit caller value, else the storage artefacts generated_tests."""
+        if output_dir is not None:
+            return output_dir
+        from src.storage import get_storage
+
+        return str(get_storage().generated_tests_dir())
+
     def process(
         self,
         raw_input: str,
         explicit_format: str | None = None,
         url: str | None = None,
-        output_dir: str = GENERATED_TESTS_DIR,
+        output_dir: str | None = None,
     ) -> TestOrchestrationResult:
         """
         Process user input through full orchestration pipeline.
@@ -86,7 +94,10 @@ class TestCaseOrchestrator:
 
             # Step 4: Generate test files (with optional page context)
             test_files = self._generate_test_files(
-                ordered_cases, url=url, output_dir=output_dir, raw_requirements=raw_input
+                ordered_cases,
+                url=url,
+                output_dir=self._resolve_output_dir(output_dir),
+                raw_requirements=raw_input,
             )
             result.generated_files = test_files
 
@@ -102,7 +113,7 @@ class TestCaseOrchestrator:
         self,
         parsed: ParsedInput,
         url: str | None = None,
-        output_dir: str = GENERATED_TESTS_DIR,
+        output_dir: str | None = None,
     ) -> TestOrchestrationResult:
         """Process an already-parsed input through the full orchestration pipeline."""
         result = TestOrchestrationResult()
@@ -113,7 +124,7 @@ class TestCaseOrchestrator:
             test_files = self._generate_test_files(
                 ordered_cases,
                 url=url,
-                output_dir=output_dir,
+                output_dir=self._resolve_output_dir(output_dir),
                 raw_requirements=parsed.raw_input,
             )
             result.generated_files = test_files
@@ -243,7 +254,7 @@ class TestCaseOrchestrator:
         self,
         cases: list[AnalyzedTestCase],
         url: str | None = None,
-        output_dir: str = GENERATED_TESTS_DIR,
+        output_dir: str | None = None,
         raw_requirements: str = "",
     ) -> list[str]:
         """Generate Playwright test files from analyzed test cases.
@@ -255,6 +266,7 @@ class TestCaseOrchestrator:
             return []
 
         generated: list[str] = []
+        output_dir = self._resolve_output_dir(output_dir)
         os.makedirs(output_dir, exist_ok=True)
 
         # Determine target URL(s)

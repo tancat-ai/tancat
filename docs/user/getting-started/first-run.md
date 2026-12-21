@@ -61,8 +61,11 @@ Set the target URL to `https://automationexercise.com` when the UI asks for it.
 3. **Scrape.** TanCat opens the page and captures the real DOM.
 4. **Resolve.** Each placeholder is scored against the scraped elements and
    replaced with the best selector.
-5. **Write.** The finished test file is saved under
-   `generated_tests/test_<timestamp>_<slug>/`.
+5. **Write.** The finished test package is saved under
+   `Documents\TanCat\runs\<run-id>\package\` on Windows (`~/TanCat/runs/<run-id>/package/`
+   elsewhere). No flat `generated_tests/` copy is written; older flat packages already on disk
+   are left where they are, not moved. See
+   [Where TanCat saves files](install.md#where-tancat-saves-files).
 
 ## The generated test
 

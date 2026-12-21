@@ -39,7 +39,8 @@ def build_parser() -> argparse.ArgumentParser:
     """
     parser = argparse.ArgumentParser(prog="tancat run-tests", add_help=False)
     parser.add_argument(
-        "package", help="the package directory the pipeline wrote (e.g. generated_tests/test_20261212_login)"
+        "package",
+        help="the package directory the pipeline wrote (e.g. Documents\\TanCat\\runs\\<run-id>\\package)",
     )
     parser.add_argument(
         "--test", default="", metavar="NAME", help="run only tests whose name contains NAME (pytest -k)"
@@ -56,7 +57,10 @@ def run(args: argparse.Namespace) -> int:
     package = Path(args.package).expanduser()
     if not package.is_dir():
         print(f"ERROR: not a package directory: {package}", file=sys.stderr)
-        print("Pass the folder the pipeline wrote, for example generated_tests/test_20261212_login.", file=sys.stderr)
+        print(
+            "Pass the package folder the pipeline wrote, for example Documents\\TanCat\\runs\\<run-id>\\package.",
+            file=sys.stderr,
+        )
         return EXIT_CONFIG_ERROR
     if not any(package.glob("test_*.py")):
         print(f"ERROR: no test_*.py files in {package} - nothing to run", file=sys.stderr)

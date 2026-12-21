@@ -307,12 +307,18 @@ class UsageMeter:
 
     # -- storage --------------------------------------------------------------
     def storage_bytes(self) -> int:
-        root = self._root()
+        if self._storage_root is not None:
+            from src.storage import LocalStorageBackend
+
+            explicit = LocalStorageBackend(root=self._storage_root)
+            dirs = [explicit.generated_tests_dir(), explicit.evidence_dir()]
+        else:
+            from src.storage import get_storage
+
+            storage = get_storage()
+            dirs = [storage.generated_tests_dir(), storage.runs_dir(), storage.evidence_dir()]
         total = 0
-        if not root.exists():
-            return 0
-        for top in ("generated_tests", "evidence"):
-            d = root / top
+        for d in dirs:
             if not d.exists():
                 continue
             for p in d.rglob("*"):

@@ -25,8 +25,20 @@ logger = logging.getLogger(__name__)
 # Default database location
 # ---------------------------------------------------------------------------
 
-_DEFAULT_DB_DIR = get_storage().evidence_dir()
-_DEFAULT_DB_FILE = _DEFAULT_DB_DIR / "run_results.sqlite"
+#: Optional explicit override used by tests (patched to a temp DB path). None =
+#: ask the storage resolver at construction time, so importing this module does
+#: not create or touch the user's data folders.
+_DEFAULT_DB_DIR: Path | None = None
+_DEFAULT_DB_FILE: Path | None = None
+
+
+def default_db_file() -> Path:
+    """The current state DB path: the test override when set, else storage.db_path()."""
+    if _DEFAULT_DB_FILE is not None:
+        return Path(_DEFAULT_DB_FILE)
+
+    return get_storage().db_path()
+
 
 # ---------------------------------------------------------------------------
 # Schema — executed once on first initialisation
@@ -107,7 +119,7 @@ class SQLitePersistence:
     """
 
     def __init__(self, db_path: Path | None = None, busy_timeout_ms: int = 30000) -> None:
-        self._db_path = db_path or _DEFAULT_DB_FILE
+        self._db_path = Path(db_path) if db_path is not None else default_db_file()
         self._busy_timeout_ms = busy_timeout_ms
         self._db_path.parent.mkdir(parents=True, exist_ok=True)
         try:

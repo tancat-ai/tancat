@@ -67,22 +67,27 @@ markers (`condition_ref`, `story_ref`) are attached to each function.
 
 ## 6. Persistence and reporting
 
-The finished package is written under `generated_tests/`:
+The finished package is written as an openable run folder: `Documents\TanCat\runs\<run-id>\package\`
+on Windows (`~/TanCat/runs/<run-id>/package/` elsewhere). A named workspace adds
+`<workspace>\` before `runs\`. The package holds:
 
 ```
-generated_tests/test_<timestamp>_<slug>/
+package\
 ├── test_<slug>.py              # the generated pytest suite
 ├── scrape_manifest.json        # what was scraped
 ├── coverage_summary.json       # criteria coverage
 ├── verification_strength.json  # how strongly each criterion was verified
 ├── package_manifest.json       # package metadata
 ├── pages/                      # per-page scrape data
-└── evidence/                   # sidecars + per-step screenshots (after a run)
+└── report.html / report_local.* # generated reports
 ```
 
-Run history and the local learning store live in `<root>/evidence/`:
-`run_results.sqlite` and `rag_store.db`. See
-[Evidence and reports](evidence.md).
+The run folder also carries `evidence/` (sidecars and screenshots after a run), `report/junit.xml`
+and `logs/run.log`. Run history and the local learning store stay in the product state folder:
+`%LOCALAPPDATA%\TanCat\evidence\run_results.sqlite` and `rag_store.db` (`~/.local/share/TanCat`
+off Windows). `TANCAT_ARTEFACTS_ROOT` moves generated work; `TANCAT_STORAGE_ROOT`/`AITEST_STORAGE_ROOT`
+uses one root for everything. See [Install](../getting-started/install.md#where-tancat-saves-files)
+and [Evidence and reports](evidence.md).
 
 ## Why two phases
 

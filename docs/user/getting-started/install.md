@@ -105,6 +105,32 @@ changing TanCat itself; the tool install above is enough to use it.
     to host port 8501 avoids the common clash with a llama.cpp server already
     using 8080. Open <http://localhost:8501>.
 
+## Where TanCat saves files
+
+TanCat keeps its own state separate from the generated work you may want to open, edit or keep.
+
+| What | Where (Windows) |
+|---|---|
+| Licence, settings, config key, last-run record, doctor log | `%LOCALAPPDATA%\TanCat\` |
+| Run history database and learning store | `%LOCALAPPDATA%\TanCat\evidence\run_results.sqlite` and `rag_store.db` (a named workspace adds `\<workspace>\` before `evidence\`) |
+| Generated tests, run folders, evidence and reports | `Documents\TanCat\` - your openable Documents folder (default workspace; a named workspace adds `\<workspace>\`) |
+
+On Windows the generated-work folder is the Windows Known Folder **Documents** with `TanCat`
+under it (for example `Documents\TanCat`); on macOS and Linux it defaults to `~/TanCat`.
+A run folder has this shape: `runs\<run-id>\` with `package\`, `evidence\`, `report\` and
+`logs\`, plus `run.json`. The pipeline writes no flat `generated_tests/` copy. Older releases
+wrote runs under `%LOCALAPPDATA%\TanCat` and flat packages under `generated_tests`; those old
+folders are left untouched and are not moved.
+
+Overrides:
+
+- `TANCAT_ARTEFACTS_ROOT` sets the generated-work folder (default `Documents\TanCat`).
+- `TANCAT_WORKSPACE` selects a workspace name under both roots (default `default`).
+- `TANCAT_STORAGE_ROOT` (or the older `AITEST_STORAGE_ROOT`) puts state and generated work
+  under one root, which is how tests, CI and isolated runs work; `TANCAT_DEV_STORAGE=1` uses
+  the checkout as that one root.
+- `TANCAT_LICENCE_FILE` points at a licence file kept elsewhere, for CI.
+
 ## Share a project between the UI and the CLI
 
 The UI and the interactive CLI keep their learned locators in one store per
@@ -116,11 +142,14 @@ same project, set the same two variables:
 TANCAT_WORKSPACE=<project> TANCAT_RAG_SCOPE=<project> tancat run --story story.md --url https://staging.example.com
 ```
 
-`TANCAT_WORKSPACE` chooses the store (`<root>/<project>/evidence/rag_store.db`);
-`TANCAT_RAG_SCOPE` tags each learned pattern `scope:<project>` so it follows the
-project across a new port or host. `tancat run --workspace <project>` sets the
-store half too, but not the scope. Leave both unset and the CLI keeps the legacy
-`default` workspace and the host[:port] identity.
+`TANCAT_WORKSPACE` chooses the workspace: the state store is
+`%LOCALAPPDATA%\TanCat\<project>\evidence\rag_store.db` and the generated work is
+under `Documents\TanCat\<project>\` (or under the single root when
+`TANCAT_STORAGE_ROOT`/`AITEST_STORAGE_ROOT` is set). `TANCAT_RAG_SCOPE` tags each
+learned pattern `scope:<project>` so it follows the project across a new port or
+host. `tancat run --workspace <project>` sets the store half too, but not the
+scope. Leave both unset and the CLI keeps the legacy `default` workspace and the
+host[:port] identity.
 
 ## CI and headless runs
 

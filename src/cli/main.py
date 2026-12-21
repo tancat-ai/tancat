@@ -553,7 +553,9 @@ def _load_saved_packages_inline(session: Session) -> None:
     try:
         packages = list_saved_packages()
         if not packages:
-            print(yellow("  No saved test packages found in generated_tests/"))
+            from src.storage import get_storage
+
+            print(yellow(f"  No saved test packages found in {get_storage().generated_tests_dir()}"))
             pause_nav()
             return
 

@@ -69,7 +69,14 @@ def _isolated_data_folder(tmp_path_factory: pytest.TempPathFactory) -> Iterator[
     base = tmp_path_factory.mktemp("datafolder")
     previous = {
         name: os.environ.get(name)
-        for name in ("LOCALAPPDATA", "XDG_DATA_HOME", "PLAYWRIGHT_BROWSERS_PATH", "HOME", "USERPROFILE")
+        for name in (
+            "LOCALAPPDATA",
+            "XDG_DATA_HOME",
+            "PLAYWRIGHT_BROWSERS_PATH",
+            "HOME",
+            "USERPROFILE",
+            "TANCAT_ARTEFACTS_ROOT",
+        )
     }
     # Playwright finds its browsers through the real profile; point it there before the data
     # folder moves, or every browser test errors at setup (and so does a subprocess pytest a
@@ -118,6 +125,12 @@ def _isolated_data_folder(tmp_path_factory: pytest.TempPathFactory) -> Iterator[
     os.environ["HOME"] = str(base / "home")
     os.environ["USERPROFILE"] = str(base / "home")
     (base / "home").mkdir(exist_ok=True)
+    # t-2142: user-made artefacts default to a visible Documents/TanCat folder.
+    # The suite must never create or scan the real Documents folder, so point
+    # the artefacts root at the suite's temp tree (the split still applies:
+    # state stays under the temp LOCALAPPDATA above, artefacts here).
+    os.environ["TANCAT_ARTEFACTS_ROOT"] = str(base / "artefacts")
+    (base / "artefacts").mkdir(exist_ok=True)
     original_legacy = secure_config.legacy_dir
     secure_config.legacy_dir = lambda: base / "legacy-data"
 

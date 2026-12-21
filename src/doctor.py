@@ -467,13 +467,10 @@ def _licence_state() -> LicenceState:
 
 
 def _workspace_path() -> Path:
-    """The folder generated tests and evidence go to: the product's own root rule."""
-    from src.storage import _find_repo_root
+    """The artefacts workspace folder generated tests and evidence go to (src.paths/storage)."""
+    from src.storage import get_storage
 
-    root_env = os.environ.get("AITEST_STORAGE_ROOT", "").strip()
-    root = Path(root_env) if root_env else _find_repo_root()
-    workspace = os.environ.get("TANCAT_WORKSPACE", "").strip() or "default"
-    return root if workspace == "default" else root / workspace
+    return get_storage().workspace_dir()
 
 
 def _write_probe(directory: Path) -> str:

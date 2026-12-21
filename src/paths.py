@@ -1,36 +1,35 @@
 """One resolver for every output path of a run (j-0430, audit t-1886).
 
-Before this module every writer picked its own default: the generator wrote under
-``<repo>/generated_tests`` (or ``<repo>/<workspace>/generated_tests``), the eval harness wrote under
-its script checkout's ``generated_tests`` while its ``--db`` pointed at another store, evidence sat
-beside the package or in the workspace, and the log was a shell redirect into ``%TEMP%``. One run
-could scatter its files across four trees.
+State and artefacts have two roots by default (owner decision 2026-12-19):
 
-Now one function decides: :func:`run_paths` returns the paths of one run, and every writer takes
-that record instead of building a path itself:
+* **state** stays in the product data folder (``%LOCALAPPDATA%\\TanCat`` on
+  Windows, XDG data elsewhere): licence, settings, config key, last-run record,
+  doctor log, ``evidence/run_results.sqlite`` and ``evidence/rag_store.db``;
+* **artefacts** default to a visible folder the buyer can open: Windows
+  ``Documents\\TanCat`` (the Known Folder Documents, not a guessed profile path;
+  ``~/TanCat`` elsewhere): ``<artefacts>/<workspace>/runs/<run-id>/`` and
+  ``<artefacts>/<workspace>/generated_tests/``.
 
-``<root>/<workspace>/runs/<run-id>/``
-    ``run.json``        the run's identity: run_id, kind, workspace, story, url,
-                        provider, model, created_at
-    ``package/``        the generated tests, pages/, conftest.py, package_manifest.json,
-                        scrape_manifest.json, coverage_summary.json, verification_strength.json,
-                        report.html, report_local.md/json
-    ``evidence/``       per-test evidence sidecars and screenshots (sibling of package/)
-    ``report/``         junit.xml (pytest's own run JUnit)
-    ``logs/``           run.log (the run's captured pytest output)
+The workspace rule is the same for both: the default workspace sits directly
+under its root, a named workspace sits under ``<root>/<workspace>/``.
 
-``<root>/<workspace>/evidence/run_results.sqlite`` holds the run results and the eval history and
-is never inside a run folder - clearing a run's evidence leaves the results table alone.
+``TANCAT_ARTEFACTS_ROOT`` overrides the artefacts root. Setting
+``TANCAT_STORAGE_ROOT`` (or the legacy ``AITEST_STORAGE_ROOT``), or
+``TANCAT_DEV_STORAGE=1``, keeps the older single-root behaviour: every path
+lives under that one root (tests, dev scripts and CI isolate with these).
 
-Where the root comes from, in order: an explicit argument, then ``TANCAT_STORAGE_ROOT`` (or the
-older ``AITEST_STORAGE_ROOT``), then the user data folder (``%LOCALAPPDATA%\\TanCat`` on Windows,
-the XDG data location elsewhere - see :func:`src.secure_config.data_dir`). It is **never**
-``Path.cwd()``: an installed copy must not write wherever it happened to be launched from.
+One run lives at ``<artefacts>/<workspace>/runs/<run-id>/``:
 
-The one exception is the repository's own tests and dev scripts: with ``TANCAT_DEV_STORAGE=1`` the
-root is the checkout that holds this file (the old ``_find_repo_root`` walk). The walk lives in
-``src/storage.py`` as :func:`src.storage.dev_repo_root`; nothing in the product sets that
-variable.
+    run.json        run_id, kind, workspace, story, url, provider, model, created_at
+    package/        generated tests, pages/, conftest.py, manifests, reports
+    evidence/       per-test evidence sidecars and screenshots (sibling of package/)
+    report/         junit.xml (pytest's own run JUnit)
+    logs/           run.log (the bird's-eye trace and captured pytest output)
+
+The results database stays in the state root at
+``<state>/<workspace>/evidence/run_results.sqlite`` - never inside a run folder,
+so clearing a run's evidence leaves the results table alone. It is **never**
+``Path.cwd()``: an installed copy must not write wherever it was launched from.
 """
 
 from __future__ import annotations
@@ -44,8 +43,12 @@ from pathlib import Path
 
 ENV_ROOT = "TANCAT_STORAGE_ROOT"
 ENV_ROOT_LEGACY = "AITEST_STORAGE_ROOT"
+ENV_ARTEFACTS_ROOT = "TANCAT_ARTEFACTS_ROOT"
 ENV_WORKSPACE = "TANCAT_WORKSPACE"
 ENV_DEV_STORAGE = "TANCAT_DEV_STORAGE"
+
+ARTEFACTS_DIR_NAME = "TanCat"
+WINDOWS_DOCUMENTS_FOLDER_ID = "{FDD39AD0-238F-46AF-ADB4-6C85480369C7}"
 
 RUNS_DIRNAME = "runs"
 PACKAGE_DIRNAME = "package"
@@ -68,17 +71,8 @@ def _active_storage() -> object | None:
     return getattr(_storage_module, "_storage", None)
 
 
-def storage_root(explicit: str | Path | None = None) -> Path:
-    """Resolve the storage root - explicit, then the initialised storage, then env, then user data.
-
-    Never ``Path.cwd()``. ``TANCAT_DEV_STORAGE=1`` is the repository's own dev/test escape hatch
-    and points at the checkout that holds this module.
-    """
-    if explicit is not None and str(explicit).strip():
-        return Path(explicit)
-    active = _active_storage()
-    if active is not None:
-        return Path(active.root)  # type: ignore[attr-defined]
+def _env_single_root() -> Path | None:
+    """The explicit single-root mode: storage env vars or dev switch, else None."""
     for name in (ENV_ROOT, ENV_ROOT_LEGACY):
         value = os.environ.get(name, "").strip()
         if value:
@@ -87,9 +81,119 @@ def storage_root(explicit: str | Path | None = None) -> Path:
         from src.storage import dev_repo_root
 
         return dev_repo_root()
+    return None
+
+
+def state_root(explicit: str | Path | None = None) -> Path:
+    """Resolve the state root: licence/settings, results DB and RAG store.
+
+    Order: explicit argument, active initialised storage (an explicit
+    ``init_storage(root=A)`` also carries into a rootless re-init), the
+    single-root env (``TANCAT_STORAGE_ROOT`` / ``AITEST_STORAGE_ROOT`` /
+    ``TANCAT_DEV_STORAGE=1``), then the product data folder. Never ``Path.cwd()``.
+    """
+    if explicit is not None and str(explicit).strip():
+        return Path(explicit)
+    active = _active_storage()
+    if active is not None:
+        active_state = getattr(active, "state_root", None)
+        return Path(active_state) if active_state is not None else Path(active.root)  # type: ignore[attr-defined]
+    single = _env_single_root()
+    if single is not None:
+        return single
     from src.secure_config import data_dir
 
     return data_dir()
+
+
+def storage_root(explicit: str | Path | None = None) -> Path:
+    """Backward-compatible name for :func:`state_root` (the state root).
+
+    Kept because callers and tests use it for the user data folder. Use
+    :func:`artefacts_root` for user-made generated tests, runs and reports.
+    """
+    return state_root(explicit)
+
+
+def _is_windows() -> bool:
+    """True on Windows; a helper so tests patch this instead of global os.name."""
+    return os.name == "nt"
+
+
+def _windows_documents_dir() -> Path | None:
+    """The Windows Known Folder Documents, via SHGetKnownFolderPath; None off Windows/failure."""
+    if not _is_windows():
+        return None
+    try:
+        import ctypes
+        import uuid
+        from ctypes import wintypes
+
+        class _GUID(ctypes.Structure):
+            _fields_ = [
+                ("Data1", wintypes.DWORD),
+                ("Data2", wintypes.WORD),
+                ("Data3", wintypes.WORD),
+                ("Data4", ctypes.c_ubyte * 8),
+            ]
+
+        folder_id = uuid.UUID(WINDOWS_DOCUMENTS_FOLDER_ID)
+        guid = _GUID(
+            folder_id.time_low,
+            folder_id.time_mid,
+            folder_id.time_hi_version,
+            (ctypes.c_ubyte * 8)(*folder_id.bytes[8:]),
+        )
+        path_ptr = ctypes.c_wchar_p()
+        shell32 = ctypes.windll.shell32  # type: ignore[attr-defined]
+        ole32 = ctypes.windll.ole32  # type: ignore[attr-defined]
+        hr = shell32.SHGetKnownFolderPath(ctypes.byref(guid), 0, None, ctypes.byref(path_ptr))
+        if hr != 0 or not path_ptr.value:
+            return None
+        try:
+            return Path(path_ptr.value)
+        finally:
+            ole32.CoTaskMemFree(path_ptr)
+    except Exception:
+        return None
+
+
+def _default_artefacts_root() -> Path:
+    """The visible default artefacts folder: Documents/TanCat on Windows, ~/TanCat elsewhere."""
+    if _is_windows():
+        documents = _windows_documents_dir()
+        if documents is not None:
+            return documents / ARTEFACTS_DIR_NAME
+        return Path.home() / "Documents" / ARTEFACTS_DIR_NAME
+    return Path.home() / ARTEFACTS_DIR_NAME
+
+
+def artefacts_root(explicit: str | Path | None = None) -> Path:
+    """Resolve the artefacts root: generated tests, runs, evidence, reports.
+
+    Order: explicit argument, active initialised storage (an explicit
+    ``init_storage(root=A)`` also carries into a rootless re-init), a single-root
+    env override (same root as state), ``TANCAT_ARTEFACTS_ROOT``, then the
+    visible Documents/TanCat default.
+    """
+    if explicit is not None and str(explicit).strip():
+        return Path(explicit)
+    active = _active_storage()
+    if active is not None:
+        active_art = getattr(active, "artefacts_root", None)
+        return Path(active_art) if active_art is not None else Path(active.root)  # type: ignore[attr-defined]
+    single = _env_single_root()
+    if single is not None:
+        return single
+    env_art = os.environ.get(ENV_ARTEFACTS_ROOT, "").strip()
+    if env_art:
+        return Path(env_art)
+    return _default_artefacts_root()
+
+
+def artefact_root(explicit: str | Path | None = None) -> Path:
+    """Singular alias returned by the artefacts resolver (used by package readers)."""
+    return artefacts_root(explicit)
 
 
 def make_run_id(kind: str = "run", slug: str = "", when: datetime | None = None) -> str:
@@ -104,16 +208,27 @@ def make_run_id(kind: str = "run", slug: str = "", when: datetime | None = None)
 
 @dataclass(frozen=True)
 class RunPaths:
-    """Every path one run may write, from one id, under one root and workspace."""
+    """Every path one run may write, from one id, under one artefacts root and workspace.
+
+    ``root`` is the artefacts root (run folder, package, evidence, report, logs).
+    ``state_root`` is where the workspace results database lives; in the older
+    single-root mode it equals ``root``.
+    """
 
     root: Path
     workspace: str
     run_id: str
     kind: str = "run"
+    state_root: Path | None = None
 
     @property
     def workspace_dir(self) -> Path:
         return self.root if self.workspace == "default" else self.root / self.workspace
+
+    @property
+    def state_workspace_dir(self) -> Path:
+        base = self.state_root if self.state_root is not None else self.root
+        return base if self.workspace == "default" else base / self.workspace
 
     @property
     def runs_dir(self) -> Path:
@@ -153,8 +268,8 @@ class RunPaths:
 
     @property
     def results_db(self) -> Path:
-        """The workspace database - outside every run folder, so clearing evidence cannot lose it."""
-        return self.workspace_dir / EVIDENCE_DIRNAME / "run_results.sqlite"
+        """The workspace state database - outside every run folder, so clearing evidence cannot lose it."""
+        return self.state_workspace_dir / EVIDENCE_DIRNAME / "run_results.sqlite"
 
     def ensure(self) -> RunPaths:
         for folder in (self.package_dir, self.evidence_dir, self.report_dir, self.logs_dir):
@@ -170,6 +285,7 @@ class RunPaths:
             "workspace": self.workspace,
             "created_at": datetime.now(UTC).isoformat(),
             "run_dir": str(self.run_dir),
+            "state_root": str(self.state_root if self.state_root is not None else self.root),
         }
         data.update({k: v for k, v in fields.items() if v is not None})
         self.run_json.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
@@ -187,17 +303,32 @@ def run_paths(
     *,
     root: str | Path | None = None,
     workspace: str | None = None,
+    artefacts_root: str | Path | None = None,
+    state_root: str | Path | None = None,
     create: bool = False,
 ) -> RunPaths:
-    """Return the paths of one run, creating its folders (and run.json) when *create*."""
+    """Return the paths of one run, creating its folders (and run.json) when *create*.
+
+    *root* is the legacy single-root argument: it sets both roots (the way
+    tests/eval pass an explicit root). Use *artefacts_root* / *state_root* to
+    set one side of the split explicitly.
+    """
     active = _active_storage() if (workspace or "").strip() == "" else None
+    if root is not None and str(root).strip():
+        legacy_root = Path(root)
+        resolved_artefacts = Path(artefacts_root) if artefacts_root is not None else legacy_root
+        resolved_state = Path(state_root) if state_root is not None else legacy_root
+    else:
+        resolved_artefacts = globals()["artefacts_root"](artefacts_root)
+        resolved_state = globals()["state_root"](state_root)
     paths = RunPaths(
-        root=storage_root(root),
+        root=resolved_artefacts,
         workspace=(workspace or "").strip()
         or (str(getattr(active, "workspace", "")) if active is not None else "")
         or default_workspace(),
         run_id=run_id or make_run_id(kind, slug),
         kind=kind,
+        state_root=resolved_state,
     )
     if create:
         paths.ensure()
@@ -267,14 +398,41 @@ def run_paths_for_package(package_dir: str | Path) -> RunPaths | None:
     run_id = run_id_for_package(package)
     if run_id is None:
         return None
+    record: dict[str, object] = {}
+    try:
+        loaded = json.loads((package.parent / RUN_RECORD).read_text(encoding="utf-8"))
+        if isinstance(loaded, dict):
+            record = loaded
+    except OSError, ValueError:
+        record = {}
+    recorded_workspace = str(record.get("workspace") or "").strip()
     try:
         workspace_dir = package.parents[2]  # package -> run -> runs -> workspace dir
-        root = package.parents[3]
-        relative = workspace_dir.relative_to(root)
+        if recorded_workspace:
+            if recorded_workspace == "default":
+                root = workspace_dir
+            else:
+                root = package.parents[3]
+            workspace = recorded_workspace
+        else:
+            root = package.parents[3]
+            relative = workspace_dir.relative_to(root)
+            workspace = "default" if str(relative) in ("", ".") else relative.as_posix()
+        workspace_dir.relative_to(root)
     except ValueError, IndexError:
         return None
-    workspace = "default" if str(relative) in ("", ".") else relative.as_posix()
-    return RunPaths(root=root, workspace=workspace, run_id=run_id, kind="")
+    recorded_state_root = str(record.get("state_root") or "").strip()
+    if recorded_state_root:
+        package_state_root = Path(recorded_state_root)
+    else:
+        current_artefacts = artefact_root()
+        current_state = state_root()
+
+        def same(left: Path, right: Path) -> bool:
+            return os.path.normcase(os.path.abspath(str(left))) == os.path.normcase(os.path.abspath(str(right)))
+
+        package_state_root = current_state if (same(root, current_artefacts) or same(root, current_state)) else root
+    return RunPaths(root=root, workspace=workspace, run_id=run_id, kind="", state_root=package_state_root)
 
 
 def package_dir_for_test_package(package_name: str, *, storage: object | None = None) -> Path | None:
@@ -299,10 +457,23 @@ def package_dir_for_test_package(package_name: str, *, storage: object | None = 
     generated_dir = Path(generated_getter())
     workspace_getter = getattr(storage, "workspace_dir", None)
     workspace_dir = Path(workspace_getter()) if callable(workspace_getter) else generated_dir.parent
+    artefacts_getter = getattr(storage, "artefacts_root", None)
     root_getter = getattr(storage, "root", None)
-    root = Path(str(root_getter)) if root_getter is not None else workspace_dir
+    if callable(artefacts_getter):
+        root = Path(artefacts_getter())
+    elif isinstance(artefacts_getter, (str, Path)):
+        root = Path(artefacts_getter)
+    else:
+        root = Path(str(root_getter)) if root_getter is not None else workspace_dir
+    state_getter = getattr(storage, "state_root", None)
+    if callable(state_getter):
+        state: Path | None = Path(state_getter())
+    elif isinstance(state_getter, (str, Path)):
+        state = Path(state_getter)
+    else:
+        state = None
     workspace = str(getattr(storage, "workspace", "") or "default")
-    run_candidate = run_paths(run_id=name, root=root, workspace=workspace).package_dir
+    run_candidate = run_paths(run_id=name, root=root, workspace=workspace, state_root=state).package_dir
     for candidate in (run_candidate, generated_dir / name, workspace_dir / name):
         if candidate.is_dir():
             return candidate

@@ -570,14 +570,14 @@
     },
     {
       "id": "c45",
-      "claim": "Your generated tests and your evidence are never touched by an install, an upgrade or an uninstall. Your licence and your saved settings live in their own folder: an install or an upgrade never touches them, and an uninstall asks first and deletes them only if you say yes.",
+      "claim": "Your generated tests, run packages, evidence and reports are saved in Documents\\TanCat; your licence, saved settings and local state data (run history, learning store, older LocalAppData runs) live in %LOCALAPPDATA%\\TanCat: an install or an upgrade never touches them, and an uninstall asks first before deleting that whole folder; it never deletes your Documents\\TanCat work.",
       "pages": [
         "install.html"
       ],
       "kind": "feature",
       "source": "landing/install.html; scripts/installer/tancat.iss",
       "status": "verified",
-      "verified": "2026-12-14",
+      "verified": "2026-12-21",
       "match": [
         {
           "file": "landing/install.html",
@@ -999,7 +999,7 @@
     },
     {
       "id": "c80",
-      "claim": "\u00a9 2026 Cat Tan Operations Ltd, company number 17576111.",
+      "claim": "© 2026 Cat Tan Operations Ltd, company number 17576111.",
       "pages": [
         "404.html"
       ],

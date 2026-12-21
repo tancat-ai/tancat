@@ -571,3 +571,30 @@ def test_an_unknown_doctor_option_is_refused(capsys: pytest.CaptureFixture[str])
     captured = capsys.readouterr()
     assert "unknown option" in captured.err
     assert "Usage: tancat doctor [--json]" in captured.err
+
+
+def test_the_doctor_workspace_uses_the_artefacts_root_and_overrides(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """t-2144: doctor checks the real artefacts workspace, not the checkout."""
+    from src.storage import get_storage, reset_storage
+
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    monkeypatch.delenv("TANCAT_STORAGE_ROOT", raising=False)
+    monkeypatch.delenv("AITEST_STORAGE_ROOT", raising=False)
+    monkeypatch.delenv("TANCAT_DEV_STORAGE", raising=False)
+    monkeypatch.setenv("TANCAT_ARTEFACTS_ROOT", str(tmp_path / "artefacts"))
+    monkeypatch.setenv("TANCAT_WORKSPACE", "default")
+    reset_storage()
+    try:
+        assert doctor._workspace_path() == tmp_path / "artefacts"
+        monkeypatch.setenv("TANCAT_WORKSPACE", "shop")
+        reset_storage()
+        assert doctor._workspace_path() == tmp_path / "artefacts" / "shop"
+        # Single-root env still wins over the artefacts override and moves state too.
+        monkeypatch.setenv("TANCAT_STORAGE_ROOT", str(tmp_path / "single"))
+        reset_storage()
+        assert doctor._workspace_path() == tmp_path / "single" / "shop"
+        assert get_storage().state_root == tmp_path / "single"
+    finally:
+        reset_storage()

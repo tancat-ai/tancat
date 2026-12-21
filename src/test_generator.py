@@ -21,12 +21,16 @@ class TestGenerator:
         self,
         client: LLMClient | None = None,
         *,
-        output_dir: str = "generated_tests",
+        output_dir: str | None = None,
         model_name: str | None = None,
         provider_name: str | None = None,
         base_url: str | None = None,
         api_key: str | None = None,
     ) -> None:
+        if output_dir is None:
+            from src.storage import get_storage
+
+            output_dir = str(get_storage().generated_tests_dir())
         self.output_dir = output_dir
         self.model_name = model_name or os.environ.get("OLLAMA_MODEL", "qwen3.5:35b")
         self.generated_files: list[str] = []
