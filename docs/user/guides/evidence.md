@@ -66,8 +66,9 @@ Documents\TanCat\
     └── logs\run.log
 ```
 
-Older flat packages are kept under `Documents\TanCat\generated_tests\<package>\` with their
-own `evidence\` folder. State stays in `%LOCALAPPDATA%\TanCat\` (`~/.local/share/TanCat` off
+Older flat packages are not moved by this release: any legacy flat package already under a
+`generated_tests\` folder keeps its own `generated_tests\<package>\evidence\` folder in place.
+State stays in `%LOCALAPPDATA%\TanCat\` (`~/.local/share/TanCat` off
 Windows); its `evidence\` folder holds the shared stores (a named workspace adds
 `<workspace>\`):
 

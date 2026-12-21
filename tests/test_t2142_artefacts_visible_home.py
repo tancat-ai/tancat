@@ -262,3 +262,89 @@ def test_user_docs_describe_the_state_and_visible_artefacts_split() -> None:
     assert "TANCAT_STORAGE_ROOT" in install
     assert "TANCAT_ARTEFACTS_ROOT" in evidence
     assert "not moved" in evidence or "left untouched" in install
+
+
+def test_explicit_active_init_storage_beats_a_single_root_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from src.storage import get_storage, init_storage
+
+    _clear_storage_env(monkeypatch)
+    env_root = tmp_path / "env-root"
+    active_root = tmp_path / "active-root"
+    monkeypatch.setenv("TANCAT_STORAGE_ROOT", str(env_root))
+    reset_storage()
+    init_storage(root=active_root, workspace="default")
+    storage = get_storage()
+    assert storage.state_root == active_root
+    assert storage.artefacts_root == active_root
+    assert state_root() == active_root
+    assert artefacts_root() == active_root
+    paths = run_paths(kind="generate", slug="p", create=True)
+    assert paths.root == active_root
+    assert paths.state_root == active_root
+    assert paths.results_db == active_root / "evidence" / "run_results.sqlite"
+
+
+def test_rootless_reinit_after_explicit_root_keeps_the_explicit_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.storage import get_storage, init_storage, reset_storage
+
+    _clear_storage_env(monkeypatch)
+    active_root = tmp_path / "active-root"
+    monkeypatch.setenv("TANCAT_STORAGE_ROOT", str(tmp_path / "env-root"))
+    reset_storage()
+    init_storage(root=active_root, workspace="default")
+    init_storage(workspace="shop")
+    storage = get_storage()
+    assert storage.workspace == "shop"
+    assert storage.state_root == active_root
+    assert storage.artefacts_root == active_root
+    assert state_root() == active_root
+    assert artefacts_root() == active_root
+    paths = run_paths(kind="generate", slug="shop", create=True)
+    assert paths.root == active_root
+    assert paths.state_root == active_root
+    assert paths.run_dir == active_root / "shop" / "runs" / paths.run_id
+    assert paths.results_db == active_root / "shop" / "evidence" / "run_results.sqlite"
+
+
+def test_explicit_run_paths_state_root_is_persisted_for_readers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.paths import evidence_dir_for_package
+
+    _clear_storage_env(monkeypatch)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    reset_storage()
+    art = tmp_path / "explicit-art"
+    state = tmp_path / "explicit-state"
+    paths = run_paths(kind="generate", slug="explicit", root=None, artefacts_root=art, state_root=state, create=True)
+    assert paths.root == art
+    assert paths.state_root == state
+    record = json.loads(paths.run_json.read_text(encoding="utf-8"))
+    assert record["state_root"] == str(state)
+    again = run_paths_for_package(paths.package_dir)
+    assert again is not None
+    assert again.root == art
+    assert again.state_root == state
+    assert again.results_db == state / "evidence" / "run_results.sqlite"
+    assert evidence_dir_for_package(paths.package_dir) == paths.evidence_dir
+
+
+def test_test_generator_and_cli_orchestrator_default_to_the_artefacts_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.cli.test_case_orchestrator import TestCaseOrchestrator
+    from src.test_generator import TestGenerator
+
+    _, artefacts = _split_env(tmp_path, monkeypatch)
+    cwd = tmp_path / "cwd"
+    cwd.mkdir()
+    monkeypatch.chdir(cwd)
+    generator = TestGenerator(client=object())  # type: ignore[arg-type]
+    assert Path(generator.output_dir) == artefacts / "generated_tests"
+    assert not (cwd / "generated_tests").exists()
+    orchestrator = TestCaseOrchestrator()
+    assert orchestrator._resolve_output_dir(None) == str(artefacts / "generated_tests")
+    orchestrator._generate_test_files([], output_dir=None)
+    assert not (cwd / "generated_tests").exists()

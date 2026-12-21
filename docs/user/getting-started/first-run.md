@@ -63,7 +63,8 @@ Set the target URL to `https://automationexercise.com` when the UI asks for it.
    replaced with the best selector.
 5. **Write.** The finished test package is saved under
    `Documents\TanCat\runs\<run-id>\package\` on Windows (`~/TanCat/runs/<run-id>/package/`
-   elsewhere), with a flat `generated_tests/` copy left for older packages. See
+   elsewhere). No flat `generated_tests/` copy is written; older flat packages already on disk
+   are left where they are, not moved. See
    [Where TanCat saves files](install.md#where-tancat-saves-files).
 
 ## The generated test

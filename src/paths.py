@@ -87,18 +87,20 @@ def _env_single_root() -> Path | None:
 def state_root(explicit: str | Path | None = None) -> Path:
     """Resolve the state root: licence/settings, results DB and RAG store.
 
-    Explicit argument first, then a single-root env override, then the active
-    storage singleton, then the product data folder. Never ``Path.cwd()``.
+    Order: explicit argument, active initialised storage (an explicit
+    ``init_storage(root=A)`` also carries into a rootless re-init), the
+    single-root env (``TANCAT_STORAGE_ROOT`` / ``AITEST_STORAGE_ROOT`` /
+    ``TANCAT_DEV_STORAGE=1``), then the product data folder. Never ``Path.cwd()``.
     """
     if explicit is not None and str(explicit).strip():
         return Path(explicit)
-    single = _env_single_root()
-    if single is not None:
-        return single
     active = _active_storage()
     if active is not None:
         active_state = getattr(active, "state_root", None)
         return Path(active_state) if active_state is not None else Path(active.root)  # type: ignore[attr-defined]
+    single = _env_single_root()
+    if single is not None:
+        return single
     from src.secure_config import data_dir
 
     return data_dir()
@@ -164,25 +166,23 @@ def _default_artefacts_root() -> Path:
 def artefacts_root(explicit: str | Path | None = None) -> Path:
     """Resolve the artefacts root: generated tests, runs, evidence, reports.
 
-    Explicit argument, then a single-root env override (same root as state),
-    then an explicitly initialised storage singleton, then
-    ``TANCAT_ARTEFACTS_ROOT``, then the visible Documents/TanCat default.
+    Order: explicit argument, active initialised storage (an explicit
+    ``init_storage(root=A)`` also carries into a rootless re-init), a single-root
+    env override (same root as state), ``TANCAT_ARTEFACTS_ROOT``, then the
+    visible Documents/TanCat default.
     """
     if explicit is not None and str(explicit).strip():
         return Path(explicit)
-    single = _env_single_root()
-    if single is not None:
-        return single
     active = _active_storage()
-    if active is not None and getattr(active, "explicit_roots", False):
-        active_art = getattr(active, "artefacts_root", None)
-        return Path(active_art) if active_art is not None else Path(active.root)  # type: ignore[attr-defined]
-    env_art = os.environ.get(ENV_ARTEFACTS_ROOT, "").strip()
-    if env_art:
-        return Path(env_art)
     if active is not None:
         active_art = getattr(active, "artefacts_root", None)
         return Path(active_art) if active_art is not None else Path(active.root)  # type: ignore[attr-defined]
+    single = _env_single_root()
+    if single is not None:
+        return single
+    env_art = os.environ.get(ENV_ARTEFACTS_ROOT, "").strip()
+    if env_art:
+        return Path(env_art)
     return _default_artefacts_root()
 
 
@@ -280,6 +280,7 @@ class RunPaths:
             "workspace": self.workspace,
             "created_at": datetime.now(UTC).isoformat(),
             "run_dir": str(self.run_dir),
+            "state_root": str(self.state_root if self.state_root is not None else self.root),
         }
         data.update({k: v for k, v in fields.items() if v is not None})
         self.run_json.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
@@ -415,13 +416,17 @@ def run_paths_for_package(package_dir: str | Path) -> RunPaths | None:
         workspace_dir.relative_to(root)
     except ValueError, IndexError:
         return None
-    current_artefacts = artefact_root()
-    current_state = state_root()
+    recorded_state_root = str(record.get("state_root") or "").strip()
+    if recorded_state_root:
+        package_state_root = Path(recorded_state_root)
+    else:
+        current_artefacts = artefact_root()
+        current_state = state_root()
 
-    def same(left: Path, right: Path) -> bool:
-        return os.path.normcase(os.path.abspath(str(left))) == os.path.normcase(os.path.abspath(str(right)))
+        def same(left: Path, right: Path) -> bool:
+            return os.path.normcase(os.path.abspath(str(left))) == os.path.normcase(os.path.abspath(str(right)))
 
-    package_state_root = current_state if (same(root, current_artefacts) or same(root, current_state)) else root
+        package_state_root = current_state if (same(root, current_artefacts) or same(root, current_state)) else root
     return RunPaths(root=root, workspace=workspace, run_id=run_id, kind="", state_root=package_state_root)
 
 
@@ -456,7 +461,12 @@ def package_dir_for_test_package(package_name: str, *, storage: object | None = 
     else:
         root = Path(str(root_getter)) if root_getter is not None else workspace_dir
     state_getter = getattr(storage, "state_root", None)
-    state = Path(state_getter) if callable(state_getter) else None
+    if callable(state_getter):
+        state: Path | None = Path(state_getter())
+    elif isinstance(state_getter, (str, Path)):
+        state = Path(state_getter)
+    else:
+        state = None
     workspace = str(getattr(storage, "workspace", "") or "default")
     run_candidate = run_paths(run_id=name, root=root, workspace=workspace, state_root=state).package_dir
     for candidate in (run_candidate, generated_dir / name, workspace_dir / name):

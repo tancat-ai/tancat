@@ -118,7 +118,8 @@ TanCat keeps its own state separate from the generated work you may want to open
 On Windows the generated-work folder is the Windows Known Folder **Documents** with `TanCat`
 under it (for example `Documents\TanCat`); on macOS and Linux it defaults to `~/TanCat`.
 A run folder has this shape: `runs\<run-id>\` with `package\`, `evidence\`, `report\` and
-`logs\`, plus `run.json`. Older releases wrote runs under `%LOCALAPPDATA%\TanCat`; those old
+`logs\`, plus `run.json`. The pipeline writes no flat `generated_tests/` copy. Older releases
+wrote runs under `%LOCALAPPDATA%\TanCat` and flat packages under `generated_tests`; those old
 folders are left untouched and are not moved.
 
 Overrides:
