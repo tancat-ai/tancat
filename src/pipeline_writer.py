@@ -203,10 +203,25 @@ class PipelineArtifactWriter:
         logger.info("Saved package_manifest.json in %s", package_dir.name)
 
     def _build_package_dir(self, story_text: str) -> Path:
-        """Return the directory path for one generated package."""
+        """Return a unique directory path for one generated package.
+
+        The timestamp has one-second resolution; the folder is claimed with
+        ``mkdir(exist_ok=False)`` and suffixed when a same-second write already
+        took the name, so two packages never share or overwrite one folder.
+        """
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         story_slug = slugify(story_text[:50]) if story_text else "test"
-        return self.output_dir / f"test_{timestamp}_{story_slug}"
+        base_name = f"test_{timestamp}_{story_slug}"
+        self.output_dir.mkdir(parents=True, exist_ok=True)
+        counter = 1
+        while True:
+            name = base_name if counter == 1 else f"{base_name}_{counter}"
+            candidate = self.output_dir / name
+            try:
+                candidate.mkdir()
+                return candidate
+            except FileExistsError:
+                counter += 1
 
     @staticmethod
     def _build_test_file_content(test_code: str, base_url: str) -> str:
