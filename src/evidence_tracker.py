@@ -459,6 +459,9 @@ class EvidenceTracker:
 
         # We also need to map previous steps to increment their individual run counts run_count
         self.previous_steps_data = self._load_previous_steps()
+        # R5: screenshots referenced by the previous run of this test; a rerun
+        # removes the ones its own steps do not reference.
+        self._previous_screenshot_names = self._collect_screenshot_names(self.previous_steps_data)
 
     @staticmethod
     def _clean_label(label: str) -> str:
@@ -830,7 +833,9 @@ class EvidenceTracker:
         frame_doc_width: int | None = None
         frame_doc_height: int | None = None
         if take_screenshot:
-            screenshot_stem = f"{self.test_name}_{step_idx}_{step_type}_{int(time.time())}"
+            # Deterministic per test/step/type: a rerun overwrites its own
+            # screenshot instead of leaving a timestamped orphan behind.
+            screenshot_stem = f"{self.test_name}_{step_idx}_{step_type}"
             # Default name; the bytes path may re-point it when the adaptive
             # encoder (A5) keeps the PNG instead of writing WebP.
             screenshot_name = f"{screenshot_stem}{evidence_image_extension()}"
@@ -1388,6 +1393,41 @@ class EvidenceTracker:
             "reason": reason,
         }
 
+    @staticmethod
+    def _collect_screenshot_names(steps: list[dict[str, Any]]) -> set[str]:
+        """File names of the screenshots referenced by *steps*."""
+        names: set[str] = set()
+        for step in steps:
+            value = str(step.get("screenshot") or "")
+            if value:
+                names.add(Path(value).name)
+        return names
+
+    def _remove_stale_screenshots(self) -> None:
+        """Delete this test's screenshots that the current steps do not reference.
+
+        Removes files referenced by the previous sidecar that the rerun no
+        longer uses, plus old timestamped screenshot names left by earlier
+        builds, so the evidence folder holds only the current step set.
+        """
+        current = self._collect_screenshot_names(self.steps)
+        stale = self._previous_screenshot_names - current
+        legacy_pattern = re.compile(rf"^{re.escape(self.test_name)}_\d+_[a-z_]+_\d+\.(?:webp|png|jpe?g)$")
+        try:
+            entries = list(self.evidence_dir.iterdir())
+        except OSError:
+            return
+        for path in entries:
+            name = path.name
+            if name in current or name == self.sidecar_path.name:
+                continue
+            if name in stale or legacy_pattern.match(name):
+                try:
+                    if path.is_file():
+                        path.unlink()
+                except OSError:
+                    continue
+
     def _persist_sidecar(self, status: str) -> None:
         """Write the current steps + run history to the sidecar JSON.
 
@@ -1395,6 +1435,7 @@ class EvidenceTracker:
         ``write()`` with the definitive status.
         """
         try:
+            self._remove_stale_screenshots()
             json_content = EvidenceSerializer.serialize(
                 test_name=self.test_name,
                 condition_ref=self.condition_ref,
