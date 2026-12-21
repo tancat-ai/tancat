@@ -83,9 +83,12 @@ download until the release exists.
 
 - stops the app (by the pid `bootstrap.ps1` wrote), removes `{app}`, the Start-menu and desktop
   shortcuts, the Add/Remove Programs entry, and the one PATH segment it added;
-- asks about `%LOCALAPPDATA%\TanCat` by name, listing what is in it (licence key, settings,
-  local config key, last-run record, doctor log). **Default is keep.**
-- never deletes a workspace: it offers to open the folder instead.
+- asks two boxes: first `Remove TanCat from this account?`; then whether to also delete the
+  licence and saved settings in `%LOCALAPPDATA%\TanCat`, naming the folder without listing
+  its contents (licence, settings, config key, last-run record, doctor log). **Default is
+  No / keep**, and a silent uninstall keeps them too.
+- never deletes your workspace: generated tests, runs, evidence and reports live in
+  `Documents\TanCat` (or `TANCAT_ARTEFACTS_ROOT`) and are left untouched.
 
 ## Signing
 

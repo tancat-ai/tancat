@@ -72,24 +72,34 @@ class RunHistory:
 # ---------------------------------------------------------------------------
 
 _db: SQLitePersistence | None = None
+#: The default path this module created _db for; None when a caller injected
+#: the singleton directly (tests) or after _reset_db.
+_db_target: Path | None = None
 
 
 def _get_db() -> SQLitePersistence:
-    """Return the global SQLitePersistence singleton (lazy init)."""
-    global _db
-    if _db is None:
-        from src.sqlite_persistence import SQLitePersistence
+    """Return the global SQLitePersistence singleton (lazy init, follows storage changes)."""
+    global _db, _db_target
+    from src.sqlite_persistence import SQLitePersistence, default_db_file
 
-        _db = SQLitePersistence()
+    target = default_db_file()
+    if _db is not None and _db_target is not None and Path(_db.db_path) != target:
+        _db.close()
+        _db = None
+        _db_target = None
+    if _db is None:
+        _db = SQLitePersistence(db_path=target)
+        _db_target = target
     return _db
 
 
 def _reset_db() -> None:
     """Reset the global DB singleton. Used in tests for isolation."""
-    global _db
+    global _db, _db_target
     if _db is not None:
         _db.close()
         _db = None
+    _db_target = None
 
 
 # ---------------------------------------------------------------------------

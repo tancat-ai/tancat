@@ -34,7 +34,7 @@ class StorageBackend(Protocol):
 
     ``LocalStorageBackend`` is the only implementation shipped today.
     S3 / GCS / Azure Blob backends can be added later without changing
-    consumer code — they just need to satisfy this protocol.
+    consumer code - they just need to satisfy this protocol.
     """
 
     @property
@@ -43,8 +43,16 @@ class StorageBackend(Protocol):
     @property
     def root(self) -> Path: ...
 
+    @property
+    def state_root(self) -> Path: ...
+
+    @property
+    def artefacts_root(self) -> Path: ...
+
     def workspace_dir(self) -> Path: ...
+    def state_workspace_dir(self) -> Path: ...
     def generated_tests_dir(self) -> Path: ...
+    def runs_dir(self) -> Path: ...
     def evidence_dir(self) -> Path: ...
     def db_path(self) -> Path: ...
     def rag_path(self) -> Path: ...
@@ -108,25 +116,38 @@ def published_dir(root: Path | None = None) -> Path | None:
 class LocalStorageBackend:
     """Local filesystem storage with workspace isolation.
 
-    Directory layout::
+    State and user-made artefacts have separate roots by default::
 
-        <root>/                       # when workspace == "default"
-          generated_tests/
-          evidence/
-            run_results.sqlite
+        <state_root>/<workspace>/evidence/       # results DB, RAG store
+        <artefacts_root>/<workspace>/runs/       # run folders (src/paths.py)
+        <artefacts_root>/<workspace>/generated_tests/
 
-        <root>/<workspace>/           # when workspace != "default"
-          generated_tests/
-          evidence/
-            run_results.sqlite
+    With the default workspace there is no workspace subdirectory. A single
+    explicit root (``LocalStorageBackend(root=tmp)``, or any one-root env in
+    src.paths) makes both roots the same, preserving the isolated test/dev
+    behaviour.
     """
 
     def __init__(
         self,
         root: Path | None = None,
         workspace: str = "default",
+        *,
+        state_root: Path | None = None,
+        artefacts_root: Path | None = None,
     ) -> None:
-        self._root = Path(root) if root is not None else _default_root()
+        if root is not None:
+            single = Path(root)
+            self._state_root = Path(state_root) if state_root is not None else single
+            self._artefacts_root = Path(artefacts_root) if artefacts_root is not None else single
+            self._explicit_roots = True
+        else:
+            from src.paths import artefacts_root as resolve_artefacts_root
+            from src.paths import state_root as resolve_state_root
+
+            self._state_root = Path(state_root) if state_root is not None else resolve_state_root()
+            self._artefacts_root = Path(artefacts_root) if artefacts_root is not None else resolve_artefacts_root()
+            self._explicit_roots = state_root is not None or artefacts_root is not None
         self._workspace = workspace
         self._refuse_published_workspace()
         self.ensure_dirs()
@@ -139,20 +160,22 @@ class LocalStorageBackend:
         them. Nothing can be written there now, so there is nothing to exclude afterwards. The
         manifest in part 1 remains a second, independent boundary.
         """
-        published = published_dir(self._root)
-        if published is None:
-            return
-        target = self.workspace_dir().resolve()
-        try:
-            target.relative_to(published)
-        except ValueError:
-            return
-        raise ValueError(
-            f"The workspace cannot live inside {PUBLISHED_DIR_NAME}/ - that folder is published as "
-            "the website, so a run there would put its evidence and generated tests on the public "
-            f"site. Choose another workspace name (TANCAT_WORKSPACE) or another storage root "
-            f"(AITEST_STORAGE_ROOT); {target} is inside {published}."
-        )
+        for root in {self._state_root, self._artefacts_root}:
+            published = published_dir(root)
+            if published is None:
+                continue
+            target = self.workspace_dir().resolve()
+            try:
+                target.relative_to(published)
+            except ValueError:
+                continue
+            raise ValueError(
+                f"The workspace cannot live inside {PUBLISHED_DIR_NAME}/ - that folder is published as "
+                "the website, so a run there would put its evidence and generated tests on the public "
+                f"site. Choose another workspace name (TANCAT_WORKSPACE), another artefacts root "
+                f"(TANCAT_ARTEFACTS_ROOT) or another storage root (AITEST_STORAGE_ROOT); {target} is "
+                f"inside {published}."
+            )
 
     # -- properties ----------------------------------------------------------
 
@@ -162,40 +185,60 @@ class LocalStorageBackend:
 
     @property
     def root(self) -> Path:
-        return self._root
+        """The state root (legacy name; kept for callers that used the one root)."""
+        return self._state_root
+
+    @property
+    def state_root(self) -> Path:
+        return self._state_root
+
+    @property
+    def artefacts_root(self) -> Path:
+        return self._artefacts_root
+
+    @property
+    def explicit_roots(self) -> bool:
+        """True when a root was passed explicitly (or through a single-root env)."""
+        return self._explicit_roots
 
     # -- path builders -------------------------------------------------------
 
     def workspace_dir(self) -> Path:
-        """``<root>/<workspace>/`` (or ``<root>/`` for default)."""
+        """Artefacts workspace directory: ``<artefacts_root>/<workspace>/`` or the root for default."""
         if self._workspace == "default":
-            return self._root
-        return self._root / self._workspace
+            return self._artefacts_root
+        return self._artefacts_root / self._workspace
+
+    def state_workspace_dir(self) -> Path:
+        """State workspace directory: ``<state_root>/<workspace>/`` or the root for default."""
+        if self._workspace == "default":
+            return self._state_root
+        return self._state_root / self._workspace
 
     def generated_tests_dir(self) -> Path:
-        """``<root>/<workspace>/generated_tests/``."""
+        """``<artefacts_root>/<workspace>/generated_tests/``."""
         return self.workspace_dir() / "generated_tests"
 
     def runs_dir(self) -> Path:
-        """``<root>/<workspace>/runs/`` - the parent of every run folder (src/paths.py)."""
+        """``<artefacts_root>/<workspace>/runs/`` - the parent of every run folder (src/paths.py)."""
         return self.workspace_dir() / "runs"
 
     def evidence_dir(self) -> Path:
-        """``<root>/<workspace>/evidence/``."""
-        return self.workspace_dir() / "evidence"
+        """State workspace evidence dir: ``<state_root>/<workspace>/evidence/``."""
+        return self.state_workspace_dir() / "evidence"
 
     def db_path(self) -> Path:
-        """``<root>/<workspace>/evidence/run_results.sqlite``."""
+        """``<state_root>/<workspace>/evidence/run_results.sqlite``."""
         return self.evidence_dir() / "run_results.sqlite"
 
     def rag_path(self) -> Path:
-        """``<root>/<workspace>/evidence/rag_store.db``."""
+        """``<state_root>/<workspace>/evidence/rag_store.db``."""
         return self.evidence_dir() / "rag_store.db"
 
     # -- lifecycle -----------------------------------------------------------
 
     def ensure_dirs(self) -> None:
-        """Create workspace directory structure if it does not exist."""
+        """Create the artefacts generated-tests folder and the state evidence folder."""
         self.generated_tests_dir().mkdir(parents=True, exist_ok=True)
         self.evidence_dir().mkdir(parents=True, exist_ok=True)
 
@@ -224,18 +267,16 @@ def get_storage() -> StorageBackend:
     If not yet initialised this lazily creates a ``LocalStorageBackend``
     with ``workspace="default"`` so that every module can safely call
     ``get_storage()`` without worrying about startup ordering. The lazy
-    default honours the ``AITEST_STORAGE_ROOT`` / ``TANCAT_WORKSPACE``
-    environment overrides (used by the CI action); unset = today's
-    behaviour (repo-root discovery + default workspace).
+    default resolves through ``src.paths``: ``TANCAT_STORAGE_ROOT`` /
+    ``AITEST_STORAGE_ROOT`` / ``TANCAT_DEV_STORAGE`` keep one isolated root,
+    ``TANCAT_ARTEFACTS_ROOT`` overrides the visible artefacts root, and with
+    no env the state stays in the data folder while artefacts default to the
+    visible Documents/TanCat folder. ``TANCAT_WORKSPACE`` selects the workspace.
     """
     global _storage
     if _storage is None:
-        env_root = os.environ.get(_AITEST_ROOT_ENV, "").strip()
         env_workspace = os.environ.get(_TANCAT_WORKSPACE_ENV, "").strip()
-        _storage = LocalStorageBackend(
-            root=Path(env_root) if env_root else None,
-            workspace=env_workspace or "default",
-        )
+        _storage = LocalStorageBackend(workspace=env_workspace or "default")
     return _storage
 
 

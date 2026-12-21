@@ -1483,12 +1483,12 @@ def load_existing_packages(session: Any) -> None:
 
     packages_dir = get_storage().generated_tests_dir()
     if not packages_dir.exists():
-        print(yellow("  No generated_tests/ directory found."))
+        print(yellow(f"  No generated tests folder found at {packages_dir}."))
         return
 
     packages = find_existing_packages(packages_dir)  # type: ignore[misc]
     if not packages:
-        print(yellow("  No existing packages found in generated_tests/."))
+        print(yellow(f"  No existing packages found in {packages_dir}."))
         return
 
     print(f"\n  {'#':<4} {'Package':<45} {'Created':<12} {'Tests':<6} {'Runs':<6}")

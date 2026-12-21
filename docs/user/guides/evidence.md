@@ -50,22 +50,37 @@ A trimmed sidecar looks like this:
 
 ## Where the files land
 
-For a generated package:
+Generated tests, run packages, evidence and reports are artefacts you can open. On Windows
+they live under `Documents\TanCat\` (the Windows Documents Known Folder; `~/TanCat` on macOS
+and Linux). A run package has this shape, with a named workspace adding `<workspace>\` before
+`runs\`:
 
 ```
-generated_tests/test_<timestamp>_<slug>/
-└── evidence/
-    ├── test_<name>[chromium].evidence.json     # one sidecar per test
-    └── test_<name>[chromium]_<n>_<type>_<ts>.png  # one screenshot per step
+Documents\TanCat\
+└── runs\<run-id>\
+    ├── package\                                # the pytest file, pages, manifests and reports
+    ├── evidence\
+    │   ├── test_<name>[chromium].evidence.json     # one sidecar per test
+    │   └── test_<name>[chromium]_<n>_<type>_<ts>.png  # one screenshot per step
+    ├── report\junit.xml
+    └── logs\run.log
 ```
 
-Shared stores live in `<root>/evidence/`:
+Older flat packages are kept under `Documents\TanCat\generated_tests\<package>\` with their
+own `evidence\` folder. State stays in `%LOCALAPPDATA%\TanCat\` (`~/.local/share/TanCat` off
+Windows); its `evidence\` folder holds the shared stores (a named workspace adds
+`<workspace>\`):
 
 | File | Holds |
 |---|---|
 | `run_results.sqlite` | Run history across packages. |
 | `rag_store.db` | The local, site-scoped learning store (no telemetry). |
 | `.usage_ledger.json` | The free-tier run/export counters. |
+
+Set `TANCAT_ARTEFACTS_ROOT` to move generated work elsewhere; `TANCAT_STORAGE_ROOT` (or the
+older `AITEST_STORAGE_ROOT`) keeps the single-root layout with all state and work under one
+folder. Runs written by older releases under `%LOCALAPPDATA%\TanCat` are left untouched, not
+moved.
 
 ## The Evidence & Reports screen
 
