@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
+import os
+import tempfile
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -174,15 +177,22 @@ class PipelineReportService:
             json_path = package_path / "report_local.json"
             local_path.write_text(local_report, encoding="utf-8")
             if jira_report:
-                jira_path.write_text(jira_report, encoding="utf-8")
+                _write_text_atomic(jira_path, jira_report)
                 jira_report_path = str(jira_path.absolute())
                 # t-1970: a written Jira report is one export in the ledger, the
                 # same as CSV/NDJSON/JUnit. The gate above allows only tiers that
                 # grant jira_export (Pro, no export cap); recording keeps the
-                # ledger complete and must never break the export.
+                # ledger complete and must never break the export. t-2152: the
+                # charge runs after the write and is keyed on the destination,
+                # format and stable report content, so rebuilding the same
+                # package's report does not add another export.
                 if jira_meter is not None:
                     try:
-                        jira_meter.record_export("jira", jira_report_path)
+                        jira_meter.record_export(
+                            "jira",
+                            jira_report_path,
+                            content_hash=_report_content_hash(jira_report),
+                        )
                     except Exception as exc:  # pragma: no cover - defensive
                         logger.warning("Could not record the Jira export: %s", exc)
             html_path.write_text(html_report, encoding="utf-8")
@@ -203,3 +213,32 @@ class PipelineReportService:
             local_json_path=local_json_path,
             jira_blocked=jira_blocked,
         )
+
+
+def _write_text_atomic(path: Path, text: str) -> None:
+    """Write *text* to *path* via a sibling temp file and an atomic replace.
+
+    A failed write leaves no partial report and never reaches the export meter.
+    """
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
+def _report_content_hash(report: str) -> str:
+    """Content hash for the Jira export meter - ignores the header clock.
+
+    ``generate_jira_report`` stamps ``Generated: YYYY-MM-DD HH:MM:SS`` in the
+    header, so two identical rebuilds a second apart differ only on that line.
+    The meter keys on the report's content, not the time it was rendered.
+    """
+    stable = "\n".join(line for line in report.splitlines() if not line.startswith("Generated: "))
+    return hashlib.sha256(stable.encode("utf-8")).hexdigest()

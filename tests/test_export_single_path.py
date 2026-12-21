@@ -182,6 +182,6 @@ def test_the_export_function_checks_the_cap_before_building() -> None:
     assert body.index("_meter_check(") < body.index("builders[format_name]("), (
         "the cap must be checked before the bytes are built"
     )
-    assert body.index("_meter_record(") < body.index("Path(output).write_text"), (
-        "the meter must be charged before the file is written"
+    assert body.index("_write_text_atomic(") < body.index("_meter_record("), (
+        "the meter must be charged only after the write succeeds (t-2152)"
     )
