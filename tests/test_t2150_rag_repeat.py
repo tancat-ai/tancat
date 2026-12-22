@@ -16,7 +16,7 @@ from typing import Any
 
 from src.flow_memory import FlowMemoryStore, FlowTransition
 from src.pdf_ingest import doc_chunk_key
-from src.rag_bundled import ensure_bundled_seeded
+from src.rag_bundled import build_bundled_docs, build_bundled_patterns, ensure_bundled_seeded
 from src.rag_store import (
     DocChunk,
     GoldenPattern,
@@ -25,6 +25,8 @@ from src.rag_store import (
     MergeReport,
     RAGStore,
     SearchHit,
+    golden_dedup_key,
+    golden_dedup_key_from_row,
 )
 
 
@@ -95,6 +97,16 @@ class _InMemoryBackend:
             for _vec, meta, _text in self._entries
             if meta.get("entry_type") == entry_type and meta.get("dedup_key")
         ]
+
+    def rekey_legacy_goldens(self) -> list[str]:
+        rekeyed: list[str] = []
+        for _vec, meta, text in self._entries:
+            if meta.get("entry_type") != "golden" or meta.get("dedup_key"):
+                continue
+            key = golden_dedup_key_from_row({"text": text, **meta})
+            meta["dedup_key"] = key
+            rekeyed.append(key)
+        return rekeyed
 
     def delete_learned(self) -> int:
         before = len(self._entries)
@@ -188,14 +200,91 @@ def test_bundled_force_reseed_does_not_duplicate_goldens(tmp_path: Path) -> None
     assert first["status"] == "seeded"
     counts_after_first = store.counts_by_type()
     assert counts_after_first.get("golden", 0) > 0
+    assert counts_after_first.get("doc", 0) > 0
 
     second = ensure_bundled_seeded(store=store, marker_path=marker, force=True)
     assert second["status"] == "seeded"
     counts_after_second = store.counts_by_type()
-    # Reseeding the same pack adds no goldens.
+    # Reseeding the same pack adds no goldens and no doc chunks.
     assert counts_after_second.get("golden") == counts_after_first.get("golden")
+    assert counts_after_second.get("doc") == counts_after_first.get("doc")
     # Learned patterns are untouched by the golden reseed.
     assert counts_after_second.get("learned") == 1
+
+
+def test_bundled_doc_chunks_all_carry_unique_dedup_keys() -> None:
+    chunks = build_bundled_docs()
+
+    assert chunks
+    assert all(chunk.dedup_key for chunk in chunks)
+    assert len({chunk.dedup_key for chunk in chunks}) == len(chunks)
+
+
+def test_golden_pack_collapses_duplicate_definitions_to_unique_rag_goldens() -> None:
+    """114 pack definitions -> 99 stored goldens, deliberately (t-2169).
+
+    tolerance_selectors is not stored or read by RAG retrieval/scoring, so
+    definitions differing only there are the same golden in the RAG store.
+    The duplicate groups are 11 exact copies and 3 tolerance-only variants.
+    """
+    definitions = build_bundled_patterns()
+    unique_keys = {golden_dedup_key(p) for p in definitions}
+    assert len(definitions) == 114
+    assert len(unique_keys) == 99
+
+    a = GoldenPattern(
+        action="CLICK",
+        description="Pay now",
+        expected_locator="#pay",
+        tolerance_selectors=["#pay-alt"],
+        expected_page="/pay",
+        site_hash="site1",
+    )
+    b = GoldenPattern(
+        action="CLICK",
+        description="Pay now",
+        expected_locator="#pay",
+        tolerance_selectors=["#pay-other"],
+        expected_page="/pay",
+        site_hash="site1",
+    )
+    assert golden_dedup_key(a) == golden_dedup_key(b)
+    store = _store()
+    assert store.add_patterns([a, b]) == 1
+    assert store.counts_by_type().get("golden") == 1
+
+
+def test_legacy_keyless_golden_rows_are_rekeyed_on_forced_reseed(tmp_path: Path) -> None:
+    embedder = _FakeEmbedder()
+    backend = _InMemoryBackend(embedder.dimension)
+    store = RAGStore(backend, embedder)
+
+    patterns = list({golden_dedup_key(p): p for p in build_bundled_patterns()}.values())
+    assert len(patterns) == 99
+    legacy_entries = [
+        KnowledgeEntry(
+            vector=embedder.embed(p.query_text),
+            text=p.query_text,
+            metadata={
+                "entry_type": "golden",
+                "action_type": p.action,
+                "selector": p.expected_locator,
+                "page": p.expected_page,
+                "site_hash": p.site_hash,
+            },
+        )
+        for p in patterns
+    ]
+    backend.upsert(legacy_entries)
+    assert store.counts_by_type().get("golden") == 99
+    assert backend.query_dedup_keys("golden") == []
+
+    marker = tmp_path / ".rag_bundled_seeded.json"
+    result = ensure_bundled_seeded(store=store, marker_path=marker, force=True)
+
+    assert result["golden"] == 0
+    assert store.counts_by_type().get("golden") == 99
+    assert len(backend.query_dedup_keys("golden")) == 99
 
 
 def test_add_patterns_skips_duplicates_within_one_batch_and_across_calls() -> None:
