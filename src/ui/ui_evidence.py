@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 from typing import Any
 
@@ -87,20 +88,21 @@ def _history_rows_for_test(test_name: str, runs: list[Any]) -> list[dict[str, An
     return rows
 
 
-def _record_export(format_name: str, filename: str) -> None:
+def _record_export(format_name: str, filename: str, content_hash: str = "") -> None:
     """Record one evidence export in the usage ledger (Phase 6e).
 
     Streamlit re-runs the whole script on every interaction, and the export
     strings are built eagerly just to populate the download buttons. Recording
     inside the exporter would therefore count every re-run. Recording on the
     button's ``on_click`` counts the actual download once - the event the
-    monthly export cap is meant to measure. Best-effort: a metering failure
-    must never break a download.
+    monthly export cap is meant to measure. t-2152: identical content downloaded
+    to the same filename counts once; new bytes are a new export. Best-effort: a
+    metering failure must never break a download.
     """
     try:
         from src.usage_meter import UsageMeter
 
-        UsageMeter().record_export(format_name, filename)
+        UsageMeter().record_export(format_name, filename, content_hash=content_hash)
     except Exception:  # pragma: no cover - defensive
         pass
 
@@ -236,6 +238,7 @@ def render_export_downloads(
             help="Choose the file format, then download the results that match your filters.",
         )
     format_name, payload, file_name, mime = formats.get(choice, formats["CSV (.csv)"])
+    payload_hash = hashlib.sha256(payload.encode("utf-8")).hexdigest()
     with col_download:
         st.download_button(
             "Download export",
@@ -244,7 +247,7 @@ def render_export_downloads(
             mime=mime,
             use_container_width=True,
             on_click=_record_export,
-            args=(format_name, file_name),
+            args=(format_name, file_name, payload_hash),
         )
     return True
 
@@ -825,14 +828,16 @@ class EvidenceViewer:
         except FreeTierLimitError as exc:
             st.caption(str(exc))
         else:
+            durations_csv = build_durations_csv(entries)
+            durations_hash = hashlib.sha256(durations_csv.encode("utf-8")).hexdigest()
             st.download_button(
                 "Export durations (CSV)",
-                data=build_durations_csv(entries),
+                data=durations_csv,
                 file_name="test_durations.csv",
                 mime="text/csv",
                 key="btn_export_durations",
                 on_click=_record_export,
-                args=("durations_csv", "test_durations.csv"),
+                args=("durations_csv", "test_durations.csv", durations_hash),
                 help="Downloads the fastest/slowest summary and every test's time as a spreadsheet-ready CSV.",
             )
 

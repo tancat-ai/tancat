@@ -7,9 +7,10 @@ internal evidence format and external toolchains (Excel, Tableau, Splunk,
 pandas, Jenkins, GitHub Actions, TestRail).
 
 **One path (t-1488).** :func:`export_evidence` checks the Free-tier cap, builds the
-bytes, charges the meter and then writes a file or returns the text. No other public
-function here produces export bytes - the per-format builders are private - so a
-caller cannot obtain an export without the check.
+bytes, writes a file or returns the text, and charges the meter only after a
+successful write. No other public function here produces export bytes - the
+per-format builders are private - so a caller cannot obtain an export without
+the check.
 
 Typical usage::
 
@@ -24,9 +25,12 @@ Typical usage::
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import json
 import logging
+import os
+import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING
 from xml.etree.ElementTree import Element, SubElement, tostring
@@ -431,23 +435,26 @@ def export_evidence(
 ) -> str:
     """**The one export path.** Every surface that exports evidence goes through here.
 
-    Order, and it is deliberate (j-0311/t-1488):
+    Order, and it is deliberate (j-0311/t-1488, updated by t-2152):
 
     1. **check the cap** - the Free tier's monthly limit is asked first, so no caller
        can obtain export bytes without it;
     2. **build the bytes**;
-    3. **charge the meter** - one export recorded, unless the caller is the UI (see
-       ``charge_meter``) or the tooling bypass below;
-    4. **write to a path, or return the text** for the browser.
+    3. **write to a path, or return the text** for the browser - a file write uses a
+       sibling temp file and an atomic replace, so a failed write leaves no partial
+       file and no export charge;
+    4. **charge the meter** - only after a successful write, unless the caller is the
+       UI (see ``charge_meter``) or the tooling bypass below. The charge is keyed on
+       destination + format + content, so repeating the same export to the same path
+       counts once.
 
-    ``output`` is where the CLI and the Action write; the UI passes no output and
-    returns the text to a download button. ``charge_meter=False`` exists for one
-    reason: Streamlit re-runs the whole script on every interaction, so the UI charges
-    on the button's click instead - otherwise opening the page would count as an
-    export. ``enforce_cap=False`` exists for one caller: ``scripts/parity_check.py``,
-    our own CI tooling, which exports a throwaway index and must not be affected by a
-    developer machine's export history. Both flags are named in
-    ``tests/test_export_single_path.py`` so a new caller cannot quietly use them.
+    ``charge_meter=False`` exists for one reason: Streamlit re-runs the whole script
+    on every interaction, so the UI charges on the button's click instead - otherwise
+    opening the page would count as an export. ``enforce_cap=False`` exists for one
+    caller: ``scripts/parity_check.py``, our own CI tooling, which exports a
+    throwaway index and must not be affected by a developer machine's export
+    history. Both flags are named in ``tests/test_export_single_path.py`` so a new
+    caller cannot quietly use them.
 
     Raises :class:`src.usage_meter.FreeTierLimitError` when the cap is spent.
     """
@@ -459,12 +466,40 @@ def export_evidence(
     builders = {"csv": _csv_text, "ndjson": _ndjson_text, "junit": _junit_text}
     text = builders[format_name](index, **filters)  # type: ignore[arg-type]
 
-    if charge_meter:
-        _meter_record(format_name, output or "")
     if output is not None:
-        Path(output).write_text(text, encoding="utf-8")
+        target = Path(output)
+        _write_text_atomic(target, text)
+        if charge_meter:
+            _meter_record(format_name, target, content_hash=_content_hash(text))
         return str(output)
+    if charge_meter:
+        _meter_record(format_name, "", content_hash=_content_hash(text))
     return text
+
+
+def _write_text_atomic(path: Path, text: str) -> None:
+    """Write *text* to *path* through a sibling temp file and an atomic replace.
+
+    A failed write (missing parent, full disk, interrupted) leaves the destination
+    untouched and removes the temp file, so there is no partial export to mistake
+    for a complete one.
+    """
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
+def _content_hash(text: str) -> str:
+    """Stable fingerprint of the export bytes for the meter's idempotency key."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def _load_sidecar(index: EvidenceIndex, sidecar_path: str) -> dict | None:
@@ -536,16 +571,16 @@ def _meter_check(format_name: str) -> None:
         return
 
 
-def _meter_record(format_name: str, output: str | Path) -> None:
-    """Best-effort record of one evidence export in the usage ledger.
+def _meter_record(format_name: str, output: str | Path, *, content_hash: str = "") -> None:
+    """Best-effort record of one successful evidence export in the usage ledger.
 
-    Phase 6e — metering must never break an export: any failure here is
+    Phase 6e - metering must never break an export: any failure here is
     swallowed (a log line at most). The ledger lives inside the storage
     evidence dir; reads/writes are local, no network.
     """
     try:
         from src.usage_meter import UsageMeter
 
-        UsageMeter().record_export(format_name, str(output))
+        UsageMeter().record_export(format_name, str(output), content_hash=content_hash)
     except Exception as exc:  # pragma: no cover - defensive
         logging.getLogger(__name__).warning("Usage meter could not record export: %s", exc)

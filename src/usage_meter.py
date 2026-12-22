@@ -284,14 +284,42 @@ class UsageMeter:
         tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
         os.replace(tmp, path)
 
-    def record_export(self, format_name: str, output_path: str | Path = "") -> None:
-        """Record one evidence export in the local ledger (idempotent append)."""
+    def record_export(self, format_name: str, output_path: str | Path = "", content_hash: str = "") -> None:
+        """Record one successful evidence export in the local ledger.
+
+        Idempotent within the rolling window: an export with the same format,
+        destination and content hash as an entry already in the window adds
+        nothing, so a retry or a rebuilt report does not spend the allowance
+        (t-2152). A different format, destination or content is a new export,
+        and an identical export after the old entry left the window counts anew.
+        Entries written before content hashing carry no ``content_hash``; a
+        keyed call never matches them.
+        """
         data = self._load_ledger()
-        data.setdefault("exports", []).append(
+        exports = data.setdefault("exports", [])
+        now = self._now or datetime.now(UTC)
+        start_iso, _end = monthly_window(now)
+        start_dt = _parse_iso(start_iso)
+        new_key = (str(format_name), str(output_path), str(content_hash))
+        for entry in exports:
+            if not isinstance(entry, dict):
+                continue
+            at = _parse_iso(entry.get("at"))
+            if at is None or start_dt is None or at < start_dt:
+                continue
+            existing_key = (
+                str(entry.get("format", "")),
+                str(entry.get("output", "")),
+                str(entry.get("content_hash", "")),
+            )
+            if existing_key == new_key:
+                return
+        exports.append(
             {
                 "format": format_name,
                 "output": str(output_path),
-                "at": (self._now or datetime.now(UTC)).isoformat(),
+                "content_hash": content_hash,
+                "at": now.isoformat(),
             }
         )
         self._save_ledger(data)
