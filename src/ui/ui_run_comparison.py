@@ -7,7 +7,7 @@ import re
 import streamlit as st
 
 from src.pipeline_artifact_manager import find_existing_packages
-from src.run_result_persistence import PersistedRunResult, load_all_run_results
+from src.run_result_persistence import PersistedRunResult, load_all_executions
 from src.storage import get_storage
 
 _STATUS_ICON = {"passed": "✅", "failed": "❌", "skipped": "⏭️", "error": "💥"}
@@ -15,7 +15,7 @@ _STATUS_ICON = {"passed": "✅", "failed": "❌", "skipped": "⏭️", "error": 
 
 def _run_label(run: PersistedRunResult) -> str:
     """Human-readable run label from the ISO-8601 run_id."""
-    ts = run.run_id
+    ts = run.created_at or run.run_id
     m = re.search(r"(\d{4})-(\d{2})-(\d{2})T?[\s_-]?(\d{2}):?(\d{2})", ts)
     if m:
         y, mo, d, h, mi = m.groups()
@@ -51,8 +51,8 @@ class RunComparison:
         pkg_names = [p.package_name for p in packages]
         selected = st.selectbox("Package", pkg_names, key="compare_package_selector")
 
-        # load_all_run_results ignores its directory arg — filter by package.
-        all_runs = load_all_run_results()
+        # t-2150: compare every execution, not only each package's latest row.
+        all_runs = load_all_executions()
         runs = [r for r in all_runs if str(r.test_package or "").replace("\\", "/").endswith(f"/{selected}")]
         if len(runs) < 2:
             st.info(
@@ -60,7 +60,11 @@ class RunComparison:
                 f"(found {len(runs)}). Run the suite from Run & Fix to persist results."
             )
             return
-        runs_sorted = sorted(runs, key=lambda r: r.run_id, reverse=True)
+        runs_sorted = sorted(
+            runs,
+            key=lambda r: (r.created_at or r.run_id, r.run_id, r.execution_id or 0),
+            reverse=True,
+        )
         labels = [_run_label(r) for r in runs_sorted]
 
         col_a, col_b = st.columns(2)

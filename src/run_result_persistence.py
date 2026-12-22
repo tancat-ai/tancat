@@ -52,6 +52,10 @@ class PersistedRunResult:
 
     # Computed on load (not stored on disk)
     flaky_tests: list[str] = field(default_factory=list)
+    #: t-2150: execution identity when loaded from the execution ledger;
+    #: 0 for the latest-snapshot readers (``load_run_result`` / legacy JSON).
+    execution_id: int = 0
+    created_at: str = ""
 
 
 @dataclass
@@ -131,6 +135,25 @@ def persist_run_result(
     return _get_db().db_path
 
 
+def record_execution(
+    run_result: RunResult,
+    test_package: str = "",
+    directory: Path | None = None,
+) -> int:
+    """Append one execution to the ledger without changing the latest snapshot.
+
+    Returns the new execution id. Used for a filtered subset run (``--test``):
+    the execution counts in the meter/history, while the package keeps its
+    latest full result (t-2158).
+    """
+    run_id = None
+    if test_package:
+        from src.paths import run_id_for_package
+
+        run_id = run_id_for_package(test_package)
+    return _get_db().record_execution(run_result, test_package, run_id=run_id)
+
+
 def _legacy_load_json(filepath: Path) -> PersistedRunResult:
     """Load a legacy JSON run result file.
 
@@ -192,7 +215,10 @@ def list_run_results(directory: Path | None = None) -> list[str]:
 
 
 def load_all_run_results(directory: Path | None = None) -> list[PersistedRunResult]:
-    """Load every persisted run result (oldest first).
+    """Load the latest snapshot per package run_id (oldest first).
+
+    Package loaders keep today's one-row-per-package shape. Use
+    :func:`load_all_executions` for history that must include every execution.
 
     Args:
         directory: Unused (kept for backwards compatibility).
@@ -201,6 +227,21 @@ def load_all_run_results(directory: Path | None = None) -> list[PersistedRunResu
         List of persisted run results.
     """
     return _get_db().load_all_run_results()
+
+
+def load_all_executions(directory: Path | None = None) -> list[PersistedRunResult]:
+    """Load every recorded execution across packages (oldest first).
+
+    Includes one execution per legacy ``runs`` row plus every rerun since
+    t-2150. ``run_id`` repeats when one package ran more than once; use
+    ``execution_id`` or ``created_at`` to tell them apart.
+    """
+    return _get_db().load_all_executions()
+
+
+def load_run_executions(run_id: str) -> list[PersistedRunResult]:
+    """Load every recorded execution for one package ``run_id`` (oldest first)."""
+    return _get_db().load_run_executions(run_id)
 
 
 def run_stats_by_package() -> dict[str, tuple[int, str]]:
@@ -417,4 +458,6 @@ def from_dict(data: dict[str, Any]) -> PersistedRunResult:
         errors=data["errors"],
         duration=data["duration"],
         raw_output=data.get("raw_output", ""),
+        execution_id=int(data.get("execution_id", 0) or 0),
+        created_at=str(data.get("created_at", "") or ""),
     )

@@ -37,7 +37,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -277,16 +277,38 @@ class RunPaths:
         return self
 
     def record(self, **fields: object) -> Path:
-        """Write ``run.json`` - the run's identity, and the place it wrote itself to."""
+        """Write ``run.json`` - the run's identity, and the place it wrote itself to.
+
+        A later call merges into the existing record: fields not passed stay, and
+        ``created_at`` keeps its first value unless *fields* replaces it.
+        """
         self.run_dir.mkdir(parents=True, exist_ok=True)
+        existing: dict[str, object] = {}
+        if self.run_json.is_file():
+            try:
+                loaded = json.loads(self.run_json.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    existing = loaded
+            except OSError, ValueError:
+                existing = {}
         data: dict[str, object] = {
             "run_id": self.run_id,
             "kind": self.kind,
             "workspace": self.workspace,
-            "created_at": datetime.now(UTC).isoformat(),
+            "created_at": existing.get("created_at") or datetime.now(UTC).isoformat(),
             "run_dir": str(self.run_dir),
             "state_root": str(self.state_root if self.state_root is not None else self.root),
         }
+        data.update(existing)
+        data.update(
+            {
+                "run_id": self.run_id,
+                "kind": self.kind,
+                "workspace": self.workspace,
+                "run_dir": str(self.run_dir),
+                "state_root": str(self.state_root if self.state_root is not None else self.root),
+            }
+        )
         data.update({k: v for k, v in fields.items() if v is not None})
         self.run_json.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         return self.run_json
@@ -321,20 +343,38 @@ def run_paths(
     else:
         resolved_artefacts = globals()["artefacts_root"](artefacts_root)
         resolved_state = globals()["state_root"](state_root)
+    explicit_run_id = bool(run_id and str(run_id).strip())
+    chosen_run_id = str(run_id).strip() if explicit_run_id and run_id is not None else make_run_id(kind, slug)
     paths = RunPaths(
         root=resolved_artefacts,
         workspace=(workspace or "").strip()
         or (str(getattr(active, "workspace", "")) if active is not None else "")
         or default_workspace(),
-        run_id=run_id or make_run_id(kind, slug),
+        run_id=chosen_run_id,
         kind=kind,
         state_root=resolved_state,
     )
     if create:
+        if not explicit_run_id:
+            paths = _claim_unique_run_paths(paths)
         paths.ensure()
         if not paths.run_json.exists():
             paths.record()
     return paths
+
+
+def _claim_unique_run_paths(paths: RunPaths) -> RunPaths:
+    """Claim a run folder atomically, suffixing the id if a same-second run took it."""
+    base_id = paths.run_id
+    counter = 2
+    candidate = paths
+    while True:
+        try:
+            candidate.run_dir.mkdir(parents=True, exist_ok=False)
+            return candidate
+        except FileExistsError:
+            candidate = replace(paths, run_id=f"{base_id}-{counter}")
+            counter += 1
 
 
 def run_id_for_package(package_dir: str | Path) -> str | None:
@@ -349,6 +389,11 @@ def run_id_for_package(package_dir: str | Path) -> str | None:
         return None
     value = str(data.get("run_id", "")).strip()
     return value or None
+
+
+def generated_tests_dir_for(workspace_dir: str | Path) -> Path:
+    """The legacy ``generated_tests`` package folder under one workspace root."""
+    return Path(workspace_dir) / "generated_tests"
 
 
 def list_run_evidence_dirs(workspace_dir: str | Path) -> list[Path]:

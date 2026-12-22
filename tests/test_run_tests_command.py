@@ -101,11 +101,28 @@ def _isolated_workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iter
         _reset_db()
 
 
-def _package(root: Path, *, passes: bool = True, name: str = "test_demo") -> Path:
-    package = root / "generated_tests" / name
-    package.mkdir(parents=True, exist_ok=True)
+def _package(
+    root: Path,
+    *,
+    passes: bool = True,
+    name: str = "test_demo",
+    run_layout: bool = False,
+) -> Path:
     body = "    assert True\n" if passes else "    assert False, 'deliberate'\n"
-    (package / f"{name}.py").write_text(
+    if run_layout:
+        run_id = "20261221-133939-generate"
+        run_dir = root / "runs" / run_id
+        package = run_dir / "package"
+        package.mkdir(parents=True, exist_ok=True)
+        (run_dir / "run.json").write_text(
+            json.dumps({"run_id": run_id, "kind": "generate", "workspace": "default", "state_root": str(root)}),
+            encoding="utf-8",
+        )
+    else:
+        package = root / "generated_tests" / name
+        package.mkdir(parents=True, exist_ok=True)
+    test_name = "test_demo.py" if run_layout else f"{name}.py"
+    (package / test_name).write_text(
         f"def test_01_passes():\n{body}\n\ndef test_02_second():\n{body}",
         encoding="utf-8",
     )
@@ -124,7 +141,9 @@ def _history_rows(root: Path) -> int:
         return 0
     conn = sqlite3.connect(db)
     try:
-        return int(conn.execute("SELECT COUNT(*) FROM runs").fetchone()[0])
+        tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        table = "run_executions" if "run_executions" in tables else "runs"
+        return int(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
     finally:
         conn.close()
 
@@ -165,9 +184,15 @@ def test_a_counted_run_adds_one_row_to_history_and_meter(
     assert _meter_runs() == 1
 
 
-def test_running_twice_counts_twice(_isolated_workspace: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("run_layout", [False, True], ids=["legacy", "run-layout"])
+def test_running_twice_counts_twice(
+    _isolated_workspace: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    run_layout: bool,
+) -> None:
     _licence_free(monkeypatch, tmp_path)
-    package = _package(_isolated_workspace)
+    package = _package(_isolated_workspace, run_layout=run_layout)
 
     from src.pipeline_run_service import PipelineRunService
 
@@ -180,6 +205,13 @@ def test_running_twice_counts_twice(_isolated_workspace: Path, tmp_path: Path, m
         f"rows={_history_rows(_isolated_workspace)} meter={_meter_runs()}\n{second.display_output[-900:]}"
     )
     assert _meter_runs() == 2
+    if run_layout:
+        conn = sqlite3.connect(_isolated_workspace / "evidence" / "run_results.sqlite")
+        try:
+            # One latest package snapshot, two counted executions.
+            assert conn.execute("SELECT COUNT(*) FROM runs").fetchone()[0] == 1
+        finally:
+            conn.close()
 
 
 def test_a_failing_run_is_still_counted(

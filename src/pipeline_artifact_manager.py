@@ -388,7 +388,16 @@ def _count_run_results(package_root: Path) -> int:
             if db_location.exists():
                 try:
                     conn = sqlite3.connect(str(db_location))
-                    cursor = conn.execute("SELECT COUNT(*) FROM runs")
+                    # t-2150: count executions when the ledger exists; an old
+                    # DB keeps one execution per legacy runs row.
+                    has_executions = (
+                        conn.execute(
+                            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='run_executions'"
+                        ).fetchone()
+                        is not None
+                    )
+                    table = "run_executions" if has_executions else "runs"
+                    cursor = conn.execute(f"SELECT COUNT(*) FROM {table}")
                     count = cursor.fetchone()[0]
                     conn.close()
                     return count

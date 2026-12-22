@@ -50,11 +50,21 @@ def _effective_status_summary(coverage: list[dict[str, Any]]) -> tuple[int, int,
     return _status_summary(effective_rows)
 
 
-def _index_sidecars(evidence_dir: Path | None) -> dict[str, Path]:
-    """Map every evidence sidecar of a package to its path, keyed by test name."""
+def _index_sidecars(
+    evidence_dir: Path | None,
+    allowed_bases: set[str] | None = None,
+) -> dict[str, Path]:
+    """Map every evidence sidecar of a package to its path, keyed by test name.
+
+    t-2158: ``allowed_bases`` scopes a partial refresh to the current run's test
+    names so a stale sidecar from another execution is not shown as its evidence.
+    """
     if evidence_dir is None or not evidence_dir.is_dir():
         return {}
-    return {path.stem.replace(".evidence", ""): path for path in sorted(evidence_dir.glob("*.evidence.json"))}
+    found = {path.stem.replace(".evidence", ""): path for path in sorted(evidence_dir.glob("*.evidence.json"))}
+    if allowed_bases is None:
+        return found
+    return {key: path for key, path in found.items() if key.split("[", 1)[0] in allowed_bases}
 
 
 def _match_sidecar(row: dict[str, Any], sidecar_index: dict[str, Path]) -> Path | None:
@@ -118,7 +128,11 @@ def _overlay_block(row: dict[str, Any], sidecar_index: dict[str, Path]) -> str:
     )
 
 
-def _suite_heatmap_lines(evidence_dir: Path | None, urls: list[str]) -> list[str]:
+def _suite_heatmap_lines(
+    evidence_dir: Path | None,
+    urls: list[str],
+    sidecar_paths: list[Path] | None = None,
+) -> list[str]:
     """Return the HTML lines for the per-URL suite heatmap section."""
     if evidence_dir is None or not evidence_dir.is_dir() or not urls:
         return []
@@ -134,6 +148,7 @@ def _suite_heatmap_lines(evidence_dir: Path | None, urls: list[str]) -> list[str
                 evidence_dir=evidence_dir,
                 page_url=url,
                 max_width=EMBED_PREVIEW_MAX_WIDTH,
+                sidecar_paths=sidecar_paths,
             )
         except Exception:
             continue
@@ -604,6 +619,7 @@ def generate_html_report(
     totals: tuple[int, ...] | None = None,
     evidence_dir: Path | None = None,
     run_id: str = "",
+    sidecar_bases: set[str] | None = None,
 ) -> str:
     """Generate self-contained HTML report with base64 embedded screenshots.
 
@@ -632,6 +648,8 @@ def generate_html_report(
             supplied (sibling of package/ for a run, package/evidence/ day one).
         run_id: Optional product run id; rendered as the report's ``Run:`` line
             so the saved HTML says which run it belongs to even on its own.
+        sidecar_bases: Optional test-name bases whose sidecars belong to this
+            refresh (t-2158); None keeps every sidecar (legacy callers).
 
     Returns:
         HTML formatted report string as a complete standalone document
@@ -656,8 +674,13 @@ def generate_html_report(
     elif screenshots_dir is not None:
         candidate = evidence_dir_for_package(screenshots_dir)
         resolved_evidence = candidate if candidate.is_dir() else None
-    sidecar_index = _index_sidecars(resolved_evidence)
-    evidence_urls = list_evidence_urls(resolved_evidence) if resolved_evidence is not None else []
+    sidecar_index = _index_sidecars(resolved_evidence, sidecar_bases)
+    # t-2165: URL list and heatmaps use the same filtered sidecar set as the
+    # overlay, so a stale sidecar's URL or points cannot appear in the report.
+    scoped_sidecars = sorted(sidecar_index.values())
+    evidence_urls = (
+        list_evidence_urls(resolved_evidence, sidecar_paths=scoped_sidecars) if resolved_evidence is not None else []
+    )
 
     def embed_screenshot(screenshot_path: str) -> tuple[str, str]:
         """Embed screenshot as base64 data URI or return placeholder.
@@ -790,7 +813,7 @@ def generate_html_report(
         "",
     ]
 
-    lines.extend(_suite_heatmap_lines(resolved_evidence, evidence_urls))
+    lines.extend(_suite_heatmap_lines(resolved_evidence, evidence_urls, scoped_sidecars))
     if evidence_urls:
         lines.append("")
 
