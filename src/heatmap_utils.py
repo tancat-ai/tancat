@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -610,16 +611,29 @@ def _dominant_status(status_counts: dict[str, int]) -> str:
     return max(status_counts.items(), key=lambda kv: (kv[1], severity.get(kv[0], 0)))[0]
 
 
-def list_evidence_urls(evidence_dir: Path) -> list[str]:
+def _scoped_sidecar_paths(evidence_dir: Path, sidecar_paths: Sequence[Path] | None) -> list[Path]:
+    """The sidecars for this report: an explicit filtered set, else all on disk."""
+    if sidecar_paths is not None:
+        return sorted(sidecar_paths)
+    return sorted(evidence_dir.glob("*.evidence.json"))
+
+
+def list_evidence_urls(
+    evidence_dir: Path,
+    *,
+    sidecar_paths: Sequence[Path] | None = None,
+) -> list[str]:
     """Return the page URLs that have evidence points, most-covered first.
 
     Each URL is one page of the product under test; the suite heatmap is
     rendered per URL, so this is the list of pages a report can show.
+    t-2165: ``sidecar_paths`` scopes the list to the same sidecars a partial
+    report shows, so a stale sidecar's URL cannot leak into the report.
     """
     if not evidence_dir.exists():
         return []
     counts: dict[str, int] = {}
-    for sidecar_path in evidence_dir.glob("*.evidence.json"):
+    for sidecar_path in _scoped_sidecar_paths(evidence_dir, sidecar_paths):
         sidecar = _safe_read_json(sidecar_path)
         if not sidecar:
             continue
@@ -985,6 +999,7 @@ def generate_suite_heatmap(
     page_url: str,
     max_width: int = 0,
     instance: str = "",
+    sidecar_paths: Sequence[Path] | None = None,
 ) -> str:
     """Render a suite-level heatmap for one page URL across all sidecars.
 
@@ -1018,7 +1033,7 @@ def generate_suite_heatmap(
     all_points: list[dict[str, Any]] = []
     frames: list[dict[str, Any]] = []
 
-    for sidecar_path in sorted(evidence_dir.glob("*.evidence.json")):
+    for sidecar_path in _scoped_sidecar_paths(evidence_dir, sidecar_paths):
         sidecar = _safe_read_json(sidecar_path)
         if not sidecar:
             continue

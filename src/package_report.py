@@ -286,7 +286,16 @@ def refresh_package_after_run(
         return {"written": False, "reason": "no package_manifest.json in the directory"}
 
     evidence_dir = _evidence_dir_for(package)
-    evidence_map = load_evidence_from_dir(evidence_dir)
+    # t-2158 / R4: scope report evidence to the test results in this refresh.
+    # A stale sidecar left by a different execution must not be presented as
+    # this run's pass/evidence (e.g. a subset refresh).
+    result_bases = {_base_name(str(record.get("name", ""))) for record in results}
+    loaded_evidence = load_evidence_from_dir(evidence_dir)
+    evidence_map = {
+        key: value
+        for key, value in loaded_evidence.items()
+        if _base_name(key.replace(".evidence", "")) in result_bases or _base_name(key) in result_bases
+    }
 
     # d-0304: a failed step inside a skipped (or passed) test must not read as a
     # clean skip/pass. Resolve the honest status before building the run result,
@@ -439,6 +448,7 @@ def refresh_package_after_run(
         evidence_dir=evidence_dir,
         title=package.name,
         run_id=manifest.run_id,
+        sidecar_bases=result_bases,
     )
     markdown = generate_local_report(
         rows,
@@ -480,8 +490,9 @@ def refresh_package_after_run(
     (package / "report_local.md").write_text(markdown, encoding="utf-8")
     (package / "report_local.json").write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    # Manifest: relative paths, outcome counts, markdown format label.
-    sidecars = sorted(evidence_dir.glob("*.evidence.json")) if evidence_dir.is_dir() else []
+    # Manifest: relative paths for this execution's sidecars only (t-2158).
+    all_sidecars = sorted(evidence_dir.glob("*.evidence.json")) if evidence_dir.is_dir() else []
+    sidecars = [path for path in all_sidecars if _base_name(path.name.replace(".evidence.json", "")) in result_bases]
     relative_evidence = [_relative_posix(path, package) for path in sidecars]
     manifest.evidence_paths = relative_evidence
     if count_run:

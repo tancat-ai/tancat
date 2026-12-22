@@ -1354,20 +1354,8 @@ def run_saved_test_from_package(
             print()
             print(yellow(f"  Tests completed with return code {session.pipeline_run_return_code}"))
 
-        # Update manifest's last_run_at
-        from src.pipeline_artifact_manager import (
-            load_package_manifest as _load_manifest,
-        )
-        from src.pipeline_artifact_manager import (
-            save_package_manifest as _save_manifest,
-        )
-        from src.pipeline_artifact_manager import update_last_run_at
-
-        manifest_path = Path(package_dir) / "package_manifest.json"
-        if manifest_path.exists():
-            manifest = _load_manifest(Path(package_dir))
-            update_last_run_at(manifest)
-            _save_manifest(Path(package_dir), manifest)
+        # t-2158: manifest/report counts are updated once by the service
+        # (full/merged runs) or the conftest refresh; no second manual bump here.
 
     except Exception as exc:
         session.pipeline_error = f"Failed to run saved package: {exc}"

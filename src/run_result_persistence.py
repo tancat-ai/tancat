@@ -135,6 +135,25 @@ def persist_run_result(
     return _get_db().db_path
 
 
+def record_execution(
+    run_result: RunResult,
+    test_package: str = "",
+    directory: Path | None = None,
+) -> int:
+    """Append one execution to the ledger without changing the latest snapshot.
+
+    Returns the new execution id. Used for a filtered subset run (``--test``):
+    the execution counts in the meter/history, while the package keeps its
+    latest full result (t-2158).
+    """
+    run_id = None
+    if test_package:
+        from src.paths import run_id_for_package
+
+        run_id = run_id_for_package(test_package)
+    return _get_db().record_execution(run_result, test_package, run_id=run_id)
+
+
 def _legacy_load_json(filepath: Path) -> PersistedRunResult:
     """Load a legacy JSON run result file.
 
