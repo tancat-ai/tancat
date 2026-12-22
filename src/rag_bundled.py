@@ -27,6 +27,7 @@ from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 
+from src.pdf_ingest import doc_chunk_key
 from src.rag_store import (
     DocChunk,
     GoldenPattern,
@@ -323,8 +324,17 @@ def load_docs(docs_dir: Path) -> list[DocChunk]:
 
 
 def build_bundled_docs(repo_root: Path | None = None) -> list[DocChunk]:
-    """Load the bundled Playwright doc corpus."""
-    return load_docs(bundled_docs_dir(repo_root))
+    """Load the bundled Playwright doc corpus, keyed for idempotent seeding.
+
+    Every bundled chunk gets its stable ``doc_chunk_key`` (source + heading +
+    normalised text) so a repeated forced seed skips the chunk instead of
+    adding it again (t-2169). ``load_docs`` itself is left key-free for user
+    directories, so user-ingested docs keep their existing append behaviour.
+    """
+    chunks = load_docs(bundled_docs_dir(repo_root))
+    for chunk in chunks:
+        chunk.dedup_key = doc_chunk_key(chunk)
+    return chunks
 
 
 # ---------------------------------------------------------------------------
@@ -367,10 +377,11 @@ def ensure_bundled_seeded(
       ``{"status": "marked"}``.
     * ``force`` → the bundled pack is (re-)added regardless of marker,
       golden count, or store contents (an explicit power-user action, e.g.
-      after a prune). Repeated forced runs skip goldens already present
-      (stable dedup key) and add no duplicates; learned and user patterns
-      are untouched. Doc chunks dedup the same way. Prefer a ``--golden``
-      rebuild for a clean store (it also drops legacy keyless rows).
+      after a prune). Repeated forced runs skip goldens and doc chunks
+      already present (stable dedup keys) and add no duplicates; learned and
+      user patterns are untouched. A keyless legacy golden row is rekeyed in
+      place rather than duplicated. Prefer a ``--golden`` rebuild for a clean
+      store (it also drops legacy keyless doc rows).
 
     Failures propagate to the caller (the orchestrator wraps this in a
     try/except so RAG can never block generation).

@@ -202,26 +202,63 @@ class GoldenPattern:
         return f"{self.action}: {self.description}"
 
 
-def golden_dedup_key(pattern: GoldenPattern) -> str:
-    """Stable dedup key for a golden pattern (t-2152).
-
-    Namespaced as ``golden`` and built from the fields that define the
-    mapping (site, action, description, selector, page) plus the embedded
-    text, so the same bundled pattern always gets the same key while two
-    distinct goldens never collide. Used by ``RAGStore.add_patterns`` to
-    skip goldens already present on a repeated seed.
-    """
-    payload = "\x00".join(
-        (
-            "golden",
-            pattern.site_hash,
-            pattern.action,
-            pattern.description,
-            pattern.expected_locator,
-            pattern.expected_page,
-        )
-    )
+def golden_dedup_key_fields(
+    *,
+    action: str,
+    description: str,
+    locator: str,
+    page: str,
+    site_hash: str,
+) -> str:
+    """Stable dedup key from the fields that define one stored golden mapping."""
+    payload = "\x00".join(("golden", site_hash, action, description, locator, page))
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def golden_dedup_key(pattern: GoldenPattern) -> str:
+    """Stable dedup key for a golden pattern (t-2152, documented t-2169).
+
+    Namespaced as ``golden`` and built from the fields the RAG store keeps
+    (site, action, description, selector, page) plus the embedded text, so the
+    same bundled pattern always gets the same key while distinct goldens never
+    collide. Used by ``RAGStore.add_patterns`` to skip goldens already present
+    on a repeated seed.
+
+    ``tolerance_selectors`` is deliberately NOT in the key: it is neither
+    stored in a golden row nor read by RAG retrieval/scoring (only the eval
+    golden-key verification uses it). Two dataset entries that differ only in
+    tolerance selectors are therefore one identical stored golden, and the RAG
+    store keeps one row for them (99 unique goldens from 114 pack definitions).
+    """
+    return golden_dedup_key_fields(
+        action=pattern.action,
+        description=pattern.description,
+        locator=pattern.expected_locator,
+        page=pattern.expected_page,
+        site_hash=pattern.site_hash,
+    )
+
+
+def golden_dedup_key_from_row(row: dict[str, Any]) -> str:
+    """Dedup key for a stored golden row, including legacy keyless rows.
+
+    Older rows carry ``text`` (``ACTION: description``) plus ``action_type``,
+    ``selector``, ``page`` and ``site_hash``, and may have no ``description``
+    field; the description is recovered from the stored text when absent.
+    """
+    action = str(row.get("action_type", ""))
+    description = str(row.get("description") or "")
+    if not description:
+        text = str(row.get("text", ""))
+        prefix = f"{action}: "
+        description = text[len(prefix) :] if text.startswith(prefix) else text
+    return golden_dedup_key_fields(
+        action=action,
+        description=description,
+        locator=str(row.get("selector", "")),
+        page=str(row.get("page", "")),
+        site_hash=str(row.get("site_hash", "")),
+    )
 
 
 @dataclass(slots=True)
@@ -426,6 +463,16 @@ class VectorStoreBackend(Protocol):
 
         Used by :meth:`RAGStore.add_docs` to make re-ingestion idempotent.
         Backends without support return an empty list (dedup disabled).
+        """
+        return []  # pragma: no cover - protocol default
+
+    def rekey_legacy_goldens(self) -> list[str]:
+        """Give keyless legacy golden rows their stable key; return the keys.
+
+        Optional capability used by ``RAGStore.add_patterns`` so a forced
+        reseed recognises a golden stored before dedup keys existed and
+        updates it in place instead of inserting a duplicate. Backends without
+        it return an empty list (no legacy rows rekeyed).
         """
         return []  # pragma: no cover - protocol default
 
@@ -907,6 +954,36 @@ class MilvusLiteBackend:
         )
         return rows[0] if rows else None
 
+    def rekey_legacy_goldens(self) -> list[str]:
+        """Give keyless legacy golden rows their stable key (Milvus impl).
+
+        A golden row written before dedup keys existed is keyed from its own
+        stored fields and written back with ``dedup_key`` set (vector and
+        metadata preserved), so a forced reseed skips it instead of adding a
+        duplicate copy (t-2169). Returns the keys now present.
+        """
+        rows = self._all_rows(
+            ["*"],
+            operation="rekey_legacy_goldens",
+            purpose="a legacy golden row would keep its empty key and duplicate on the next reseed",
+            nothing="No legacy golden rows were rekeyed.",
+        )
+        updates: list[dict[str, Any]] = []
+        keys: list[str] = []
+        for row in rows:
+            if str(row.get("entry_type", "")) != "golden" or row.get("dedup_key"):
+                continue
+            key = golden_dedup_key_from_row(row)
+            updates.append({**row, "dedup_key": key})
+            keys.append(key)
+        if not updates:
+            return []
+        from src.rag_store_lock import store_lock
+
+        with store_lock(self._db_path):
+            self._call("rekey_legacy_goldens", lambda client: client.upsert(_COLLECTION_NAME, updates))
+        return keys
+
     def increment_learned_hit(self, row: dict[str, Any]) -> int:
         """Increment ``hit_count`` on an existing learned row (Milvus impl).
 
@@ -1208,11 +1285,10 @@ class RAGStore:
 
         Dedups by :func:`golden_dedup_key`: a golden whose key already exists
         in the store is skipped, so a repeated seed (for example a second
-        ``ensure_bundled_seeded(force=True)``) adds no duplicate rows. Golden
-        rows written before dedup-key tracking carry no key and are not seen;
-        a rebuild (``rag_ingest.py --reindex``) clears them, as with doc
-        chunks. Learned and user rows have other entry types and are never
-        touched here.
+        ``ensure_bundled_seeded(force=True)``) adds no duplicate rows. A keyless
+        legacy golden row (written before dedup-key tracking) is rekeyed in
+        place by the backend first, so it is recognised instead of duplicated.
+        Learned and user rows have other entry types and are never touched here.
 
         Inert when the golden part is switched off (``RAG_GOLDEN=0``): nothing
         is embedded and nothing is written, so the part cannot leak into a
@@ -1224,6 +1300,9 @@ class RAGStore:
             logger.debug("RAG_GOLDEN=0 - %d golden pattern(s) not written", len(patterns))
             return 0
         self._ensure_embedder_match()
+        rekey = getattr(self._backend, "rekey_legacy_goldens", None)
+        if callable(rekey):
+            rekey()
         existing_keys = set(self._backend.query_dedup_keys("golden"))
         seen: set[str] = set()
         fresh: list[tuple[GoldenPattern, str]] = []
@@ -1243,6 +1322,7 @@ class RAGStore:
                 text=p.query_text,
                 metadata={
                     "action_type": p.action,
+                    "description": p.description,
                     "selector": p.expected_locator,
                     "entry_type": "golden",
                     "page": p.expected_page,
