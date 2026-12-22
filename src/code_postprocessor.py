@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 import logging
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import partial
 
@@ -380,6 +381,80 @@ def attribute_scheme(description: str) -> str | None:
         if any(keyword in lowered for keyword in keywords):
             return scheme
     return None
+
+
+def _normalised_text(value: object) -> str:
+    """Lower-case, whitespace-collapsed text with a trailing full stop removed."""
+    return " ".join(str(value or "").lower().split()).rstrip(".")
+
+
+#: Shapes that mark a string as data a field could hold - a number, a count, a
+#: currency, a date, an email, a phone or an id - rather than a requirement
+#: sentence. A sentence fails all of them; a value matches one.
+_DATA_SHAPES: tuple[re.Pattern[str], ...] = (
+    re.compile(r"^[-+]?\d+(?:[.,]\d+)?$"),  # number / count
+    re.compile(r"^[$\u20ac\u00a3\u00a5]\s?[-+]?\d[\d, ]*(?:\.\d+)?$"),  # currency
+    re.compile(r"^\d{4}-\d{2}-\d{2}(?:[T ].*)?$"),  # ISO date
+    re.compile(r"^\d{1,2}[/.]\d{1,2}[/.]\d{2,4}$"),  # day-first date
+    re.compile(r"^[\w.+-]+@[\w-]+\.[\w.-]+$"),  # email
+    re.compile(r"^\+?[\d ()\-.]{7,}$"),  # phone
+    re.compile(r"^[A-Za-z0-9][A-Za-z0-9_\-]*\d[A-Za-z0-9_\-]*$"),  # id-like (has a digit)
+)
+_MONTHS = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*"
+_DATE_WORDS = re.compile(
+    rf"^(?:\d{{1,2}}\s+{_MONTHS}(?:,?\s+\d{{4}})?|{_MONTHS}\.?\s+\d{{1,2}}(?:,?\s+\d{{4}})?)$", re.I
+)
+
+
+def is_data_value(value: object, known_values: Sequence[str] = ()) -> bool:
+    """True when *value* looks like data, not a requirement sentence.
+
+    The test is structural, not one sentence compared to another: a value is
+    data when it is a number, currency, date, email, phone or id-like token,
+    or when it equals a value already typed in this test. A prose criterion
+    ("the first name field should hold the entered value") matches none of
+    them, so a paraphrase is refused the same way the exact sentence is.
+    """
+    raw = str(value or "").strip()
+    if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in "'\"":
+        return True  # an explicitly quoted literal is data
+    text = raw.strip("'\"")
+    if not text:
+        return False
+    if any(_normalised_text(text) == _normalised_text(known) for known in known_values if str(known or "").strip()):
+        return True
+    if len(text) > 60:
+        return False
+    return any(shape.fullmatch(text) for shape in _DATA_SHAPES) or bool(_DATE_WORDS.fullmatch(text))
+
+
+def _known_assert_value(
+    expected_value: object | None,
+    filled_values: Sequence[str],
+    criterion: str,
+    description: str,
+) -> str:
+    """Return the data value an exact-value check may assert, or "".
+
+    Sources, in order: the resolver's expected value when it is data-like, the
+    value typed earlier in this test for the same locator, and a quoted
+    literal in the story/criterion. The criterion sentence itself is never a
+    value; when nothing data-like is known the caller falls back to a visible
+    check instead of inventing one.
+    """
+    typed = [str(v) for v in filled_values if str(v or "").strip()]
+    if expected_value not in (None, ""):
+        candidate = str(expected_value).strip()
+        if is_data_value(candidate, known_values=typed):
+            return candidate
+    if typed:
+        # What was typed is data by construction; the last value is what the
+        # field holds now.
+        return typed[-1]
+    quoted = _quoted_expected_text(criterion or description)
+    if quoted:
+        return quoted
+    return ""
 
 
 def _quoted_expected_text(description: str) -> str:
@@ -1060,6 +1135,7 @@ def replace_token_in_line(
     expected_value: object | None = None,
     element_visible: bool | None = None,
     element_disabled: bool | None = None,
+    filled_values: Sequence[str] = (),
 ) -> str:
     """Replace a single placeholder token within a code line.
 
@@ -1086,6 +1162,9 @@ def replace_token_in_line(
             refused with a reason, not emitted.
         element_disabled: the resolved element's recorded disabled state; True
             refuses a CLICK/FILL the same way.
+        filled_values: values typed earlier in the same test for this
+            locator, oldest first (t-2175). An exact-value check may assert
+            one of them, never a requirement sentence.
     """
     emitted = _replace_token_in_line_impl(
         line,
@@ -1100,6 +1179,7 @@ def replace_token_in_line(
         expected_value=expected_value,
         element_visible=element_visible,
         element_disabled=element_disabled,
+        filled_values=filled_values,
     )
     return _annotate_click_must_move(_annotate_expected_page(emitted, expected_page), must_move)
 
@@ -1152,6 +1232,7 @@ def _replace_token_in_line_impl(
     expected_value: object | None = None,
     element_visible: bool | None = None,
     element_disabled: bool | None = None,
+    filled_values: Sequence[str] = (),
 ) -> str:
     """Replace a single placeholder token within a code line.
 
@@ -1270,7 +1351,7 @@ def _replace_token_in_line_impl(
         # value there is nothing to check and the visible-only fallback stays.
         expected_text = ""
         expected_literal = ""
-        if et_method in ("assert_text", "assert_text_contains", "assert_value"):
+        if et_method in ("assert_text", "assert_text_contains"):
             expected_text = str(expected_value) if expected_value not in (None, "") else ""
             if not expected_text:
                 expected_text = _quoted_expected_text(criterion or description)
@@ -1278,11 +1359,30 @@ def _replace_token_in_line_impl(
                 expected_literal = repr(expected_text)
             else:
                 et_method = "assert_visible"
+        elif et_method == "assert_value":
+            # t-2175 (d-0374): an exact-value check may only carry real data -
+            # a data-like expected value, a value typed earlier in this test,
+            # or a quoted literal. The criterion sentence is a requirement,
+            # never a value, so a paraphrase is refused like the exact sentence.
+            expected_text = _known_assert_value(expected_value, filled_values, criterion, description)
+            if expected_text:
+                expected_literal = repr(expected_text)
+            else:
+                et_method = "assert_visible"
         elif et_method == "assert_count":
-            expected_number = "" if expected_value is None else str(expected_value).strip()
-            if not expected_number:
-                expected_number = _quoted_expected_text(criterion or description)
-            if expected_number.isdigit():
+            # A count needs a number: the resolver's value, a typed value, or a
+            # quoted literal - never a sentence.
+            count_candidates = [expected_value]
+            if filled_values:
+                count_candidates.append(filled_values[-1])
+            count_candidates.append(_quoted_expected_text(criterion or description))
+            expected_number = ""
+            for candidate in count_candidates:
+                text = str(candidate).strip() if candidate not in (None, "") else ""
+                if text.isdigit():
+                    expected_number = text
+                    break
+            if expected_number:
                 expected_literal = expected_number
             else:
                 et_method = "assert_visible"

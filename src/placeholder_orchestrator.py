@@ -1632,6 +1632,9 @@ class PlaceholderOrchestrator:
         for omitted_line, omitted_token in omitted_keys:
             omitted_tokens_by_line.setdefault(omitted_line, set()).add(omitted_token)
         final_lines: list[str] = []
+        # t-2175: values typed earlier in the same test, per test and locator.
+        # An exact-value check may assert what was entered; a criterion is not a value.
+        typed_values: dict[tuple[str, str], list[str]] = {}
         # t-1936: a CLICK/FILL refused because its control was recorded hidden or
         # disabled is a reason for the verdict too, not only an emitted skip line.
         refused_actions: dict[str, list[str]] = {}
@@ -1651,6 +1654,8 @@ class PlaceholderOrchestrator:
             ) in line_resolutions.get(line_number, []):
                 must_move = (line_number, token) in click_must_move
                 element = resolved_elements.get((line_number, token)) or {}
+                typed_key = (owner or "", resolved_value)
+                filled_for_locator = tuple(typed_values.get(typed_key, ()))
                 element_visibility = element.get("is_visible")
                 element_disabled = element.get("disabled")
                 element_visible = element_visibility if isinstance(element_visibility, bool) else None
@@ -1667,6 +1672,9 @@ class PlaceholderOrchestrator:
                     refused_actions.setdefault(owner, []).append(
                         hidden_action_reason(action, description, resolved_value, refused_state)
                     )
+                if not refused and action == "FILL" and str(fill_value or "").strip():
+                    # Only a fill that was actually emitted is typed into the field.
+                    typed_values.setdefault(typed_key, []).append(str(fill_value))
                 # t-1936: the refusal applies on EVERY emit path - POM mode must
                 # not bypass it and emit the action the flat path refuses.
                 if not refused and self._pom_mode and action in {"CLICK", "FILL"}:
@@ -1709,6 +1717,7 @@ class PlaceholderOrchestrator:
                     expected_value=element.get("expected_value"),
                     element_visible=effective_visible,
                     element_disabled=effective_disabled,
+                    filled_values=filled_for_locator,
                 )
             omitted_here = omitted_tokens_by_line.get(line_number)
             if omitted_here:
