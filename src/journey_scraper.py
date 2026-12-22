@@ -632,17 +632,26 @@ class JourneyScraper:
         from urllib.parse import urlparse
 
         desc_lower = description.lower()
+        desc_words = set(re.findall(r"[a-z0-9]+", desc_lower))
         best: tuple[int, str] | None = None
         for url in known_urls:
             parsed = urlparse(url)
             path = (parsed.path or "/").strip("/").lower()
             if not path:
                 continue
-            # Split the discovered path into words and require at least one
-            # description keyword to appear as a path word.
+            # Split the discovered path into words. EVERY path word must name
+            # the description, not just one: "javascript_error" shares the
+            # prefix "javascript" with "JavaScript Alerts" and used to win the
+            # inference, sending the journey to the error page (t-2173,
+            # d-0373). If part of the path is unaccounted for, it is not the
+            # page the step means.
             words = {w for w in path.replace("-", "_").split("_") if len(w) >= 3}
+            if not words:
+                continue
+            if not all(w in desc_lower or w in desc_words for w in words):
+                continue
             matched_words = sum(1 for w in words if w in desc_lower)
-            if matched_words and (best is None or matched_words > best[0]):
+            if best is None or matched_words > best[0]:
                 best = (matched_words, url)
         return best[1] if best else None
 
@@ -808,26 +817,27 @@ class JourneyScraper:
         if not norm_desc:
             return None
 
-        for element in elements:
-            # t-1929: a relaxed match is still a real click/fill — never a
+        # t-2173 (d-0373): the best lexical match wins, not the first element
+        # that shares one word. Prefix sharing used to send a 'JavaScript
+        # Alerts' step to the '/javascript_error' link that came first in DOM
+        # order.
+        best: tuple[int, int, str] | None = None
+        for position, element in enumerate(elements):
+            # t-1929: a relaxed match is still a real click/fill - never a
             # control the page hides from a person.
             if action.upper() in ("CLICK", "FILL") and element.get("is_visible") is False:
                 continue
-            if not self._element_matches_description(element, description):
+            strength = self._description_match_strength(element, description)
+            if strength == 0:
                 continue
-            raw = (element.get("accessible_name") or element.get("aria_label") or element.get("text", "")).strip()
-            norm_text = re.sub(r"[^\x00-\x7f]", "", raw).strip().lower()
-            if len(norm_text) < 2:
+            selector = build_robust_locator(element) or str(element.get("selector", "")).strip()
+            if not selector:
                 continue
-            if any(kw in norm_text for kw in norm_desc if len(kw) >= 2):
-                robust = build_robust_locator(element)
-                if robust:
-                    return robust
-                sel = element.get("selector")
-                if sel:
-                    return sel
+            candidate = (strength, -position, selector)
+            if best is None or candidate[:2] > best[:2]:
+                best = candidate
 
-        return None
+        return best[2] if best is not None else None
 
     # ─── B-028: e-commerce context hints for journey discovery ────────────
 
@@ -904,23 +914,13 @@ class JourneyScraper:
         return description
 
     @staticmethod
-    def _element_matches_description(element: dict[str, Any], description: str) -> bool:
-        """True when the element's own identity has real lexical overlap with the step.
+    def _required_description_words(description: str) -> set[str]:
+        """The step's own content words, without generic action words.
 
-        ``_discover_selector`` scores every visible button/fillable element, so
-        role and commit bonuses alone give an unrelated control a nonzero score
-        ("Car Insurance" scored 6 on #accountNext, a Next button on the account
-        step). Discovery must not record that as the observed selector: the
-        trail then replays the wrong control in the generated test.
+        Generic verbs do not identify a target ("select" in "select item",
+        "add" in "add to cart"); when nothing is left, the whole set is used.
         """
         desc_words = SemanticMatcher.get_words(description, expand_aliases=False)
-        if not desc_words:
-            return True
-        # Generic action/control words do not identify a target ("select" in
-        # "select item", "add" in "add to cart"); a multi-word description can
-        # only match when every remaining content word is present. Otherwise a
-        # tax note containing the single word "Insurance" wins a "Car
-        # Insurance" click on the account step.
         generic_action_words = PlaceholderResolver.ACTION_VERBS | {
             "click",
             "tap",
@@ -935,8 +935,50 @@ class JourneyScraper:
             "open",
         }
         required = desc_words - generic_action_words
+        return required or desc_words
+
+    @staticmethod
+    def _word_overlaps(word: str, haystack_words: set[str]) -> bool:
+        """True when *word* is present, or shares a compound/stem form with one.
+
+        The two sides are tokenised by the same splitter but do not always agree:
+        ``get_words('JavaScript')`` yields 'java', 'script' AND 'javascript',
+        while an href gives only 'javascript'; 'alerts' vs 'alert' is the same
+        gap. Compare by containment once a word is long enough to mean something
+        - never by a raw string prefix of the whole description.
+        """
+        if word in haystack_words:
+            return True
+        if len(word) < 3:
+            return False
+        # Prefix or suffix, never an arbitrary substring: 'java'/'script' sit
+        # inside 'javascript' at its ends, while 'car' must not match 'create'.
+        return any(
+            len(candidate) >= 3
+            and (
+                candidate.startswith(word)
+                or word.startswith(candidate)
+                or candidate.endswith(word)
+                or word.endswith(candidate)
+            )
+            for candidate in haystack_words
+        )
+
+    @classmethod
+    def _description_match_strength(cls, element: dict[str, Any], description: str) -> int:
+        """How many of the step's required words the element's identity carries."""
+        required = cls._required_description_words(description)
         if not required:
-            required = desc_words
+            return 0
+        haystack = cls._element_identity_text(element)
+        if not haystack.strip():
+            return 0
+        haystack_words = SemanticMatcher.get_words(haystack, expand_aliases=False)
+        return sum(1 for word in required if cls._word_overlaps(word, haystack_words))
+
+    @staticmethod
+    def _element_identity_text(element: dict[str, Any]) -> str:
+        """The element's own identity fields, joined for lexical matching."""
         fields = (
             "text",
             "aria_label",
@@ -954,7 +996,25 @@ class JourneyScraper:
             "href",
             "data_test",
         )
-        haystack = SemanticMatcher._split_camel_case(" ".join(str(element.get(key, "") or "") for key in fields))
+        return SemanticMatcher._split_camel_case(" ".join(str(element.get(key, "") or "") for key in fields))
+
+    @classmethod
+    def _element_matches_description(cls, element: dict[str, Any], description: str) -> bool:
+        """True when the element's own identity has real lexical overlap with the step.
+
+        ``_discover_selector`` scores every visible button/fillable element, so
+        role and commit bonuses alone give an unrelated control a nonzero score
+        ("Car Insurance" scored 6 on #accountNext, a Next button on the account
+        step). Discovery must not record that as the observed selector: the
+        trail then replays the wrong control in the generated test.
+        """
+        desc_words = SemanticMatcher.get_words(description, expand_aliases=False)
+        if not desc_words:
+            return True
+        # A multi-word description matches only when every remaining content
+        # word is present; one word is enough for a single-word description.
+        required = cls._required_description_words(description)
+        haystack = cls._element_identity_text(element)
         if not haystack.strip():
             return False
         haystack_words = SemanticMatcher.get_words(haystack, expand_aliases=False)
@@ -964,8 +1024,8 @@ class JourneyScraper:
         if phrase_match:
             return True
         if len(required) >= 2:
-            return required <= haystack_words
-        return bool(required & haystack_words)
+            return all(cls._word_overlaps(word, haystack_words) for word in required)
+        return any(cls._word_overlaps(word, haystack_words) for word in required)
 
     @staticmethod
     def _has_product_intent(description: str) -> bool:
