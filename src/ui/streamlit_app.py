@@ -440,12 +440,12 @@ def _render_logo_header() -> None:
         with open(_logo_path, "rb") as f:
             _logo_b64 = base64.b64encode(f.read()).decode()
         st.markdown(
-            f"""<div style="display:flex;align-items:center;gap:16px;margin:0 0 1.25rem 0;">
+            f"""<div style="display:flex;align-items:center;gap:clamp(16px, 1.5vw, 20px);margin:0 0 1.25rem 0;">
                 <img src="data:image/png;base64,{_logo_b64}" alt="TanCat logo"
-                     style="width:72px;height:72px;object-fit:contain;flex-shrink:0;border-radius:16px;border:1px solid #263241;background:#ffffff;" />
-                <div style="min-width:0;">
-                    <h1 style="margin:0;font-size:2rem;line-height:1.1;font-weight:600;letter-spacing:-0.02em;color:#f1f5f9;">TanCat</h1>
-                    <p style="margin:6px 0 0 0;color:#a7b4c2;font-size:0.95rem;line-height:1.5;max-width:68ch;">
+                     style="width:clamp(72px, 8vw, 88px);height:clamp(72px, 8vw, 88px);object-fit:contain;flex-shrink:0;border-radius:16px;border:1px solid #263241;background:#ffffff;" />
+                <div style="min-width:0;flex:1;">
+                    <h1 style="margin:0;padding:0;font-size:clamp(2.1rem, 3.6vw, 2.5rem);line-height:1.1;font-weight:700;letter-spacing:-0.02em;color:#f1f5f9;">TanCat</h1>
+                    <p style="margin:4px 0 0 0;padding:0;color:#a7b4c2;font-size:0.95rem;line-height:1.5;max-width:52ch;">
                         Generate placeholder-first pytest sync Playwright tests,
                         then resolve them against scraped pages.
                     </p>
