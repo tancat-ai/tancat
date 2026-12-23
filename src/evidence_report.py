@@ -16,7 +16,7 @@ from typing import Any, Literal
 from urllib.parse import urlsplit, urlunsplit
 
 from src.evidence_image import embed_preview_data_uri
-from src.evidence_loader import effective_test_status, is_failed_step
+from src.evidence_loader import effective_test_status, humanize_error, is_failed_step
 from src.report_builder import EVIDENCE_FONT_FAMILY, escape_html, json_for_script
 
 _EVIDENCE_STEP_COLORS: dict[str, str] = {
@@ -118,24 +118,58 @@ def _is_failed_step(step: dict[str, Any]) -> bool:
 
 
 def _humanize_error(error: str) -> str:
-    """Make an assertion error readable for a tester.
+    """Backwards-compatible alias for the shared error text rewriter."""
+    return humanize_error(error)
 
-    A price check records the page element's raw text, which is full of tabs
-    and newlines: a failed card showed a box of raw T/N text (d-0336).
-    Collapse that whitespace inside ``(text='...')`` and name what the quoted
-    text is (the text found in the section), so the error says what it means.
-    """
 
-    def _collapse_text(match: re.Match[str]) -> str:
-        quote = match.group(1)
-        value = match.group(2)
-        # The recorded error may hold real tabs/newlines or their escaped forms.
-        value = value.replace("\\n", " ").replace("\\t", " ").replace("\\r", " ")
-        value = re.sub(r"\s+", " ", value).strip()
-        return f". Text found in the section: {quote}{value}{quote}"
+_STEP_TYPE_WORDS: dict[str, str] = {
+    "navigate": "Go to page",
+    "fill": "Fill",
+    "click": "Click",
+    "assertion": "Check",
+}
 
-    humanized = re.sub(r"\s*\(text=(['\"])(.*?)\1\)", _collapse_text, error, flags=re.DOTALL)
-    return re.sub(r"\t+", " ", humanized)
+_STATUS_WORDS: dict[str, str] = {
+    "passed": "Passed",
+    "failed": "Failed",
+    "error": "Error",
+    "skipped": "Skipped",
+    "partial_pass": "Partial pass",
+}
+
+
+def _step_type_text(type_value: str) -> str:
+    """Plain words for a step type recorded in the evidence file."""
+    key = _step_type_key({"type": type_value})
+    return _STEP_TYPE_WORDS.get(key, type_value.replace("_", " ").title() or "Step")
+
+
+def _status_word(status: str) -> str:
+    """Title-case a recorded status for display; keep unknown values readable."""
+    value = str(status or "").strip()
+    return _STATUS_WORDS.get(value.lower(), value.replace("_", " ").title())
+
+
+def _off_course_step(result: dict[str, Any]) -> int | None:
+    """Return the failed step number a later step ran after, when recorded."""
+    stamp = result.get("off_course")
+    if not isinstance(stamp, dict):
+        return None
+    failed_step = stamp.get("failed_step")
+    if isinstance(failed_step, bool) or not isinstance(failed_step, int):
+        return None
+    return failed_step
+
+
+def _clean_failure_note(note: str) -> str:
+    """Make a recorded failure note plain and drop unrelated suggestion text."""
+    lines = [
+        line
+        for line in str(note or "").splitlines()
+        if not line.strip().startswith(("Suggested high-confidence locators:", "Interactive"))
+    ]
+    cleaned = humanize_error("\n".join(lines).strip())
+    return re.sub(r"^STEP FAILED on ", "Failed on page: ", cleaned)
 
 
 _LOCATOR_STOPWORDS: frozenset[str] = frozenset(
@@ -243,12 +277,14 @@ def _step_type_key(step: dict[str, Any]) -> str:
 def _build_step_row_html(step: dict[str, Any], idx: int) -> str:
     """Render a single step as a compact timeline row."""
     type_key = _step_type_key(step)
+    type_text = _STEP_TYPE_WORDS.get(type_key, type_key.title())
     label = _clean_evidence_label(str(step.get("label", "")))
     locator = str(step.get("locator", "")) if step.get("locator") else ""
     result = step.get("result", {}) if isinstance(step.get("result"), dict) else {}
     status = str(result.get("status", ""))
     error = str(result.get("error", "")) if result.get("error") else ""
     error = _humanize_error(error)
+    off_course_step = _off_course_step(result)
     elapsed_ms = result.get("elapsed_ms")
     elapsed_str = f"{elapsed_ms / 1000:.1f}s" if elapsed_ms else ""
     matched_text = str(result.get("matched_text", "")) if result.get("matched_text") else ""
@@ -260,8 +296,8 @@ def _build_step_row_html(step: dict[str, Any], idx: int) -> str:
 
     is_failure = _is_failed_step(step)
     badge_fg, badge_bg = _BADGE_COLORS.get(type_key, ("#374151", "#f3f4f6"))
-    row_bg = "#fef2f2" if is_failure else "#ffffff"
-    row_border = "#fca5a5" if is_failure else "#f3f4f6"
+    row_bg = "#fef2f2" if is_failure else ("#fffbeb" if off_course_step is not None else "#ffffff")
+    row_border = "#fca5a5" if is_failure else ("#fcd34d" if off_course_step is not None else "#f3f4f6")
 
     # ── meta pill row ─────────────────────────────────────────────────
     status_html = ""
@@ -272,9 +308,7 @@ def _build_step_row_html(step: dict[str, Any], idx: int) -> str:
             "skipped": "#6b7280",
             "partial_pass": "#b45309",
         }.get(status.lower(), "#16a34a")
-        status_html = (
-            f"<span style='color:{status_color};font-weight:600;font-size:11px;'>{escape_html(status)}</span> · "
-        )
+        status_html = f"<span style='color:{status_color};font-weight:600;font-size:11px;'>{escape_html(_status_word(status))}</span> · "
 
     locator_html = ""
     if locator:
@@ -302,10 +336,19 @@ def _build_step_row_html(step: dict[str, Any], idx: int) -> str:
             "wrong page</span>"
         )
 
+    off_course_html = ""
+    if off_course_step is not None:
+        off_course_html = (
+            f" · <span title='This step ran after step {off_course_step} failed.' "
+            "style='color:#b45309;background:#fef3c7;border:1px solid #fcd34d;"
+            "padding:1px 6px;border-radius:10px;font-weight:600;font-size:10px;'>"
+            f"after step {off_course_step} failed - not counted</span>"
+        )
+
     meta_html = f"""
     <div style='margin-top:3px;font-size:11px;color:#6b7280;display:flex;flex-wrap:wrap;align-items:center;gap:2px;'>
-      <code style='background:#f3f4f6;padding:1px 4px;border-radius:3px;'>{escape_html(type_key)}</code> ·
-      {status_html}{locator_html}{matched_html}{elapsed_html}{mismatch_html}
+      <span style='background:{badge_bg};color:{badge_fg};padding:1px 5px;border-radius:3px;font-weight:600;'>{escape_html(type_text)}</span> ·
+      {status_html}{locator_html}{matched_html}{elapsed_html}{mismatch_html}{off_course_html}
     </div>"""
 
     # ── failure detail ────────────────────────────────────────────────
@@ -350,7 +393,7 @@ def _build_step_row_html(step: dict[str, Any], idx: int) -> str:
             failure_html += f"""
             <div style='margin-top:8px;'>
               <div style='font-weight:600;font-size:12px;color:#374151;margin-bottom:6px;'>
-                Possible locators for this check - ranked by selector stability:
+                Possible locators for this check (ranked by selector stability):
               </div>
               {loc_rows}
             </div>"""
@@ -459,11 +502,11 @@ def match_frame(
     if doc_width is None or doc_height is None:
         own = next((f for f in frames if f.rel_path == own_rel_path), None)
         if own is None:
-            return FrameMatch(None, False, "this step has no captured frame")
+            return FrameMatch(None, False, "no screenshot was captured for this step")
         return FrameMatch(
             own,
             False,
-            "the sidecar does not record the size of the frame, so the frame could not be confirmed",
+            "the saved evidence does not record the page size, so this marker's position could not be confirmed",
         )
 
     candidates = [f for f in frames if f.doc_width == doc_width and f.doc_height == doc_height]
@@ -570,6 +613,7 @@ def _build_overlay_model(steps: list[dict[str, Any]]) -> dict[str, Any]:
                 "label": _clean_evidence_label(str(step.get("label") or "")),
                 "locator": str(step.get("locator") or ""),
                 "matched_text": str(result.get("matched_text") or ""),
+                "off_course": _off_course_step(result),
             }
         )
         if failed:
@@ -647,13 +691,13 @@ def generate_annotated_screenshot(
     sidecar = _safe_read_json(sidecar_path)
     if sidecar is None:
         escaped = escape_html(str(sidecar_path))
-        return f"<div style='padding:12px;border:1px solid #eee;border-radius:8px;'>Missing sidecar: <code>{escaped}</code></div>"
+        return f"<div style='padding:12px;border:1px solid #eee;border-radius:8px;'>Saved evidence file not found: <code>{escaped}</code></div>"
 
     instance = instance or hashlib.sha1(str(sidecar_path).encode("utf-8")).hexdigest()[:10]
 
     steps = sidecar.get("steps", [])
     if not isinstance(steps, list) or not steps:
-        return "<div style='padding:12px;border:1px solid #eee;border-radius:8px;'>No steps recorded in sidecar.</div>"
+        return "<div style='padding:12px;border:1px solid #eee;border-radius:8px;'>No steps were recorded in the saved evidence.</div>"
 
     model = _build_overlay_model(steps)
 
@@ -700,7 +744,7 @@ def generate_annotated_screenshot(
         )
         display_label = (
             f"Screenshot {shown_index + 1} of {total_frames_shown} - step "
-            f"{int(frame.get('step_index', 0)) + 1} ({frame.get('type', '')})"
+            f"{int(frame.get('step_index', 0)) + 1} ({_step_type_text(str(frame.get('type', '')))})"
         )
         frame_blocks.append(
             f"""
@@ -753,14 +797,13 @@ def generate_annotated_screenshot(
   </div>
 
   <div style="display:flex;gap:10px;align-items:center;margin-top:10px;color:#555;font-size:12px;flex-wrap:wrap;">
-    <span><strong>Mode</strong>: {escape_html(mode)}</span>
     <span style="margin-left:auto;"><strong>Legend</strong>:
-      <span style="color:{_EVIDENCE_STEP_COLORS["navigate"]};font-weight:700;">navigate</span>,
-      <span style="color:{_EVIDENCE_STEP_COLORS["fill"]};font-weight:700;">fill</span>,
-      <span style="color:{_EVIDENCE_STEP_COLORS["click"]};font-weight:700;">click</span>,
-      <span style="color:{_EVIDENCE_STEP_COLORS["assertion"]};font-weight:700;">assertion</span>,
-      <span style="color:{_STATUS_COLORS["failed"]};font-weight:700;">failed</span>,
-      <span style="color:{_STATUS_COLORS["partial_pass"]};font-weight:700;">partial</span>
+      <span style="color:{_EVIDENCE_STEP_COLORS["navigate"]};font-weight:700;">Go to page</span>,
+      <span style="color:{_EVIDENCE_STEP_COLORS["fill"]};font-weight:700;">Fill</span>,
+      <span style="color:{_EVIDENCE_STEP_COLORS["click"]};font-weight:700;">Click</span>,
+      <span style="color:{_EVIDENCE_STEP_COLORS["assertion"]};font-weight:700;">Check</span>,
+      <span style="color:{_STATUS_COLORS["failed"]};font-weight:700;">Failed</span>,
+      <span style="color:{_STATUS_COLORS["partial_pass"]};font-weight:700;">Partial pass</span>
     </span>
   </div>
   <div style="font-size:11px;color:#6b7280;margin-top:4px;">
@@ -768,8 +811,9 @@ def generate_annotated_screenshot(
     why in the step list below.
     <details style="margin-top:4px;"><summary style="cursor:pointer;">How to read this overlay</summary>
       Each marker sits on the screenshot of the step it was measured in. A dashed outline means the
-      sidecar does not record the frame size, so the frame could not be confirmed. Steps with no
-      screenshot or no element position are still listed below with the reason.
+      saved evidence does not record the page size the step was measured on, so its position could
+      not be confirmed. Steps with no screenshot or no element position are still listed below
+      with the reason.
       {preview_note}
     </details>
   </div>
@@ -814,6 +858,16 @@ def generate_annotated_screenshot(
     return "click";
   }}
 
+  function typeLabel(t) {{
+    return {{navigate: "Go to page", fill: "Fill", click: "Click", assertion: "Check"}}[t] || String(t);
+  }}
+
+  function statusLabel(s) {{
+    const key = String(s || "").toLowerCase();
+    return {{passed: "Passed", failed: "Failed", error: "Error", skipped: "Skipped", partial_pass: "Partial pass"}}[key]
+      || key.replace(/_/g, " ");
+  }}
+
   function markerColor(marker) {{
     if (marker.failed) return STATUS_COLORS.failed;
     if (marker.status === "partial_pass") return STATUS_COLORS.partial_pass;
@@ -830,7 +884,9 @@ def generate_annotated_screenshot(
       const status = String((s.result && s.result.status) || "");
       const runCount = s.result && s.result.run_count ? s.result.run_count : 1;
       const failureNote = s.failure_note || null;
+      const offCourseNote = String(s.off_course_note || "");
       const hasError = status === "failed" || s._had_error;
+      const hasOffCourse = Boolean(offCourseNote);
       const markerNote = String(s.marker_note || "");
       const checkedLocator = String(s.locator || "");
       const matchedText = String((s.result && s.result.matched_text) || "");
@@ -839,9 +895,15 @@ def generate_annotated_screenshot(
         <div style="min-width:30px;height:30px;border-radius:6px;background:${{hasError ? "#dc2626" : COLORS[t] || "#999"}};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;">${{idx + 1}}</div>
         <div style="flex:1;">
           <div style="font-weight:600;color:#222;">${{esc(label)}}</div>
-          <div style="font-size:12px;color:#666;">${{esc(t)}} - ${{esc(status)}}</div>
+          <div style="font-size:12px;color:#666;">${{esc(typeLabel(t))}} - ${{esc(statusLabel(status))}}</div>
           ${{(checkedLocator || matchedText) ? `<div style="font-size:11px;color:#4b5563;margin-top:2px;">checked <code>${{esc(checkedLocator)}}</code>${{matchedText ? ` - found "${{esc(matchedText)}}"` : ""}}</div>` : ""}}
       `;
+
+      if (offCourseNote) {{
+        rowContent += `
+          <div style="margin-top:4px;padding:4px 8px;background:#fef3c7;border:1px solid #fcd34d;border-radius:6px;font-size:11px;color:#92400e;">${{esc(offCourseNote)}}</div>
+        `;
+      }}
 
       if (markerNote) {{
         rowContent += `
@@ -852,7 +914,7 @@ def generate_annotated_screenshot(
       if (failureNote) {{
         rowContent += `
           <div style="margin-top:6px;padding:8px;background:#fef2f2;border:1px solid #fecaca;border-radius:6px;font-size:11px;color:#991b1b;max-height:120px;overflow-y:auto;white-space:pre-wrap;">
-            <strong>Failure Diagnosis:</strong><br/>
+            <strong>What went wrong:</strong><br/>
             <pre style="white-space:pre-wrap;margin:0;">${{esc(failureNote)}}</pre>
           </div>
         `;
@@ -866,11 +928,11 @@ def generate_annotated_screenshot(
       row.style.gap = "10px";
       row.style.alignItems = "center";
       row.style.padding = "8px 10px";
-      row.style.border = hasError ? "1px solid #fecaca" : "1px solid #f0f0f0";
+      row.style.border = hasError ? "1px solid #fecaca" : (hasOffCourse ? "1px solid #fcd34d" : "1px solid #f0f0f0");
       row.style.borderRadius = "8px";
       row.style.marginBottom = "8px";
       row.style.cursor = "default";
-      row.style.background = hasError ? "#fef2f2" : "#fff";
+      row.style.background = hasError ? "#fef2f2" : (hasOffCourse ? "#fffbeb" : "#fff");
       row.innerHTML = rowContent;
       row.addEventListener("mouseenter", () => {{
         hoveredId = id;
@@ -947,7 +1009,7 @@ def generate_annotated_screenshot(
           <rect x="${{cx - r}}" y="${{cy - r}}" width="${{2 * r}}" height="${{2 * r}}" rx="6" fill="none" stroke="white" stroke-width="3" opacity="0.9" />
           <rect x="${{cx - r}}" y="${{cy - r}}" width="${{2 * r}}" height="${{2 * r}}" rx="6" fill="none" stroke="${{color}}" stroke-width="1.5" opacity="0.9"${{dash}} />
           ${{glyph}}
-          <title>Step ${{m.step + 1}}: ${{esc(m.label)}}${{m.failed ? " (FAILED)" : ""}} (status: ${{esc(m.status)}}) - ${{esc(targetText)}}</title>
+          <title>Step ${{m.step + 1}}: ${{esc(m.label)}}${{m.failed ? " (FAILED)" : ""}} (status: ${{esc(statusLabel(m.status))}})${{m.off_course ? ` - after step ${{m.off_course}} failed, not counted` : ""}} - ${{esc(targetText)}}</title>
         </g>
       `);
       }});
@@ -996,7 +1058,7 @@ def generate_annotated_journey(
     """
     sidecar = _safe_read_json(sidecar_path)
     if sidecar is None:
-        return _empty_result(f"Missing sidecar: {sidecar_path}", bug_report_mode)
+        return _empty_result("The saved evidence file is missing.", bug_report_mode)
 
     steps = sidecar.get("steps", [])
     test_info = sidecar.get("test", {})
@@ -1006,7 +1068,7 @@ def generate_annotated_journey(
     if not isinstance(page_info, dict):
         page_info = {}
     if not isinstance(steps, list) or not steps:
-        return _empty_result("No steps recorded in sidecar.", bug_report_mode)
+        return _empty_result("No steps were recorded in the saved evidence.", bug_report_mode)
 
     if bug_report_mode:
         return _build_bug_report_text(sidecar_path, sidecar, "", title)
@@ -1031,11 +1093,11 @@ def generate_annotated_journey(
     safe_story = escape_html(str(test_info.get("story_ref", "")))
     safe_url = escape_html(str(page_info.get("url", "")))
 
-    badge_text, icon, badge_bg, badge_fg = {
-        "passed": ("PASSED", "✅", "#d1fae5", "#065f46"),
-        "failed": ("FAILED", "❌", "#fee2e2", "#991b1b"),
-        "skipped": ("SKIPPED", "⏭️", "#e5e7eb", "#374151"),
-        "partial_pass": ("PARTIAL PASS", "◐", "#fef3c7", "#92400e"),
+    badge_text, badge_bg, badge_fg = {
+        "passed": ("PASSED", "#d1fae5", "#065f46"),
+        "failed": ("FAILED", "#fee2e2", "#991b1b"),
+        "skipped": ("SKIPPED", "#e5e7eb", "#374151"),
+        "partial_pass": ("PARTIAL PASS", "#fef3c7", "#92400e"),
     }[effective_status]
     status_badge = (
         f"<span style='background:{badge_bg};color:{badge_fg};padding:2px 8px;border-radius:4px;"
@@ -1067,20 +1129,20 @@ def generate_annotated_journey(
         success_banner = (
             "<div style='margin-bottom:12px;padding:10px 14px;background:#f0fdf4;border:1px solid #bbf7d0;"
             "border-radius:8px;color:#166534;font-size:13px;font-weight:500;'>"
-            "✅ All steps passed — the screenshot below is your evidence.</div>"
+            "All steps passed - the screenshot below is your evidence.</div>"
         )
     elif effective_status == "skipped":
         reason_html = escape_html(skip_reason) if skip_reason else "no skip reason recorded"
         success_banner = (
             "<div style='margin-bottom:12px;padding:10px 14px;background:#f3f4f6;border:1px solid #d1d5db;"
             "border-radius:8px;color:#374151;font-size:13px;font-weight:500;'>"
-            f"⏭️ Test skipped — {reason_html}</div>"
+            f"Test skipped - {reason_html}</div>"
         )
     elif effective_status == "partial_pass":
         success_banner = (
             "<div style='margin-bottom:12px;padding:10px 14px;background:#fffbeb;border:1px solid #fcd34d;"
             "border-radius:8px;color:#92400e;font-size:13px;font-weight:500;'>"
-            "◐ Partial pass — see the step details below.</div>"
+            "Partial pass - see the step details below.</div>"
         )
     elif effective_status == "failed" and raw_status == "skipped":
         reason_html = escape_html(_skip_reason(test_info)) if _skip_reason(test_info) else "no skip reason recorded"
@@ -1092,11 +1154,11 @@ def generate_annotated_journey(
     else:
         success_banner = ""
 
+    step_word = "step" if len(steps) == 1 else "steps"
     return f"""<div style="font-family:{EVIDENCE_FONT_FAMILY};border:1px solid #e5e7eb;border-radius:12px;padding:16px;background:#fff;max-width:1100px;">
 
   <!-- Header -->
   <div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #f3f4f6;">
-    <span style="font-size:22px;line-height:1.2;">{icon}</span>
     <div style="min-width:0;flex:1;">
       <div style="font-weight:700;font-size:15px;color:#111;word-break:break-word;">{safe_title}</div>
       <div style="margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:#6b7280;">
@@ -1113,7 +1175,7 @@ def generate_annotated_journey(
 
   <!-- Step Timeline -->
   <div style="font-size:11px;color:#6b7280;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">
-    Step Journey ({len(steps)} steps)
+    Step journey ({len(steps)} {step_word})
   </div>
   <div>
     {steps_html}
@@ -1151,7 +1213,12 @@ def _prepare_steps_for_display(
         cloned["label"] = _clean_evidence_label(str(step.get("label", "")))
         result = step.get("result", {})
         if isinstance(result, dict):
-            cloned["failure_note"] = result.get("failure_note")
+            raw_note = result.get("failure_note")
+            cloned["failure_note"] = _clean_failure_note(str(raw_note)) if raw_note else None
+            off_course_step = _off_course_step(result)
+            cloned["off_course_note"] = (
+                f"Ran after step {off_course_step} failed - not counted" if off_course_step is not None else ""
+            )
             cloned["diagnosis"] = result.get("diagnosis")
             if result.get("error") and not result.get("status"):
                 cloned["_had_error"] = True
@@ -1194,12 +1261,7 @@ def _build_bug_report_text(
         lines.append(f"  Skip reason:   {_skip_reason(test_info) or 'not recorded'}")
     elif status == "failed" and raw_status == "skipped":
         lines.append(f"  Skip reason:   {_skip_reason(test_info) or 'not recorded'} (a step failed before the skip)")
-    lines.extend(
-        [
-            f"  Sidecar:       {sidecar_path}",
-            "",
-        ]
-    )
+    lines.append("")
 
     for i, step in enumerate(steps, 1):
         if not isinstance(step, dict):
@@ -1213,17 +1275,24 @@ def _build_bug_report_text(
         step_status = str(result.get("status", ""))
         # Mismatch failures carry error=None; str(None) would print "None".
         error = str(result.get("error") or "")
+        off_course_step = _off_course_step(result)
 
         lines.append(f"  Step {i}: [{step_type}] {label}")
         if locator:
             lines.append(f"    Locator:     {locator}")
-        lines.append(f"    Status:      {step_status}")
+        if off_course_step is not None:
+            lines.append(f"    Status:      {step_status} (ran after step {off_course_step} failed - not counted)")
+        else:
+            lines.append(f"    Status:      {step_status}")
         if _is_failed_step(step):
             if error:
-                lines.append(f"    Error:       {error}")
-            failure_note = str(result.get("failure_note") or "")
+                lines.append(f"    Error:       {_humanize_error(error)}")
+            failure_note = _clean_failure_note(str(result.get("failure_note") or ""))
             if failure_note:
+                duplicate_error_line = f"Error: {_humanize_error(error)}"
                 for note_line in failure_note.splitlines():
+                    if error and note_line.strip() == duplicate_error_line:
+                        continue
                     lines.append(f"    {note_line}")
 
     lines.append("")

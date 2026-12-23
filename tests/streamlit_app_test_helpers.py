@@ -47,7 +47,7 @@ from tests.apptest_support import APPTEST_TIMEOUT
 
 APP_PATH = str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
 
-CHECK_LLM_BUTTON = "🩺 Check My LLM"
+CHECK_LLM_BUTTON = "Check My LLM"
 OCR_BACKEND_SELECTBOX = "OCR Backend (document mode)"
 
 BASE_SELECTBOX_LABELS = frozenset({"LLM Provider", "Consent Handling"})

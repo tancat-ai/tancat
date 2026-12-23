@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from src.run_result_persistence import PersistedRunResult
-from src.ui.ui_run_comparison import _delta_icon, _run_label
+from src.ui.ui_run_comparison import _delta_label, _run_label
 
 
 def _run(**kwargs: object) -> PersistedRunResult:
@@ -21,24 +21,24 @@ def _run(**kwargs: object) -> PersistedRunResult:
     return PersistedRunResult(**base)  # type: ignore[arg-type]
 
 
-def test_delta_icon_states() -> None:
-    assert _delta_icon("passed", "passed") == "="
-    assert _delta_icon("failed", "passed") == "⬆ fixed"
-    assert _delta_icon("passed", "failed") == "⬇ regressed"
-    assert _delta_icon("skipped", "passed") == "⬆ fixed"
-    assert _delta_icon("failed", "skipped") == "↔ changed"
-    assert _delta_icon("missing", "passed") == "⬆ fixed"
+def test_delta_label_states() -> None:
+    assert _delta_label("passed", "passed") == "Same"
+    assert _delta_label("failed", "passed") == "Fixed"
+    assert _delta_label("passed", "failed") == "Regressed"
+    assert _delta_label("skipped", "passed") == "Fixed"
+    assert _delta_label("failed", "skipped") == "Changed"
+    assert _delta_label("missing", "passed") == "Fixed"
 
 
 def test_run_label_formats_counts() -> None:
     label = _run_label(_run())
-    assert "14✓" in label and "0✗" in label
+    assert "14 passed" in label and "0 failed" in label and "0 skipped" in label
     assert "08-05" in label
 
 
 def test_run_label_handles_short_run_id() -> None:
     label = _run_label(_run(run_id="abc123", total=3, passed=2, failed=1))
-    assert "2✓" in label and "1✗" in label
+    assert "2 passed" in label and "1 failed" in label
 
 
 def test_merge_rerun_results_keeps_passing_tests() -> None:

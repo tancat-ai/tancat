@@ -130,8 +130,8 @@ def test_each_overlay_draws_only_its_own_markers(tmp_path: Path, browser: Browse
         "els => els.map(e => e.textContent)",
     )
     assert sorted(markers) == [
-        "Step 2: Alpha button (status: passed) - #add",
-        "Step 2: Beta button (status: passed) - #add",
+        "Step 2: Alpha button (status: Passed) - #add",
+        "Step 2: Beta button (status: Passed) - #add",
     ], f"each overlay must carry only its own marker, got {markers}"
 
     # Each viewer keeps its own timeline.
@@ -212,7 +212,7 @@ def test_the_viewer_renders_on_its_own(tmp_path: Path, browser: Browser) -> None
     page.wait_for_timeout(800)
 
     markers = page.eval_on_selector_all("svg.ev-svg g.point-group title", "els => els.map(e => e.textContent)")
-    assert markers == ["Step 2: Alpha button (status: passed) - #add"]
+    assert markers == ["Step 2: Alpha button (status: Passed) - #add"]
     assert not errors, f"the viewer threw in the browser: {errors}"
     page.close()
 

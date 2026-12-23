@@ -18,6 +18,7 @@ class RenderDownloads:
             data=safe_read_text(st.session_state.get("pipeline_manifest_path", "")),
             file_name="scrape_manifest.json",
             mime="application/json",
+            icon=":material/download:",
             disabled=not bool(st.session_state.get("pipeline_manifest_path")),
         )
         download_cols[1].download_button(
@@ -25,6 +26,7 @@ class RenderDownloads:
             data=st.session_state.get("pipeline_local_report", ""),
             file_name="report_local.md",
             mime="text/markdown",
+            icon=":material/download:",
             disabled=not bool(st.session_state.get("pipeline_local_report")),
         )
         download_cols[2].download_button(
@@ -32,6 +34,7 @@ class RenderDownloads:
             data=st.session_state.get("pipeline_jira_report", ""),
             file_name="report_jira.md",
             mime="text/markdown",
+            icon=":material/download:",
             disabled=not bool(st.session_state.get("pipeline_jira_report")),
         )
         download_cols[3].download_button(
@@ -39,6 +42,7 @@ class RenderDownloads:
             data=st.session_state.get("pipeline_html_report", ""),
             file_name="report.html",
             mime="text/html",
+            icon=":material/download:",
             disabled=not bool(st.session_state.get("pipeline_html_report")),
         )
 

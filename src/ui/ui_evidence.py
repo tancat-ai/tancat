@@ -24,6 +24,7 @@ from src.heatmap_utils import (
     generate_suite_heatmap,
     list_evidence_urls,
     story_level_counts,
+    story_level_label,
 )
 from src.report_builder import EVIDENCE_FONT_FAMILY
 from src.report_utils import generate_annotated_journey, generate_annotated_screenshot
@@ -47,6 +48,21 @@ def _base_test_name(name: str) -> str:
     import re
 
     return re.sub(r"\[.*\]$", "", name.strip())
+
+
+_STATUS_WORDS: dict[str, str] = {
+    "passed": "Passed",
+    "failed": "Failed",
+    "error": "Error",
+    "skipped": "Skipped",
+    "partial_pass": "Partial pass",
+}
+
+
+def _status_word(status: str) -> str:
+    """Title-case a recorded status for display; keep unknown values readable."""
+    value = str(status or "").strip()
+    return _STATUS_WORDS.get(value.lower(), value.replace("_", " ").title())
 
 
 def _format_run_id_date(run_id: str) -> str:
@@ -127,7 +143,7 @@ def _short_package_name(raw: str) -> str:
     """
     import re
 
-    m = re.search(r"(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})", raw)
+    m = re.search(r"(\d{4})(\d{2})(\d{2})[_-](\d{2})(\d{2})", raw)
     if m:
         y, mo, d, h, mi = m.groups()
         from datetime import date
@@ -220,10 +236,11 @@ def render_export_downloads(
         ndjson_data = _text("ndjson")
         junit_data = _text("junit")
     except FreeTierLimitError as exc:
-        st.warning(str(exc))
+        st.warning(str(exc), icon=":material/warning:")
         return False
 
     st.markdown("**Export current results**")
+    st.caption("Applies your current search and filters to the chosen format.")
     formats: dict[str, tuple[str, str, str, str]] = {
         "CSV (.csv)": ("csv", csv_data, "evidence_export.csv", "text/csv"),
         "NDJSON (.ndjson)": ("ndjson", ndjson_data, "evidence_export.ndjson", "application/x-ndjson"),
@@ -245,9 +262,10 @@ def render_export_downloads(
             data=payload,
             file_name=file_name,
             mime=mime,
-            use_container_width=True,
+            width="stretch",
             on_click=_record_export,
             args=(format_name, file_name, payload_hash),
+            icon=":material/download:",
         )
     return True
 
@@ -300,9 +318,8 @@ class EvidenceViewer:
         # generated_tests dir can be empty or absent while the run exists.
         if not sidecars:
             st.info(
-                "No evidence sidecars found yet. Run generated tests to produce "
-                "`runs/<run-id>/evidence/*.evidence.json` or "
-                "`generated_tests/test_xxx/evidence/*.evidence.json`."
+                "No test evidence yet. Run a suite from Run & Fix to record what each test saw.",
+                icon=":material/info:",
             )
             return
 
@@ -317,9 +334,7 @@ class EvidenceViewer:
             ],
         )
 
-        top_tabs = st.tabs(
-            ["📋 Per-Test Results & Overview", "🎯 Suite Heatmap", "🌡️ Coverage Heatmap", "⏱️ Test Durations"]
-        )
+        top_tabs = st.tabs(["Per-test results & overview", "Suite heatmap", "Coverage heatmap", "Test durations"])
 
         with top_tabs[0]:
             # t-1951: the per-test record (search, per-test detail) is the
@@ -343,13 +358,16 @@ class EvidenceViewer:
         from src.run_history_chart import build_run_history_chart
         from src.run_result_persistence import get_flaky_tests, load_all_executions
 
-        st.subheader("📊 Test Pack Overview")
+        st.subheader("Test pack overview", icon=":material/dashboard:")
 
         generated_tests_dir = get_storage().generated_tests_dir()
         # t-2150: dashboard totals/flaky markers count every execution.
         runs = load_all_executions(generated_tests_dir)
         if not runs:
-            st.info("No run history available. Run tests first to see trends here.")
+            st.info(
+                "No run history yet. Run a suite from Run & Fix to see it here.",
+                icon=":material/info:",
+            )
             return
 
         packages: list[str] = list({r.test_package for r in runs if r.test_package}) or ["All"]
@@ -382,15 +400,15 @@ class EvidenceViewer:
 
         with col_metrics:
             m1, m2, m3, m4, m5 = st.columns(5)
-            m1.metric("Total Runs", total_runs)
-            m2.metric("Avg Pass Rate", f"{avg_pass_rate:.1f}%")
-            m3.metric("Total Passed", total_passed)
-            m4.metric("Total Failed", total_failed)
-            m5.metric("Total Skipped", total_skipped)
+            m1.metric("Total runs", total_runs, border=True)
+            m2.metric("Average pass rate", f"{avg_pass_rate:.1f}%", border=True)
+            m3.metric("Total passed", total_passed, border=True)
+            m4.metric("Total failed", total_failed, border=True)
+            m5.metric("Total skipped", total_skipped, border=True)
 
         col_trend, col_coverage = st.columns([2, 1])
         with col_trend:
-            st.markdown("**Health Trend** — pass rate across runs over time")
+            st.markdown("**Health trend** - pass rate across runs over time")
             st.caption("Pass rate = passed / all tests (skipped included).")
             if total_runs > 1:
                 chart = build_run_history_chart(filtered_runs, include_flaky_markers=False)
@@ -399,11 +417,12 @@ class EvidenceViewer:
                 st.info(
                     f"1 run recorded: pass rate {avg_pass_rate:.1f}% "
                     f"({total_passed} passed, {total_failed} failed, {total_skipped} skipped). "
-                    "The trend chart appears once you have **2 or more** test runs recorded."
+                    "The trend chart appears once you have **2 or more** test runs recorded.",
+                    icon=":material/info:",
                 )
 
         with col_coverage:
-            st.markdown("**Coverage** - story status at a glance")
+            st.markdown("**Coverage by story** - status at a glance")
             test_plan_state = self._get_test_plan_state()
             stories = build_story_confidence(
                 current_evidence_dir if current_evidence_dir else Path("."),
@@ -447,7 +466,7 @@ class EvidenceViewer:
 
         flaky = get_flaky_tests(filtered_runs)
         if flaky:
-            with st.expander(f"⚠️ Flaky Tests ({len(flaky)})", expanded=True):
+            with st.expander(f"Flaky tests ({len(flaky)})", icon=":material/warning:", expanded=True):
                 rows = []
                 for test_name, counts in flaky:
                     p = counts.get("passed", 0)
@@ -455,18 +474,18 @@ class EvidenceViewer:
                     t = p + f
                     rows.append(
                         {
-                            "Test Name": test_name.replace("[chromium]", ""),
+                            "Test": test_name.replace("[chromium]", ""),
                             "Passed": p,
                             "Failed": f,
-                            "Flakiness": f"{(f / t):.0%}" if t else "–",
+                            "Flakiness": f"{(f / t):.0%}" if t else "-",
                         }
                     )
-                st.dataframe(rows, use_container_width=True, hide_index=True)
+                st.dataframe(rows, width="stretch", hide_index=True)
 
     # ── Level 2: Advanced Search ─────────────────────────────────────────
 
     def _render_advanced_search(self, sidecars: list[Path]) -> None:
-        st.subheader("🔍 Search Tests")
+        st.subheader("Search tests", icon=":material/search:")
 
         index = self._get_evidence_index_v2(str(self.base_dir))
         filter_opts = index.get_filter_options()
@@ -487,13 +506,18 @@ class EvidenceViewer:
             )
         with col_refresh:
             st.markdown("<div style='padding-top:28px;'>", unsafe_allow_html=True)
-            if st.button("🔄 Refresh", use_container_width=True, help="Re-index evidence files from disk"):
+            if st.button(
+                "Refresh",
+                icon=":material/refresh:",
+                width="stretch",
+                help="Re-index evidence files from disk",
+            ):
                 index.build_or_refresh(force=True)
                 st.rerun()
             st.markdown("</div>", unsafe_allow_html=True)
 
         # Less-used filters collapsed; export gets its own place (d-0347).
-        with st.expander("More filters"):
+        with st.expander("More filters", icon=":material/filter_alt:"):
             f1, f2, f3 = st.columns(3)
             with f1:
                 domain_filter = st.selectbox("Domain", ["All"] + filter_opts.domains, key="filter_domain")
@@ -527,16 +551,15 @@ class EvidenceViewer:
 
         st.caption(f"{len(results)} of {filter_opts.total_indexed} tests indexed.")
         if not results:
-            st.info("No evidence matches your search.")
+            st.info("No evidence matches your search.", icon=":material/info:")
             return
 
         df_data = []
         for i, r in enumerate(results):
-            icon = "❌" if r.status == "failed" else "✅" if r.status == "passed" else "⏭️"
             df_data.append(
                 {
-                    "": icon,
-                    "Test Name": r.test_name.replace("[chromium]", ""),
+                    "Status": _status_word(r.status),
+                    "Test": r.test_name.replace("[chromium]", ""),
                     "Condition": r.condition_ref,
                     "Last Run": _format_indexed_at(r.indexed_at),
                     "Pack": _short_package_name(r.test_package),
@@ -545,21 +568,19 @@ class EvidenceViewer:
             )
 
         df = pd.DataFrame(df_data)
-        st.markdown(
-            "<small>👆 Click a <strong>checkbox</strong> on the left to open the detailed debug view below.</small>",
-            unsafe_allow_html=True,
-        )
+        st.caption("Select a row to open the full test record below.")
         event = st.dataframe(
             df.drop(columns=["_idx"]),
-            use_container_width=True,
+            width="stretch",
             selection_mode="single-row",
             on_select="rerun",
             hide_index=True,
             column_config={
-                "": st.column_config.TextColumn(width="small"),
-                "Condition": st.column_config.TextColumn(width="small"),
-                "Last Run": st.column_config.TextColumn(width="small"),
-                "Pack": st.column_config.TextColumn(width="medium"),
+                "Status": st.column_config.TextColumn("Status", width="small"),
+                "Test": st.column_config.TextColumn("Test", width="large"),
+                "Condition": st.column_config.TextColumn("Condition", width="small"),
+                "Last Run": st.column_config.TextColumn("Last Run", width="small"),
+                "Pack": st.column_config.TextColumn("Pack", width="medium"),
             },
         )
 
@@ -576,20 +597,23 @@ class EvidenceViewer:
     def _render_single_test_view(self, selected_result: Any, index: EvidenceIndex) -> None:
         st.divider()
         clean_name = selected_result.test_name.replace("[chromium]", "").strip()
-        st.subheader(f"🔎 {clean_name}")
+        st.subheader(clean_name, icon=":material/search:")
         st.caption(
-            f"**URL:** {selected_result.page_url}  "
-            f"·  **Story:** {selected_result.story_ref}  "
-            f"·  **Pack:** {_short_package_name(selected_result.test_package)}"
+            f"URL: {selected_result.page_url}  "
+            f"|  Story: {selected_result.story_ref}  "
+            f"|  Pack: {_short_package_name(selected_result.test_package)}"
         )
 
-        debug_tab, overlay_tab, history_tab = st.tabs(["📋 Execution Detail", "🎯 Annotated Overlay", "📈 Run History"])
+        debug_tab, overlay_tab, history_tab = st.tabs(["Execution detail", "Annotated overlay", "Run history"])
 
         sidecar_path = index.get_test_package_path(selected_result.sidecar_path)
 
         with debug_tab:
             if not sidecar_path.exists():
-                st.warning(f"Sidecar file not found on disk: `{selected_result.sidecar_path}`")
+                st.warning(
+                    f"The saved evidence file for this test is missing: `{selected_result.sidecar_path}`",
+                    icon=":material/warning:",
+                )
             else:
                 try:
                     html = generate_annotated_journey(
@@ -607,14 +631,16 @@ class EvidenceViewer:
                     )
                     filename = clean_name.replace(" ", "_")
                     st.download_button(
-                        label="📥 Download Bug Report (.txt) — ready to paste into Jira/email",
+                        label="Download bug report (.txt)",
                         data=text_report,
                         file_name=f"{filename}_bug_report.txt",
                         mime="text/plain",
                         key="btn_download_bug",
+                        icon=":material/download:",
+                        help="Ready to paste into Jira or email.",
                     )
                 except Exception as e:
-                    st.error(f"Failed to render evidence: {e}")
+                    st.error(f"Failed to render evidence: {e}", icon=":material/error:")
 
         with overlay_tab:
             self._render_annotated_overlay(sidecar_path, clean_name)
@@ -633,7 +659,10 @@ class EvidenceViewer:
         (``json_for_script``); no sidecar text can run as code.
         """
         if not sidecar_path.exists():
-            st.warning(f"Sidecar file not found on disk: `{sidecar_path}`")
+            st.warning(
+                f"The saved evidence file for this test is missing: `{sidecar_path}`",
+                icon=":material/warning:",
+            )
             return
         st.caption("Each screenshot shows one step. The marker's number is the step number, not a click count.")
         try:
@@ -648,13 +677,13 @@ class EvidenceViewer:
                 alt=f"Annotated overlay for {clean_name}",
             )
         except Exception as e:
-            st.error(f"Failed to render the evidence overlay: {e}")
+            st.error(f"Failed to render the evidence overlay: {e}", icon=":material/error:")
 
     # ── Suite Heatmap tab ─────────────────────────────────────────────────
 
     def _render_suite_heatmap(self, evidence_dir: Path | None) -> None:
         """Per-URL element coverage across the whole suite (the Tier 3 heatmap)."""
-        st.subheader("🎯 Suite Heatmap — Per-URL Element Coverage")
+        st.subheader("Suite heatmap", icon=":material/photo_library:")
         st.caption(
             "Where on the page the tests worked. The number in a circle is how many tests used that "
             "element; the colour is the result. A failed or skipped check that never found its "
@@ -663,13 +692,16 @@ class EvidenceViewer:
         )
 
         if evidence_dir is None:
-            st.info("No heatmap data yet. Run generated tests to produce `.evidence.json` sidecars.")
+            st.info(
+                "No heatmap data yet. Run a suite from Run & Fix to record what each test saw.",
+                icon=":material/info:",
+            )
             return
         st.caption(f"Showing package: `{_short_package_name(evidence_dir.parent.name)}`")
 
         urls = list_evidence_urls(evidence_dir)
         if not urls:
-            st.info("No evidence points yet. Run generated tests to produce `.evidence.json` sidecars.")
+            st.info("No pages were recorded in this run's evidence yet.", icon=":material/info:")
             return
 
         page_url = st.selectbox("Page", options=urls, key="suite_heatmap_page")
@@ -685,7 +717,7 @@ class EvidenceViewer:
                 alt=f"Suite heatmap for {page_url}",
             )
         except Exception as e:
-            st.error(f"Failed to render the suite heatmap: {e}")
+            st.error(f"Failed to render the suite heatmap: {e}", icon=":material/error:")
 
     def _render_test_run_history(self, test_name: str) -> None:
         from src.run_result_persistence import load_all_executions
@@ -694,45 +726,54 @@ class EvidenceViewer:
         history_data = _history_rows_for_test(test_name, runs)
 
         if not history_data:
-            st.info("This test has no earlier runs recorded in this session. Run it again to build a history here.")
+            st.info(
+                "No earlier runs of this test are recorded yet. Run the suite again to build a history here.",
+                icon=":material/info:",
+            )
             return
 
         df = pd.DataFrame(history_data)
+        display_df = df.rename(columns={"Run Date": "Run date", "Duration (s)": "Duration (seconds)"})
+        display_df["Status"] = display_df["Status"].map(_status_word)
 
         import plotly.express as px
 
         fig = px.bar(
-            df,
-            x="Run Date",
-            y="Duration (s)",
+            display_df,
+            x="Run date",
+            y="Duration (seconds)",
             color="Status",
             color_discrete_map={
-                "passed": "#10b981",
-                "failed": "#ef4444",
-                "skipped": "#94a3b8",
-                "error": "#f97316",
+                "Passed": "#10b981",
+                "Failed": "#ef4444",
+                "Skipped": "#94a3b8",
+                "Error": "#f97316",
+                "Partial pass": "#f59e0b",
             },
-            title=f"Execution history — {test_name.replace('[chromium]', '').strip()}",
+            title=f"Test history - {test_name.replace('[chromium]', '').strip()}",
         )
         fig.update_layout(margin={"t": 40, "b": 0, "l": 0, "r": 0}, font={"family": EVIDENCE_FONT_FAMILY})
         # A single run must show its date label, not a one-microsecond date axis.
         fig.update_xaxes(type="category")
         st.plotly_chart(fig, use_container_width=True)
 
-        st.caption("Full run log:")
-        st.dataframe(df, use_container_width=True, hide_index=True)
+        st.caption("All recorded runs:")
+        st.dataframe(display_df, width="stretch", hide_index=True)
 
     # ── Coverage Heatmap tab ─────────────────────────────────────────────
 
     def _render_coverage_heatmap(self, evidence_dir: Path | None) -> None:
-        st.subheader("🌡️ Coverage Heatmap")
+        st.subheader("Coverage heatmap", icon=":material/timeline:")
         st.caption(
             "Each story is marked by what its tests showed: passed, failed, or skipped. "
             "A story is the user story its tests belong to."
         )
 
         if evidence_dir is None:
-            st.info("No heatmap data yet. Run generated tests to produce `.evidence.json` sidecars.")
+            st.info(
+                "No heatmap data yet. Run a suite from Run & Fix to record what each test saw.",
+                icon=":material/info:",
+            )
             return
         st.caption(f"Showing package: `{_short_package_name(evidence_dir.parent.name)}`")
 
@@ -742,7 +783,10 @@ class EvidenceViewer:
             test_plan_state=test_plan_state,
         )
         if not stories:
-            st.info("No heatmap data yet. Run generated tests to produce `.evidence.json` sidecars.")
+            st.info(
+                "No story results yet. Run a suite from Run & Fix to record what each test saw.",
+                icon=":material/info:",
+            )
             return
 
         total = len(stories)
@@ -751,11 +795,11 @@ class EvidenceViewer:
             m1, m3, m4, m5 = st.columns(4)
         else:
             m1, m2, m3, m4, m5 = st.columns(5)
-            m2.metric("✅ Tester Confirmed", counts["confirmed"])
-        m1.metric("Total Stories", total)
-        m3.metric("❌ Has Failures (Gaps)", counts["gaps"])
-        m4.metric("🟡 Passed, Not Reviewed", counts["unreviewed"])
-        m5.metric("⏭️ Skipped (Not Covered)", counts["skipped"])
+            m2.metric("Tester confirmed", counts["confirmed"], border=True)
+        m1.metric("Total stories", total, border=True)
+        m3.metric("Has failures", counts["gaps"], border=True)
+        m4.metric("Passed, not reviewed", counts["unreviewed"], border=True)
+        m5.metric("Skipped, not covered", counts["skipped"], border=True)
 
         st.caption(
             "Each block below is one story. It turns red (a gap) when at least one of its tests failed. "
@@ -766,22 +810,25 @@ class EvidenceViewer:
 
         for story in stories:
             if story.tests:
-                parts = [f"{ref} {status}" if ref else status for ref, _name, status in story.tests]
+                parts = [
+                    f"{ref} {_status_word(status)}" if ref else _status_word(status)
+                    for ref, _name, status in story.tests
+                ]
                 st.markdown(f"**{story.story_ref} tests:** " + " | ".join(parts))
 
         with st.expander("Story detail table"):
             st.dataframe(
                 [
                     {
-                        "Story Ref": s.story_ref,
-                        "Confidence": s.level,
+                        "Story": s.story_ref,
+                        "Status": story_level_label(s.level),
                         "Passed": s.passed_conditions,
                         "Failed": s.failed_conditions,
                         "Skipped": s.skipped_conditions,
                     }
                     for s in stories
                 ],
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
             )
 
@@ -793,20 +840,26 @@ class EvidenceViewer:
         Not a timeline: the sidecar records no start time and no setup/teardown,
         so the old chart's cumulative starts and 'total' axis were invented.
         """
-        st.subheader("⏱️ Test Durations")
+        st.subheader("Test durations", icon=":material/timer:")
         st.caption(
             "How long each test took to run. Use this to estimate how long a rerun will take. "
             "The time covers the test's own steps, not browser start-up or teardown."
         )
 
         if evidence_dir is None:
-            st.info("No evidence data yet.")
+            st.info(
+                "No test durations yet. Run a suite from Run & Fix to record how long each test took.",
+                icon=":material/info:",
+            )
             return
         st.caption(f"Showing package: `{_short_package_name(evidence_dir.parent.name)}`")
 
         entries = load_gantt_entries(evidence_dir)
         if not entries:
-            st.info("No duration data yet. Run generated tests to produce `.evidence.json` sidecars.")
+            st.info(
+                "No duration data yet. Run a suite from Run & Fix to record how long each test took.",
+                icon=":material/info:",
+            )
             return
 
         condition_meta: dict[str, dict[str, str]] = {}
@@ -839,6 +892,7 @@ class EvidenceViewer:
                 on_click=_record_export,
                 args=("durations_csv", "test_durations.csv", durations_hash),
                 help="Downloads the fastest/slowest summary and every test's time as a spreadsheet-ready CSV.",
+                icon=":material/download:",
             )
 
         if condition_meta:
@@ -847,6 +901,11 @@ class EvidenceViewer:
                 group_mode = st.selectbox(
                     "Group by",
                     options=["condition_type", "sprint", "source"],
+                    format_func=lambda mode: {
+                        "condition_type": "Condition type",
+                        "sprint": "Sprint",
+                        "source": "Source",
+                    }.get(mode, mode),
                     key="gantt_group_mode",
                     help="Re-arrange the chart rows by this attribute.",
                 )
@@ -869,22 +928,22 @@ class EvidenceViewer:
             fig = build_gantt_chart(entries)
             st.plotly_chart(fig, use_container_width=True)
 
-        with st.expander("Raw timing data"):
+        with st.expander("Raw timing data", icon=":material/table_chart:"):
             st.dataframe(
                 sorted(
                     [
                         {
                             "Condition": e.condition_ref,
-                            "Status": e.status,
-                            "Duration (s)": round(e.duration_s, 2),
-                            "Test Name": e.test_name.replace("[chromium]", ""),
+                            "Status": _status_word(e.status),
+                            "Duration (seconds)": round(e.duration_s, 2),
+                            "Test": e.test_name.replace("[chromium]", ""),
                         }
                         for e in entries
                     ],
-                    key=lambda r: float(r["Duration (s)"]),  # type: ignore[arg-type, return-value]
+                    key=lambda r: float(r["Duration (seconds)"]),  # type: ignore[arg-type, return-value]
                     reverse=True,
                 ),
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
             )
 
