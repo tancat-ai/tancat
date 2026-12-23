@@ -71,9 +71,9 @@ def _format_package_label(pkg: PackageManifest) -> str:
         except ValueError:
             last_run = f" · last run {pkg.last_run_at}"
 
-    header = f"📦 {created or pkg.package_name}"
+    header = f"{created or pkg.package_name}"
     if site:
-        header += f" · {site}"
+        header += f" | {site}"
     line2 = f"   {story}" if story else ""
     tests = len(pkg.generated_test_files)
     runs = pkg.run_results_count
@@ -114,12 +114,18 @@ class SavedPackagePanel:
         packages = self._discover_packages()
 
         if not packages:
-            st.sidebar.info("No saved packages found in `generated_tests/` or `runs/`.")
+            st.sidebar.info(
+                "No saved packages yet. Run the pipeline to generate one.",
+                icon=":material/info:",
+            )
             return
 
         # t-0510: one action runs every package in the project.
         if st.sidebar.button(
-            "▶️ Run Project", key="run_project_button", help="Run every saved package in this project."
+            "Run Project",
+            icon=":material/play_arrow:",
+            key="run_project_button",
+            help="Run every saved package in this project.",
         ):
             self._handle_run_project()
 
@@ -141,7 +147,7 @@ class SavedPackagePanel:
             key="saved_package_selector",
         )
 
-        if st.sidebar.button("📂 Load Package", key="load_package_button"):
+        if st.sidebar.button("Load Package", icon=":material/folder_open:", key="load_package_button"):
             chosen, package_root = packages[selected_index]
             st.session_state.loaded_package_manifest = chosen.to_dict()
             st.session_state.loaded_package_root = str(package_root)
@@ -212,18 +218,25 @@ class SavedPackagePanel:
 
         history = st.session_state.get("loaded_package_history")
         if history:
-            st.sidebar.subheader("📊 Historical Aggregates (all saved runs)")
-            st.sidebar.metric("Total Runs", history.get("total_runs", 0))
-            st.sidebar.metric("Total Passed", history.get("total_passed", 0))
-            st.sidebar.metric("Total Failed", history.get("total_failed", 0))
+            st.sidebar.caption(
+                f"Past runs: {history.get('total_runs', 0)} | "
+                f"{history.get('total_passed', 0)} passed | {history.get('total_failed', 0)} failed"
+            )
 
         flaky = st.session_state.get("loaded_package_flaky", [])
         if flaky:
-            st.sidebar.warning(f"{len(flaky)} flaky test(s) detected")
+            st.sidebar.warning(
+                f"{len(flaky)} flaky test(s) - their result changed between runs.",
+                icon=":material/warning:",
+            )
 
         package_root = st.session_state.get("loaded_package_root", "")
         if package_root and Path(package_root).exists():
-            if st.sidebar.button("▶️ Re-run Saved Suite", key="rerun_saved_package"):
+            if st.sidebar.button(
+                "Re-run Saved Suite",
+                icon=":material/play_arrow:",
+                key="rerun_saved_package",
+            ):
                 _rerun_loaded_package(Path(package_root))
 
     def render_main_panel(self) -> bool:
@@ -233,37 +246,37 @@ class SavedPackagePanel:
             return False
 
         st.divider()
-        st.subheader(f"📦 Package: {loaded['package_name']}")
+        st.subheader(f"Package: {loaded['package_name']}", icon=":material/inventory_2:")
 
         meta_col1, meta_col2 = st.columns(2)
         with meta_col1:
-            st.write(f"**Created:** {loaded.get('created_at', 'unknown')}")
-            st.write(f"**Provider:** {loaded.get('provider', 'unknown')}")
-            st.write(f"**Model:** {loaded.get('model', 'unknown')}")
+            st.caption(f"Created: {loaded.get('created_at', 'unknown')}")
+            st.caption(f"Provider: {loaded.get('provider', 'unknown')}")
+            st.caption(f"Model: {loaded.get('model', 'unknown')}")
         with meta_col2:
-            st.write(f"**URL:** {loaded.get('starting_url', 'unknown')}")
+            st.caption(f"URL: {loaded.get('starting_url', 'unknown')}")
             test_files = loaded.get("generated_test_files", [])
             page_files = loaded.get("page_object_files", [])
-            st.write(f"**Test files:** {len(test_files)}")
-            st.write(f"**Page objects:** {len(page_files)}")
+            st.caption(f"Test files: {len(test_files)}")
+            st.caption(f"Page objects: {len(page_files)}")
 
         source_story = loaded.get("source_story", "")
         if source_story and source_story != "unknown":
-            with st.expander("User Story"):
+            with st.expander("User story", icon=":material/description:"):
                 st.markdown(source_story)
 
-        with st.expander(f"Test Files ({len(test_files)})", expanded=False):
+        with st.expander(f"Test files ({len(test_files)})", icon=":material/code:", expanded=False):
             for tf in test_files:
                 st.code(tf, language="python")
 
         if page_files:
-            with st.expander(f"Page Objects ({len(page_files)})", expanded=False):
+            with st.expander(f"Page objects ({len(page_files)})", icon=":material/code:", expanded=False):
                 for pf in page_files:
                     st.code(pf, language="python")
 
         additional_urls = loaded.get("additional_urls", [])
         if additional_urls:
-            with st.expander("Additional URLs"):
+            with st.expander("Additional URLs", icon=":material/link:"):
                 for url in additional_urls:
                     st.write(f"- `{url}`")
 
@@ -277,13 +290,13 @@ class SavedPackagePanel:
 
         reports = loaded.get("reports", [])
         if reports:
-            with st.expander("Report Paths"):
+            with st.expander("Report paths", icon=":material/description:"):
                 for report_path in reports:
                     st.write(f"- `{report_path}`")
 
         evidence_paths = loaded.get("evidence_paths", [])
         if evidence_paths:
-            with st.expander("Evidence Paths"):
+            with st.expander("Evidence paths", icon=":material/photo_library:"):
                 for ev_path in evidence_paths:
                     st.write(f"- `{ev_path}`")
 
@@ -292,13 +305,19 @@ class SavedPackagePanel:
         if package_root and Path(package_root).exists():
             run_col, rerun_col = st.columns(2)
             with run_col:
-                if st.button("▶️ Run Saved Suite", key="main_rerun_saved", type="primary"):
+                if st.button(
+                    "Run Saved Suite",
+                    key="main_rerun_saved",
+                    type="primary",
+                    icon=":material/play_arrow:",
+                ):
                     self._handle_rerun_saved_suite(package_root)
             with rerun_col:
                 previous_run = self._load_previous_run(package_root)
                 if st.button(
-                    "🔄 Re-run Failed Only",
+                    "Re-run Failed Only",
                     key="main_rerun_failed_only",
+                    icon=":material/refresh:",
                     disabled=previous_run is None,
                 ):
                     self._handle_rerun_failed_only(package_root, previous_run)
@@ -308,12 +327,12 @@ class SavedPackagePanel:
     # -- private helpers --
 
     def _render_run_history(self, runs_data: list[dict]) -> None:
-        with st.expander(f"Run History ({len(runs_data)})", expanded=len(runs_data) <= 5):
+        with st.expander(f"Run history ({len(runs_data)})", icon=":material/history:", expanded=len(runs_data) <= 5):
             rows = []
             for run in runs_data:
                 rows.append(
                     {
-                        "Run ID": run.get("run_id", "N/A"),
+                        "Run": run.get("run_id", "N/A"),
                         "Total": run.get("total", 0),
                         "Passed": run.get("passed", 0),
                         "Failed": run.get("failed", 0),
@@ -324,17 +343,17 @@ class SavedPackagePanel:
             st.dataframe(rows, width="stretch")
 
     def _render_flaky_tests(self, flaky: list[dict]) -> None:
-        with st.expander(f"⚠️ Flaky Tests ({len(flaky)})", expanded=True):
-            st.warning("The following tests have inconsistent pass/fail results across runs:")
+        with st.expander(f"Flaky tests ({len(flaky)})", icon=":material/warning:", expanded=True):
+            st.warning("These tests changed result between runs:", icon=":material/warning:")
             for item in flaky:
                 name = item.get("name", "unknown")
                 counts = item.get("counts", {})
                 bar = (
-                    f"✅ {counts.get('passed', 0)} passed, "
-                    f"❌ {counts.get('failed', 0)} failed, "
-                    f"⏭️ {counts.get('skipped', 0)} skipped"
+                    f"{counts.get('passed', 0)} passed, "
+                    f"{counts.get('failed', 0)} failed, "
+                    f"{counts.get('skipped', 0)} skipped"
                 )
-                st.write(f"- **{name}** — {bar}")
+                st.write(f"- **{name}** - {bar}")
 
     def _handle_rerun_saved_suite(self, package_root: str) -> None:
         from src.pipeline_run_service import PipelineRunService

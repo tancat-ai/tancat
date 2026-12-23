@@ -37,7 +37,7 @@ def render_credential_profiles() -> CredentialProfile | None:
     if "auth_enabled" not in st.session_state:
         st.session_state["auth_enabled"] = False
 
-    with st.expander("🔐 Authentication (optional)", expanded=st.session_state.auth_enabled):
+    with st.expander("Authentication (optional)", icon=":material/lock:", expanded=st.session_state.auth_enabled):
         st.caption(
             "Define credential profiles for authenticated pages. "
             "Use `{{username}}` and `{{password}}` in journey fill steps."
@@ -46,7 +46,10 @@ def render_credential_profiles() -> CredentialProfile | None:
         st.session_state.auth_enabled = st.toggle("Pages require login", value=st.session_state.auth_enabled)
 
         if not st.session_state.auth_enabled:
-            st.info("Authentication is disabled. Add profiles below and toggle this on to use them.")
+            st.info(
+                "Authentication is off. Turn on 'Pages require login' to add credential profiles.",
+                icon=":material/info:",
+            )
             return None
 
         profiles = st.session_state.credential_profiles
@@ -83,7 +86,7 @@ def render_credential_profiles() -> CredentialProfile | None:
                     st.rerun()
 
         # Add new profile button
-        if st.button("➕ Add profile"):
+        if st.button("Add profile", icon=":material/add:"):
             st.session_state.credential_profiles.append(
                 {
                     "label": f"Profile {len(profiles) + 1}",
@@ -111,7 +114,7 @@ def render_credential_profiles() -> CredentialProfile | None:
                 password=active.get("password", ""),
             )
 
-        st.info("No profiles defined yet. Click 'Add profile' to create one.")
+        st.info("No profiles defined yet. Click 'Add profile' to create one.", icon=":material/info:")
         return None
 
 
@@ -136,7 +139,8 @@ def render_journey_builder(additional_urls: list[str]) -> list[JourneyStep] | No
         st.session_state["journey_enabled"] = False
 
     with st.expander(
-        "🗺️ Journey steps (optional — for dynamic or authenticated pages)",
+        "Journey steps (optional - for dynamic or authenticated pages)",
+        icon=":material/route:",
         expanded=st.session_state.journey_enabled,
     ):
         st.caption(
@@ -148,7 +152,7 @@ def render_journey_builder(additional_urls: list[str]) -> list[JourneyStep] | No
         # Build from URL list button
         url_col, enable_col = st.columns([3, 1])
         with url_col:
-            if st.button("📋 Build from URL list", disabled=(not additional_urls)):
+            if st.button("Build from URL list", icon=":material/list:", disabled=(not additional_urls)):
                 new_steps = _urls_to_journey_step_dicts(additional_urls)
                 st.session_state.journey_steps.extend(new_steps)
                 st.session_state.journey_enabled = True
@@ -166,7 +170,7 @@ def render_journey_builder(additional_urls: list[str]) -> list[JourneyStep] | No
             steps[idx] = step
 
         # Add step button
-        if st.button("➕ Add step"):
+        if st.button("Add step", icon=":material/add:"):
             st.session_state.journey_steps.append(
                 {
                     "action": "goto",
@@ -188,7 +192,7 @@ def render_journey_builder(additional_urls: list[str]) -> list[JourneyStep] | No
 def _render_single_step(idx: int, step: _JourneyStepDict) -> _JourneyStepDict:
     """Render a single journey step row and return the updated dict."""
     action_options = ["goto", "click", "fill", "capture", "wait"]
-    action_col, fields_col, remove_col = st.columns([1, 4, 0.5])
+    action_col, fields_col, remove_col = st.columns([1, 4, 1])
 
     with action_col:
         step["action"] = st.selectbox(
@@ -277,7 +281,7 @@ def _render_single_step(idx: int, step: _JourneyStepDict) -> _JourneyStepDict:
             )
 
     with remove_col:
-        if st.button("🗑️", key=f"journey_remove_{idx}"):
+        if st.button("Remove", key=f"journey_remove_{idx}", icon=":material/delete:", help="Remove this step"):
             st.session_state.journey_steps.pop(idx)
             st.rerun()
 

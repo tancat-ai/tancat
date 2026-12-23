@@ -315,12 +315,14 @@ def test_evidence_export_is_one_control_with_a_format_choice(monkeypatch: pytest
 
 def test_export_is_not_inside_the_more_filters_expander() -> None:
     source = (ROOT / "src" / "ui" / "ui_evidence.py").read_text(encoding="utf-8")
-    expander_pos = source.index('st.expander("More filters")')
+    expander_pos = source.index('"More filters"')
     export_call_pos = source.index("render_export_downloads(", expander_pos)
     # render_export_downloads is dedented back to the search function level, not
     # nested inside the expander block (every line inside the block is indented
     # further than the `with st.expander` line).
-    expander_line = source[expander_pos - 20 : expander_pos].splitlines()[-1] + 'st.expander("More filters")'
+    line_start = source.rfind("\n", 0, expander_pos) + 1
+    line_end = source.find("\n", expander_pos)
+    expander_line = source[line_start:line_end]
     expander_indent = len(expander_line) - len(expander_line.lstrip(" "))
     export_line = source[:export_call_pos].splitlines()[-1] + "render_export_downloads("
     export_indent = len(export_line) - len(export_line.lstrip(" "))
@@ -338,7 +340,7 @@ def test_overlay_caption_is_one_line_and_details_are_in_collapsed_help() -> None
     assert "<details" in html and "How to read this overlay" in html
     assert "<details open" not in html
     # frame labels are sequential screenshots, with the step they came from
-    labels = re.findall(r"Screenshot (\d+) of (\d+) - step (\d+) \(([a-z]+)\)", html)
+    labels = re.findall(r"Screenshot (\d+) of (\d+) - step (\d+) \(([A-Za-z ]+)\)", html)
     assert labels, "the screenshot labels are missing"
     assert [int(n) for n, _total, _step, _type in labels] == list(range(1, len(labels) + 1))
     assert all(total == str(len(labels)) for _n, total, _step, _type in labels)

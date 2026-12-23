@@ -318,7 +318,12 @@ def main() -> None:
     # same LLMClient construction path as generation so "what the user configured"
     # is exactly "what the probe checks". Runs on click; the report is cached in
     # session state so the result survives the Streamlit rerun that follows a click.
-    if st.sidebar.button("🩺 Check My LLM", use_container_width=True, key="check_my_llm_btn"):
+    if st.sidebar.button(
+        "Check My LLM",
+        icon=":material/stethoscope:",
+        use_container_width=True,
+        key="check_my_llm_btn",
+    ):
         from src.llm_health import build_client, check_llm, render_report
 
         with st.sidebar.spinner("Checking LLM endpoint…"):
@@ -415,9 +420,9 @@ def main() -> None:
     # ---------------------------------------------------------------------------
     # Navigation
     # ---------------------------------------------------------------------------
-    _PAGE_GENERATOR = st.Page(generator_page, title="Test Generator", icon="🧪")
-    _PAGE_RUN_FIX = st.Page(run_fix_page, title="Run & Fix", icon="▶️")
-    _PAGE_EVIDENCE = st.Page(evidence_page, title="Evidence & Reports", icon="📊")
+    _PAGE_GENERATOR = st.Page(generator_page, title="Test Generator", icon=":material/science:")
+    _PAGE_RUN_FIX = st.Page(run_fix_page, title="Run & Fix", icon=":material/play_arrow:")
+    _PAGE_EVIDENCE = st.Page(evidence_page, title="Evidence & Reports", icon=":material/insights:")
 
     pg = st.navigation([_PAGE_GENERATOR, _PAGE_RUN_FIX, _PAGE_EVIDENCE])
     pg.run()
@@ -477,7 +482,8 @@ def generator_page() -> None:
     # ------------------------------------------------------------------
     if raw_requirements.strip():
         with st.expander(
-            "📋 Living Test Plan",
+            "Living Test Plan",
+            icon=":material/fact_check:",
             expanded=not st.session_state.get("plan_confirmed", False),
         ):
             st.caption("Review, edit, and sign off all derived conditions before generation is unlocked.")
@@ -512,9 +518,10 @@ def generator_page() -> None:
                     flagged_ids_sorted = sorted(c.id for c in current_plan.conditions if c.flagged)
                     if flagged_ids_sorted:
                         st.warning(
-                            f"⚑ Flagged: {len(flagged_ids_sorted)} condition(s) "
-                            f"({', '.join(flagged_ids_sorted)}) — ambiguous/exploratory; "
-                            "review the expected outcome before signing off."
+                            f"Flagged: {len(flagged_ids_sorted)} condition(s) "
+                            f"({', '.join(flagged_ids_sorted)}) - ambiguous/exploratory; "
+                            "review the expected outcome before signing off.",
+                            icon=":material/flag:",
                         )
                     # B-062 option C: surface the one-condition collapse instead of
                     # letting a long story silently produce a single test.
@@ -644,7 +651,8 @@ def generator_page() -> None:
     # ------------------------------------------------------------------
     if isinstance(st.session_state.get("test_plan"), TestPlan) and st.session_state.plan_confirmed:
         with st.expander(
-            "🧪 Test Table",
+            "Test Table",
+            icon=":material/table:",
             expanded=st.session_state.test_table is None,
         ):
             st.caption(
@@ -904,21 +912,27 @@ def generator_page() -> None:
     # ------------------------------------------------------------------
     if st.session_state.get("pipeline_scraper_warnings"):
         for warning in st.session_state.pipeline_scraper_warnings:
-            st.warning(f"⚠️ Scraper: {warning}")
+            st.warning(f"Scraper: {warning}", icon=":material/warning:")
 
     if st.session_state.get("pipeline_scraper_errors"):
         for error in st.session_state.pipeline_scraper_errors:
-            st.error(f"❌ Scraper: {error}")
+            st.error(f"Scraper: {error}", icon=":material/error:")
 
     if st.session_state.get("pipeline_journey_captured_count"):
-        st.success(f"✅ Captured context from {st.session_state.pipeline_journey_captured_count} pages")
+        st.success(
+            f"Captured context from {st.session_state.pipeline_journey_captured_count} pages",
+            icon=":material/check_circle:",
+        )
 
     # ------------------------------------------------------------------
     # Handoff to Run & Fix
     # ------------------------------------------------------------------
     if st.session_state.get("pipeline_results"):
-        st.success("Suite generated — move to **▶️ Run & Fix** to execute it, repair locators, and review evidence.")
-        if st.button("▶️ Go to Run & Fix", type="primary"):
+        st.success(
+            "Suite generated - move to Run & Fix to execute it, repair locators, and review evidence.",
+            icon=":material/check_circle:",
+        )
+        if st.button("Go to Run & Fix", type="primary", icon=":material/play_arrow:"):
             st.switch_page(_PAGE_RUN_FIX)
 
 
@@ -1179,9 +1193,9 @@ def run_fix_page() -> None:
 # Page: Evidence & Reports
 # ---------------------------------------------------------------------------
 def evidence_page() -> None:
-    """Evidence & Reports page — screenshots, Gantt, heatmaps, run history."""
-    st.title("📊 Evidence & Reports")
-    st.caption("Annotated test journeys, Gantt timelines, coverage heatmaps, and run history.")
+    """Evidence & Reports page — screenshots, heatmaps, test durations, run history."""
+    st.title("Evidence & Reports", icon=":material/insights:")
+    st.caption("Annotated test journeys, suite and coverage heatmaps, test durations, and saved packages.")
 
     SavedPackagePanel().render_main_panel()
 

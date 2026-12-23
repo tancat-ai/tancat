@@ -365,7 +365,7 @@ def test_generate_annotated_journey_cleans_placeholder_labels(tmp_path: Path) ->
 
     html = generate_annotated_journey(sidecar_path=sidecar, view_mode="annotated", title="demo")
     # New simplified viewer: for passing tests, show success message + screenshot (no step-by-step)
-    assert "✅ All steps passed" in html
+    assert "All steps passed - the screenshot below is your evidence." in html
     # The placeholder labels are cleaned in bug_report_mode (text mode)
     text_report = generate_annotated_journey(sidecar_path=sidecar, view_mode="annotated", bug_report_mode=True)
     assert "Click: view cart link" in text_report
@@ -403,7 +403,7 @@ def test_generate_annotated_screenshot_escapes_step_text(tmp_path: Path) -> None
 
     assert "function esc(v)" in html
     assert "${esc(label)}" in html
-    assert "${esc(status)}" in html
+    assert "${esc(statusLabel(status))}" in html
     assert "${esc(failureNote)}" in html
     # free text reaches the script only as a unicode-escaped JSON payload, never as markup
     assert "\\u003cselect\\u003e box" in html
