@@ -15,7 +15,7 @@ assertion back to ``>= 1``.
 
 Deliberately left OUT of the exact base inventory, with the reason:
 
-1. ``OCR Backend (document mode)`` selectbox - rendered only when the optional
+1. ``How PDFs are read`` selectbox - rendered only when the optional
    ``[pdf]`` extra (pypdfium2 + pdfplumber) is installed. CI runs
    ``uv sync --frozen`` without extras and shows capability warnings instead.
    ``expected_selectbox_labels()`` follows ``pdf_reader_available()`` so the
@@ -48,7 +48,7 @@ from tests.apptest_support import APPTEST_TIMEOUT
 APP_PATH = str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
 
 CHECK_LLM_BUTTON = "🩺 Check My LLM"
-OCR_BACKEND_SELECTBOX = "OCR Backend (document mode)"
+OCR_BACKEND_SELECTBOX = "How PDFs are read"
 
 BASE_SELECTBOX_LABELS = frozenset({"LLM Provider", "Consent Handling"})
 BASE_TEXT_AREA_LABELS = frozenset({"Additional URLs"})
@@ -91,7 +91,7 @@ def expected_text_input_labels(*, with_models: bool = False) -> set[str]:
     return {
         "Provider Base URL",
         "Model Name" if with_models else "Model",
-        "Project",
+        "Project name",
         "Starting URL",
         "Licence key",
     }

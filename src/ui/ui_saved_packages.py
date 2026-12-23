@@ -109,75 +109,83 @@ class SavedPackagePanel:
         from src.run_result_persistence import compute_run_history, get_flaky_tests, load_all_executions
 
         st.sidebar.divider()
-        st.sidebar.subheader("Saved Packages")
-
         packages = self._discover_packages()
+        with st.sidebar.expander(
+            "Saved Packages",
+            expanded=bool(st.session_state.get("loaded_package_manifest")),
+        ) as box:
+            if not packages:
+                box.info("No saved packages yet. Run the pipeline to generate one.")
+                return
 
-        if not packages:
-            st.sidebar.info("No saved packages found in `generated_tests/` or `runs/`.")
-            return
-
-        # t-0510: one action runs every package in the project.
-        if st.sidebar.button(
-            "▶️ Run Project", key="run_project_button", help="Run every saved package in this project."
-        ):
-            self._handle_run_project()
-
-        project_summary = st.session_state.get("project_run_summary")
-        if project_summary:
-            st.sidebar.caption(
-                f"Project run: {project_summary['packages']} package(s) · "
-                f"{project_summary['passed']} passed · {project_summary['failed']} failed · "
-                f"{project_summary['skipped']} skipped"
-                + (f" · {project_summary['partial_pass']} partial" if project_summary.get("partial_pass") else "")
+            box.caption(
+                "Run a saved package again, or open it to review its evidence on Run & Fix and Evidence & Reports."
             )
 
-        labels = [_format_package_label(pkg) for pkg, _root in packages]
+            # t-0510: one action runs every package in the project.
+            if box.button(
+                "Run All Saved Tests",
+                key="run_project_button",
+                help="Run every saved package in this project.",
+            ):
+                self._handle_run_project(container=box)
 
-        selected_index = st.sidebar.selectbox(
-            "Load package",
-            options=range(len(labels)),
-            format_func=lambda i: labels[i],
-            key="saved_package_selector",
-        )
+            project_summary = st.session_state.get("project_run_summary")
+            if project_summary:
+                box.caption(
+                    f"Project run: {project_summary['packages']} package(s) | "
+                    f"{project_summary['passed']} passed | {project_summary['failed']} failed | "
+                    f"{project_summary['skipped']} skipped"
+                    + (f" | {project_summary['partial_pass']} partial" if project_summary.get("partial_pass") else "")
+                )
 
-        if st.sidebar.button("📂 Load Package", key="load_package_button"):
-            chosen, package_root = packages[selected_index]
-            st.session_state.loaded_package_manifest = chosen.to_dict()
-            st.session_state.loaded_package_root = str(package_root)
-            # Persist so a fresh session auto-restores this package on Run & Fix.
-            from src.settings_store import save_setting
-            from src.ui.ui_sidebar import SETTING_LAST_PACKAGE
+            labels = [_format_package_label(pkg) for pkg, _root in packages]
 
-            save_setting(SETTING_LAST_PACKAGE, chosen.run_id or chosen.package_name)
+            selected_index = box.selectbox(
+                "Choose a saved package",
+                options=range(len(labels)),
+                format_func=lambda i: labels[i],
+                key="saved_package_selector",
+            )
 
-            all_runs = load_all_executions(package_root)
-            st.session_state.loaded_package_runs = [asdict(run_item) for run_item in all_runs]
+            if box.button("Load Saved Package", key="load_package_button"):
+                chosen, package_root = packages[selected_index]
+                st.session_state.loaded_package_manifest = chosen.to_dict()
+                st.session_state.loaded_package_root = str(package_root)
+                # Persist so a fresh session auto-restores this package on Run & Fix.
+                from src.settings_store import save_setting
+                from src.ui.ui_sidebar import SETTING_LAST_PACKAGE
 
-            if all_runs:
-                history = compute_run_history(all_runs)
-                st.session_state.loaded_package_history = asdict(history)  # type: ignore[arg-type]
-                flaky = get_flaky_tests(all_runs)
-                st.session_state.loaded_package_flaky = [{"name": name, "counts": counts} for name, counts in flaky]
-            else:
-                st.session_state.loaded_package_history = None
-                st.session_state.loaded_package_flaky = []
+                save_setting(SETTING_LAST_PACKAGE, chosen.run_id or chosen.package_name)
 
-            st.rerun()
+                all_runs = load_all_executions(package_root)
+                st.session_state.loaded_package_runs = [asdict(run_item) for run_item in all_runs]
 
-        loaded = st.session_state.get("loaded_package_manifest")
-        if loaded:
-            self._render_loaded_summary()
+                if all_runs:
+                    history = compute_run_history(all_runs)
+                    st.session_state.loaded_package_history = asdict(history)  # type: ignore[arg-type]
+                    flaky = get_flaky_tests(all_runs)
+                    st.session_state.loaded_package_flaky = [{"name": name, "counts": counts} for name, counts in flaky]
+                else:
+                    st.session_state.loaded_package_history = None
+                    st.session_state.loaded_package_flaky = []
 
-    def _handle_run_project(self) -> None:
+                st.rerun()
+
+            loaded = st.session_state.get("loaded_package_manifest")
+            if loaded:
+                self._render_loaded_summary(container=box)
+
+    def _handle_run_project(self, container: Any = None) -> None:
         """Run every package in the project and show the aggregate (t-0510)."""
         from src.pipeline_run_service import discover_project_packages, run_project_packages
 
+        box = container if container is not None else st.sidebar
         package_dirs = discover_project_packages(self._generated_tests_dir)
         if not package_dirs:
-            st.sidebar.warning("No packages to run in this project.")
+            box.warning("No packages to run in this project.")
             return
-        with st.sidebar.spinner(f"Running {len(package_dirs)} package(s)..."):
+        with box.spinner(f"Running {len(package_dirs)} package(s)..."):
             outcome = run_project_packages(package_dirs)
         aggregate = outcome.run_result
         st.session_state.project_run_summary = {
@@ -190,40 +198,40 @@ class SavedPackagePanel:
             "partial_pass": aggregate.partial_pass,
             "duration": aggregate.duration,
         }
-        st.sidebar.success(
-            f"Ran {outcome.package_count} package(s): {aggregate.passed} passed, {aggregate.failed} failed."
-        )
+        box.success(f"Ran {outcome.package_count} package(s): {aggregate.passed} passed, {aggregate.failed} failed.")
 
-    def _render_loaded_summary(self) -> None:
+    def _render_loaded_summary(self, container: Any = None) -> None:
+        box = container if container is not None else st.sidebar
         loaded = st.session_state.get("loaded_package_manifest")
         if not loaded:
             return
 
-        st.sidebar.success(f"Loaded: {loaded['package_name']}")
-        st.sidebar.caption(f"Created: {loaded.get('created_at', 'unknown')}")
+        box.success(f"Loaded: {loaded['package_name']}")
+        box.caption(f"Created: {loaded.get('created_at', 'unknown')}")
 
         source_story = loaded.get("source_story", "N/A")
         if source_story and source_story != "unknown":
-            st.sidebar.caption(f"Story: {source_story[:80]}...")
+            box.caption(f"Story: {source_story[:80]}...")
 
         starting_url = loaded.get("starting_url", "N/A")
         if starting_url and starting_url != "unknown":
-            st.sidebar.caption(f"URL: {starting_url}")
+            box.caption(f"URL: {starting_url}")
 
         history = st.session_state.get("loaded_package_history")
         if history:
-            st.sidebar.subheader("📊 Historical Aggregates (all saved runs)")
-            st.sidebar.metric("Total Runs", history.get("total_runs", 0))
-            st.sidebar.metric("Total Passed", history.get("total_passed", 0))
-            st.sidebar.metric("Total Failed", history.get("total_failed", 0))
+            box.caption(
+                f"Past runs: {history.get('total_runs', 0)} | "
+                f"{history.get('total_passed', 0)} passed | "
+                f"{history.get('total_failed', 0)} failed"
+            )
 
         flaky = st.session_state.get("loaded_package_flaky", [])
         if flaky:
-            st.sidebar.warning(f"{len(flaky)} flaky test(s) detected")
+            box.warning(f"{len(flaky)} flaky test(s) - their result changed between runs.")
 
         package_root = st.session_state.get("loaded_package_root", "")
         if package_root and Path(package_root).exists():
-            if st.sidebar.button("▶️ Re-run Saved Suite", key="rerun_saved_package"):
+            if box.button("Re-run Saved Package", key="rerun_saved_package"):
                 _rerun_loaded_package(Path(package_root))
 
     def render_main_panel(self) -> bool:

@@ -30,6 +30,7 @@ from src.provider_config import (
     api_key_env_var,
     get_provider_defaults,
     provider_requires_openai_api_key,
+    provider_short_label,
     resolve_openai_api_key,
     sync_openai_api_key_to_env,
 )
@@ -202,10 +203,10 @@ def main() -> None:
         and _llm_found is None
         and not st.session_state.get("llm_none_announced")
     ):
-        from src.llm_discovery import NOTHING_FOUND
+        from src.llm_discovery import CONFIGURE_URL
 
         st.session_state["llm_none_announced"] = True
-        st.sidebar.info(NOTHING_FOUND)
+        st.sidebar.info(f"No local model found. Start one, or read the [setup guide]({CONFIGURE_URL}).")
 
     provider = SidebarConfig.render_provider()
 
@@ -238,18 +239,19 @@ def main() -> None:
     user_openai_api_key: str | None = None
     if provider_requires_openai_api_key(provider):
         _key_env = api_key_env_var(provider)
+        _provider_name = provider_short_label(provider)
         _key_label = {"openai": "OpenAI API Key", "azure-openai": "Azure OpenAI API Key"}.get(provider, "API Key")
         user_openai_api_key = st.sidebar.text_input(
             _key_label,
             type="password",
             key="openai_api_key",
             help=(
-                f"Required for {provider}. Stored in memory for this session only — "
+                f"Required for {_provider_name}. Stored in memory for this session only - "
                 f"never written to disk. Deployments can inject {_key_env} instead."
             ),
         )
         if not (user_openai_api_key or "").strip() and not os.environ.get(_key_env, "").strip():
-            st.sidebar.warning(f"Enter your API key to use {provider}.")
+            st.sidebar.warning(f"Enter your API key to use {_provider_name}.")
 
     resolved_openai_api_key = resolve_openai_api_key(provider=provider, user_api_key=user_openai_api_key)
     sync_openai_api_key_to_env(provider, resolved_openai_api_key)
@@ -301,7 +303,7 @@ def main() -> None:
     # Cloud compatible providers have no universal default model (ids differ per
     # endpoint). Say so rather than silently sending a wrong id.
     if provider_requires_openai_api_key(provider) and not str(model_name).strip():
-        st.sidebar.warning("Name the model this endpoint serves — model ids differ per provider.")
+        st.sidebar.warning("Name the model this endpoint serves - model ids differ per provider.")
 
     LLMClient.set_session_provider(provider, provider_base_url, model_name)
 
@@ -343,18 +345,6 @@ def main() -> None:
         else:
             st.sidebar.error("LLM check failed — see details.")
         st.sidebar.code(_hc_report, language=None)
-
-    pom_mode = SidebarConfig.render_test_structure()
-
-    # B-036 Phase 4: persisted Settings panel (OCR backend, workspace, RAG
-    # learned-pattern stats). Re-initialises storage immediately when the
-    # workspace setting changed, so evidence/tests land in the right place.
-    _settings = SidebarConfig.render_settings()
-    # t-0510: the project name is the RAG scope; an unset project keeps host[:port].
-    apply_rag_scope(str(_settings.get("project", "") or ""))
-    _workspace = str(_settings.get("workspace", "default") or "default")
-    if get_storage().workspace != _workspace:
-        init_storage(workspace=_workspace)
 
     st.sidebar.divider()
     st.sidebar.subheader("Pages To Scrape")
@@ -406,11 +396,25 @@ def main() -> None:
     if urls_input.strip():
         st.session_state.last_additional_urls = urls_input
 
-    # Phase 6e — license status banner + local Usage panel (offline).
-    SidebarConfig.render_license_usage()
+    pom_mode = SidebarConfig.render_test_structure()
 
-    # Saved package loader (sidebar slot)
+    # B-036 Phase 4: collapsible settings and learning sections. Re-initialises
+    # storage immediately when the workspace setting changed, so evidence/tests
+    # land in the right place.
+    _settings = SidebarConfig.render_settings()
+    # t-0510: the project name is the RAG scope; an unset project keeps host[:port].
+    apply_rag_scope(str(_settings.get("project", "") or ""))
+    _workspace = str(_settings.get("workspace", "default") or "default")
+    if get_storage().workspace != _workspace:
+        init_storage(workspace=_workspace)
+
+    # Saved package loader (sidebar footer area)
     SavedPackagePanel().render_sidebar()
+
+    # Licence and usage live at the bottom of the sidebar, collapsed.
+    st.sidebar.divider()
+    with st.sidebar.expander("License & Usage", expanded=False) as _licence_box:
+        SidebarConfig.render_license_usage(container=_licence_box)
 
     # ---------------------------------------------------------------------------
     # Navigation

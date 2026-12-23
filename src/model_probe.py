@@ -69,18 +69,15 @@ class ProbeResult:
             return ""
         where = endpoint or "the configured endpoint"
         if not self.finished:
-            return (
-                f"Still checking {where} - the page works meanwhile, and a model that is still "
-                f"loading will be picked up on the next reload (the check stopped after {self.budget:.1f}s)."
-            )
+            return f"Still checking {where} (stopped after {self.budget:.1f}s). Reload in a moment."
         if self.error:
             return (
-                f"No model is configured yet: {where} did not answer ({self.error}). "
-                "Start your LLM server and reload, or set Provider Base URL to the server you use."
+                f"No model is configured yet: {where} did not answer. "
+                "Start your model server or check Provider Base URL below."
             )
         return (
-            f"No model is configured yet: {where} answered but listed none. "
-            "Load a model there, or set Provider Base URL to the server you use."
+            f"No model is configured yet: {where} listed no models. "
+            "Load a model there or check Provider Base URL below."
         )
 
 
