@@ -233,7 +233,7 @@ def test_the_sidebar_offers_the_gateway_and_a_key_box(tmp_path: Path, monkeypatc
     app = build_sidebar_app()
     providers = app.sidebar.selectbox[0]
     # the option list is formatted with PROVIDER_LABELS, the value is the provider key
-    assert "OpenCode Go (cloud gateway)" in list(providers.options), providers.options
+    assert "OpenCode Go (cloud)" in list(providers.options), providers.options
 
     providers.set_value("opencode-go")
     app.run()

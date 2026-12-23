@@ -133,6 +133,21 @@ def test_the_message_reports_the_budget_it_was_given() -> None:
     assert "1.5s" not in result.message("http://x")
 
 
+def test_the_message_does_not_leak_provider_internals() -> None:
+    result = model_probe.ProbeResult(
+        models=[],
+        finished=True,
+        error="ProviderConfigError: The opencode-go gateway needs an API key. Set OPENCODE_GO_API_KEY",
+    )
+
+    message = result.message("the default endpoint")
+
+    assert "No model is configured yet" in message
+    assert "Provider Base URL" in message
+    assert "OPENCODE_GO_API_KEY" not in message
+    assert "ProviderConfigError" not in message
+
+
 # ---------------------------------------------------------------------------
 # t-1514: the probe closes what it opens
 # ---------------------------------------------------------------------------

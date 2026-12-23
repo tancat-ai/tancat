@@ -217,7 +217,7 @@ class TestConsentMode:
 
     def test_consent_mode_has_three_options(self, at: AppTest) -> None:
         """Consent Handling should offer exactly three modes."""
-        consent_box = at.sidebar.selectbox[-1]
+        consent_box = next(box for box in at.sidebar.selectbox if box.label == "Consent Handling")
         options = [str(o) for o in consent_box.options]
         expected = {"auto-dismiss", "leave-as-is", "test-consent-flow"}
         actual = set(options)
@@ -225,7 +225,7 @@ class TestConsentMode:
 
     def test_consent_mode_defaults_to_auto_dismiss(self, at: AppTest) -> None:
         """Consent Handling should default to 'auto-dismiss'."""
-        consent_box = at.sidebar.selectbox[-1]
+        consent_box = next(box for box in at.sidebar.selectbox if box.label == "Consent Handling")
         consent_value = consent_box.value  # type: ignore[attr-defined]
         assert consent_value == "auto-dismiss", f"Expected 'auto-dismiss', got '{consent_value}'"
 

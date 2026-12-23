@@ -721,17 +721,17 @@ class TestFormatFlowStatsSummary:
         text = format_flow_stats_summary(
             {"patterns": 113, "sites": 6, "cross_site": 8, "suite_chains": 24, "within_test": 89}
         )
-        assert "**Patterns:** 113" in text
+        assert "**Routes learned:** 113" in text
         assert "**Sites:** 6" in text
-        assert "**Cross-site:** 8" in text
-        assert "**Suite chains:** 24" in text
+        assert "**Shared by sites:** 8" in text
+        assert "**Full-suite routes:** 24" in text
 
     def test_tolerates_missing_keys(self) -> None:
         from src.flow_memory import format_flow_stats_summary
 
         text = format_flow_stats_summary({})
-        assert "**Patterns:** 0" in text
-        assert "**Suite chains:** 0" in text
+        assert "**Routes learned:** 0" in text
+        assert "**Full-suite routes:** 0" in text
 
 
 def test_learn_suite_flows_chains_in_name_order_regardless_of_glob(monkeypatch: Any, tmp_path: Path) -> None:

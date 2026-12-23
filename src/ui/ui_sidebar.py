@@ -38,9 +38,9 @@ def _saved_index(options: tuple[str, ...], stored_value: str, default: str) -> i
 # pre-AI-055 dropdown are mapped to these when read, so an old saved value is
 # never lost and never silently kept as something the build cannot run.
 _OCR_LABELS: dict[str, str] = {
-    "auto": "Automatic - text, plus CPU OCR for scanned pages",
-    "cpu": "CPU OCR - local CPU engine for scanned pages",
-    "power": "GPU OCR (needs a CUDA/ROCm GPU)",
+    "auto": "Automatic - text, then OCR for scanned pages",
+    "cpu": "CPU OCR - for scanned pages",
+    "power": "GPU OCR - needs CUDA/ROCm GPU",
 }
 _OCR_LEGACY_NAMES: dict[str, str] = {
     "pymupdf": "auto",
@@ -133,8 +133,8 @@ class SidebarConfig:
 
     @staticmethod
     def render_provider() -> str:
-        """Render the Configuration heading and provider picker; return the provider key."""
-        st.sidebar.subheader("Configuration")
+        """Render the Model heading and provider picker; return the provider key."""
+        st.sidebar.subheader("Model")
         provider_options = SUPPORTED_PROVIDERS
 
         def _format_provider(value: str) -> str:
@@ -191,27 +191,30 @@ class SidebarConfig:
 
     @staticmethod
     def render_settings() -> dict[str, Any]:
-        """Render the persisted Settings panel (B-036 Phase 4).
+        """Render the collapsible settings and learning sections (B-036 Phase 4).
 
-        Shows app-level persisted settings (OCR backend, workspace) plus
-        the RAG store "Learned Patterns" statistics from the B-036 Phase 3
-        learning loop. Returns the settings that consumers read elsewhere:
-        ocr_backend and workspace.
+        Advanced Settings holds the document reader and project name.
+        Learning Data holds the learned-locator and page-flow counts and their
+        clear actions. Both start collapsed so the sidebar leads with the model
+        and pages to scrape.
+
+        Returns the settings that consumers read elsewhere: ocr_backend and
+        workspace.
         """
         st.sidebar.divider()
-        st.sidebar.subheader("Settings")
 
-        # Refuse loudly at the top of Settings, not inside the collapsed
-        # expander: a configured backend this build cannot run must be visible.
+        # Refuse loudly outside the collapsed expander: a configured backend
+        # this build cannot run must be visible.
         SidebarConfig._render_ocr_refusal()
 
-        with st.sidebar.expander("App Settings", expanded=False):
+        with st.sidebar.expander("Advanced Settings", expanded=False):
             ocr_backend = SidebarConfig._render_ocr_backend()
             project = SidebarConfig._render_project()
 
         SidebarConfig._render_pdf_reader_notice()
-        SidebarConfig._render_learned_patterns()
-        SidebarConfig._render_flow_memory()
+        with st.sidebar.expander("Learning Data", expanded=False) as learning_box:
+            SidebarConfig._render_learned_patterns(container=learning_box)
+            SidebarConfig._render_flow_memory(container=learning_box)
 
         return {
             "ocr_backend": ocr_backend,
@@ -232,11 +235,11 @@ class SidebarConfig:
         first_url = str(st.session_state.get("starting_url") or st.session_state.get("last_starting_url") or "")
         host_default = project_display_name("", first_url)
         project = st.text_input(
-            "Project",
+            "Project name",
             value=stored or host_default,
             help=(
-                "Groups this project's tests, evidence and learned patterns under one name. "
-                "Leave it as the host for a single environment; name it to share learning across ports."
+                "Groups this project's tests, evidence and learned locators under one name. "
+                "Leave the site host for one environment; set a name to share learning across sites."
             ),
             key="workspace_setting",
         )
@@ -280,14 +283,13 @@ class SidebarConfig:
         if choices:
             ocr_backend = str(
                 st.selectbox(
-                    "OCR Backend (document mode)",
+                    "How PDFs are read",
                     choices,
                     index=choices.index(effective),
                     format_func=_format_ocr_backend,
                     help=(
-                        "How PDFs in document mode are read. Automatic reads the text directly and "
-                        "uses CPU OCR for scanned pages; CPU OCR forces the local CPU engine; the GPU "
-                        "tier runs a GPU OCR model (CUDA/ROCm)."
+                        "Automatic uses text already in the PDF and OCR for scanned pages. "
+                        "CPU OCR uses the local CPU; GPU OCR needs a CUDA or ROCm GPU."
                     ),
                     key="ocr_backend_setting",
                 )
@@ -320,106 +322,105 @@ class SidebarConfig:
             st.sidebar.warning(pdf_reader_missing_message())
 
     @staticmethod
-    def _render_learned_patterns() -> None:
-        """Show RAG store statistics from the B-036 Phase 3 learning loop.
+    def _render_learned_patterns(container: Any = None) -> None:
+        """Show learned-locator counts from the B-036 Phase 3 learning loop.
 
         Best-effort: a missing/unopenable store degrades to a short note
         instead of an error (same philosophy as always-on RAG).
         """
+        box = container if container is not None else st.sidebar
         try:
             from src.rag_bundled import store_stats
 
             stats = store_stats()
         except Exception:
-            st.sidebar.caption("Learned Patterns: store unavailable (RAG off or not yet initialised).")
+            box.caption("Learned Locators: unavailable right now.")
             return
 
         if not stats:
-            st.sidebar.caption("Learned Patterns: no RAG store yet.")
+            box.caption("Learned Locators: none yet.")
             return
 
         learned = int(stats.get("learned", 0))
         golden = int(stats.get("golden", 0))
         docs = int(stats.get("doc", 0))
-        total = int(stats.get("total", learned + golden + docs))
 
-        st.sidebar.subheader("RAG Store")
-        st.sidebar.caption(f"**Learned:** {learned} · **Golden:** {golden} · **Docs:** {docs} · **Total:** {total}")
+        box.subheader("Learned Locators")
+        box.caption(f"**From your runs:** {learned} | **Bundled examples:** {golden} | **From documents:** {docs}")
 
         prune_key = "prune_learned_confirm"
-        if learned and st.sidebar.button(
-            "Prune learned patterns",
+        if learned and box.button(
+            "Clear learned locators",
             type="secondary",
-            help="Delete patterns learned from your own runs; golden patterns and docs stay.",
+            help="Delete locators learned from your own runs; bundled examples and document text stay.",
             key="prune_learned_button",
         ):
             st.session_state[prune_key] = True
         if st.session_state.get(prune_key, False):
-            st.sidebar.caption("Click again to confirm pruning all learned patterns.")
-            if st.sidebar.button("Yes — prune learned patterns", type="primary", key="prune_learned_confirm_btn"):
+            box.caption("Click again to confirm clearing all learned locators.")
+            if box.button("Yes - clear learned locators", type="primary", key="prune_learned_confirm_btn"):
                 try:
                     from src.rag_bundled import prune_learned
 
                     pruned = prune_learned()
-                    st.sidebar.success(f"Pruned {pruned} learned pattern(s).")
+                    box.success(f"Cleared {pruned} learned locator(s).")
                 except Exception as exc:
-                    st.sidebar.error(f"Prune failed: {exc}")
+                    box.error(f"Clear failed: {exc}")
                 st.session_state[prune_key] = False
 
     @staticmethod
-    def _render_flow_memory() -> None:
-        """AI-042-F2: flow-memory stats + prune (parity with the RAG "Learned
-        Patterns" section above).
+    def _render_flow_memory(container: Any = None) -> None:
+        """AI-042-F2: learned page-flow stats and clear action.
 
         Shows the navigation-shape memory the conftest/sweep hooks learn from
-        passing runs: pattern count, distinct sites, cross-site (>=2 sites)
-        and suite-chain patterns, plus a two-step prune that clears the whole
-        flow store (all flows are learned — there is no golden/docs tier to
-        keep, unlike RAG). Best-effort: a missing store degrades to a note.
+        passing runs: route count, distinct sites, routes shared by two or more
+        sites and full-suite routes, plus a two-step clear that clears the whole
+        flow store. Best-effort: a missing store degrades to a note.
         """
+        box = container if container is not None else st.sidebar
         try:
             from src.flow_memory import FlowMemoryStore, format_flow_stats_summary
 
             store = FlowMemoryStore()
             stats = store.stats()
         except Exception:
-            st.sidebar.caption("Flow Memory: store unavailable.")
+            box.caption("Page Flows: unavailable right now.")
             return
 
         if int(stats.get("patterns", 0)) == 0:
-            st.sidebar.caption("Flow Memory: no flows learned yet — run a passing suite to learn navigation shape.")
+            box.caption("Page Flows: no flows learned yet - run a passing suite to learn them.")
             return
 
-        st.sidebar.subheader("Flow Memory")
-        st.sidebar.caption(format_flow_stats_summary(stats))
+        box.subheader("Learned Page Flows")
+        box.caption(format_flow_stats_summary(stats))
 
         prune_key = "prune_flows_confirm"
-        if st.sidebar.button(
-            "Prune learned flows",
+        if box.button(
+            "Clear learned page flows",
             type="secondary",
             help=(
-                "Delete flows learned from your runs (navigation-shape memory). "
-                "RAG learned patterns, golden patterns and docs stay."
+                "Delete page flows learned from your runs (navigation-shape memory). "
+                "Learned locators, bundled examples and documents stay."
             ),
             key="prune_flows_button",
         ):
             st.session_state[prune_key] = True
         if st.session_state.get(prune_key, False):
-            st.sidebar.caption("Click again to confirm pruning all learned flows.")
-            if st.sidebar.button("Yes — prune learned flows", type="primary", key="prune_flows_confirm_btn"):
+            box.caption("Click again to confirm clearing all learned page flows.")
+            if box.button("Yes - clear learned page flows", type="primary", key="prune_flows_confirm_btn"):
                 try:
                     store.clear()
-                    st.sidebar.success("Pruned all learned flows.")
+                    box.success("Cleared all learned page flows.")
                 except Exception as exc:
-                    st.sidebar.error(f"Prune failed: {exc}")
+                    box.error(f"Clear failed: {exc}")
                 st.session_state[prune_key] = False
 
     @staticmethod
-    def render_license_usage() -> None:
-        """Phase 6e — license status banner + Usage panel (sidebar).
+    def render_license_usage(container: Any = None) -> None:
+        """Phase 6e - licence status banner and usage summary.
 
-        Purely local: reads the offline license state and the local usage
-        meter. Never blocks the OSS core — it informs (and nudges).
+        Purely local: reads the offline licence state and the local usage
+        meter. Never blocks the OSS core - it informs (and nudges).
         """
         try:
             from src.licensing.license import license_status
@@ -431,8 +432,7 @@ class SidebarConfig:
         except Exception:  # pragma: no cover - defensive
             return
 
-        st.sidebar.divider()
-        st.sidebar.subheader("License & Usage")
+        box = container if container is not None else st.sidebar
 
         # Five states, one verdict (t-1527). licence_level() reads license_status()
         # and nothing else, so the sentence here and the meter below cannot disagree -
@@ -440,23 +440,26 @@ class SidebarConfig:
         level = SidebarConfig.licence_level(status)
         headline = SidebarConfig.licence_headline(status)
         if level == "pro":
-            st.sidebar.success(headline)
+            box.success(headline)
         elif level == "invalid":
             # A cache that cannot be read is a fault the buyer can fix.
-            st.sidebar.error(headline)
+            box.error(headline)
         elif level == "inactive":
             # Not a fault: the store ended the entitlement, the product runs on the
             # free tier with a reason, and the meter shows the free limits (PR 205).
-            st.sidebar.info(headline)
+            box.info(headline)
         elif level == "window_closed":
             # t-1708: this build is newer than the licence's year of updates. The
             # licence is fine; the build may not run, so this is the one red state
             # that stops the app rather than informing it.
-            st.sidebar.error(headline)
+            box.error(headline)
         else:
-            st.sidebar.info(status.headline)
+            box.info(status.headline)
 
-        SidebarConfig._render_license_entry(status)
+        if container is None:
+            SidebarConfig._render_license_entry(status)
+        else:
+            SidebarConfig._render_license_entry(status, container=container)
 
         runs = summary.runs_used
         runs_limit = summary.runs_limit
@@ -472,16 +475,16 @@ class SidebarConfig:
             # Say how much is left *and* when the next slot returns, before the run
             # is refused. A rolling window has no single reset date, so the date is
             # the oldest use leaving it (the first slot that comes back).
-            st.sidebar.caption(free_tier_line(summary))
+            box.caption(free_tier_line(summary))
         else:
-            st.sidebar.caption(_line("Runs", runs, runs_limit))
-            st.sidebar.caption(_line("Evidence exports", exports, exports_limit))
+            box.caption(_line("Runs", runs, runs_limit))
+            box.caption(_line("Evidence exports", exports, exports_limit))
         if summary.storage_bytes:
             mb = summary.storage_bytes / (1024 * 1024)
-            st.sidebar.caption(f"Storage: {mb:.1f} MB")
+            box.caption(f"Storage: {mb:.1f} MB")
         limit_line = free_tier_limit_line(summary)
         if summary.enforcement_on and limit_line:
-            st.sidebar.warning(limit_line)
+            box.warning(limit_line)
 
     @staticmethod
     def licence_level(status: Any) -> str:
@@ -533,7 +536,7 @@ class SidebarConfig:
         return own or "No licence key - running on the free tier. Activate one below."
 
     @staticmethod
-    def _render_license_entry(status: Any) -> None:
+    def _render_license_entry(status: Any, container: Any = None) -> None:
         """Activate a key, or show what this machine holds (owner, 2026-11-26).
 
         The key is activated **once** here; after that every screen reads the stored
@@ -546,31 +549,32 @@ class SidebarConfig:
         from src.licensing.activation import CACHE_ENV
         from src.licensing.entitlement import default_licence_path
 
+        box = container if container is not None else st.sidebar
         configured = os.environ.get(CACHE_ENV, "").strip()
         path = configured or str(default_licence_path())
         label = f"Licence file: {path}"
         if configured:
             label += f" (set by {CACHE_ENV})"
-        st.sidebar.caption(label)
+        box.caption(label)
 
         level = SidebarConfig.licence_level(status)
         if level in ("pro", "inactive", "window_closed"):
-            st.sidebar.caption("Checked again when you update.")
+            box.caption("Checked again when you update.")
             from src.licensing.entitlement import resolve
 
             state = resolve()
             if state.activation is not None and state.activation.activated_on is not None:
-                st.sidebar.caption(f"Activated: {state.activation.activated_on.isoformat()}")
+                box.caption(f"Activated: {state.activation.activated_on.isoformat()}")
             if status.window_end:
-                st.sidebar.caption(f"Updates to: {status.window_end}")
+                box.caption(f"Updates to: {status.window_end}")
             return
         if level == "invalid":
-            st.sidebar.caption("Delete that file, or activate the key again below.")
+            box.caption("Delete that file, or activate the key again below.")
 
-        st.sidebar.caption("Have a licence key? Activate it once here; it is stored on this machine.")
+        box.caption("Have a licence key? Activate it once here; it is stored on this machine.")
         # Inside a form, widgets are created on ``st`` (the form's context); the
         # sidebar form is still where they render.
-        with st.sidebar.form("licence_activation", clear_on_submit=False):
+        with box.form("licence_activation", clear_on_submit=False):
             key = st.text_input("Licence key", key="licence_key_input", placeholder="XXXX-XXXX-XXXX-XXXX-XXXX")
             submitted = st.form_submit_button("Activate")
         if submitted:
@@ -578,7 +582,7 @@ class SidebarConfig:
 
             result = keys.activate(key)
             if result.ok:
-                st.sidebar.success(result.message)
+                box.success(result.message)
                 st.rerun()
             else:
-                st.sidebar.error(result.message)
+                box.error(result.message)
