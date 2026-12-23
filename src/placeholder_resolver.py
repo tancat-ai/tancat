@@ -894,6 +894,28 @@ class PlaceholderResolver:
         desc_norm = description.lower().strip()
         desc_tokens = set(desc_norm.split())
 
+        # Host-only description: "the-internet.herokuapp.com" names the SITE,
+        # not one page on it. Keyword scoring then matched whichever deep page
+        # shared the host words in its elements, and a GOTO to the site landed
+        # on /javascript_error (t-2173, d-0373). Prefer the root page of that
+        # host - from the human's URLs first, then the scraped pages - and
+        # never a deeper page just because its href repeats the host.
+        host_only = _host_only_description(desc_norm)
+        if host_only:
+            candidates = list(known_urls or []) + list(pages_data)
+            same_host = [url for url in candidates if _host_matches(urlparse(url).netloc.lower(), host_only)]
+            if same_host:
+                return normalize_url(
+                    min(
+                        same_host,
+                        key=lambda url: (
+                            len((urlparse(url).path or "/").strip("/")),
+                            (urlparse(url).path or "/"),
+                            url,
+                        ),
+                    )
+                )
+
         # Root-path guard: ``(parsed.path or "/").replace("/", " ")`` for a
         # bare root URL normalizes to a single space, which would
         # substring-match ANY multi-word description ("cart page loaded"
@@ -987,3 +1009,29 @@ class PlaceholderResolver:
             return best_url
 
         return None
+
+
+def _host_only_description(description: str) -> str:
+    """The host a description names on its own ("example.com"), or "".
+
+    A description with words beyond the host ("cart page on example.com") is
+    not host-only: its other words are the intent, and the normal keyword
+    matching must decide.
+    """
+    import re as _re
+
+    text = description.strip().lower()
+    if not text or " " in text or "/" in text:
+        return ""
+    match = _re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?", text)
+    return match.group(0) if match else ""
+
+
+def _host_matches(candidate: str, wanted: str) -> bool:
+    """True when two hosts name the same site (www. and a port are ignored)."""
+
+    def _bare(value: str) -> str:
+        host = value.split(":", 1)[0].lower()
+        return host[4:] if host.startswith("www.") else host
+
+    return bool(candidate) and _bare(candidate) == _bare(wanted)

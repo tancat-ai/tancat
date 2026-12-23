@@ -380,3 +380,106 @@ def test_discovery_fill_roles_accept_date_and_time() -> None:
 def test_discovery_fill_description_drops_the_value() -> None:
     assert JourneyScraper._discovery_match_description("fill", "Date of Birth:1990-05-15") == "Date of Birth"
     assert JourneyScraper._discovery_match_description("click", "Car Insurance") == "Car Insurance"
+
+
+# ---------------------------------------------------------------------------
+# t-2173 (d-0373) - the two regressions j-0484 introduced
+# ---------------------------------------------------------------------------
+
+
+def test_assert_value_without_a_known_value_falls_back_to_visible() -> None:
+    """An exact-value check needs a known value; the criterion is not a value.
+
+    j-0484 made the ASSERT ranker choose toHaveValue for the demoqa name fields.
+    With no expected value, the emitter used the criterion sentence, producing
+    ``assert_value('#firstName', 'Fill in the first name field with a value')``
+    which can never pass. The fallback must be visibility, not a borrowed sentence.
+    """
+    from src.code_postprocessor import replace_token_in_line
+
+    emitted = replace_token_in_line(
+        "    {{ASSERT:First Name field filled}}",
+        "ASSERT",
+        "{{ASSERT:First Name field filled}}",
+        "'#firstName'",
+        set(),
+        description="First Name field filled",
+        assertion_type="toHaveValue",
+        criterion="Fill in the first name field with a value",
+        # The ranker sent the criterion back as the expected value in the
+        # failing run; either source must be refused.
+        expected_value="Fill in the first name field with a value",
+    )
+    assert "assert_value" not in emitted, emitted
+    assert "assert_visible('#firstName'" in emitted, emitted
+    assert "Fill in the first name field" not in emitted, emitted
+
+
+def test_discovery_gate_matches_a_link_by_its_href_parts() -> None:
+    """The alerts link must match, the error link must not.
+
+    ``get_words('JavaScript Alerts')`` yields 'java', 'script' AND 'alerts',
+    while an href yields the compound 'javascript'. Requiring exact set
+    membership rejected the real link and let prefix sharing decide.
+    """
+    alerts_link = {"selector": 'a[href="/javascript_alerts"]', "href": "/javascript_alerts", "text": "Alerts"}
+    error_link = {"selector": 'a[href="/javascript_error"]', "href": "/javascript_error", "text": "Error page"}
+    assert JourneyScraper._element_matches_description(alerts_link, "JavaScript Alerts") is True
+    assert JourneyScraper._element_matches_description(error_link, "JavaScript Alerts") is False
+
+
+class _LinkPage:
+    """Minimal page: two links, the error one first in DOM order."""
+
+    url = "https://the-internet.herokuapp.com/javascript_error"
+
+    def content(self) -> str:
+        return (
+            "<html><body>"
+            '<a href="/javascript_error">This page has a JavaScript error</a>'
+            '<a href="/javascript_alerts">Alerts</a>'
+            "</body></html>"
+        )
+
+    def wait_for_load_state(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
+def test_relaxed_discovery_prefers_the_link_that_matches_the_description() -> None:
+    """Best lexical match wins, not the first element sharing one word."""
+    scraper = JourneyScraper(starting_url="https://the-internet.herokuapp.com/")
+    selector = scraper._discover_selector_relaxed(_LinkPage(), "CLICK", "JavaScript Alerts")
+    assert selector is not None, "the alerts link was not found"
+    assert "javascript_alerts" in selector, selector
+    assert "javascript_error" not in selector, selector
+
+
+def test_url_inference_does_not_share_a_prefix() -> None:
+    """'JavaScript Alerts' must never infer the '/javascript_error' page.
+
+    Both paths start with 'javascript'; only the alerts page name carries the
+    description's remaining word. A partially matching path is not the page.
+    """
+    error = "https://the-internet.herokuapp.com/javascript_error"
+    alerts = "https://the-internet.herokuapp.com/javascript_alerts"
+    assert JourneyScraper._match_discovered_url("JavaScript Alerts", known_urls=[error]) is None
+    assert JourneyScraper._match_discovered_url("JavaScript Alerts", known_urls=[error, alerts]) == alerts
+
+
+def test_a_host_only_description_resolves_to_the_site_root() -> None:
+    """A GOTO naming the site must not land on a deep page of that host.
+
+    'the-internet.herokuapp.com' matched /javascript_error through the host
+    words in that page's elements, so the journey (and its emitted test)
+    started on the error page (t-2173, d-0373).
+    """
+    from src.placeholder_resolver import PlaceholderResolver
+
+    pages = {
+        "https://the-internet.herokuapp.com/javascript_error": [
+            {"text": "This page has a JavaScript error", "href": "https://the-internet.herokuapp.com/"}
+        ]
+    }
+    known = ["https://the-internet.herokuapp.com/"]
+    resolved = PlaceholderResolver().resolve_url("the-internet.herokuapp.com", pages, known)
+    assert resolved == "https://the-internet.herokuapp.com/", resolved

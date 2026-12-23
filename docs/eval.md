@@ -259,6 +259,24 @@ duplicate row or file, and a meter count equal to the number of executions.
    sentence (not "could not reach"), and that a failed release leaves the cache intact.
 5. Record the command output, counts and paths in the private pre-v1 checklist.
 
+### Does this change need the e2e compare?
+
+A regression is easiest to see in the area that changed, right after the change - so ask
+before the release pass, not after it. Run the trigger guide on your range:
+
+```bash
+python scripts/eval/e2e_trigger.py                      # origin/main..HEAD
+python scripts/eval/e2e_trigger.py main feature-branch  # or two refs
+```
+
+It lists every changed file as **E2E** (run the full 9-story e2e compare), **E2E-PACK**
+(the pre-release rerun pack above is enough) or **NONE**, each with its reason, and always
+exits 0. When any file is E2E, run the full e2e compare and record its result in the
+e2e baseline table (`fixtures/heldout_runs/RUNS.md`) before asking the owner for a
+release pass. The trigger list lives in `scripts/eval/e2e_trigger.py` as one commented
+table; extend it there when a change proves it can shift e2e behaviour. This adds no CI
+model step - the e2e eval stays manual.
+
 ## Known current failures it surfaces
 
 - t-2077 (eval-002 product path): 6 tests generated, 6 executed, 0 passed / 6 failed due

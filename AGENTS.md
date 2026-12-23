@@ -260,6 +260,8 @@ Two files track active work; each owns a different class of item. **This split i
 - `src/test_generator.py`, `src/llm_client.py`
 - Any prompt templates or generation logic
 
+Not sure? `python scripts/eval/e2e_trigger.py` lists your changed files and says whether they need the full e2e compare (see `docs/eval.md`).
+
 **Don't run it for:** UI changes, CLI changes, Docker, unrelated features
 
 **Commands:**

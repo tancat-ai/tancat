@@ -1352,6 +1352,8 @@ def _replace_token_in_line_impl(
         expected_text = ""
         expected_literal = ""
         if et_method in ("assert_text", "assert_text_contains"):
+            # Text checks may fall back to the criterion; a value check does
+            # not (d-0373): its sources are real data only, below.
             expected_text = str(expected_value) if expected_value not in (None, "") else ""
             if not expected_text:
                 expected_text = _quoted_expected_text(criterion or description)
