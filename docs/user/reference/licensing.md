@@ -150,16 +150,13 @@ To ask for a refund, email hello@tancat.dev with:
 - the purchase date;
 - what went wrong.
 
-The refund policy is in the [terms of use](https://tancat.dev/terms.html): a
-full refund on request within 30 days of purchase, and after that at our
-discretion and where the law requires one. Creem, our merchant of record
-(https://creem.io), handles the payment and refund under its own terms; the
-money returns by the original payment method, and how long it takes to appear is
-set by Creem and your bank.
+The refund policy, including the 30-day full-refund request window, is in
+the [terms of use](https://tancat.dev/terms.html). Creem, our merchant of
+record (https://creem.io), handles the payment and refund under its own terms;
+the money returns by the original payment method, and how long it takes to
+appear is set by Creem and your bank.
 
-After a refund, the store refuses the key at your next update check. `tancat
-update` prints the store's message and refuses the upgrade; the version you
-already have installed keeps running on this machine.
+A refunded licence key is disabled in the store.
 
 ## Next
 
