@@ -205,6 +205,43 @@ cells `known_gate_scores.json` holds. Evidence is kept outside the repo at
 `fixtures/heldout_runs/<date>/` directory because the fresh product packs are 204 MB and
 reproducing it needs the local model.
 
+### Recorded e2e baseline (2026-12-23)
+
+The current baseline is repeat-group `e2e-2026-12-23-baseline`, run on main `f0e9b625`
+(2026-12-23) with Qwen3.8-27B GGUF (llama.cpp build `b13368-7b923e60a`) at 127.0.0.1:8080,
+one model configuration repeated 3 times at temperature 0.0 (server default seed). All 9
+stories / 62 conditions / 114 placeholders ran in every repeat and all 27 story-runs are
+`e2e_status: ok`. Every repeat: 62/62 conditions covered, 102/114 placeholders correct
+(89.5%), 62 tests generated and executed, 0 skipped, 0 errors, and 7 false positives
+(11.3%; 8 in r3). Tests passed median 48 (48..49), failed median 14 (13..14). Median
+generation 1124.65 s and execution 689.47 s; 1h34m28s overall. RAG: eval-005
+`bundled+lv_docs:99 golden + 130 docs`, every other story `bundled:99 golden + 35 docs`
+(the deduplicated bundled pack).
+
+Per-story baseline (identical across all three repeats unless noted; all `e2e_status: ok`):
+
+| Story | Tests gen/exec | Placeholders | Passed/Failed/Skipped | False positives |
+|---|---|---|---|---|
+| eval-001 saucedemo | 6 / 6 | 19/20 (95.0%) | 6 / 0 / 0 | 1 |
+| eval-002 automationexercise | 6 / 6 | 6/8 (75.0%) | r1-r2 4/2/0; r3 5/1/0 | r1-r2 1; r3 2 |
+| eval-003 demoqa | 6 / 6 | 6/8 (75.0%) | 3 / 3 / 0 | 2 |
+| eval-004 theinternet | 5 / 5 | 6/7 (85.7%) | 5 / 0 / 0 | 1 |
+| eval-005 lv_insurance | 10 / 10 | 22/25 (88.0%) | 1 / 9 / 0 | 0 |
+| eval-006 ecommerce_mock | 8 / 8 | 14/16 (87.5%) | 8 / 0 / 0 | 2 |
+| eval-007 banking_mock | 8 / 8 | 13/13 (100.0%) | 8 / 0 / 0 | 0 |
+| eval-008 banking_mock | 9 / 9 | 12/13 (92.3%) | 9 / 0 / 0 | 0 |
+| eval-010 ambiguous_mock | 4 / 4 | 4/4 (100.0%) | 4 / 0 / 0 | 0 |
+
+Both `e2e-compare` attempts against earlier legs exit 6: `rag_store` differs from
+2026-12-18 (bundled goldens deduplicated 114 -> 99) and `server_defaults` differs by the
+`/props` media-marker session nonce. The 2026-12-18 record above stays as history; read it
+as superseded.
+
+Known worse story: eval-003's name-field checks now assert the typed value
+(`assert_value('#firstName', 'John')`) and fail with `got ''` - the fill does not stick
+there (defect **d-0374**). The 2026-12-18 leg only checked visibility, so the lower passed
+count is a more truthful check, not a lost feature; the fix is tracked by d-0374.
+
 ## Running e2e manually
 
 ```bash
