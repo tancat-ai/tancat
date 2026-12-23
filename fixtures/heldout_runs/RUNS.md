@@ -56,11 +56,13 @@ product packs are 204 MB and are not committed re-score input); the row names th
 | date / repeat_group | evidence directory | model, seed, settings | dataset | conditions | gate 1 (resolution) | gate 2 (false positives) | tests gen / exec / passed / failed / skipped | wall clock | owner of the number |
 |---|---|---|---|---|---|---|---|---|---|
 | 2026-12-18 / `e2e-2026-12-18-baseline` | `code/_reports/extracts/t-2103-e2e-baseline/` (`e2e-evidence/r1..r3`, `fresh-packs/r1..r3`, `run_results.sqlite`, `e2e-compare.txt`) | Qwen3.8-27B GGUF, llama.cpp `b13368-7b923e60a`, one model configuration repeated 3 times at temperature 0.0 (server default seed) on main `484ff34d`; e2e product path; RAG defaults (eval-005 `bundled+lv_docs:114 golden + 130 docs`, others `bundled:114 golden + 35 docs`) | 9 stories, 62 conditions, 114 placeholders (`9:f618e7b1155f`); all 27 story-runs `ok` | 62/62 (100.0%) every repeat | 90/114 (78.9%) every repeat | 7 (11.3%) every repeat | 62 / 62 / median 48 (46..48) / median 2 (2..4) / 12; 0 errors | ~28-29 min per repeat (1686.15-1730.30 s wall sum); median gen 1047.50 s, exec 608.86 s; 1h25m40s overall | `code/_reports/t-2103-e2e-baseline.md`; `e2e-compare` self-compare exit 0 (`COMPARABLE: same dataset 9:f618e7b1155f of 114 placeholders`, no regressions) |
+| 2026-12-23 / `e2e-2026-12-23-baseline` | `code/_reports/extracts/t-2182-e2e-rebaseline/` (`e2e-evidence/r1..r3`, `fresh-packs/r1..r3`, `run_results.sqlite`, `e2e-compare-vs-*.txt`) | Qwen3.8-27B GGUF, llama.cpp `b13368-7b923e60a`, one model configuration repeated 3 times at temperature 0.0 (server default seed) on main `f0e9b625`; e2e product path; RAG defaults (eval-005 `bundled+lv_docs:99 golden + 130 docs`, others `bundled:99 golden + 35 docs`) | 9 stories, 62 conditions, 114 placeholders (`9:f618e7b1155f`); all 27 story-runs `ok` | 62/62 (100.0%) every repeat | 102/114 (89.5%) every repeat | 7 (11.3%) median (7..8) | 62 / 62 / median 48 (48..49) / median 14 (13..14) / 0; 0 errors | ~30 min per repeat (median gen 1124.65 s, exec 689.47 s); 1h34m28s overall | `code/_reports/t-2182-e2e-rebaseline.md`; `e2e-compare` against both earlier legs exits 6 (NOT COMPARABLE: `server_defaults`; also `rag_store` vs 2026-12-18) |
 
-Only repeat-to-repeat variation was eval-002's test outcomes (3 passed / 3 failed in r1 vs
-5 passed / 1 failed in r2 and r3, from a site ad overlay); resolution accuracy and false
-positives were identical across the three repeats. This is a self-compare validity check,
-not a delta against an earlier e2e baseline.
+The 2026-12-18 row above is kept as history but is stale: it predates the j-0484
+journey/assertion fixes, the known-data value rule and the bundled golden dedup. The
+current baseline is the 2026-12-23 row. (The 2026-12-18 leg's only repeat variation was
+eval-002's test outcomes from a site ad overlay; it was a self-compare validity check, not
+a delta against an earlier baseline.)
 
 ## How to read a row, and what a row must carry
 

@@ -141,6 +141,23 @@ Everything else - startup, runs, premium features - reads the stored licence. A 
 the store disables is therefore noticed at your next update, not before. That is the
 accepted trade for a product that works offline.
 
+## Refunds
+
+To ask for a refund, email hello@tancat.dev with:
+
+- the email address used for the order, or the first and last groups of the
+  licence key;
+- the purchase date;
+- what went wrong.
+
+The refund policy, including the 30-day full-refund request window, is in
+the [terms of use](https://tancat.dev/terms.html). Creem, our merchant of
+record (https://creem.io), handles the payment and refund under its own terms;
+the money returns by the original payment method, and how long it takes to
+appear is set by Creem and your bank.
+
+A refunded licence key is disabled in the store.
+
 ## Next
 
 - [Evidence and reports](../guides/evidence.md)
