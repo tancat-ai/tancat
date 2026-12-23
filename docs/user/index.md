@@ -26,7 +26,7 @@ passing test you can read and trust.
 
 ## Reference
 
-- [Licensing and tiers](reference/licensing.md) - free caps, installing a key, what Pro adds.
+- [Licensing and tiers](reference/licensing.md) - free caps, installing a key, what Pro adds, and how to ask for a refund.
 
 !!! note "Where the rest lives"
     Internal engineering material - architecture, specs, session logs, the
