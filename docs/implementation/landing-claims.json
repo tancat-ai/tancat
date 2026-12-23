@@ -1063,6 +1063,27 @@
           "contains": "UPDATES_INCLUDED_MONTHS = 12"
         }
       ]
+    },
+    {
+      "id": "c85",
+      "claim": "TanCat turns your user story into Playwright tests you can run, without writing Playwright: you review the plan in plain English, and the evidence report shows what each test actually checked",
+      "pages": [
+        "index.html"
+      ],
+      "kind": "feature",
+      "source": "src/orchestrator.py; src/agents/; src/evidence_tracker.py; src/report_builder.py; src/report_formatters.py",
+      "status": "verified",
+      "verified": "2026-12-23",
+      "match": [
+        {
+          "file": "landing/index.html",
+          "contains": "TanCat turns your user story into Playwright tests you can run, without writing Playwright"
+        },
+        {
+          "file": "src/report_builder.py",
+          "contains": "verification.get(\"checked\")"
+        }
+      ]
     }
   ],
   "pricing_bullets": {
