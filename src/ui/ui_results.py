@@ -1,12 +1,172 @@
-"""Results display panel and run handlers."""
+"""Results display panel, run handlers and the Run & Fix suite identity."""
 
 from __future__ import annotations
 
+import json
+import os
+import re
+from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 import streamlit as st
 
 from src.storage import get_storage
+
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+_TEST_FUNCTION = re.compile(r"^\s*(?:async\s+)?def\s+test_[A-Za-z0-9_]*\s*\(", re.MULTILINE)
+_RUN_ID_STAMP = re.compile(r"^(\d{8})-(\d{6})")
+
+
+def _human_date(value: datetime) -> str:
+    return f"{value.day} {_MONTHS[value.month - 1]} {value.year}"
+
+
+def _format_suite_date(raw: str, run_id: str) -> str:
+    """Format an ISO date or a run-id timestamp as ``23 Dec 2026``."""
+    text = str(raw or "").strip()
+    if text:
+        try:
+            return _human_date(datetime.fromisoformat(text.replace("Z", "+00:00")))
+        except ValueError:
+            pass
+        match = re.match(r"^(\d{4})-(\d{2})-(\d{2})", text)
+        if match:
+            try:
+                return _human_date(datetime(int(match.group(1)), int(match.group(2)), int(match.group(3))))
+            except ValueError:
+                pass
+    match = _RUN_ID_STAMP.match(run_id)
+    if match:
+        try:
+            return _human_date(datetime.strptime(match.group(1) + match.group(2), "%Y%m%d%H%M%S"))
+        except ValueError:
+            pass
+    return ""
+
+
+def _resolve_suite_dir(saved_path: str) -> Path:
+    path = Path(saved_path)
+    root = path.parent if (path.is_file() or path.suffix == ".py") else path
+    if not (root / "package_manifest.json").is_file():
+        candidate = root / "package"
+        if (candidate / "package_manifest.json").is_file() or any(candidate.glob("test_*.py")):
+            return candidate
+    return root
+
+
+def _read_json_object(path: Path) -> dict[str, object]:
+    try:
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return {}
+    return loaded if isinstance(loaded, dict) else {}
+
+
+def _count_suite_tests(suite_dir: Path, manifest: dict[str, object]) -> int:
+    raw_files = manifest.get("generated_test_files")
+    declared = [Path(str(name)).name for name in raw_files if str(name).strip()] if isinstance(raw_files, list) else []
+    paths = [suite_dir / name for name in declared] if declared else sorted(suite_dir.glob("test_*.py"))
+    found = 0
+    for path in paths:
+        try:
+            found += len(_TEST_FUNCTION.findall(path.read_text(encoding="utf-8")))
+        except OSError:
+            continue
+    if found:
+        return found
+    if declared:
+        return len(declared)
+    return len(paths)
+
+
+def _short_suite_path(suite_dir: Path) -> str:
+    try:
+        resolved = suite_dir.resolve()
+    except OSError:
+        resolved = suite_dir.absolute()
+    try:
+        workspace = get_storage().workspace_dir().resolve()
+        relative = resolved.relative_to(workspace)
+        if str(relative) not in ("", "."):
+            return str(relative)
+    except OSError, RuntimeError, ValueError:
+        pass
+    parts = resolved.parts
+    if len(parts) > 3:
+        return os.path.join("...", *parts[-3:])
+    return str(resolved)
+
+
+@dataclass(frozen=True)
+class SuiteIdentity:
+    """What the Run & Fix page says about the suite it is about to run."""
+
+    package_name: str
+    run_id: str
+    date_text: str
+    test_count: int
+    short_path: str
+    full_path: str
+
+
+def build_suite_identity(saved_path: str) -> SuiteIdentity | None:
+    """Read the current suite's identity from its manifest and run record."""
+    if not str(saved_path or "").strip():
+        return None
+    suite_dir = _resolve_suite_dir(str(saved_path))
+    manifest = _read_json_object(suite_dir / "package_manifest.json")
+    run_record: dict[str, object] = {}
+    for candidate in (suite_dir / "run.json", suite_dir.parent / "run.json"):
+        if candidate.is_file():
+            run_record = _read_json_object(candidate)
+            if run_record:
+                break
+
+    run_id = str(manifest.get("run_id") or run_record.get("run_id") or "").strip()
+    if not run_id and suite_dir.name == "package" and suite_dir.parent.name:
+        run_id = suite_dir.parent.name
+    package_name = str(manifest.get("package_name") or "").strip()
+    if not package_name:
+        package_name = run_id if suite_dir.name == "package" and run_id else suite_dir.name
+
+    created = str(
+        run_record.get("created_at")
+        or manifest.get("created_at")
+        or manifest.get("last_run_at")
+        or run_record.get("started_at")
+        or ""
+    )
+    return SuiteIdentity(
+        package_name=package_name or suite_dir.name,
+        run_id=run_id,
+        date_text=_format_suite_date(created, run_id),
+        test_count=_count_suite_tests(suite_dir, manifest),
+        short_path=_short_suite_path(suite_dir),
+        full_path=str(suite_dir.resolve()),
+    )
+
+
+def render_suite_identity(saved_path: str) -> None:
+    """Render one compact suite line with the full path and change pointer in an expander."""
+    identity = build_suite_identity(saved_path)
+    if identity is None:
+        return
+    run_part = f"Run `{identity.run_id}`" if identity.run_id else "Run id not recorded"
+    if identity.date_text:
+        run_part += f" ({identity.date_text})"
+    test_word = "test" if identity.test_count == 1 else "tests"
+    st.caption(
+        f"Current suite: **{identity.package_name}** | {run_part} | {identity.test_count} {test_word} "
+        f"| Path: `{identity.short_path}`"
+    )
+    with st.expander("Suite details and how to change it", icon=":material/info:", expanded=False):
+        st.caption("Full path")
+        st.code(identity.full_path, language=None)
+        st.markdown(
+            "To change the current suite, open **Saved Packages** in the sidebar and load another package, "
+            "or generate a new suite on **Test Generator**."
+        )
 
 
 class ResultsPanel:
