@@ -242,6 +242,33 @@ def story_level_counts(stories: list[StoryConfidence]) -> dict[str, int]:
     }
 
 
+def story_level_label(level: str) -> str:
+    """Plain words for a story's confidence level (shared by chart and table)."""
+    return _CONFIDENCE_LEVEL_LABELS.get(level, level.replace("_", " ").title())
+
+
+#: Plain-English labels for the internal confidence levels. The label says what
+#: the level means: "Tester Confirmed" is a sign-off in the Living Test Plan,
+#: not "all tests passing".
+_CONFIDENCE_LEVEL_LABELS: dict[str, str] = {
+    "tester_confirmed": "Tester Confirmed",
+    "ai_covered_unreviewed": "Passed (Not Yet Reviewed)",
+    "partial_pending": "Partially Covered",
+    "gap_open_question": "Has Failures / Gaps",
+    "skipped_not_covered": "Skipped (Not Covered)",
+    "not_in_scope": "Out of Scope",
+}
+
+_CONFIDENCE_LEVEL_EXPLANATIONS: dict[str, str] = {
+    "tester_confirmed": "A tester signed this story off in the test plan.",
+    "ai_covered_unreviewed": "The tests passed but a tester has not reviewed this story yet.",
+    "partial_pending": "Some of this story's tests ran and some did not.",
+    "gap_open_question": "At least one of this story's tests failed.",
+    "skipped_not_covered": "Only skipped tests were recorded for this story.",
+    "not_in_scope": "This story is out of scope.",
+}
+
+
 def build_confidence_heatmap(stories: list[StoryConfidence]) -> go.Figure:
     """Build a Plotly treemap for story confidence (one block per story).
 
@@ -255,26 +282,7 @@ def build_confidence_heatmap(stories: list[StoryConfidence]) -> go.Figure:
         fig.update_layout(title="No coverage data available")
         return fig
 
-    # Map internal level names to plain-English labels for display. The label
-    # says what the level means (t-1951): "Tester Confirmed" is a sign-off in
-    # the Living Test Plan, not "all tests passing".
-    LEVEL_LABELS: dict[str, str] = {
-        "tester_confirmed": "✅ Tester Confirmed",
-        "ai_covered_unreviewed": "🟡 Passed (Not Yet Reviewed)",
-        "partial_pending": "⏳ Partially Covered",
-        "gap_open_question": "❌ Has Failures / Gaps",
-        "skipped_not_covered": "⏭️ Skipped (Not Covered)",
-        "not_in_scope": "Out of Scope",
-    }
-    LEVEL_EXPLANATIONS: dict[str, str] = {
-        "tester_confirmed": "A tester signed this story off in the test plan.",
-        "ai_covered_unreviewed": "The tests passed but a tester has not reviewed this story yet.",
-        "partial_pending": "Some of this story's tests ran and some did not.",
-        "gap_open_question": "At least one of this story's tests failed.",
-        "skipped_not_covered": "Only skipped tests were recorded for this story.",
-        "not_in_scope": "This story is out of scope.",
-    }
-
+    # Map internal level names to plain-English labels for display.
     labels: list[str] = []
     ids: list[str] = []
     parents: list[str] = []
@@ -286,7 +294,7 @@ def build_confidence_heatmap(stories: list[StoryConfidence]) -> go.Figure:
     seen_levels: dict[str, float] = {}
     level_colors: dict[str, str] = {}
     for level_index, s in enumerate(stories):
-        label = LEVEL_LABELS.get(s.level, s.level)
+        label = story_level_label(s.level)
         parent_id = f"status-{s.level}"
         if parent_id not in seen_levels:
             seen_levels[parent_id] = 0.0
@@ -300,7 +308,7 @@ def build_confidence_heatmap(stories: list[StoryConfidence]) -> go.Figure:
             customdata.append(
                 [
                     f"Story status: {label}",
-                    LEVEL_EXPLANATIONS.get(s.level, ""),
+                    _CONFIDENCE_LEVEL_EXPLANATIONS.get(s.level, ""),
                 ]
             )
         parent_index = ids.index(parent_id)
@@ -318,7 +326,8 @@ def build_confidence_heatmap(stories: list[StoryConfidence]) -> go.Figure:
         customdata.append(
             [
                 f"Story {story_text} - {label}",
-                f"{s.total_conditions_with_evidence} tests: {counts_text}. " + LEVEL_EXPLANATIONS.get(s.level, ""),
+                f"{s.total_conditions_with_evidence} tests: {counts_text}. "
+                + _CONFIDENCE_LEVEL_EXPLANATIONS.get(s.level, ""),
             ]
         )
 
@@ -791,16 +800,28 @@ def _outcome_list_html(unlocated: list[dict[str, Any]]) -> str:
     if not unlocated:
         return ""
     items: list[str] = []
+    status_words = {
+        "passed": "Passed",
+        "failed": "Failed",
+        "error": "Error",
+        "skipped": "Skipped",
+        "partial_pass": "Partial pass",
+    }
     for point in unlocated:
         status = str(point.get("status", ""))
+        status_word = status_words.get(status, status.replace("_", " ").title())
         colour = _STATUS_COLORS.get(status, "#6B7280")
         label = escape_html(str(point.get("label") or point.get("type") or "check"))
         test_name = escape_html(str(point.get("test_name") or ""))
         locator = str(point.get("locator") or "")
         locator_html = f" <code>{escape_html(locator)}</code>" if locator else ""
+        if label == "test outcome":
+            detail = "test outcome"
+        else:
+            detail = f"{label}{locator_html}"
         items.append(
-            f"<li><span style='color:{colour};font-weight:700;'>{escape_html(status)}</span>"
-            f" — <strong>{test_name}</strong> {label}{locator_html}</li>"
+            f"<li><span style='color:{colour};font-weight:700;'>{escape_html(status_word)}</span>"
+            f" - <strong>{test_name}</strong> {detail}</li>"
         )
     return (
         "<div class='heatmap-outcomes' style='border:1px solid #fecaca;background:#fef2f2;"
@@ -1099,14 +1120,15 @@ def generate_suite_heatmap(
             block_id=block_id,
         )
         height_text = f"page height {layout[1]} px" if layout is not None else "page height not recorded"
+        circle_word = "circle" if len(aggregated) == 1 else "circles"
         block_parts.append(
             f"""
   <div class="suite-heatmap-layout" id="suite-layout-{block_id}" data-layout="{escape_html(layout_label)}" style="margin-top:12px;">
-    <div style="font-weight:600;font-size:13px;margin-bottom:6px;">Screenshot {idx + 1} of {len(blocks)} - {escape_html(height_text)} - {len(block["points"])} checks recorded, {len(aggregated)} circles shown</div>
+    <div style="font-weight:600;font-size:13px;margin-bottom:6px;">Screenshot {idx + 1} of {len(blocks)} - {escape_html(height_text)} - {len(block["points"])} checks recorded, {len(aggregated)} {circle_word} shown</div>
     <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
       <button class="heatmap-filter-btn" data-filter="all" style="padding:4px 12px;border:1px solid #ddd;border-radius:16px;background:#fff;cursor:pointer;font-size:12px;">All</button>
       <button class="heatmap-filter-btn" data-filter="passed" style="padding:4px 12px;border:1px solid #1D9E75;border-radius:16px;background:#1D9E75;color:#fff;cursor:pointer;font-size:12px;">Passed</button>
-      <button class="heatmap-filter-btn" data-filter="partial_pass" style="padding:4px 12px;border:1px solid #FAC775;border-radius:16px;background:#FAC775;color:#333;cursor:pointer;font-size:12px;">Partial</button>
+      <button class="heatmap-filter-btn" data-filter="partial_pass" style="padding:4px 12px;border:1px solid #FAC775;border-radius:16px;background:#FAC775;color:#333;cursor:pointer;font-size:12px;">Partial pass</button>
       <button class="heatmap-filter-btn" data-filter="failed" style="padding:4px 12px;border:1px solid #F09595;border-radius:16px;background:#F09595;color:#333;cursor:pointer;font-size:12px;">Failed</button>
     </div>
     <div class="suite-wrap" style="position:relative;width:100%;max-width:{max_width or 1100}px;max-height:640px;overflow:auto;border:1px solid #eee;border-radius:8px;background:#fafafa;">
@@ -1126,7 +1148,7 @@ def generate_suite_heatmap(
             <th style="padding:6px;">Tests</th>
             <th style="padding:6px;">Checks</th>
             <th style="padding:6px;">Passed</th>
-            <th style="padding:6px;">Partial</th>
+            <th style="padding:6px;">Partial pass</th>
             <th style="padding:6px;">Failed</th>
           </tr>
         </thead>
@@ -1152,7 +1174,7 @@ def generate_suite_heatmap(
 
     return f"""
 <div class="suite-heatmap" id="suite-heat-{instance}" style="border:1px solid #e6e6e6;border-radius:10px;padding:14px;background:#fff;color:#111827;font-family:{EVIDENCE_FONT_FAMILY};">
-  <div style="font-weight:600;margin-bottom:10px;">Suite Heatmap — Per-URL Element Coverage</div>
+  <div style="font-weight:600;margin-bottom:10px;">Suite Heatmap - Per-URL Element Coverage</div>
   <div style="color:#6b7280;font-size:12px;margin:-6px 0 10px 0;">{safe_url}</div>
 {payload_script}
 
@@ -1160,7 +1182,7 @@ def generate_suite_heatmap(
     <span><strong>Checks recorded:</strong> {len(non_arrival)} ({len(located)} shown as circles, {len(unlocated)} with no element position)</span>
     <span>Checks by result:
       <span style="color:{_STATUS_COLORS["passed"]};font-weight:700;">Passed: {status_counts.get("passed", 0)}</span>
-      <span style="color:{_STATUS_COLORS["partial_pass"]};font-weight:700;">Partial: {status_counts.get("partial_pass", 0)}</span>
+      <span style="color:{_STATUS_COLORS["partial_pass"]};font-weight:700;">Partial pass: {status_counts.get("partial_pass", 0)}</span>
       <span style="color:{_STATUS_COLORS["failed"]};font-weight:700;">Failed: {status_counts.get("failed", 0)}</span>
       <span style="color:{_STATUS_COLORS["skipped"]};font-weight:700;">Skipped: {status_counts.get("skipped", 0)}</span>
     </span>
@@ -1175,12 +1197,12 @@ def generate_suite_heatmap(
   <div style="margin-top:12px;padding-top:10px;border-top:1px solid #eee;display:flex;gap:15px;font-size:12px;color:#666;flex-wrap:wrap;">
     <strong>Legend</strong>:
     <span style="color:{_STATUS_COLORS["passed"]};font-weight:700;">● Passed</span>
-    <span style="color:{_STATUS_COLORS["partial_pass"]};font-weight:700;">● Partial (fallback)</span>
+    <span style="color:{_STATUS_COLORS["partial_pass"]};font-weight:700;">● Partial pass</span>
     <span style="color:{_STATUS_COLORS["failed"]};font-weight:700;">● Failed</span>
-    <span style="color:{_EVIDENCE_STEP_COLORS["navigate"]};font-weight:700;">● Navigate</span>
+    <span style="color:{_EVIDENCE_STEP_COLORS["navigate"]};font-weight:700;">● Go to page</span>
     <span style="color:{_EVIDENCE_STEP_COLORS["fill"]};font-weight:700;">● Fill</span>
     <span style="color:{_EVIDENCE_STEP_COLORS["click"]};font-weight:700;">● Click</span>
-    <span style="color:{_EVIDENCE_STEP_COLORS["assertion"]};font-weight:700;">● Assertion</span>
+    <span style="color:{_EVIDENCE_STEP_COLORS["assertion"]};font-weight:700;">● Check</span>
     <span><strong>A circle's number</strong> = how many different tests used that element (a test that checked it several times still counts once); colour = result</span>
   </div>
 </div>

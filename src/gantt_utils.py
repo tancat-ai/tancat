@@ -85,9 +85,9 @@ def build_gantt_summary_sentences(
     """
     if not entries:
         return (
-            "Fastest test: n/a (no evidence sidecars found).",
-            "Slowest test: n/a (no evidence sidecars found).",
-            "Automation coverage: n/a (no evidence sidecars found).",
+            "Fastest test: n/a (no saved evidence found).",
+            "Slowest test: n/a (no saved evidence found).",
+            "Automation coverage: n/a (no saved evidence found).",
         )
 
     executed = [e for e in entries if e.status != "skipped"] or entries

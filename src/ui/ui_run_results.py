@@ -8,6 +8,7 @@ from pathlib import Path
 import streamlit as st
 
 from src.coverage_utils import build_coverage_analysis, build_coverage_display_rows
+from src.evidence_loader import humanize_error
 from src.failure_classifier import classify_failure
 from src.locator_repair import (
     SetupScriptResult,
@@ -1210,6 +1211,7 @@ def _render_failed_tests_repair(results: list[TestResult], run_result: RunResult
             if not error_preview and lines:
                 error_preview = lines[-1].strip()[:300]
             error_preview = re.sub(r"^E\s+", "", error_preview).strip()
+            error_preview = humanize_error(error_preview)
 
         # Extract the last completed step before the failure
         last_steps = _extract_last_steps_before_failure(test_source, result.name)

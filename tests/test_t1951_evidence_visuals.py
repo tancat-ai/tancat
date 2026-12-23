@@ -125,8 +125,8 @@ class TestDiscoveryFindsTheRunLayout:
 
         # Point 6: the per-test record comes before the dashboard overview.
         headers = [str(s.value) for s in at.subheader]
-        search_idx = next(i for i, h in enumerate(headers) if "Search Tests" in h)
-        overview_idx = next(i for i, h in enumerate(headers) if "Test Pack Overview" in h)
+        search_idx = next(i for i, h in enumerate(headers) if "Search tests" in h)
+        overview_idx = next(i for i, h in enumerate(headers) if "Test pack overview" in h)
         assert search_idx < overview_idx, headers
 
 

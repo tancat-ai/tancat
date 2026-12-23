@@ -26,7 +26,6 @@ def _pkg(**kwargs: object) -> PackageManifest:
 
 def test_label_includes_readable_date_and_site() -> None:
     label = _format_package_label(_pkg())
-    assert "📦" in label
     assert "Aug 5, 18:13" in label
     assert "automationexercise.com" in label
     assert "browse product" in label  # story snippet truncated with ellipsis

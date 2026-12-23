@@ -12,10 +12,32 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from pathlib import Path
 from typing import Any
 
 logger = logging.getLogger(__name__)
+
+
+def humanize_error(error: str) -> str:
+    """Make an assertion error readable for a tester.
+
+    A price check records the page element's raw text, which is full of tabs
+    and newlines: a failed card showed a box of raw T/N text (d-0336).
+    Collapse that whitespace inside ``(text='...')`` and name what the quoted
+    text is (the text found in the section), so the error says what it means.
+    """
+
+    def _collapse_text(match: re.Match[str]) -> str:
+        quote = match.group(1)
+        value = match.group(2)
+        # The recorded error may hold real tabs/newlines or their escaped forms.
+        value = value.replace("\\n", " ").replace("\\t", " ").replace("\\r", " ")
+        value = re.sub(r"\s+", " ", value).strip()
+        return f". Text found in the section: {quote}{value}{quote}"
+
+    humanized = re.sub(r"\s*\(text=(['\"])(.*?)\1\)", _collapse_text, error, flags=re.DOTALL)
+    return re.sub(r"\t+", " ", humanized)
 
 
 def is_failed_step(step: Any) -> bool:
