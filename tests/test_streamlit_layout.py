@@ -6,9 +6,9 @@ are mocked so tests run without external dependencies.
 
 Sidebar layout verified (exact sets, not "at least one" - so any addition or
 removal fails):
-- LLM Provider and Consent Handling selectboxes, plus the OCR Backend selectbox
-  on a build that has the optional [pdf] extra installed
-- Provider Base URL, Model, Project and Starting URL text inputs
+- LLM Provider and Consent Handling selectboxes, plus the How PDFs are read
+  selectbox on a build that has the optional [pdf] extra installed
+- Provider Base URL, Model, Project name and Starting URL text inputs
 - Additional URLs text area
 - Page Object Model toggle
 - "Check My LLM" button plus exactly one licence action
@@ -127,6 +127,43 @@ class TestSidebarWidgets:
         assert text_input_labels == expected_text_input_labels(with_models=True), (
             f"text_input set with models changed. Got: {text_input_labels}"
         )
+
+
+class TestSidebarInformationArchitecture:
+    """The sidebar leads with the model and pages to scrape, and folds the rest."""
+
+    def test_model_and_pages_come_before_collapsed_settings(self, at: AppTest) -> None:
+        assert not at.exception
+        subheaders = [row.value for row in at.sidebar.subheader]
+        assert subheaders == ["Model", "Pages To Scrape", "Test Structure"], subheaders
+        expanders = [box.label for box in at.sidebar.expander]
+        assert expanders == [
+            "Advanced",
+            "Advanced Settings",
+            "Learning Data",
+            "Saved Packages",
+            "License & Usage",
+        ], expanders
+        for box in at.sidebar.expander:
+            if box.label != "Advanced":
+                assert box.proto.expanded is False, f"{box.label} should start collapsed"
+        assert "App Settings" not in expanders
+        assert "Settings" not in subheaders
+
+    def test_settings_and_learning_labels_are_plain(self, at: AppTest) -> None:
+        assert not at.exception
+        labels = [row.label for row in at.sidebar.selectbox] + [row.label for row in at.sidebar.text_input]
+        assert "How PDFs are read" in labels
+        assert "Project name" in labels
+        assert "OCR Backend (document mode)" not in labels
+
+    def test_opencode_go_warning_uses_its_plain_name(self) -> None:
+        app = build_sidebar_app()
+        app.sidebar.selectbox[0].set_value("opencode-go")
+        app.run()
+        warnings = [w.value for w in app.sidebar.warning]
+        assert any("OpenCode Go" in w for w in warnings), warnings
+        assert not any("opencode-go" in w for w in warnings), warnings
 
 
 # ---------------------------------------------------------------------------

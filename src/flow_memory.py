@@ -601,10 +601,10 @@ def format_flow_stats_summary(stats: dict[str, Any]) -> str:
     unit-testable.
     """
     return (
-        f"**Patterns:** {int(stats.get('patterns', 0))} · "
-        f"**Sites:** {int(stats.get('sites', 0))} · "
-        f"**Cross-site:** {int(stats.get('cross_site', 0))} · "
-        f"**Suite chains:** {int(stats.get('suite_chains', 0))}"
+        f"**Routes learned:** {int(stats.get('patterns', 0))} | "
+        f"**Sites:** {int(stats.get('sites', 0))} | "
+        f"**Shared by sites:** {int(stats.get('cross_site', 0))} | "
+        f"**Full-suite routes:** {int(stats.get('suite_chains', 0))}"
     )
 
 

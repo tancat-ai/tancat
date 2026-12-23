@@ -145,6 +145,44 @@ def _isolated_data_folder(tmp_path_factory: pytest.TempPathFactory) -> Iterator[
 
 
 @pytest.fixture(autouse=True)
+def _restore_llm_client_session() -> Iterator[None]:
+    """Undo any class-level LLM session state a test leaves behind.
+
+    A Streamlit AppTest can rerun after ``build_sidebar_app``'s patch context has
+    exited, so selecting opencode-go in the sidebar reaches the real ``LLMClient``.
+    Without this teardown, the next test in the same worker builds an LLMClient with
+    opencode-go and no key/base URL (PR 368 CI). Snapshot and restore the provider
+    session, extra headers and the provider key env vars around every test.
+    """
+    from src import llm_headers
+    from src.llm_client import LLMClient
+    from src.provider_config import SUPPORTED_PROVIDERS, api_key_env_var
+
+    header_values = LLMClient._session_extra_headers
+    previous_headers = dict(header_values) if isinstance(header_values, dict) else header_values
+    previous = {
+        "_session_provider": LLMClient._session_provider,
+        "_session_base_url": LLMClient._session_base_url,
+        "_session_model": LLMClient._session_model,
+    }
+    previous_session_id = llm_headers._session_id
+    env_names = {api_key_env_var(provider) for provider in SUPPORTED_PROVIDERS}
+    previous_env = {name: os.environ.get(name) for name in env_names}
+
+    yield
+
+    for name, value in previous.items():
+        setattr(LLMClient, name, value)
+    LLMClient._session_extra_headers = previous_headers
+    llm_headers._session_id = previous_session_id
+    for name, value in previous_env.items():
+        if value is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = value
+
+
+@pytest.fixture(autouse=True)
 def _isolated_usage_ledger(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """j-0311: the Free export cap is enforced, so no test may spend the real ledger.
 

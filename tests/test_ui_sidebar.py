@@ -115,12 +115,12 @@ def test_render_flow_memory_shows_stats(monkeypatch: Any, tmp_path: Path) -> Non
     SidebarConfig._render_flow_memory()
 
     captions = [t for kind, t in fake.sidebar.calls if kind == "caption"]
-    assert any("**Patterns:** 2" in c for c in captions)
+    assert any("**Routes learned:** 2" in c for c in captions)
     assert any("**Sites:** 2" in c for c in captions)
-    assert any("**Cross-site:** 1" in c for c in captions)
-    assert any("**Suite chains:** 1" in c for c in captions)
-    assert any(kind == "subheader" and text == "Flow Memory" for kind, text in fake.sidebar.calls)
-    assert any(kind == "button" and "Prune learned flows" in text for kind, text in fake.sidebar.calls)
+    assert any("**Shared by sites:** 1" in c for c in captions)
+    assert any("**Full-suite routes:** 1" in c for c in captions)
+    assert any(kind == "subheader" and text == "Learned Page Flows" for kind, text in fake.sidebar.calls)
+    assert any(kind == "button" and "Clear learned page flows" in text for kind, text in fake.sidebar.calls)
 
 
 def test_render_flow_memory_degrades_when_empty(monkeypatch: Any, tmp_path: Path) -> None:
@@ -136,6 +136,21 @@ def test_render_flow_memory_degrades_when_empty(monkeypatch: Any, tmp_path: Path
     assert any("no flows learned yet" in c for c in captions)
     assert not any(kind == "subheader" for kind, _ in fake.sidebar.calls)
     assert not any(kind == "button" for kind, _ in fake.sidebar.calls)
+
+
+def test_learned_locator_labels_are_plain(monkeypatch: Any) -> None:
+    """A new user sees run/document language, never RAG/Golden/Prune jargon."""
+    fake = _FakeSt()
+    monkeypatch.setattr("src.ui.ui_sidebar.st", fake)
+    monkeypatch.setattr("src.rag_bundled.store_stats", lambda: {"learned": 1, "golden": 0, "doc": 0, "total": 1})
+
+    SidebarConfig._render_learned_patterns()
+
+    captions = [text for kind, text in fake.sidebar.calls if kind == "caption"]
+    assert any("**From your runs:** 1" in text for text in captions), captions
+    assert any(kind == "subheader" and text == "Learned Locators" for kind, text in fake.sidebar.calls)
+    assert any(kind == "button" and text == "Clear learned locators" for kind, text in fake.sidebar.calls)
+    assert not any("RAG Store" in text or "Golden" in text or "Prune" in text for _, text in fake.sidebar.calls)
 
 
 # ---------------------------------------------------------------------------

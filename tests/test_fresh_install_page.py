@@ -105,7 +105,12 @@ def test_a_fresh_install_draws_the_licence_panel_within_five_seconds(
             started = time.perf_counter()
             page.goto(url, wait_until="domcontentloaded", timeout=30_000)
 
-            # The licence field and its button: the last thing a stalled render reaches.
+            # The licence panel lives in the collapsed License & Usage expander at the
+            # bottom of the sidebar. Its header is drawn with the first screen; opening it
+            # reveals the field and its button without a server round-trip.
+            licence_toggle = page.get_by_text("License & Usage", exact=True).first
+            licence_toggle.wait_for(timeout=int(WAIT_SECONDS * 1000))
+            licence_toggle.click()
             page.get_by_label("Licence key").first.wait_for(timeout=int(WAIT_SECONDS * 1000))
             page.get_by_role("button", name="Activate").first.wait_for(timeout=1_000)
 

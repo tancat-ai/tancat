@@ -45,7 +45,7 @@ PROVIDER_LABELS: dict[str, str] = {
     AZURE_OPENAI_PROVIDER: "Azure OpenAI (cloud)",
     OPENAI_COMPATIBLE_PROVIDER: "OpenAI-Compatible (cloud)",
     OPENROUTER_PROVIDER: "OpenRouter (cloud)",
-    OPENCODE_GO_PROVIDER: "OpenCode Go (cloud gateway)",
+    OPENCODE_GO_PROVIDER: "OpenCode Go (cloud)",
 }
 
 # Model-list timeout (seconds) for a local OpenAI-compatible server.
@@ -150,6 +150,11 @@ def get_provider_defaults(provider: str) -> tuple[str, str]:
         return "https://openrouter.ai/api/v1", ""
     # Ollama: the only branch left, because every other name is refused above.
     return "http://localhost:11434", "qwen3.5:35b"
+
+
+def provider_short_label(provider: str) -> str:
+    """Plain provider name for a sentence (drops the local/cloud qualifier)."""
+    return PROVIDER_LABELS.get(provider, provider).split(" (", 1)[0]
 
 
 def api_key_env_var(provider: str) -> str:
