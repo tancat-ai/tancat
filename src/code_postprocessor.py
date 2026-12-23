@@ -382,6 +382,15 @@ def attribute_scheme(description: str) -> str | None:
     return None
 
 
+def _same_sentence(left: str, right: str) -> bool:
+    """True when two strings are the same sentence, ignoring case and spacing."""
+
+    def _norm(value: str) -> str:
+        return " ".join(str(value or "").lower().split()).rstrip(".")
+
+    return bool(left) and bool(right) and _norm(left) == _norm(right)
+
+
 def _quoted_expected_text(description: str) -> str:
     """Return the expected text quoted in *description*, or "" when none is.
 
@@ -1272,7 +1281,20 @@ def _replace_token_in_line_impl(
         expected_literal = ""
         if et_method in ("assert_text", "assert_text_contains", "assert_value"):
             expected_text = str(expected_value) if expected_value not in (None, "") else ""
-            if not expected_text:
+            # d-0373: an exact-value check needs a KNOWN value. The criterion
+            # sentence is a requirement ("Fill in the first name field with a
+            # value"), never the value a field holds - it was emitted both as
+            # the criterion fallback and as the ranker's expected_value, and
+            # assert_value('#firstName', 'Fill in the first name field with a
+            # value') can never pass. Text checks may still fall back to the
+            # criterion; a value check falls back to visibility instead.
+            if et_method == "assert_value":
+                if not expected_text or _same_sentence(expected_text, criterion):
+                    # A value QUOTED in the criterion is known data ("the email
+                    # field shows 'john.doe@example.com'"); the criterion
+                    # sentence itself is not (d-0373).
+                    expected_text = _quoted_expected_text(criterion or description)
+            elif not expected_text:
                 expected_text = _quoted_expected_text(criterion or description)
             if expected_text:
                 expected_literal = repr(expected_text)
