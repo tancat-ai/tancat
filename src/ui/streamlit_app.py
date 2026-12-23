@@ -43,7 +43,7 @@ from src.test_table import apply_editor_rows as apply_test_table_rows
 from src.ui.ui_evidence import EvidenceViewer
 from src.ui.ui_journey import render_credential_profiles, render_journey_builder
 from src.ui.ui_requirements import RequirementsInput
-from src.ui.ui_results import ResultsPanel
+from src.ui.ui_results import ResultsPanel, render_suite_identity
 from src.ui.ui_run_comparison import RunComparison
 from src.ui.ui_run_results import RunResultsDisplay
 from src.ui.ui_saved_packages import SavedPackagePanel
@@ -1069,9 +1069,7 @@ def run_fix_page() -> None:
 
     saved_path = str(st.session_state.get("pipeline_saved_path", "") or "")
     if saved_path:
-        _suite_path = Path(saved_path)
-        _suite_dir = _suite_path.parent if _suite_path.is_file() else _suite_path
-        st.caption(f"Current suite: {_suite_dir.name}")
+        render_suite_identity(saved_path)
 
     # Run & repair is the page's primary task: lead with the actions.
     if saved_path or st.session_state.get("pipeline_results"):
