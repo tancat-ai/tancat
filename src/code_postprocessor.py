@@ -1289,8 +1289,11 @@ def _replace_token_in_line_impl(
             # value') can never pass. Text checks may still fall back to the
             # criterion; a value check falls back to visibility instead.
             if et_method == "assert_value":
-                if _same_sentence(expected_text, criterion):
-                    expected_text = ""
+                if not expected_text or _same_sentence(expected_text, criterion):
+                    # A value QUOTED in the criterion is known data ("the email
+                    # field shows 'john.doe@example.com'"); the criterion
+                    # sentence itself is not (d-0373).
+                    expected_text = _quoted_expected_text(criterion or description)
             elif not expected_text:
                 expected_text = _quoted_expected_text(criterion or description)
             if expected_text:
