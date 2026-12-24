@@ -756,9 +756,10 @@ class EvidenceViewer:
         st.subheader("Suite heatmap", icon=":material/photo_library:")
         st.caption(
             "Where on the page the tests worked. The number in a circle is how many tests used that "
-            "element; the colour is the result. A failed or skipped check that never found its "
-            "element is listed at the top. If tests saw the page at different heights, each height "
-            "is shown on its own screenshot."
+            "element; the colour is the result. Steps that ran after an earlier failure are marked "
+            "After failure in amber and are not counted as Passed. A failed or skipped check that "
+            "never found its element is listed at the top. If tests saw the page at different "
+            "heights, each height is shown on its own screenshot."
         )
 
         if evidence_dir is None:
