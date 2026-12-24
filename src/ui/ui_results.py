@@ -164,7 +164,7 @@ def render_suite_identity(saved_path: str) -> None:
         st.caption("Full path")
         st.code(identity.full_path, language=None)
         st.markdown(
-            "To change the current suite, open **Saved Packages** in the sidebar and load another package, "
+            "To change the current suite, open **Saved Packages** on **Run & Fix** and load another package, "
             "or generate a new suite on **Test Generator**."
         )
 

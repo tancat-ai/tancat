@@ -1,32 +1,29 @@
 """Shared harness and the exact expected sidebar inventory for the Streamlit shell.
 
-The sidebar is assembled from three places:
+The sidebar now holds only the current task and navigation:
 
-- ``src/ui/ui_sidebar.py`` - provider, POM toggle, settings, licence & usage
-- ``src/ui/ui_saved_packages.py`` - saved-package loader
-- the top of ``src/ui/streamlit_app.py`` - base URL, model, "Check My LLM", Pages To Scrape
+- ``src/ui/ui_sidebar.py`` - provider, "Check My LLM", project/workspace, compact account footer
+- the top of ``src/ui/streamlit_app.py`` - model fields, provider/check controls
 
-The helpers pin the *exact* set of widgets the first render produces, so a
-restored or newly added widget fails the layout tests instead of hiding behind
-a ``>= 1`` count. That lenient style is exactly how the removed "Load baseline"
-preset could have slipped back in. When this guard fails because you added a
-widget on purpose, add that label to the expected set here - do not loosen the
-assertion back to ``>= 1``.
+Pages To Scrape (Starting URL, Additional URLs, Consent Handling) live on the
+Test Generator page. Page Object Model, OCR, learning and account controls live
+on the Settings page through ``st.navigation``. Saved Packages lives on Run & Fix.
+The helpers pin the *exact* set of widgets the first sidebar render produces,
+so a restored or newly added widget fails the layout tests instead of hiding
+behind a ``>= 1`` count. When this guard fails because you added a widget on
+purpose, add that label to the expected set here - do not loosen the assertion
+back to ``>= 1``.
 
 Deliberately left OUT of the exact base inventory, with the reason:
 
-1. ``How PDFs are read`` selectbox - rendered only when the optional
-   ``[pdf]`` extra (pypdfium2 + pdfplumber) is installed. CI runs
-   ``uv sync --frozen`` without extras and shows capability warnings instead.
-   ``expected_selectbox_labels()`` follows ``pdf_reader_available()`` so the
-   expectation stays exact for either build.
-2. Saved-package widgets (``Load package`` selectbox, ``Run Project``,
-   ``Load Package``) - rendered only when ``generated_tests/`` already holds
-   packages, so they are data-driven, not layout. The builder patches
+1. ``How PDFs are read`` selectbox - now on Settings, only when the optional
+   ``[pdf]`` extra (pypdfium2 + pdfplumber) is installed.
+2. Saved-package widgets (``Choose a saved package`` selectbox, ``Run All Saved
+   Tests``, ``Load Saved Package``) - now on Run & Fix and only when
+   ``generated_tests/`` already holds packages. The builder patches
    ``find_existing_packages`` to ``[]`` to keep the base layout stable.
-3. The licence action button - its label is ``Enter a licence`` before a
-   licence is installed and ``Replace licence`` after. Either is accepted; the
-   total sidebar button count stays exact.
+3. The licence activation button - now in Settings > Account; the sidebar only
+   shows a compact account summary.
 4. The model input - the builder forces ``list_models() -> []``, so the slot is
    the ``Model`` text input. With models available the same slot is a
    ``Select Model`` selectbox plus a ``Model Name`` text input; that pair has
@@ -50,9 +47,9 @@ APP_PATH = str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
 CHECK_LLM_BUTTON = "Check My LLM"
 OCR_BACKEND_SELECTBOX = "How PDFs are read"
 
-BASE_SELECTBOX_LABELS = frozenset({"LLM Provider", "Consent Handling"})
-BASE_TEXT_AREA_LABELS = frozenset({"Additional URLs"})
-BASE_TOGGLE_LABELS = frozenset({"Page Object Model"})
+BASE_SELECTBOX_LABELS = frozenset({"LLM Provider"})
+BASE_TEXT_AREA_LABELS: frozenset[str] = frozenset()
+BASE_TOGGLE_LABELS: frozenset[str] = frozenset()
 
 #: Appended to the exact-set assertion messages (the five "set changed" guards).
 #: A person reading only the pytest terminal needs to know where the expected
@@ -66,34 +63,22 @@ EXACT_SET_HINT = (
 def expected_selectbox_labels(*, with_models: bool = False) -> set[str]:
     """The exact sidebar selectbox label set for this build.
 
-    Follows ``pdf_reader_available()`` so a base install (no ``[pdf]`` extra)
-    expects no OCR selectbox, while a full install expects it. ``with_models``
-    adds the ``Select Model`` selectbox the sidebar renders when the provider
-    offers a model list.
+    ``with_models`` adds the ``Select Model`` selectbox the sidebar renders
+    when the provider offers a model list. OCR moved to Settings, so the PDF
+    extra no longer changes the sidebar inventory.
     """
-    from src.pdf_ingest import pdf_reader_available
-
     labels = set(BASE_SELECTBOX_LABELS)
     if with_models:
         labels.add("Select Model")
-    if pdf_reader_available():
-        labels.add(OCR_BACKEND_SELECTBOX)
     return labels
 
 
 def expected_text_input_labels(*, with_models: bool = False) -> set[str]:
-    """The exact sidebar text_input label set for this build.
-
-    ``Licence key`` is the activation field (2026-11-26). It renders whenever no
-    licence is stored on this machine, and ``build_sidebar_app`` forces that state so
-    the inventory is build-shaped rather than machine-shaped.
-    """
+    """The exact sidebar text_input label set for this build."""
     return {
         "Provider Base URL",
         "Model Name" if with_models else "Model",
         "Project name",
-        "Starting URL",
-        "Licence key",
     }
 
 

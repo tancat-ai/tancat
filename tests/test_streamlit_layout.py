@@ -1,4 +1,4 @@
-"""Session 1: Streamlit Layout Tests — verify sidebar & main content structure.
+"""Session 1: Streamlit Layout Tests - verify the trimmed sidebar and main content.
 
 These tests use Streamlit's AppTest framework to verify the app renders
 expected widgets without crashing. All backend calls (LLM, scraper, etc.)
@@ -6,16 +6,14 @@ are mocked so tests run without external dependencies.
 
 Sidebar layout verified (exact sets, not "at least one" - so any addition or
 removal fails):
-- LLM Provider and Consent Handling selectboxes, plus the How PDFs are read
-  selectbox on a build that has the optional [pdf] extra installed
-- Provider Base URL, Model, Project name and Starting URL text inputs
-- Additional URLs text area
-- Page Object Model toggle
-- "Check My LLM" button plus exactly one licence action
+- LLM Provider selectbox
+- Provider Base URL, Model and Project name text inputs
+- "Check My LLM" button only
 See tests/streamlit_app_test_helpers.py for the inventory and the deliberate
-omissions (saved-package widgets, the licence label, the OCR selectbox).
+omissions. Pages To Scrape (Starting URL, Additional URLs, Consent Handling)
+now lives on Test Generator; Settings and Saved Packages live on their pages.
 Main content verified:
-- Logo header, Requirements input, Authentication expander
+- Logo header, Pages To Scrape, Requirements input, Authentication expander
 - Run Intelligent Pipeline button (main content, not sidebar)
 - No result tabs before the pipeline runs
 """
@@ -87,30 +85,29 @@ class TestSidebarWidgets:
         )
 
     def test_sidebar_text_area_set_is_exact(self, at: AppTest) -> None:
-        """Sidebar text_areas must be exactly the Additional URLs field."""
+        """Sidebar text_areas must be empty - URLs moved to Test Generator."""
         labels = [w.label for w in at.sidebar.text_area]
         assert set(labels) == set(BASE_TEXT_AREA_LABELS), (
             f"Sidebar text_area set changed. Got: {labels}{EXACT_SET_HINT}"
         )
 
     def test_sidebar_toggle_set_is_exact(self, at: AppTest) -> None:
-        """Sidebar toggles must be exactly the Page Object Model toggle."""
+        """Sidebar toggles must be empty - POM moved to Settings."""
         labels = [w.label for w in at.sidebar.toggle]
         assert set(labels) == set(BASE_TOGGLE_LABELS), f"Sidebar toggle set changed. Got: {labels}{EXACT_SET_HINT}"
 
     def test_sidebar_button_set_is_exact(self, at: AppTest) -> None:
-        """Sidebar buttons must be exactly "Check My LLM".
-
-        j-0309: the licence is a signed file, so there is no paste action any more -
-        a restored second button (or a preset) still fails.
-        """
+        """Sidebar buttons must be exactly "Check My LLM"."""
         labels = [w.label for w in at.sidebar.button]
-        assert labels == [CHECK_LLM_BUTTON, "Activate"], f"Sidebar buttons changed. Got: {labels}"
+        assert labels == [CHECK_LLM_BUTTON], f"Sidebar buttons changed. Got: {labels}"
 
-    def test_sidebar_has_consent_mode_selector(self, at: AppTest) -> None:
-        """The Consent Handling selectbox is present (it drives consent mode)."""
-        labels = [w.label for w in at.sidebar.selectbox]
-        assert "Consent Handling" in labels, f"Sidebar should have a Consent Handling selectbox. Got: {labels}"
+    def test_consent_mode_selector_lives_on_generator_page(self, at: AppTest) -> None:
+        """Consent Handling is main content now, not a sidebar widget."""
+        main_selectboxes = [w.label for w in at.selectbox]
+        assert "Consent Handling" in main_selectboxes, (
+            f"Test Generator should have a Consent Handling selectbox. Got: {main_selectboxes}"
+        )
+        assert "Consent Handling" not in [w.label for w in at.sidebar.selectbox]
 
     def test_sidebar_model_slot_switches_with_available_models(self) -> None:
         """With models offered, the model slot is Select Model + Model Name.
@@ -130,32 +127,28 @@ class TestSidebarWidgets:
 
 
 class TestSidebarInformationArchitecture:
-    """The sidebar leads with the model and pages to scrape, and folds the rest."""
+    """The sidebar is trimmed to the current task: model, project/workspace, account."""
 
-    def test_model_and_pages_come_before_collapsed_settings(self, at: AppTest) -> None:
+    def test_sidebar_has_no_settings_or_saved_package_expanders(self, at: AppTest) -> None:
         assert not at.exception
         subheaders = [row.value for row in at.sidebar.subheader]
-        assert subheaders == ["Model", "Pages To Scrape", "Test Structure"], subheaders
-        expanders = [box.label for box in at.sidebar.expander]
-        assert expanders == [
-            "Advanced",
-            "Advanced Settings",
-            "Learning Data",
-            "Saved Packages",
-            "License & Usage",
-        ], expanders
-        for box in at.sidebar.expander:
-            if box.label != "Advanced":
-                assert box.proto.expanded is False, f"{box.label} should start collapsed"
-        assert "App Settings" not in expanders
-        assert "Settings" not in subheaders
+        assert subheaders == ["Model", "Project & Workspace"], subheaders
+        assert [box.label for box in at.sidebar.expander] == []
+        for moved in ("Pages To Scrape", "Test Structure", "Advanced Settings", "Learning Data", "Saved Packages"):
+            assert moved not in subheaders, f"{moved} should live on its page, not the sidebar"
+        assert [row.value for row in at.sidebar.caption if "Account:" in row.value], "missing compact account summary"
 
-    def test_settings_and_learning_labels_are_plain(self, at: AppTest) -> None:
+    def test_project_and_pages_controls_are_in_their_new_homes(self, at: AppTest) -> None:
         assert not at.exception
-        labels = [row.label for row in at.sidebar.selectbox] + [row.label for row in at.sidebar.text_input]
-        assert "How PDFs are read" in labels
-        assert "Project name" in labels
-        assert "OCR Backend (document mode)" not in labels
+        sidebar_labels = [row.label for row in at.sidebar.text_input]
+        assert "Project name" in sidebar_labels
+        main_labels = [row.label for row in at.text_input]
+        assert "Starting URL" in main_labels
+        main_areas = [row.label for row in at.text_area]
+        assert "Additional URLs" in main_areas
+        assert "Requirements" in main_areas
+        assert "How PDFs are read" not in sidebar_labels
+        assert "Page Object Model" not in [row.label for row in at.sidebar.toggle]
 
     def test_opencode_go_warning_uses_its_plain_name(self) -> None:
         app = build_sidebar_app()
