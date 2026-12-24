@@ -110,6 +110,11 @@ alert in the repository's Security tab, independent of the weekly update pull re
 (pinned to 3.0.0: 3.0.2 caused the RAG "Too many pings" GOAWAYs) and `grpcio` (held at
 1.83.0 by the `[tool.uv]` constraint until the Python 3.15 move). Dependabot opens no
 update pull request for either - see the RAG notes in `pyproject.toml`.
+- **Torch is held below 2.16.** `torch>=2.0,<2.16` (owner decision 2026-12-24) keeps
+torch 2.16 from refusing rapidocr 3.10.1's legacy PyTorch checkpoint
+(`UnpicklingError: weights_only=True` with a checkpoint not in zipfile format), which
+fails the CPU OCR tests. Dependabot ignores torch; revisit when rapidocr supports
+torch 2.16 or at the post-launch OCR review.
 - **There is no npm ecosystem** - the repo has no `package.json` or JS lockfile.
 
 Every Dependabot pull request is a normal pull request: it is reviewed and merged like any
