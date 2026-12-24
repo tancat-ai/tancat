@@ -352,6 +352,7 @@ def refresh_package_after_run(
         requirements.append(
             {
                 "id": cond or name,
+                "condition_ref": cond,
                 "description": description,
                 "status": "covered",
                 "linked_tests": [name],

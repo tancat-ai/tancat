@@ -425,7 +425,27 @@ def _first_failed_step(sidecar: dict[str, Any]) -> dict[str, Any]:
     return {}
 
 
-def _truth_tests(sidecars: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+def _truth_test_file(package_dir: Path | None, base_name: str) -> str:
+    """The test file declaring *base_name* in the recorded package, else ''."""
+    if package_dir is None or not package_dir.is_dir():
+        return ""
+    candidates = sorted(package_dir.glob("test_*.py"))
+    for path in candidates:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        if re.search(rf"(?m)^\s*def\s+{re.escape(base_name)}\s*\(", text):
+            return path.name
+    if len(candidates) == 1:
+        return candidates[0].name
+    return ""
+
+
+def _truth_tests(
+    sidecars: list[dict[str, Any]],
+    package_dir: Path | None = None,
+) -> dict[str, dict[str, Any]]:
     """S per test, read from the recorded evidence sidecars (the truth)."""
     tests: dict[str, dict[str, Any]] = {}
     ordered = sorted(sidecars, key=lambda s: str((s.get("test") or {}).get("condition_ref") or ""))
@@ -459,6 +479,7 @@ def _truth_tests(sidecars: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
             "criterion": str(test.get("criterion") or ""),
             "story_ref": str(test.get("story_ref") or ""),
             "test_id": name,
+            "test_file": _truth_test_file(package_dir, name),
             "duration_s": round(float(test.get("duration_s") or 0.0), 2),
             "step_count": len(steps),
             "step_types": [str(s.get("type") or "") for s in steps],
@@ -657,21 +678,29 @@ def _markdown_section_tests(text: str, heading: str) -> dict[str, dict[str, Any]
     for title, body in _parse_markdown_sections(text, heading):
         if heading == "local":
             test_id = _field(body, r"- \*\*Test:\*\* `([^`]+)`")
+            test_file = _field(body, r"- \*\*Test file:\*\* (.+)")
+            condition_ref = _field(body, r"- \*\*Condition ref:\*\* (.+)")
             story_ref = _field(body, r"- \*\*Story ref:\*\* (.+)")
             duration = _field(body, r"- \*\*Duration:\*\* ([\d.]+)s")
             skip_reason = _field(body, r"- \*\*Skip reason:\*\* (.+)")
             failure_note = _block_field(body, r"- \*\*Failure Note:\*\* (.*?)(?=\n- \*\*|\n#### |\n\*\*Screenshots)")
+            criterion = title
         else:
-            test_id = ""
-            story_ref = ""
+            test_id = _field(body, r"\*Test:\* `([^`]+)`")
+            test_file = _field(body, r"\*Test file:\* (.+)")
+            condition_ref = _field(body, r"\*Condition ref:\* (.+)")
+            story_ref = _field(body, r"\*Story ref:\* (.+)")
             duration = _field(body, r"\*Duration:\* ([\d.]+)s")
             skip_reason = _field(body, r"\*Skip reason:\* (.+)")
             failure_note = _block_field(body, r"\*Failure Note:\* (.*?)(?=\n\*[A-Z]|\n\*Screenshots|\Z)")
+            criterion = _field(body, r"\*Criterion:\* (.+)") or title
         status = _field(body, r"\*?\*Status:\*?\* (.+)" if heading == "local" else r"\*Status:\* (.+)")
         key = test_id or title
         tests[key] = {
-            "criterion": title,
+            "criterion": criterion,
             "test_id": test_id,
+            "test_file": test_file,
+            "condition_ref": condition_ref,
             "story_ref": story_ref,
             "status": status.strip(),
             "duration_s": round(float(duration), 2) if duration else None,
@@ -756,6 +785,7 @@ def extract_s_report_json(text: str) -> dict[str, Any]:
             "test_id": str(row.get("test_id") or row.get("test") or row.get("name") or key),
             "story_ref": str(row.get("story_ref") or ""),
             "condition_ref": str(row.get("condition_ref") or ""),
+            "test_file": str(row.get("test_file") or ""),
             "status": raw_status,
             "duration_s": round(float(duration or 0.0), 2),
             "skip_reason": skip_reason,
@@ -795,6 +825,16 @@ def extract_s_html(text: str) -> dict[str, Any]:
         status = _html_text(badge.group(1)).lower() if badge else ""
         test_id_match = re.search(r"<span class='detail-label'>Test:</span><span><code>([^<]+)</code>", block)
         test_id = _html_text(test_id_match.group(1)) if test_id_match else ""
+        test_file_match = re.search(r"<span class='detail-label'>Test file:</span><span>(.*?)</span>", block, re.DOTALL)
+        test_file = _html_text(test_file_match.group(1)) if test_file_match else ""
+        condition_match = re.search(
+            r"<span class='detail-label'>Condition ref:</span><span>(.*?)</span>", block, re.DOTALL
+        )
+        condition_ref = _html_text(condition_match.group(1)) if condition_match else ""
+        story_match = re.search(r"<span class='detail-label'>Story ref:</span><span>(.*?)</span>", block, re.DOTALL)
+        story_ref = _html_text(story_match.group(1)) if story_match else ""
+        criterion_match = re.search(r"<span class='detail-label'>Criterion:</span><span>(.*?)</span>", block, re.DOTALL)
+        criterion = _html_text(criterion_match.group(1)) if criterion_match else criterion
         duration_match = re.search(r"<span class='detail-label'>Duration:</span><span>([\d.]+)s</span>", block)
         duration = round(float(duration_match.group(1)), 2) if duration_match else None
         skip_match = re.search(r"<span class='detail-label'>Skip reason:</span><span>(.*?)</span>", block, re.DOTALL)
@@ -806,6 +846,9 @@ def extract_s_html(text: str) -> dict[str, Any]:
         tests[test_id or criterion] = {
             "criterion": criterion,
             "test_id": test_id,
+            "test_file": test_file,
+            "condition_ref": condition_ref,
+            "story_ref": story_ref,
             "status": status,
             "duration_s": duration,
             "skip_reason": skip_reason,
@@ -837,6 +880,8 @@ def extract_s_csv(text: str) -> dict[str, Any]:
         tests[key] = {
             "condition_ref": str(row.get("condition_ref") or ""),
             "story_ref": str(row.get("story_ref") or ""),
+            "test_id": str(row.get("test_id") or key),
+            "test_file": str(row.get("test_file") or ""),
             "status": status,
             "duration_s": round(float(row.get("duration_s") or 0.0), 2),
             "step_count": int(str(row.get("step_count") or 0) or 0),
@@ -890,23 +935,38 @@ def extract_s_junit(text: str) -> dict[str, Any]:
             condition_ref = case_name.split("_", 1)[0] if "_" in case_name else ""
             rest = case_name.split("_", 1)[1] if "_" in case_name else case_name
             failure = case.find("failure")
+            error = case.find("error")
             skipped = case.find("skipped")
             if failure is not None:
                 status = "failed"
                 reason = failure.get("message", "") or (failure.text or "").strip()
+            elif error is not None:
+                status = "error"
+                reason = error.get("message", "") or (error.text or "").strip()
             elif skipped is not None:
                 status = "skipped"
                 reason = skipped.get("message", "") or (skipped.text or "").strip()
             else:
                 status = "passed"
                 reason = ""
+            props = {
+                prop.get("name", ""): prop.get("value", "")
+                for prop in case.findall("properties/property")
+                if prop.get("name")
+            }
             tests[rest] = {
-                "condition_ref": condition_ref,
+                "condition_ref": props.get("condition_ref") or condition_ref,
+                "story_ref": props.get("story_ref", ""),
+                "criterion": props.get("criterion", ""),
+                "test_id": props.get("test_id", ""),
+                "test_file": props.get("test_file") or case.get("file", ""),
                 "status": status,
                 "duration_s": round(float(case.get("time", 0.0) or 0.0), 2),
-                "failure_reason": reason if status == "failed" else "",
+                "failure_reason": reason if status in ("failed", "error") else "",
                 "skip_reason": reason if status == "skipped" else "",
                 "classname": classname,
+                "error_type": (error.get("type", "") if error is not None else ""),
+                "failure_type": (failure.get("type", "") if failure is not None else ""),
             }
     totals["passed"] = max(totals["total"] - totals["failed"] - totals["errors"] - totals["skipped"], 0)
     totals["suite_time_s"] = round(suite_time, 2)
@@ -995,7 +1055,7 @@ def check_run_fixture(run_root: Path, report: Report, workdir: Path) -> None:
     outputs = render_run_outputs(run_root, workdir)
     truth = {
         "totals": _truth_totals(fixture["sidecars"], float(fixture["meta"].get("duration_s") or 0.0)),
-        "tests": _truth_tests(fixture["sidecars"]),
+        "tests": _truth_tests(fixture["sidecars"], fixture["package_dir"]),
         "sidecars": {_base_test_name(str((s.get("test") or {}).get("name") or "")): s for s in fixture["sidecars"]},
     }
 
@@ -1007,7 +1067,17 @@ def check_run_fixture(run_root: Path, report: Report, workdir: Path) -> None:
         truth,
         "md",
         s_md,
-        fields=("status", "duration_s", "test_id", "story_ref", "skip_reason", "failure_note"),
+        fields=(
+            "status",
+            "duration_s",
+            "criterion",
+            "test_id",
+            "test_file",
+            "condition_ref",
+            "story_ref",
+            "skip_reason",
+            "failure_note",
+        ),
     )
     # Links written into report_local.md must resolve from the package directory.
     package_dir = outputs["markdown"].parent
@@ -1029,7 +1099,17 @@ def check_run_fixture(run_root: Path, report: Report, workdir: Path) -> None:
         truth,
         "json",
         s_json,
-        fields=("status", "duration_s", "criterion", "test_id", "story_ref", "skip_reason", "failure_note"),
+        fields=(
+            "status",
+            "duration_s",
+            "criterion",
+            "test_id",
+            "test_file",
+            "condition_ref",
+            "story_ref",
+            "skip_reason",
+            "failure_note",
+        ),
     )
     report.add(
         "s",
@@ -1045,7 +1125,17 @@ def check_run_fixture(run_root: Path, report: Report, workdir: Path) -> None:
         truth,
         "html",
         s_html,
-        fields=("status", "duration_s", "test_id", "criterion", "skip_reason", "failure_note"),
+        fields=(
+            "status",
+            "duration_s",
+            "test_id",
+            "test_file",
+            "condition_ref",
+            "story_ref",
+            "criterion",
+            "skip_reason",
+            "failure_note",
+        ),
     )
     report.add("s", "html lists every test row", truth["totals"]["total"], len(s_html["tests"]))
 
@@ -1058,7 +1148,17 @@ def check_run_fixture(run_root: Path, report: Report, workdir: Path) -> None:
         truth,
         "jira",
         s_jira,
-        fields=("status", "duration_s", "criterion", "skip_reason", "failure_note"),
+        fields=(
+            "status",
+            "duration_s",
+            "criterion",
+            "test_id",
+            "test_file",
+            "condition_ref",
+            "story_ref",
+            "skip_reason",
+            "failure_note",
+        ),
     )
 
     csv_text = outputs["csv"].read_text(encoding="utf-8")
@@ -1073,6 +1173,8 @@ def check_run_fixture(run_root: Path, report: Report, workdir: Path) -> None:
             "duration_s",
             "condition_ref",
             "story_ref",
+            "test_id",
+            "test_file",
             "step_count",
             "step_types",
             "criterion",
@@ -1096,8 +1198,25 @@ def check_run_fixture(run_root: Path, report: Report, workdir: Path) -> None:
         report.add("s", f"ndjson {key}", truth["totals"][key], s_ndjson["totals"][key])
     for base, sidecar in truth["sidecars"].items():
         got = _lookup_test(s_ndjson["tests"], base)
+        expected = truth["tests"].get(base, {})
+        expected_sidecar = sidecar
+        if expected.get("test_file"):
+            disk_test = sidecar.get("test") if isinstance(sidecar.get("test"), dict) else {}
+            expected_sidecar = {**sidecar, "test": {**disk_test, "test_file": expected["test_file"]}}
         # Full sidecar equality catches a dropped nested field (page_mismatch, navigation, steps).
-        report.add("s", f"ndjson full sidecar {base}", sidecar, got)
+        report.add("s", f"ndjson full sidecar {base}", expected_sidecar, got)
+        raw_obj_test = got.get("test") if isinstance(got, dict) else None
+        obj_test: dict[str, Any] = raw_obj_test if isinstance(raw_obj_test, dict) else {}
+        report.add("s", f"ndjson {base} condition_ref", expected.get("condition_ref"), obj_test.get("condition_ref"))
+        report.add("s", f"ndjson {base} story_ref", expected.get("story_ref"), obj_test.get("story_ref"))
+        report.add("s", f"ndjson {base} criterion", expected.get("criterion"), obj_test.get("criterion"))
+        report.add("s", f"ndjson {base} test_file", expected.get("test_file"), obj_test.get("test_file"))
+        report.add(
+            "s",
+            f"ndjson {base} test_id",
+            expected.get("test_id"),
+            _base_test_name(str(obj_test.get("name") or "")),
+        )
 
     junit_text = outputs["junit"].read_text(encoding="utf-8")
     s_junit = extract_s_junit(junit_text)
@@ -1109,6 +1228,11 @@ def check_run_fixture(run_root: Path, report: Report, workdir: Path) -> None:
         got = _lookup_junit_test(s_junit["tests"], base, expected["condition_ref"])
         report.add("s", f"junit {base} status", expected["status"], got.get("status"))
         report.add("s", f"junit {base} duration", expected["duration_s"], got.get("duration_s"))
+        report.add("s", f"junit {base} condition_ref", expected["condition_ref"], got.get("condition_ref"))
+        report.add("s", f"junit {base} story_ref", expected["story_ref"], got.get("story_ref"))
+        report.add("s", f"junit {base} criterion", expected["criterion"], got.get("criterion"))
+        report.add("s", f"junit {base} test_id", expected["test_id"], got.get("test_id"))
+        report.add("s", f"junit {base} test_file", expected["test_file"], got.get("test_file"))
         if expected["status"] == "failed":
             report.add("s", f"junit {base} full failure message", expected["failure_reason"], got.get("failure_reason"))
         if expected["status"] == "skipped":

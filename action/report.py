@@ -445,6 +445,12 @@ def _render_markdown(report: dict[str, object]) -> str:
             test_id = str(row.get("test_id") or row.get("test") or "").strip()
             if test_id:
                 parts.append(f"test id: {test_id}")
+            test_file = str(row.get("test_file") or "").strip()
+            if test_file:
+                parts.append(f"test file: {test_file}")
+            condition_ref = str(row.get("condition_ref") or "").strip()
+            if condition_ref:
+                parts.append(f"condition ref: {condition_ref}")
             story_ref = str(row.get("story_ref") or "").strip()
             if story_ref:
                 parts.append(f"story ref: {story_ref}")
@@ -511,6 +517,7 @@ def _coverage_rows_for_html(report: dict[str, object]) -> list[dict[str, Any]]:
                     ),
                     "test_id": str(row.get("test_id") or row.get("name") or row.get("test") or ""),
                     "test_file": str(row.get("test_file") or ""),
+                    "condition_ref": str(row.get("condition_ref") or ""),
                     "story_ref": str(row.get("story_ref") or ""),
                     "status": status,
                     "duration": float(row.get("duration") or 0.0),

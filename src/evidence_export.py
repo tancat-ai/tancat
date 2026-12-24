@@ -30,9 +30,12 @@ import io
 import json
 import logging
 import os
+import re
+import socket
 import tempfile
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from xml.etree.ElementTree import Element, SubElement, tostring
 
 if TYPE_CHECKING:
@@ -76,7 +79,8 @@ def _csv_text(
 
         test_name, condition_ref, story_ref, status, page_url,
         step_count, step_types, step_labels, duration_s,
-        test_package, sidecar_path
+        test_package, sidecar_path, reason, criterion, verdict,
+        run_time, test_id, test_file
 
     Parameters
     ----------
@@ -125,12 +129,17 @@ def _csv_text(
             "criterion",
             "verdict",
             "run_time",
+            "test_id",
+            "test_file",
         ]
     )
 
+    file_cache: dict[str, tuple[str, str]] = {}
     for r in results:
         sidecar = _load_sidecar(index, r.sidecar_path)
         steps = sidecar.get("steps", []) if sidecar else []
+        abs_path = _sidecar_abs_path(index, r.sidecar_path)
+        _classname, test_file = _test_module_and_file(r, sidecar, abs_path, file_cache)
         writer.writerow(
             [
                 r.test_name,
@@ -151,6 +160,8 @@ def _csv_text(
                 str((sidecar or {}).get("test", {}).get("criterion", "") or ""),
                 _verdict_for(sidecar, r.status),
                 _run_time_for(sidecar),
+                str(r.test_name).split("[", 1)[0],
+                test_file,
             ]
         )
 
@@ -175,7 +186,8 @@ def _ndjson_text(
 ) -> str:
     """Export evidence as newline-delimited JSON (NDJSON / JSON Lines).
 
-    One JSON object per line — the full sidecar data.  Ready for
+    One JSON object per line - the full sidecar data, plus the resolved test
+    file in ``test[test_file]`` when it can be read from the package. Ready for
     ``jq``, ``pandas.read_json(lines=True)``, Splunk, or Elasticsearch.
 
     Parameters
@@ -205,6 +217,7 @@ def _ndjson_text(
     results = [r for r in results if _in_package(r, test_package)]
 
     lines: list[str] = []
+    file_cache: dict[str, tuple[str, str]] = {}
     for r in results:
         sidecar = _load_sidecar(index, r.sidecar_path)
         if sidecar is None:
@@ -213,8 +226,15 @@ def _ndjson_text(
 
         test = sidecar.get("test", {}) if isinstance(sidecar.get("test"), dict) else {}
         honest = effective_test_status(test, sidecar.get("steps", []) if isinstance(sidecar.get("steps"), list) else [])
+        test_update: dict[str, Any] = {}
         if honest != str(test.get("status") or ""):
-            sidecar = {**sidecar, "test": {**test, "status": honest}}
+            test_update["status"] = honest
+        abs_path = _sidecar_abs_path(index, r.sidecar_path)
+        _classname, test_file = _test_module_and_file(r, sidecar, abs_path, file_cache)
+        if test_file and not test.get("test_file"):
+            test_update["test_file"] = test_file
+        if test_update:
+            sidecar = {**sidecar, "test": {**test, **test_update}}
         lines.append(json.dumps(sidecar, ensure_ascii=False))
 
     ndjson_text = "\n".join(lines)
@@ -240,11 +260,23 @@ def _junit_text(
     step_type: str | None = None,
     test_package: str | None = None,
     suite_name: str = "evidence_export",
+    suite_timestamp: str | None = None,
+    suite_hostname: str | None = None,
+    include_attachments: bool = False,
 ) -> str:
     """Export evidence as a JUnit XML test report.
 
-    One ``<testcase>`` per evidence sidecar.  Failed sidecars get a
-    ``<failure>`` child containing the first step error message.
+    One ``<testcase>`` per evidence sidecar. Failed and partial-pass sidecars get
+    a ``<failure type="...">`` child; error sidecars get ``<error type="error">``;
+    skipped sidecars get ``<skipped>``. The suite carries the required Windy
+    Road/Ant attributes ``timestamp`` and ``hostname`` and the testcase carries a
+    stable module-based ``classname`` and a ``file`` attribute where known.
+
+    ``include_attachments`` adds ``system-out`` lines
+    ``[[ATTACHMENT|relative/path]]`` for every recorded step screenshot. It must
+    be switched on only by a caller that actually ships those evidence files
+    beside the XML: a bare XML download with dangling paths would be a false
+    promise to GitLab/Azure consumers.
 
     Parameters
     ----------
@@ -252,16 +284,17 @@ def _junit_text(
         A populated :class:`EvidenceIndex`.
     query / status / url_domain / condition_prefix / story_ref / step_type:
         Same filter semantics as :meth:`EvidenceIndex.search`.
-    output:
-        If provided, write XML to this path.  Otherwise return the XML
-        as a string.
     suite_name:
         Value for the ``<testsuite name="...">`` attribute.
+    suite_timestamp / suite_hostname:
+        Optional recorded/overridden suite metadata for reproducible exports.
+    include_attachments:
+        When true, emit ``system-out`` attachment markers for recorded screenshots.
 
     Returns
     -------
     str
-        JUnit XML content (or written-to path if *output* was provided).
+        JUnit XML content.
     """
     results = index.search(
         query=query,
@@ -274,71 +307,142 @@ def _junit_text(
     )
     results = [r for r in results if _in_package(r, test_package)]
 
-    total = len(results)
+    entries: list[tuple[Any, dict[str, Any] | None, Path]] = []
+    for r in results:
+        abs_path = _sidecar_abs_path(index, r.sidecar_path)
+        sidecar = _load_sidecar(index, r.sidecar_path)
+        entries.append((r, sidecar, abs_path))
+
+    total = len(entries)
     # partial_pass is a test whose assertion was resolved by a fallback: it did
     # not verify its condition. Counting it as a pass would be a false green in
     # CI, so it is reported as a failure like any other non-verification.
-    failures = sum(1 for r in results if r.status in ("failed", "partial_pass"))
-    errors = sum(1 for r in results if r.status == "error")
-    skipped = sum(1 for r in results if r.status == "skipped")
+    failures = sum(1 for r, _s, _p in entries if r.status in ("failed", "partial_pass"))
+    errors = sum(1 for r, _s, _p in entries if r.status == "error")
+    skipped = sum(1 for r, _s, _p in entries if r.status == "skipped")
     total_time = 0.0
     wall_time: float | None = None
+
+    timestamp = _normalise_junit_timestamp(suite_timestamp) or _junit_suite_timestamp(entries)
+    hostname = _xml_safe(suite_hostname).strip() if suite_hostname else _junit_hostname()
+    if not hostname:
+        hostname = "localhost"
 
     testsuites = Element("testsuites")
     suite = SubElement(
         testsuites,
         "testsuite",
         {
-            "name": suite_name,
+            "name": _xml_safe(suite_name),
             "tests": str(total),
             "failures": str(failures),
             "errors": str(errors),
             "skipped": str(skipped),
+            "timestamp": _xml_safe(timestamp),
+            "hostname": _xml_safe(hostname),
         },
     )
 
-    for r in results:
-        sidecar = _load_sidecar(index, r.sidecar_path)
-        duration = sidecar.get("test", {}).get("duration_s", 0.0) if sidecar else 0.0
-        total_time += float(duration)
+    file_cache: dict[str, tuple[str, str]] = {}
+    for r, sidecar, abs_path in entries:
+        test = sidecar.get("test", {}) if isinstance(sidecar, dict) else {}
+        if not isinstance(test, dict):
+            test = {}
+        raw_duration = test.get("duration_s", 0.0) if sidecar else 0.0
+        try:
+            duration = float(raw_duration or 0.0)
+        except TypeError, ValueError:
+            duration = 0.0
+        total_time += duration
         if wall_time is None and sidecar:
-            raw_wall = sidecar.get("run_duration_s") or sidecar.get("test", {}).get("run_duration_s")
+            raw_wall = sidecar.get("run_duration_s") or test.get("run_duration_s")
             if raw_wall:
                 try:
                     wall_time = float(raw_wall)
                 except TypeError, ValueError:
                     wall_time = None
 
-        # One classname per package/run, not per page URL.
-        classname = _slug(str(r.test_package or "tancat")) or "tancat"
-
+        classname, test_file = _test_module_and_file(r, sidecar, abs_path, file_cache)
         testcase = SubElement(
             suite,
             "testcase",
             {
-                "classname": classname,
-                "name": f"{r.condition_ref}_{_slug(r.test_name)}",
+                "classname": _xml_safe(classname),
+                "name": _xml_safe(f"{r.condition_ref}_{_slug(r.test_name)}"),
                 "time": f"{duration:.3f}",
+                "file": _xml_safe(test_file),
             },
         )
 
-        if r.status in ("failed", "error", "partial_pass"):
-            failure_msg = _reason_for(sidecar, r.status)
+        properties: list[tuple[str, str]] = []
+        condition_ref = str(r.condition_ref or test.get("condition_ref") or "").strip()
+        story_ref = str(r.story_ref or test.get("story_ref") or "").strip()
+        criterion = str(test.get("criterion") or "").strip()
+        test_id = str(r.test_name or "").split("[", 1)[0].strip()
+        for name, value in (
+            ("condition_ref", condition_ref),
+            ("story_ref", story_ref),
+            ("criterion", criterion),
+            ("test_id", test_id),
+            ("test_file", test_file),
+        ):
+            if value:
+                properties.append((name, _xml_safe(value)))
+        if properties:
+            props_elem = SubElement(testcase, "properties")
+            for name, value in properties:
+                SubElement(props_elem, "property", {"name": name, "value": value})
+
+        reason = _reason_for(sidecar, r.status)
+        if r.status == "error":
+            error_elem = SubElement(
+                testcase,
+                "error",
+                {
+                    "type": "error",
+                    "message": _xml_safe(reason) if reason else "Test error",
+                },
+            )
+            if reason:
+                error_elem.text = _xml_safe(reason)
+        elif r.status in ("failed", "partial_pass"):
+            failure_msg = reason
             if not failure_msg and r.status == "partial_pass":
                 failure_msg = "Partial verification: the assertion was resolved by a fallback, not by its condition"
+            failure_type = "partial_pass" if r.status == "partial_pass" else "failure"
             failure_elem = SubElement(
                 testcase,
                 "failure",
-                {"message": failure_msg if failure_msg else "Test failed"},
+                {
+                    "type": failure_type,
+                    "message": _xml_safe(failure_msg) if failure_msg else "Test failed",
+                },
             )
             if failure_msg:
-                failure_elem.text = failure_msg
-
+                failure_elem.text = _xml_safe(failure_msg)
         elif r.status == "skipped":
-            reason = _reason_for(sidecar, "skipped")
-            skipped_elem = SubElement(testcase, "skipped", {"message": reason} if reason else {})
+            skipped_elem = SubElement(
+                testcase,
+                "skipped",
+                {"message": _xml_safe(reason)} if reason else {},
+            )
             if reason:
-                skipped_elem.text = reason
+                skipped_elem.text = _xml_safe(reason)
+
+        if include_attachments and sidecar:
+            attachments: list[str] = []
+            for step in sidecar.get("steps", []) or []:
+                if not isinstance(step, dict):
+                    continue
+                shot = step.get("screenshot")
+                if not shot:
+                    continue
+                marker_path = _xml_safe(str(shot).replace("\\", "/"))
+                if marker_path and marker_path not in attachments:
+                    attachments.append(marker_path)
+            if attachments:
+                system_out = SubElement(testcase, "system-out")
+                system_out.text = "\n".join(f"[[ATTACHMENT|{path}]]" for path in attachments)
 
     suite.set("time", f"{(wall_time if wall_time is not None else total_time):.3f}")
 
@@ -351,6 +455,185 @@ def _junit_text(
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+
+def _xml_safe(value: object) -> str:
+    """Return text containing only XML 1.0 legal characters.
+
+    ElementTree escapes ``<``, ``&`` and quotes, but it does not reject or
+    replace C0 control characters (for example ``0x0B`` from a captured browser
+    error). Those characters make the file not well-formed XML, so GitLab,
+    Azure and Jenkins reject the whole report. Keep tab/LF/CR and the legal
+    XML 1.0 ranges; replace everything else with one space.
+    """
+    text = "" if value is None else str(value)
+    out: list[str] = []
+    for char in text:
+        code = ord(char)
+        if char in "\t\n\r" or 0x20 <= code <= 0xD7FF or 0xE000 <= code <= 0xFFFD or 0x10000 <= code <= 0x10FFFF:
+            out.append(char)
+        else:
+            out.append(" ")
+    return "".join(out)
+
+
+def _junit_now() -> str:
+    """Wall time for a synthetic suite with no recorded sidecar/run timestamp."""
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def _junit_hostname() -> str:
+    """Non-empty host name for JUnit's required ``hostname`` attribute."""
+    try:
+        value = socket.gethostname().strip()
+    except OSError:
+        value = ""
+    return _xml_safe(value or "localhost")
+
+
+def _normalise_junit_timestamp(value: object) -> str:
+    """Return ``YYYY-MM-DDTHH:MM:SS`` for the strict JUnit Ant timestamp shape."""
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+    try:
+        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        return parsed.strftime("%Y-%m-%dT%H:%M:%S")
+    except ValueError:
+        match = re.match(r"(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})", raw)
+        if match:
+            return f"{match.group(1)}T{match.group(2)}"
+        return ""
+
+
+def _junit_suite_timestamp(entries: list[tuple[Any, dict[str, Any] | None, Path]]) -> str:
+    """Choose a recorded timestamp when present, else current wall time.
+
+    Sidecars written by a run carry started_at/finished_at; a recorded run's
+    run.json carries the same. Reading those first makes fixture exports
+    deterministic and reflects when the tests actually ran.
+    """
+    for _result, sidecar, abs_path in entries:
+        if isinstance(sidecar, dict):
+            raw_test = sidecar.get("test")
+            test_block: dict[str, Any] = raw_test if isinstance(raw_test, dict) else {}
+            for source in (sidecar, test_block):
+                for key in ("finished_at", "started_at", "run_at", "timestamp"):
+                    stamp = _normalise_junit_timestamp(source.get(key))
+                    if stamp:
+                        return stamp
+        if abs_path.parent.name == "evidence":
+            run_json = abs_path.parent.parent / "run.json"
+            if run_json.is_file():
+                try:
+                    data = json.loads(run_json.read_text(encoding="utf-8"))
+                except OSError, ValueError:
+                    data = {}
+                if isinstance(data, dict):
+                    for key in ("finished_at", "started_at", "timestamp"):
+                        stamp = _normalise_junit_timestamp(data.get(key))
+                        if stamp:
+                            return stamp
+    return _normalise_junit_timestamp(_junit_now()) or "1970-01-01T00:00:00"
+
+
+def _sidecar_abs_path(index: EvidenceIndex, sidecar_path: str) -> Path:
+    """Resolve a result's sidecar path without raising for a vanished file."""
+    try:
+        return Path(index.get_test_package_path(sidecar_path))
+    except Exception:
+        return Path(str(sidecar_path))
+
+
+def _test_module_and_file(
+    result: object,
+    sidecar: dict[str, Any] | None,
+    abs_path: Path,
+    cache: dict[str, tuple[str, str]] | None = None,
+) -> tuple[str, str]:
+    """Return ``(stable classname, test_file)`` for a sidecar's test module.
+
+    The old JUnit writer used the package/run id as ``classname``, so every
+    run looked like a new test class to Xray/Zephyr and the suite label moved
+    with the run timestamp. Prefer the test file that defines the test
+    function, then its stable module name (for example ``test_checkout``);
+    keep the historical package-label fallback only when no test file exists
+    (synthetic/legacy evidence directories).
+    """
+    test_name = ""
+    for source in (
+        sidecar.get("test") if isinstance(sidecar, dict) else None,
+        getattr(result, "test_name", ""),
+    ):
+        if isinstance(source, dict):
+            test_name = str(source.get("name") or "")
+        elif source:
+            test_name = str(source)
+        if test_name:
+            break
+    base_name = test_name.split("[", 1)[0].strip()
+
+    package_dir: Path | None = None
+    if abs_path.parent.name == "evidence":
+        run_package = abs_path.parent.parent / "package"
+        if run_package.is_dir():
+            package_dir = run_package
+        elif abs_path.parent.parent.is_dir():
+            package_dir = abs_path.parent.parent
+
+    raw_sidecar_test = sidecar.get("test") if isinstance(sidecar, dict) else None
+    sidecar_test: dict[str, Any] = raw_sidecar_test if isinstance(raw_sidecar_test, dict) else {}
+    for key in ("test_file", "file_path", "file"):
+        direct = str(sidecar_test.get(key) or "").strip()
+        if direct:
+            rel = direct.replace("\\", "/")
+            module = rel[:-3].replace("/", ".") if rel.endswith(".py") else rel
+            return module, rel
+
+    if package_dir is not None:
+        cache_key = str(package_dir.resolve())
+        candidates: list[Path] = []
+        manifest_path = package_dir / "package_manifest.json"
+        if manifest_path.is_file():
+            try:
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            except OSError, ValueError:
+                manifest = {}
+            for name in manifest.get("generated_test_files", []) if isinstance(manifest, dict) else []:
+                path = package_dir / str(name)
+                if path.is_file() and path not in candidates:
+                    candidates.append(path)
+        if not candidates:
+            candidates = sorted(package_dir.glob("test_*.py"))
+        chosen: Path | None = None
+        for candidate in candidates:
+            try:
+                text = candidate.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            if base_name and re.search(rf"(?m)^\s*def\s+{re.escape(base_name)}\s*\(", text):
+                chosen = candidate
+                break
+        if chosen is None and len(candidates) == 1:
+            chosen = candidates[0]
+        if chosen is not None:
+            try:
+                rel = chosen.resolve().relative_to(package_dir.resolve()).as_posix()
+            except ValueError:
+                rel = chosen.name
+            module = rel[:-3].replace("/", ".") if rel.endswith(".py") else rel
+            if cache is not None:
+                cache[cache_key] = (module, rel)
+            return module, rel
+        if cache is not None and cache_key in cache:
+            return cache[cache_key]
+
+    if "runs" in abs_path.parts:
+        stem = abs_path.name.replace(".evidence.json", "").split("[", 1)[0].strip()
+        if stem:
+            return _slug(stem) or "tancat", ""
+    fallback = _slug(str(getattr(result, "test_package", "") or "tancat")) or "tancat"
+    return fallback, ""
 
 
 def _reason_for(sidecar: dict | None, status: str) -> str:
