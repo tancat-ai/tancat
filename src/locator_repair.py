@@ -10,16 +10,48 @@ Design-time only — not used at test runtime.
 from __future__ import annotations
 
 import ast
+import hashlib
 import os
 import re
 import signal
 import subprocess
 import sys
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
+
+#: Bounds for every repair verification re-run (t-2243, mirrors action/adapt.py).
+#: pytest-timeout enforces the per-test bound; the wall bound kills the whole
+#: process tree if pytest or a browser child outlives it.
+VERIFY_TEST_TIMEOUT_S = 120
+VERIFY_TIMEOUT_S = 300
+TIMED_OUT = -1000
+
+
+@dataclass(frozen=True)
+class BoundedProcessResult:
+    """What a bounded child process produced."""
+
+    exit_code: int
+    output: str
+    timed_out: bool
+    bound_seconds: int
+
+
+VerificationStatus = Literal["passed", "failed", "timed-out", "collection-error", "skipped", "error"]
+
+
+@dataclass(frozen=True)
+class VerificationResult:
+    """The result of re-running the repaired test before keeping a patch."""
+
+    passed: bool
+    status: VerificationStatus
+    exit_code: int
+    tail: str = ""
+    message: str = ""
 
 
 @dataclass
@@ -482,29 +514,47 @@ def repair_step_context(test_file: str | Path, test_name: str) -> tuple[str, str
 
 
 @dataclass
+class SkipRepairOutcome:
+    """What an attempt to replace a skip with a verified action did."""
+
+    applied: bool
+    reason: str = ""
+    reverted: bool = False
+    verified: bool = False
+    verification: VerificationResult | None = None
+    original_text: str = ""
+    new_line: str = ""
+    learned: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
 class ManualFixOutcome:
     """What an attempt to apply a human's Fix Locator choice actually did.
 
-    ``applied`` is the only thing that permits learning: a session that
-    captured nothing, a patch that failed, or an empty original locator all
-    leave it False and teach the library nothing (j-0248).
+    ``applied`` is True only when the patch was applied AND the re-run passed.
+    A failed verification restores the original bytes and sets ``reverted``;
+    nothing is learned before that passing run (t-2243).
 
     Attributes:
-        applied: True when the patched source was written to the test file.
+        applied: True when the patched source was kept after passing verification.
         reason: Why not, when ``applied`` is False; "" otherwise.
         patch: The patch that was applied, when one was.
         learned: The learning outcome (``inserted``/``exists``/``reason``) -
             present even when nothing was learned, so the UI can say why.
+        verified: True when the verification re-run passed.
+        reverted: True when a failed verification restored the original file.
+        verification: The verification result, when a run was made.
+        original_text: The original file text, so the UI can offer a revert.
     """
 
     applied: bool
     reason: str = ""
     patch: LocatorPatch | None = None
-    learned: dict[str, Any] = None  # type: ignore[assignment]
-
-    def __post_init__(self) -> None:
-        if self.learned is None:
-            self.learned = {}
+    learned: dict[str, Any] = field(default_factory=dict)
+    verified: bool = False
+    reverted: bool = False
+    verification: VerificationResult | None = None
+    original_text: str = ""
 
 
 def apply_fix_from_codegen(
@@ -518,24 +568,14 @@ def apply_fix_from_codegen(
     page_url: str = "",
     site_name: str = "",
     store: Any | None = None,
+    test_name: str = "",
 ) -> ManualFixOutcome:
-    """Apply the human's captured locator, and teach the library only if it lands.
+    """Apply the human's captured locator, verify it, then learn only on a pass.
 
-    This is the manual Fix Locator path end to end (j-0248): the browser hands
-    back a captured locator, it is written into the test file, and - only when
-    that write really happened - the choice is recorded as a learned pattern for
-    that site, through the same write route the automatic self-healing path
-    uses. Everything the scorer needs travels with it: the action (from the
-    step type), the description (the step label), the chosen selector and the
-    site hash from ``golden_site_hash(site_name, page_url)``.
-
-    Requirements 4 and 5 of the job live here, in one place a test can drive:
-
-    * an abandoned session, a failed session, a recording with no locator, or a
-      patch that fails to apply all return ``applied=False`` and write nothing;
-    * the fix is applied even when learning is switched off or has no usable
-      description/site - the human's correction is never lost to a learning
-      problem, the outcome just says why it was not learned.
+    t-2243: the original file bytes are kept before patching. The exact test is
+    re-run under the bounded runner; only a passing run keeps the patch and
+    teaches the library. A failed, skipped or timed-out run restores the
+    original bytes and never learns (the old path taught before verification).
 
     Args:
         outcome: What the codegen session produced.
@@ -547,6 +587,7 @@ def apply_fix_from_codegen(
         page_url: The page the fix was made on - the site identity's source.
         site_name: Dataset site name when known; "" for a customer site.
         store: Injectable RAG store (tests); defaults to the production store.
+        test_name: The failed test to re-run and verify; empty runs the whole file.
 
     Returns:
         A :class:`ManualFixOutcome`.
@@ -557,6 +598,13 @@ def apply_fix_from_codegen(
     if not str(original_locator).strip():
         return ManualFixOutcome(applied=False, reason="no original locator to replace")
 
+    test_path = Path(test_file)
+    try:
+        original_bytes = test_path.read_bytes()
+    except OSError as exc:
+        return ManualFixOutcome(applied=False, reason=f"could not read the test file: {exc}")
+    original_text = original_bytes.decode("utf-8", errors="replace")
+
     patch = LocatorPatch(
         original_locator=str(original_locator),
         repaired_locator=str(outcome.locator),
@@ -566,7 +614,50 @@ def apply_fix_from_codegen(
     try:
         apply_patch_to_file(patch)
     except Exception as exc:  # LocatorRepairError and anything I/O-shaped
-        return ManualFixOutcome(applied=False, reason=f"could not patch: {exc}")
+        try:
+            test_path.write_bytes(original_bytes)
+        except OSError:
+            pass
+        return ManualFixOutcome(applied=False, reason=f"could not patch: {exc}", original_text=original_text)
+
+    try:
+        verification = verify_test_file(test_path, test_name=test_name)
+    except Exception as exc:
+        try:
+            test_path.write_bytes(original_bytes)
+        except OSError:
+            pass
+        return ManualFixOutcome(
+            applied=False,
+            reason=f"verification could not run: {exc}",
+            patch=patch,
+            learned={"inserted": 0, "exists": 0, "reason": "not learned: patch was not verified"},
+            verified=False,
+            reverted=True,
+            original_text=original_text,
+        )
+    if not verification.passed:
+        try:
+            test_path.write_bytes(original_bytes)
+        except OSError as exc:
+            return ManualFixOutcome(
+                applied=False,
+                reason=f"{verification.message}; could not restore original file: {exc}",
+                patch=patch,
+                learned={"inserted": 0, "exists": 0, "reason": "not learned: patch was not verified"},
+                verification=verification,
+                original_text=original_text,
+            )
+        return ManualFixOutcome(
+            applied=False,
+            reason=verification.message or "the test still did not pass",
+            patch=patch,
+            learned={"inserted": 0, "exists": 0, "reason": "not learned: patch was not verified"},
+            verified=False,
+            reverted=True,
+            verification=verification,
+            original_text=original_text,
+        )
 
     learned: dict[str, Any] = {"inserted": 0, "exists": 0, "reason": "not attempted"}
     try:
@@ -583,7 +674,15 @@ def apply_fix_from_codegen(
     except Exception as exc:  # learning must never cost the human their fix
         learned = {"inserted": 0, "exists": 0, "reason": f"learning failed: {exc}"}
 
-    return ManualFixOutcome(applied=True, patch=patch, learned=learned)
+    return ManualFixOutcome(
+        applied=True,
+        patch=patch,
+        learned=learned,
+        verified=True,
+        reverted=False,
+        verification=verification,
+        original_text=original_text,
+    )
 
 
 _CODEGEN_CALL = re.compile(
@@ -742,6 +841,302 @@ def _wait_quietly(proc: subprocess.Popen[Any], timeout: float = 5.0) -> None:
             proc.kill()
         except OSError:
             pass
+
+
+def failure_excerpt(output: str, *, max_lines: int = 12) -> str:
+    """The lines that say why a re-run failed, with pytest's warnings dropped."""
+    kept: list[str] = []
+    in_warnings = False
+    for line in (output or "").splitlines():
+        stripped = line.strip()
+        if stripped.startswith("=") and "warnings summary" in stripped:
+            in_warnings = True
+            continue
+        if in_warnings and not stripped.startswith("="):
+            continue
+        in_warnings = False
+        if stripped.startswith("-- Docs:"):
+            continue
+        kept.append(line)
+    if not kept:
+        kept = (output or "").splitlines()
+    return "\n".join(kept[-max_lines:])
+
+
+def failure_reason(tail: str) -> str:
+    """One line naming what failed: the FAILED/ERROR line, else the assertion."""
+    lines = [line.strip() for line in (tail or "").splitlines() if line.strip()]
+    for line in lines:
+        if line.startswith(("FAILED ", "ERROR ")):
+            return line
+    for line in lines:
+        if line.startswith("E "):
+            return line[2:].strip()
+    return lines[-1] if lines else ""
+
+
+def file_sha256(path: str | Path) -> str:
+    """The file's digest, or "" when it cannot be read."""
+    try:
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    except OSError:
+        return ""
+
+
+def run_bounded_process(
+    cmd: list[str],
+    *,
+    timeout: int | None = None,
+    cwd: str | None = None,
+    env: dict[str, str] | None = None,
+) -> BoundedProcessResult:
+    """Run *cmd* under a wall bound and kill the whole child tree on timeout."""
+    bound = VERIFY_TIMEOUT_S if timeout is None else timeout
+    kwargs: dict[str, Any] = {
+        "stdout": subprocess.PIPE,
+        "stderr": subprocess.PIPE,
+        "text": True,
+        "encoding": "utf-8",
+        "errors": "replace",
+        "cwd": cwd,
+        "env": env,
+    }
+    if os.name == "nt":
+        kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    else:
+        kwargs["start_new_session"] = True
+    try:
+        proc = subprocess.Popen(cmd, **kwargs)
+    except OSError as exc:
+        return BoundedProcessResult(-1, str(exc), False, bound)
+    try:
+        stdout, stderr = proc.communicate(timeout=bound)
+    except subprocess.TimeoutExpired:
+        _kill_process_tree(proc)
+        try:
+            stdout, stderr = proc.communicate(timeout=30)
+        except subprocess.TimeoutExpired:
+            for stream in (proc.stdout, proc.stderr):
+                try:
+                    if stream is not None:
+                        stream.close()
+                except OSError:
+                    pass
+            stdout, stderr = "", ""
+        note = f"re-run killed at the {bound}s wall bound (per-test bound {VERIFY_TEST_TIMEOUT_S}s)"
+        output = "\n".join(part for part in (stdout or "", stderr or "", note) if part)
+        return BoundedProcessResult(TIMED_OUT, output, True, bound)
+    output = "\n".join(part for part in (stdout or "", stderr or "") if part)
+    return BoundedProcessResult(proc.returncode if proc.returncode is not None else 1, output, False, bound)
+
+
+def pytest_verify_command(
+    test_file: Path,
+    test_names: list[str] | None = None,
+    *,
+    per_test_timeout: int | None = None,
+) -> list[str]:
+    """The verification command for a test file or exact test names."""
+    per_test = VERIFY_TEST_TIMEOUT_S if per_test_timeout is None else per_test_timeout
+    resolved = test_file.resolve()
+    cmd = [sys.executable, "-m", "pytest"]
+    if test_names:
+        for name in test_names:
+            cmd.append(f"{resolved}::{name.split('[', 1)[0]}")
+    else:
+        cmd.append(str(resolved))
+    cmd.extend(
+        [
+            "-v",
+            "--tb=short",
+            "--no-header",
+            "-o",
+            "addopts=",
+            "-p",
+            "no:xdist",
+            "-p",
+            "no:cacheprovider",
+            "--browser=chromium",
+            f"--timeout={per_test}",
+        ]
+    )
+    return cmd
+
+
+def run_pytest_bounded(
+    test_file: str | Path,
+    test_names: list[str] | None = None,
+    *,
+    wall_timeout: int | None = None,
+    per_test_timeout: int | None = None,
+) -> BoundedProcessResult:
+    """Run pytest on *test_file* under the repair verification bounds."""
+    path = Path(test_file)
+    wall = VERIFY_TIMEOUT_S if wall_timeout is None else wall_timeout
+    per_test = VERIFY_TEST_TIMEOUT_S if per_test_timeout is None else per_test_timeout
+    cmd = pytest_verify_command(path, test_names, per_test_timeout=per_test)
+    repo_root = Path(__file__).resolve().parents[1]
+    package_dir = path.resolve().parent
+    existing = os.environ.get("PYTHONPATH", "")
+    env = os.environ.copy()
+    env["PYTHONPATH"] = os.pathsep.join([str(repo_root), str(package_dir), existing])
+    env["AITEST_SKIP_PACKAGE_REFRESH"] = "1"
+    return run_bounded_process(cmd, timeout=wall, cwd=str(package_dir), env=env)
+
+
+def verify_test_file(
+    test_file: str | Path,
+    *,
+    test_name: str = "",
+    wall_timeout: int | None = None,
+    per_test_timeout: int | None = None,
+) -> VerificationResult:
+    """Re-run the repaired test and say honestly whether it passed."""
+    names = [test_name] if test_name else None
+    run = run_pytest_bounded(
+        test_file,
+        names,
+        wall_timeout=wall_timeout,
+        per_test_timeout=per_test_timeout,
+    )
+    tail = failure_excerpt(run.output)
+    if run.timed_out:
+        return VerificationResult(
+            False,
+            "timed-out",
+            TIMED_OUT,
+            tail,
+            f"verification timed out after {run.bound_seconds}s; the patch could not be proved",
+        )
+    from src.pytest_output_parser import parse_pytest_output
+
+    parsed = parse_pytest_output(run.output)
+    if not parsed.results:
+        reason = failure_reason(tail) or f"pytest collected no tests (exit {run.exit_code})"
+        return VerificationResult(
+            False,
+            "collection-error",
+            run.exit_code,
+            tail,
+            f"verification did not run the test: {reason}",
+        )
+    failed = [r for r in parsed.results if r.status in ("failed", "error")]
+    skipped = [r for r in parsed.results if r.status == "skipped"]
+    passed = [r for r in parsed.results if r.status == "passed"]
+    if run.exit_code == 0 and passed and not failed and not skipped:
+        return VerificationResult(True, "passed", 0, "", "")
+    if skipped and not failed and run.exit_code == 0:
+        return VerificationResult(
+            False,
+            "skipped",
+            run.exit_code,
+            tail,
+            "test was skipped instead of passing",
+        )
+    reason = failure_reason(tail) or f"test failed (exit {run.exit_code})"
+    return VerificationResult(False, "failed", run.exit_code, tail, reason)
+
+
+def _page_action_line(locator: str, action: str) -> str:
+    """Build the Playwright line for a captured locator and derived action."""
+    if re.match(r"^(?:locator|get_by_[a-z_]+)\s*\(", locator.strip()):
+        return f"page.{locator.strip()}.{action}()"
+    return f"page.locator({locator!r}).{action}()"
+
+
+def skip_repair_action(step_type: str) -> tuple[str | None, str]:
+    """Map the skipped step's type to a no-argument action, or refuse."""
+    norm = str(step_type or "").strip().lower()
+    if norm in ("click", "check", "uncheck"):
+        return norm, ""
+    if norm in ("fill", "select", "select_option", "press", "type"):
+        return None, f"the skipped step is a {norm} step and needs its value; no automatic change was made"
+    if norm in ("", "unknown"):
+        return None, "cannot tell which action the skipped step used; no automatic change was made"
+    return None, f"cannot derive an action for step type {norm!r}; no automatic change was made"
+
+
+def apply_skip_repair(
+    test_file: str | Path,
+    *,
+    line_number: int,
+    locator: str,
+    step_type: str,
+    test_name: str = "",
+) -> SkipRepairOutcome:
+    """Replace a skip with the step's own action, then keep only if the test passes."""
+    path = Path(test_file)
+    try:
+        original_bytes = path.read_bytes()
+    except OSError as exc:
+        return SkipRepairOutcome(applied=False, reason=f"could not read the test file: {exc}")
+    original_text = original_bytes.decode("utf-8", errors="replace")
+    action, why = skip_repair_action(step_type)
+    if action is None:
+        return SkipRepairOutcome(applied=False, reason=why, original_text=original_text)
+    if not str(locator).strip():
+        return SkipRepairOutcome(applied=False, reason="no locator captured", original_text=original_text)
+    lines = original_text.splitlines()
+    index = line_number - 1
+    if index < 0 or index >= len(lines):
+        return SkipRepairOutcome(
+            applied=False,
+            reason=f"line {line_number} does not exist in the test file",
+            original_text=original_text,
+        )
+    old_line = lines[index]
+    if "pytest.skip" not in old_line:
+        return SkipRepairOutcome(
+            applied=False,
+            reason=f"line {line_number} does not contain pytest.skip",
+            original_text=original_text,
+        )
+    indent = old_line[: len(old_line) - len(old_line.lstrip())]
+    new_line = indent + _page_action_line(locator, action)
+    lines[index] = new_line
+    path.write_text("\n".join(lines), encoding="utf-8")
+    try:
+        verification = verify_test_file(path, test_name=test_name)
+    except Exception as exc:
+        try:
+            path.write_bytes(original_bytes)
+        except OSError:
+            pass
+        return SkipRepairOutcome(
+            applied=False,
+            reason=f"verification could not run: {exc}",
+            reverted=True,
+            verified=False,
+            original_text=original_text,
+            new_line=new_line,
+        )
+    if not verification.passed:
+        try:
+            path.write_bytes(original_bytes)
+        except OSError as exc:
+            return SkipRepairOutcome(
+                applied=False,
+                reason=f"{verification.message}; could not restore original file: {exc}",
+                verification=verification,
+                original_text=original_text,
+                new_line=new_line,
+            )
+        return SkipRepairOutcome(
+            applied=False,
+            reason=verification.message or "the repaired test did not pass",
+            reverted=True,
+            verified=False,
+            verification=verification,
+            original_text=original_text,
+            new_line=new_line,
+        )
+    return SkipRepairOutcome(
+        applied=True,
+        verified=True,
+        verification=verification,
+        original_text=original_text,
+        new_line=new_line,
+    )
 
 
 def _remove_codegen_workdir(work_dir: Path) -> None:

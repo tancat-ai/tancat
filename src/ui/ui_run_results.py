@@ -316,6 +316,14 @@ def _extract_all_steps_before_test(source: str, test_name: str) -> list[str]:
     return steps
 
 
+def _skip_step_type_from_reason(reason: str) -> str:
+    """Derive the skipped step's action from a placeholder token when present."""
+    match = re.search(r"\{\{([A-Z_]+):", reason or "")
+    if match:
+        return match.group(1).lower()
+    return ""
+
+
 def _render_skipped_tests_info(results: list[TestResult]) -> None:
     """Render information about skipped tests, showing why they were skipped."""
     skipped = [r for r in results if r.status == "skipped"]
@@ -330,6 +338,7 @@ def _render_skipped_tests_info(results: list[TestResult]) -> None:
     skip_reasons: dict[str, str] = {}
     skip_lines: dict[str, int] = {}
     skip_urls: dict[str, str] = {}
+    skip_step_types: dict[str, str] = {}
     if saved_path:
         try:
             source = _read_test_code_from_path(saved_path)
@@ -343,6 +352,7 @@ def _render_skipped_tests_info(results: list[TestResult]) -> None:
                 if match:
                     reason = match.group(1).strip().strip("'\"")
                     skip_reasons[test.name] = reason
+                    skip_step_types[test.name] = _skip_step_type_from_reason(reason)
                 # Track line number too
                 ln = _find_skip_line_number(source, test.name)
                 if ln:
@@ -408,6 +418,7 @@ def _render_skipped_tests_info(results: list[TestResult]) -> None:
                     st.session_state.skip_repair_file = saved_path
                     st.session_state.skip_repair_url = skip_urls.get(test.name, "")
                     st.session_state.skip_repair_steps = setup_steps
+                    st.session_state.skip_repair_step_type = skip_step_types.get(test.name, "")
                     st.session_state.skip_repair_status = "browser_opening"
                     st.rerun()
 
@@ -533,44 +544,51 @@ def _render_skip_repair_capture() -> None:
         st.session_state.skip_repair_message = "No locator captured. The browser may have been closed without a click."
     else:
         replacement = outcome.locator
+        step_type = st.session_state.get("skip_repair_step_type", "")
+        if not step_type:
+            try:
+                lines = Path(test_file).read_text(encoding="utf-8").splitlines()
+                idx = int(line_number) - 1
+                if 0 <= idx < len(lines):
+                    step_type = _skip_step_type_from_reason(lines[idx])
+            except Exception:
+                step_type = ""
         try:
-            # Read the current source
-            path = Path(test_file)
-            source = path.read_text(encoding="utf-8")
-            lines = source.splitlines()
-            line_idx = line_number - 1  # 0-based
+            from src.locator_repair import apply_skip_repair
 
-            if line_idx >= len(lines):
-                st.session_state.skip_repair_status = "error"
-                st.session_state.skip_repair_message = f"Line {line_number} does not exist in the test file."
-                st.rerun()
-
-            old_line = lines[line_idx]
-            if "pytest.skip" not in old_line:
-                raise ValueError(f"Line {line_number} does not contain `pytest.skip`: {old_line.strip()}")
-            indent = " " * (len(old_line) - len(old_line.lstrip()))
-            # Replace the pytest.skip() line with a capture locator click
-            new_line = f"{indent}page.locator({replacement!r}).click()"
-            lines[line_idx] = new_line
-            patched_source = "\n".join(lines)
-            path.write_text(patched_source, encoding="utf-8")
-
-            if (
-                st.session_state.get("pipeline_results")
-                and not Path(st.session_state.get("pipeline_saved_path", "")).is_dir()
-            ):
-                st.session_state.pipeline_results = patched_source
-
-            st.session_state.skip_repair_status = "patched"
-            st.session_state.skip_repair_message = (
-                f"`pytest.skip()` replaced with `page.locator({replacement!r}).click()` "
-                f"on line {line_number} of `{test_file}`.\n\n"
-                "You may need to edit the action type (e.g. `.click()` → `.fill('value')`).\n"
-                "Click **Run Generated Tests** to verify the fix."
+            result = apply_skip_repair(
+                test_file,
+                line_number=int(line_number),
+                locator=replacement,
+                step_type=step_type,
+                test_name=test_name,
             )
         except Exception as exc:
             st.session_state.skip_repair_status = "error"
             st.session_state.skip_repair_message = f"Could not apply fix: {exc}"
+        else:
+            if result.applied:
+                if (
+                    st.session_state.get("pipeline_results")
+                    and not Path(st.session_state.get("pipeline_saved_path", "")).is_dir()
+                ):
+                    st.session_state.pipeline_results = Path(test_file).read_text(encoding="utf-8")
+                st.session_state.skip_repair_revert_file = str(test_file)
+                st.session_state.skip_repair_revert_text = result.original_text
+                st.session_state.skip_repair_status = "patched"
+                st.session_state.skip_repair_message = (
+                    f"`pytest.skip()` replaced with `{result.new_line.strip()}` "
+                    f"and verified by re-running `{test_name}`.\n\n"
+                    "The test passed after the change."
+                )
+            else:
+                st.session_state.skip_repair_status = "error"
+                if result.reverted:
+                    st.session_state.skip_repair_message = (
+                        f"Patch reverted: {result.reason}\nThe test did not pass, so the original file was restored."
+                    )
+                else:
+                    st.session_state.skip_repair_message = f"No change made: {result.reason}"
 
     st.rerun()
 
@@ -882,6 +900,24 @@ def _render_skip_repair_result() -> None:
             if st.button("Done", icon=":material/done:"):
                 st.session_state.skip_repair_status = None
                 st.rerun()
+        revert_file = st.session_state.get("skip_repair_revert_file")
+        revert_text = st.session_state.get("skip_repair_revert_text")
+        if revert_file and revert_text is not None:
+            if st.button("Revert fix", icon=":material/undo:"):
+                try:
+                    Path(revert_file).write_text(revert_text, encoding="utf-8")
+                    if (
+                        st.session_state.get("pipeline_results")
+                        and not Path(st.session_state.get("pipeline_saved_path", "")).is_dir()
+                    ):
+                        st.session_state.pipeline_results = revert_text
+                    st.session_state.skip_repair_status = None
+                    st.session_state.skip_repair_message = None
+                    st.session_state.skip_repair_revert_file = None
+                    st.session_state.skip_repair_revert_text = None
+                except OSError as exc:
+                    st.session_state.skip_repair_message = f"Could not revert: {exc}"
+                st.rerun()
     else:
         st.error(message, icon=":material/error:")
         if st.button("Done", icon=":material/done:"):
@@ -1028,13 +1064,35 @@ class RunResultsDisplay:
         RenderDownloads.render()
 
 
+def _self_heal_toast(report: HealingReport) -> tuple[str, str]:
+    """One honest toast line for a self-heal result (t-2243)."""
+    if report.run_error:
+        return f"Self-heal did not complete: {report.run_error}", ":material/error:"
+    if report.total_failures == 0:
+        return "All tests already pass - nothing to heal!", ":material/check_circle:"
+    if report.fixed > 0:
+        message = f"Fixed {report.fixed}/{report.total_failures} failures"
+        if report.reverted:
+            message += f"; {report.reverted} reverted"
+        if report.remaining:
+            message += f"; {report.remaining} still failing"
+        return message, ":material/healing:"
+    if report.reverted > 0:
+        return (
+            f"No fix kept: {report.reverted} patch(es) reverted; {report.remaining} still failing",
+            ":material/warning:",
+        )
+    return f"Could not auto-fix {report.total_failures} failure(s)", ":material/warning:"
+
+
 def _render_self_healing_results(report: HealingReport) -> None:
-    """Render the self-healing report — what was fixed and what remains."""
+    """Render the self-healing report - what was fixed, reverted and remains."""
     st.subheader("Self-healing results", icon=":material/healing:")
 
     with st.grid("auto", min_column_width=110, gap="small"):
         st.metric("Failures", report.total_failures, border=True)
         st.metric("Fixed", report.fixed, delta=f"+{report.fixed}" if report.fixed > 0 else None, border=True)
+        st.metric("Reverted", report.reverted, border=True)
         st.metric(
             "Remaining",
             report.remaining,
@@ -1053,6 +1111,8 @@ def _render_self_healing_results(report: HealingReport) -> None:
 
     if report.unfixable > 0:
         st.caption(f"{report.unfixable} failure(s) could not be automatically fixed.")
+    if report.reverted > 0:
+        st.caption(f"{report.reverted} patch(es) reverted because verification did not pass.")
     if report.learned > 0:
         st.caption(f"{report.learned} corrected locator(s) written back to the RAG store (self-learning).")
 
@@ -1075,9 +1135,9 @@ def _render_self_healing_results(report: HealingReport) -> None:
             st.rerun()
     elif report.remaining > 0:
         st.warning(
-            f"{report.remaining} test(s) still failing. "
-            "Re-run tests to see current state, then use 'Fix Locator' "
-            "for any remaining locator failures.",
+            f"{report.fixed} fixed, {report.remaining} test(s) still failing, "
+            f"{report.reverted} reverted. Re-run tests to see current state, then use "
+            "'Fix Locator' for any remaining locator failures.",
             icon=":material/warning:",
         )
         col1, col2 = st.columns(2)
@@ -1162,18 +1222,8 @@ def _render_failed_tests_repair(results: list[TestResult], run_result: RunResult
                 runner = SelfHealingRunner(max_iterations=3)
                 report = runner.heal(saved_path, on_progress=_update_status)
                 st.session_state.self_healing_report = report
-                if report.total_failures == 0:
-                    st.toast("All tests already pass — nothing to heal!", icon=":material/check_circle:")
-                elif report.fixed > 0:
-                    st.toast(
-                        f"Fixed {report.fixed}/{report.total_failures} failures!",
-                        icon=":material/healing:",
-                    )
-                else:
-                    st.toast(
-                        f"Could not auto-fix {report.total_failures} failure(s)",
-                        icon=":material/warning:",
-                    )
+                message, icon = _self_heal_toast(report)
+                st.toast(message, icon=icon)
             except Exception as e:
                 st.error(f"Self-healing failed: {e}", icon=":material/error:")
                 st.session_state.self_healing_report = None
@@ -1261,6 +1311,8 @@ def _render_failed_tests_repair(results: list[TestResult], run_result: RunResult
                         st.session_state.repair_status = "waiting"
                         st.session_state.repair_test_name = result.name
                         st.session_state.repair_test_file = result.file_path
+                        st.session_state.repair_revert_file = None
+                        st.session_state.repair_revert_text = None
                         # B-041: the classifier never fills in failure_url /
                         # line_number (both stay None), so the repair browser
                         # used to open at the starting URL and the patch search
@@ -1286,7 +1338,7 @@ def _render_repair_panel() -> None:
         _render_repair_waiting_panel()
     elif repair_status == "browser_requested":
         _render_repair_browser_session()
-    elif repair_status in ("patched", "error"):
+    elif repair_status in ("patched", "error", "reverted"):
         _render_repair_result_panel()
 
 
@@ -1369,9 +1421,8 @@ def _render_repair_browser_session() -> None:
         # Previously line_number was always 1 (classifier never set it), so the
         # window missed the call and patches silently failed.
         line_number = st.session_state.get("repair_line_number") or (detail.line_number if detail else None) or 1
-        # j-0248: apply the human's choice and, only if it really lands, teach
-        # the library at this site. One call, so "applied" and "learned" cannot
-        # disagree.
+        # j-0248 / t-2243: apply the human's choice, verify it by re-running
+        # the failed test, and teach the library only when the test passes.
         result = apply_fix_from_codegen(
             outcome,
             original_locator=detail.raw_locator if detail and detail.raw_locator else "",
@@ -1380,6 +1431,7 @@ def _render_repair_browser_session() -> None:
             step_label=st.session_state.get("repair_step_label", ""),
             step_type=st.session_state.get("repair_step_type", ""),
             page_url=failure_url,
+            test_name=st.session_state.get("repair_test_name", ""),
         )
         if result.applied and result.patch is not None:
             if (
@@ -1398,16 +1450,25 @@ def _render_repair_browser_session() -> None:
             else:
                 learned_line = f"Learning skipped: {learned.get('reason', 'unknown reason')}\n"
 
+            st.session_state.repair_revert_file = str(result.patch.test_file)
+            st.session_state.repair_revert_text = result.original_text
             st.session_state.repair_status = "patched"
             st.session_state.repair_message = (
                 f"Locator patched: `{replacement}`\n"
                 f"Changed line(s) in `{result.patch.test_file}`\n"
+                f"Verified by re-running `{st.session_state.get('repair_test_name', 'the test')}` - the test passed.\n"
                 f"{learned_line}"
-                "Click **Run Generated Tests** to verify the fix."
             )
         else:
+            st.session_state.repair_revert_file = None
+            st.session_state.repair_revert_text = None
             st.session_state.repair_status = "error"
-            st.session_state.repair_message = f"Could not patch: {result.reason}"
+            if result.reverted:
+                st.session_state.repair_message = (
+                    f"Patch reverted: {result.reason}\nThe test did not pass, so the original file was restored."
+                )
+            else:
+                st.session_state.repair_message = f"Could not patch: {result.reason}"
 
     st.rerun()
 
@@ -1421,6 +1482,8 @@ def _render_repair_result_panel() -> None:
 
     if status == "patched":
         st.success(message, icon=":material/check_circle:")
+    elif status == "reverted":
+        st.info(message, icon=":material/undo:")
     else:
         st.error(message, icon=":material/error:")
 
@@ -1443,8 +1506,30 @@ def _render_repair_result_panel() -> None:
             st.session_state.repair_target = None
             _handle_run_tests()
     with reset_col:
+        if status == "patched" and st.session_state.get("repair_revert_text") is not None:
+            if st.button("Revert fix", icon=":material/undo:"):
+                revert_file = st.session_state.get("repair_revert_file", "")
+                revert_text = st.session_state.get("repair_revert_text", "")
+                try:
+                    if revert_file:
+                        Path(revert_file).write_text(revert_text, encoding="utf-8")
+                        if (
+                            st.session_state.get("pipeline_results")
+                            and not Path(st.session_state.get("pipeline_saved_path", "")).is_dir()
+                        ):
+                            st.session_state.pipeline_results = revert_text
+                    st.session_state.repair_status = "reverted"
+                    st.session_state.repair_message = "Fix reverted - original test file restored."
+                    st.session_state.repair_revert_file = None
+                    st.session_state.repair_revert_text = None
+                except OSError as exc:
+                    st.session_state.repair_status = "error"
+                    st.session_state.repair_message = f"Could not revert: {exc}"
+                st.rerun()
         if st.button("Done", icon=":material/done:"):
             st.session_state.repair_status = None
             st.session_state.repair_target = None
             st.session_state.repair_message = None
+            st.session_state.repair_revert_file = None
+            st.session_state.repair_revert_text = None
             st.rerun()

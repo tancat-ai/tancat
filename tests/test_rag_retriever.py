@@ -147,7 +147,7 @@ def _build_retriever(
     """Build a RAGRetriever with a fake in-memory store."""
     embedder = _FakeEmbedder(dimension=16)
     backend = _InMemoryBackend(dimension=16)
-    store = RAGStore(backend, embedder)
+    store = RAGStore(backend, embedder)  # type: ignore[arg-type]
     if patterns:
         store.add_patterns(patterns)
     return RAGRetriever(store)
@@ -187,7 +187,7 @@ class TestRAGRetrieverEmbedderMismatch:
 
     @pytest.fixture
     def retriever(self) -> RAGRetriever:
-        store = RAGStore(_MismatchBackend(dimension=16), _FakeEmbedder())
+        store = RAGStore(_MismatchBackend(dimension=16), _FakeEmbedder())  # type: ignore[arg-type]
         return RAGRetriever(store)
 
     def test_enabled_is_false_on_mismatch(self, retriever: RAGRetriever) -> None:
