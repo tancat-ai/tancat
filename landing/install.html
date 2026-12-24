@@ -126,7 +126,7 @@ uv run streamlit run streamlit_app.py</code></pre>
     <div class="mt-4 bg-cardbg border border-slate-800 rounded-2xl p-5">
       <div class="text-xs font-mono uppercase tracking-wider text-amber-400">Activate</div>
 <pre class="mt-3 bg-midnight border border-slate-800 rounded-lg p-3 font-mono text-xs text-emerald-300 overflow-x-auto"><code>tancat licence activate XXXX-XXXX-XXXX-XXXX-XXXX</code></pre>
-      <p class="text-slate-300 text-xs mt-2">The key is in your order email, and it is entered once. In the UI, the <strong class="text-slate-200">License &amp; Usage</strong> panel has the same field: the sidebar is the left column, and the panel sits under the LLM check.</p>
+      <p class="text-slate-300 text-xs mt-2">The key is in your order email, and it is entered once. In the UI, open <strong class="text-slate-200">Settings &gt; Account</strong> from the left navigation and use the same field there.</p>
     </div>
 
     <div class="mt-4 bg-cardbg border border-slate-800 rounded-2xl p-5">
@@ -139,7 +139,7 @@ uv run streamlit run streamlit_app.py</code></pre>
 
   <section class="mt-10">
     <h2 class="text-lg font-bold text-white">3. Check it worked</h2>
-    <p class="text-slate-400 text-xs mt-1">Run <code class="text-amber-300 font-mono">tancat licence status</code> (or <code class="text-amber-300 font-mono">uv run tancat licence status</code>). An activated key reports the instance, the date it was activated and when the update window ends; the <strong class="text-slate-200">License &amp; Usage</strong> panel in the sidebar shows the tier.</p>
+    <p class="text-slate-400 text-xs mt-1">Run <code class="text-amber-300 font-mono">tancat licence status</code> (or <code class="text-amber-300 font-mono">uv run tancat licence status</code>). An activated key reports the instance, the date it was activated and when the update window ends; in the UI, <strong class="text-slate-200">Settings &gt; Account</strong> shows the licence status and usage counters, and the sidebar keeps a compact account summary.</p>
     <div class="mt-4 border border-emerald-500/40 bg-emerald-500/10 rounded-2xl p-5">
       <div class="text-xs font-mono uppercase tracking-wider text-emerald-400">An activated licence reports (example)</div>
 <pre class="mt-3 bg-midnight border border-slate-800 rounded-lg p-3 font-mono text-xs text-emerald-300 overflow-x-auto"><code>Source:       activated licence key (...\licence.json)
