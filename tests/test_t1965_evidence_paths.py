@@ -350,12 +350,12 @@ def test_count_run_results_reads_the_resolved_evidence_dir(package: Path) -> Non
 
 
 # ---------------------------------------------------------------------------
-# Clean-suite export ships the evidence and the DB
+# Clean-suite export ships the package's evidence; never the workspace DB
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("export_mode", ["FLAT", "POM"])
-def test_clean_suite_export_includes_evidence_and_db_on_both_layouts(
+def test_clean_suite_export_includes_package_evidence_without_the_workspace_db(
     package: Path, tmp_path: Path, export_mode: str
 ) -> None:
     from src.export_service import export_clean_suite
@@ -370,7 +370,14 @@ def test_clean_suite_export_includes_evidence_and_db_on_both_layouts(
     export_dir = Path(result.export_dir)
     assert (export_dir / "evidence" / SIDECAR_NAME).is_file()
     assert (export_dir / "evidence" / "shot.png").is_file()
-    assert (export_dir / "evidence" / "run_results.sqlite").is_file()
+    if package.name == "package":
+        # Run layout: the history DB is the workspace-wide state database, not
+        # this run's evidence, so the clean export does not copy it.
+        assert not (export_dir / "evidence" / "run_results.sqlite").exists()
+    else:
+        # Legacy layout: the DB lives inside the source package's evidence and
+        # is part of the source package's evidence folder.
+        assert (export_dir / "evidence" / "run_results.sqlite").is_file()
 
 
 # ---------------------------------------------------------------------------

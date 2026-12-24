@@ -278,10 +278,13 @@ def _load_sidecars(evidence_dir: Path) -> list[dict[str, Any]]:
 def _truth(sidecars: Iterable[dict[str, Any]]) -> dict[str, Any]:
     """The facts every report must agree on, taken from the evidence itself."""
     tests = list(sidecars)
+    statuses = [str(t.get("test", {}).get("status") or "") for t in tests]
     return {
         "tests": len(tests),
-        "passed": sum(1 for t in tests if t.get("test", {}).get("status") == "passed"),
-        "failed": sum(1 for t in tests if t.get("test", {}).get("status") == "failed"),
+        "passed": statuses.count("passed"),
+        "failed": statuses.count("failed"),
+        "errors": statuses.count("error"),
+        "partial_pass": statuses.count("partial_pass"),
         "steps": sum(len(t.get("steps", [])) for t in tests),
         "mismatches": sum(1 for t in tests for s in t.get("steps", []) if s.get("page_mismatch")),
         "redirects": sum(1 for t in tests for s in t.get("steps", []) if (s.get("navigation") or {}).get("redirected")),
@@ -289,22 +292,29 @@ def _truth(sidecars: Iterable[dict[str, Any]]) -> dict[str, Any]:
 
 
 def _facts_from_csv(text: str) -> dict[str, Any]:
-    lines = [ln for ln in text.splitlines() if ln.strip()]
-    rows = list(lines[1:])
-    statuses = [r.split(",")[3] for r in rows if len(r.split(",")) > 3]
+    import csv
+    import io
+
+    rows = list(csv.DictReader(io.StringIO(text.lstrip("\ufeff"))))
+    statuses = [str(r.get("status") or "") for r in rows]
     return {
         "tests": len(rows),
         "passed": statuses.count("passed"),
         "failed": statuses.count("failed"),
-        "steps": sum(int(r.split(",")[5] or 0) for r in rows if len(r.split(",")) > 5 and r.split(",")[5].isdigit()),
+        "errors": statuses.count("error"),
+        "partial_pass": statuses.count("partial_pass"),
+        "steps": sum(int(str(r.get("step_count") or 0) or 0) for r in rows),
     }
 
 
 def _facts_from_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    statuses = [str(row.get("status") or "") for row in rows]
     return {
         "tests": len(rows),
-        "passed": sum(1 for r in rows if r.get("status") == "passed"),
-        "failed": sum(1 for r in rows if r.get("status") == "failed"),
+        "passed": statuses.count("passed"),
+        "failed": statuses.count("failed"),
+        "errors": statuses.count("error"),
+        "partial_pass": statuses.count("partial_pass"),
     }
 
 
@@ -360,6 +370,8 @@ def check_reports(evidence_dir: Path, report: Report, workdir: Path) -> None:
     junit_facts = {
         "tests": junit_text.count("<testcase "),
         "failed": junit_text.count("<failure"),
+        "errors": junit_text.count("<error"),
+        "partial_pass": junit_text.count('type="partial_pass"'),
     }
     json_facts = _facts_from_rows(json.loads(json_text))
 
@@ -367,10 +379,13 @@ def check_reports(evidence_dir: Path, report: Report, workdir: Path) -> None:
         ("CSV", csv_facts),
         ("NDJSON", ndjson_facts),
         ("JSON", json_facts),
+        ("JUnit", junit_facts),
     ):
         report.add("reports", f"{fmt} test count", truth["tests"], facts["tests"])
-        report.add("reports", f"{fmt} passed", truth["passed"], facts["passed"])
+        report.add("reports", f"{fmt} passed", truth["passed"], facts.get("passed", truth["tests"] - facts["failed"]))
         report.add("reports", f"{fmt} failed", truth["failed"], facts["failed"])
+        report.add("reports", f"{fmt} errors", truth["errors"], facts.get("errors", 0))
+        report.add("reports", f"{fmt} partial_pass", truth["partial_pass"], facts.get("partial_pass", 0))
     report.add("reports", "CSV step total", truth["steps"], csv_facts["steps"])
     report.add("reports", "JUnit testcases", truth["tests"], junit_facts["tests"])
     report.add("reports", "JUnit failures", truth["failed"], junit_facts["failed"])
@@ -382,7 +397,13 @@ def check_reports(evidence_dir: Path, report: Report, workdir: Path) -> None:
     )
     # The rendered summary carries the counts; a word-search would pass on any
     # page that merely mentions the word "passed".
-    for label, key in (("total", "tests"), ("passed", "passed"), ("failed", "failed")):
+    for label, key in (
+        ("total", "tests"),
+        ("passed", "passed"),
+        ("failed", "failed"),
+        ("errors", "errors"),
+        ("partial_pass", "partial_pass"),
+    ):
         report.add(
             "reports",
             f"HTML summary {label}",
@@ -500,6 +521,7 @@ def _truth_totals(sidecars: list[dict[str, Any]], wall_duration_s: float) -> dic
         "failed": statuses.count("failed"),
         "skipped": statuses.count("skipped"),
         "errors": statuses.count("error"),
+        "partial_pass": statuses.count("partial_pass"),
         "wall_duration_s": round(float(wall_duration_s), 2),
     }
 
@@ -725,8 +747,9 @@ def extract_s_local_markdown(text: str) -> dict[str, Any]:
         "total": int(_field(text, r"- \*\*Total Tests:\*\* (\d+)") or 0),
         "passed": int(_field(text, r"- \*\*Passed:\*\* (\d+)") or 0),
         "failed": int(_field(text, r"- \*\*Failed:\*\* (\d+)") or 0),
+        "errors": int(_field(text, r"- \*\*Errors:\*\* (\d+)") or 0),
+        "partial_pass": int(_field(text, r"- \*\*Partial pass:\*\* (\d+)") or 0),
         "skipped": int(_field(text, r"- \*\*Skipped:\*\* (\d+)") or 0),
-        "errors": 0,
         "wall_duration_s": round(float(_field(text, r"- \*\*Total Duration:\*\* ([\d.]+)s") or 0.0), 2),
     }
     return {"totals": totals, "tests": _markdown_section_tests(text, "local")}
@@ -738,7 +761,8 @@ def extract_s_jira_markdown(text: str) -> dict[str, Any]:
         "passed": int(_field(text, r"Passed: (\d+)") or 0),
         "failed": int(_field(text, r"Failed: (\d+)") or 0),
         "skipped": int(_field(text, r"Skipped: (\d+)") or 0),
-        "errors": 0,
+        "errors": int(_field(text, r"Errors: (\d+)") or 0),
+        "partial_pass": int(_field(text, r"Partial pass: (\d+)") or 0),
         "wall_duration_s": round(float(_field(text, r"Total Duration: ([\d.]+)s") or 0.0), 2),
     }
     return {
@@ -756,7 +780,8 @@ def extract_s_report_json(text: str) -> dict[str, Any]:
         "passed": int(summary.get("passed", 0)),
         "failed": int(summary.get("failed", 0)),
         "skipped": int(summary.get("skipped", 0)),
-        "errors": 0,
+        "errors": int(summary.get("errors", 0)),
+        "partial_pass": int(summary.get("partial_pass", 0)),
         "wall_duration_s": round(float(summary.get("duration_s", 0.0)), 2),
     }
     tests: dict[str, dict[str, Any]] = {}
@@ -812,8 +837,9 @@ def extract_s_html(text: str) -> dict[str, Any]:
         "total": _html_stat(text, "total"),
         "passed": _html_stat(text, "passed"),
         "failed": _html_stat(text, "failed"),
+        "errors": _html_stat(text, "errors") or 0,
+        "partial_pass": _html_stat(text, "partial_pass") or 0,
         "skipped": _html_stat(text, "skipped"),
-        "errors": 0,
     }
     tests: dict[str, dict[str, Any]] = {}
     blocks = re.split(r"<div class='test-item' id='test-\d+'>", text)[1:]
@@ -857,6 +883,29 @@ def extract_s_html(text: str) -> dict[str, Any]:
     return {"totals": totals, "tests": tests}
 
 
+def _csv_list_items(raw: str) -> list[str]:
+    """Decode the export's backslash-escaped pipe-joined list cell."""
+    items: list[str] = []
+    current: list[str] = []
+    index = 0
+    while index < len(raw):
+        char = raw[index]
+        if char == "\\" and index + 1 < len(raw):
+            nxt = raw[index + 1]
+            current.append({"n": "\n", "r": "\r", "\\": "\\", "|": "|"}.get(nxt, nxt))
+            index += 2
+            continue
+        if char == "|":
+            items.append("".join(current))
+            current = []
+        else:
+            current.append(char)
+        index += 1
+    if current or raw.endswith("|"):
+        items.append("".join(current))
+    return items
+
+
 def extract_s_csv(text: str) -> dict[str, Any]:
     import csv
     import io
@@ -871,6 +920,7 @@ def extract_s_csv(text: str) -> dict[str, Any]:
         "failed": statuses.count("failed"),
         "skipped": statuses.count("skipped"),
         "errors": statuses.count("error"),
+        "partial_pass": statuses.count("partial_pass"),
     }
     tests: dict[str, dict[str, Any]] = {}
     for row in rows:
@@ -885,7 +935,7 @@ def extract_s_csv(text: str) -> dict[str, Any]:
             "status": status,
             "duration_s": round(float(row.get("duration_s") or 0.0), 2),
             "step_count": int(str(row.get("step_count") or 0) or 0),
-            "step_types": [p for p in str(row.get("step_types") or "").split("|") if p],
+            "step_types": _csv_list_items(str(row.get("step_types") or "")),
             "criterion": str(row.get("criterion") or ""),
             "skip_reason": reason if status == "skipped" else "",
             "failure_reason": reason if status in ("failed", "error", "partial_pass") else "",
@@ -910,6 +960,7 @@ def extract_s_ndjson(text: str) -> dict[str, Any]:
         "failed": statuses.count("failed"),
         "skipped": statuses.count("skipped"),
         "errors": statuses.count("error"),
+        "partial_pass": statuses.count("partial_pass"),
     }
     return {"totals": totals, "tests": tests}
 
@@ -918,7 +969,14 @@ def extract_s_junit(text: str) -> dict[str, Any]:
     root = ET.fromstring(text)
     suites = list(root) if root.tag == "testsuites" else [root]
     tests: dict[str, dict[str, Any]] = {}
-    totals: dict[str, Any] = {"total": 0, "passed": 0, "failed": 0, "skipped": 0, "errors": 0}
+    totals: dict[str, Any] = {
+        "total": 0,
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "partial_pass": 0,
+    }
     classnames: set[str] = set()
     suite_time = 0.0
     for suite in suites:
@@ -940,6 +998,8 @@ def extract_s_junit(text: str) -> dict[str, Any]:
             if failure is not None:
                 status = "failed"
                 reason = failure.get("message", "") or (failure.text or "").strip()
+                if failure.get("type") == "partial_pass":
+                    totals["partial_pass"] += 1
             elif error is not None:
                 status = "error"
                 reason = error.get("message", "") or (error.text or "").strip()
@@ -1184,17 +1244,37 @@ def check_run_fixture(run_root: Path, report: Report, workdir: Path) -> None:
             "page_url",
         ),
     )
-    workspace = (workdir / "workspace").resolve()
+    package_dir = outputs["csv"].parent.resolve()
     missing_sidecar = []
+    absolute_sidecars = []
     for test in s_csv["tests"].values():
         rel = str(test.get("sidecar_path") or "")
-        if not rel or not (workspace / rel).is_file() and not (workdir / rel).is_file():
+        if not rel or Path(rel).is_absolute():
+            absolute_sidecars.append(rel)
+            continue
+        if not (package_dir / rel).resolve().is_file():
             missing_sidecar.append(rel)
-    report.add("s", "csv sidecar paths resolve", [], missing_sidecar)
+    report.add("s", "csv sidecar paths resolve from package", [], missing_sidecar)
+    report.add("s", "csv sidecar paths are package-relative", [], absolute_sidecars)
+
+    for fmt, data in (
+        ("md", s_md),
+        ("json", s_json),
+        ("html", s_html),
+        ("jira", s_jira),
+        ("csv", s_csv),
+    ):
+        for key in ("errors", "partial_pass"):
+            report.add(
+                "s",
+                f"{fmt} {key}",
+                truth["totals"][key],
+                (data.get("totals") or {}).get(key),
+            )
 
     ndjson_text = outputs["ndjson"].read_text(encoding="utf-8")
     s_ndjson = extract_s_ndjson(ndjson_text)
-    for key in ("total", "passed", "failed", "skipped"):
+    for key in ("total", "passed", "failed", "skipped", "errors", "partial_pass"):
         report.add("s", f"ndjson {key}", truth["totals"][key], s_ndjson["totals"][key])
     for base, sidecar in truth["sidecars"].items():
         got = _lookup_test(s_ndjson["tests"], base)
@@ -1220,7 +1300,7 @@ def check_run_fixture(run_root: Path, report: Report, workdir: Path) -> None:
 
     junit_text = outputs["junit"].read_text(encoding="utf-8")
     s_junit = extract_s_junit(junit_text)
-    for key in ("total", "failed", "skipped", "errors"):
+    for key in ("total", "failed", "skipped", "errors", "partial_pass"):
         report.add("s", f"junit {key}", truth["totals"][key], s_junit["totals"][key])
     report.add("s", "junit suite time = wall", truth["totals"]["wall_duration_s"], s_junit["totals"]["suite_time_s"])
     report.add("s", "junit one classname per run", 1, len(s_junit["classnames"]))
