@@ -14,16 +14,26 @@ Design:
 from __future__ import annotations
 
 import glob
+import hashlib
 import json
 import logging
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from src.failure_classifier import FailureCategory, FailureDetail, classify_failure
 from src.llm_client import LLMClient
+from src.locator_repair import (
+    TIMED_OUT,
+    VERIFY_TEST_TIMEOUT_S,
+    VERIFY_TIMEOUT_S,
+    VerificationResult,
+    failure_excerpt,
+    run_pytest_bounded,
+)
 from src.pytest_output_parser import RunResult, TestResult, parse_pytest_output
 
 logger = logging.getLogger(__name__)
@@ -67,9 +77,14 @@ class HealingReport:
     iterations: int = 0
     patches: list[AppliedPatch] = field(default_factory=list)
     final_results: list[TestResult] = field(default_factory=list)
-    # Locator corrections written back to the RAG store (AI-035 self-healing
-    # write-back). Never breaks healing if learning fails.
+    # Locator corrections written back to the RAG store only after a passing
+    # verification. Never breaks healing if learning fails.
     learned: int = 0
+    # Patches restored to the original file bytes because verification failed,
+    # timed out or collected nothing (t-2243).
+    reverted: int = 0
+    # Where the adaptation.json-style receipt was written, when one was.
+    receipt_path: str = ""
     # Failures that are locator-type but couldn't be auto-fixed — candidates
     # for interactive repair (opens browser, user clicks correct element).
     interactive_repair_candidates: list[dict[str, Any]] = field(default_factory=list)
@@ -84,7 +99,9 @@ class HealingReport:
 
     @property
     def all_fixed(self) -> bool:
-        return self.remaining == 0 and self.total_failures > 0
+        return (
+            not self.run_error and self.remaining == 0 and self.total_failures > 0 and self.fixed >= self.total_failures
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -228,13 +245,11 @@ class SelfHealingRunner:
     ) -> HealingReport:
         """Run the self-healing loop on a test file.
 
-        Args:
-            test_file: Path to the generated test file.
-            test_names: Optional list of specific test names to heal.
-            on_progress: Optional callback for progress messages (e.g., Streamlit status).
-
-        Returns:
-            HealingReport with fix counts, patches applied, and final results.
+        t-2243: every patch is a keep-or-revert transaction. The file bytes are
+        snapshotted before the patch; the target test is re-run under the
+        bounded runner; only a passing run keeps the patch and teaches the RAG
+        store. A failed, skipped, timed-out or uncollected run restores the
+        original bytes and records the attempt in ``adaptation.json``.
         """
 
         def _progress(msg: str) -> None:
@@ -255,6 +270,8 @@ class SelfHealingRunner:
         if not test_path.exists():
             raise FileNotFoundError(f"Test file not found: {test_file}")
 
+        original_bytes = test_path.read_bytes()
+        original_sha = hashlib.sha256(original_bytes).hexdigest()
         package_dir = test_path.parent
         has_package_manifest = (package_dir / "package_manifest.json").is_file()
         snapshot = None
@@ -335,15 +352,85 @@ class SelfHealingRunner:
                 _progress(f"Loaded scraped elements for {len(self._scraped_data)} page(s) for reviewer context")
 
         report = HealingReport()
+        attempts: list[dict[str, Any]] = []
+        receipt_generated_at = datetime.now(UTC).isoformat(timespec="seconds")
+        wall_bound = VERIFY_TIMEOUT_S
+        per_test_bound = VERIFY_TEST_TIMEOUT_S
         current_test_names = test_names  # None means "all tests"
-        # Track per-test attempt history across iterations for reflection
         per_test_attempts: dict[str, list[dict[str, str]]] = {}
-        last_run: RunResult | None = None  # B-070: reused when no patch was applied
+        last_run: RunResult | None = None  # B-070: reused when no patch was kept
+        last_iteration = 0
+
+        def _write_receipt() -> None:
+            if not attempts:
+                return
+            applied = sum(1 for a in attempts if a.get("status") == "applied")
+            reverted = sum(1 for a in attempts if a.get("status") == "reverted")
+            timed_out = sum(1 for a in attempts if a.get("verification_status") == "timed-out")
+            payload = {
+                "generated_at": receipt_generated_at,
+                "source": "self_healing",
+                "package": str(package_dir),
+                "bounds": {"wall_seconds": wall_bound, "per_test_seconds": per_test_bound},
+                "summary": {
+                    "candidates": len(attempts),
+                    "applied": applied,
+                    "reverted": reverted,
+                    "timed_out": timed_out,
+                    "patch_failed": len(attempts) - applied - reverted,
+                    "fixed": report.fixed,
+                    "remaining": report.remaining,
+                },
+                "candidates": attempts,
+            }
+            receipt_path = package_dir / "adaptation.json"
+            try:
+                receipt_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+                report.receipt_path = str(receipt_path)
+            except OSError as exc:
+                logger.warning("Could not write self-heal receipt: %s", exc)
+
+        def _record_attempt(
+            result: TestResult,
+            patch: AppliedPatch,
+            *,
+            status: str,
+            verification_status: str = "",
+            message: str = "",
+            exit_code: int = 0,
+            tail: str = "",
+            original_sha: str = "",
+            patched_sha: str = "",
+            restored_sha: str = "",
+            restored_matches: bool | None = None,
+        ) -> dict[str, Any]:
+            entry: dict[str, Any] = {
+                "test": result.name,
+                "strategy": patch.strategy,
+                "diagnosis": patch.diagnosis,
+                "patch": {
+                    "file": str(test_path),
+                    "before": patch.old_text,
+                    "after": patch.new_text,
+                },
+                "status": status,
+                "verification_status": verification_status,
+                "message": message,
+                "original_sha256": original_sha,
+                "patched_sha256": patched_sha,
+                "re_run": {"exit_code": exit_code, "tail": tail[-800:]},
+            }
+            if restored_sha:
+                entry["restored_sha256"] = restored_sha
+                entry["restored_matches_original"] = bool(restored_matches)
+            attempts.append(entry)
+            _write_receipt()
+            return entry
 
         for iteration in range(1, self.max_iterations + 1):
+            last_iteration = iteration
             _progress(f"Healing iteration {iteration}/{self.max_iterations} — running tests...")
 
-            # 1. Run tests
             run_result = self._run_pytest(test_path, current_test_names)
             if iteration == 1:
                 baseline_run = run_result
@@ -352,83 +439,87 @@ class SelfHealingRunner:
 
             if not failed:
                 if not run_result.results:
-                    # No results at all — pytest timed out or failed to
-                    # collect. This is NOT "all tests pass"; report it.
-                    # Keep any failure count already recorded in earlier
-                    # iterations; only first-iteration empty runs have 0.
+                    # No results at all - pytest timed out or failed to collect.
+                    # This is NOT "all tests pass"; report it.
                     _progress("Test run produced no results (timeout or collection error).")
+                    if report.patches:
+                        try:
+                            test_path.write_bytes(original_bytes)
+                        except OSError:
+                            pass
+                        for entry in attempts:
+                            if entry.get("status") == "applied":
+                                entry["status"] = "reverted"
+                                entry["verification_status"] = "collection-error"
+                                entry["message"] = "final verification produced no results; restored original file"
+                                entry["restored_sha256"] = original_sha
+                                entry["restored_matches_original"] = True
+                        report.reverted += len(report.patches)
+                        report.patches.clear()
+                    report.fixed = 0
+                    report.remaining = report.total_failures
                     report.iterations = iteration
                     report.final_results = _finalize_package(run_result).results
                     report.attempt_history = dict(per_test_attempts)
-                    # Honesty: patches applied earlier in this heal were never
-                    # verified by a collecting re-run, so none of them may be
-                    # counted as fixed. A dedented patch makes the file fail to
-                    # import - this used to report "fixed 1 / remaining 0" on a
-                    # suite that no longer collects.
-                    if report.patches:
-                        report.fixed = 0
-                        report.remaining = report.total_failures
-                    report.run_error = f"Self-heal test run produced no results — {run_result.raw_output[:200]}"
+                    report.run_error = (
+                        f"Self-heal test run produced no results (timeout or collection error) - "
+                        f"{run_result.raw_output[:200]}"
+                    )
+                    _write_receipt()
                     return report
                 _progress("All tests pass — healing complete!")
                 report.total_failures = report.total_failures or 0
+                report.fixed = min(report.fixed, report.total_failures)
+                report.remaining = 0
                 report.iterations = iteration
                 report.final_results = _finalize_package(run_result).results
                 report.attempt_history = dict(per_test_attempts)
+                _write_receipt()
                 return report
 
-            # Track initial failure count on first iteration
             if iteration == 1:
                 report.total_failures = len(failed)
                 _progress(f"Found {len(failed)} failed test(s). Analyzing with LLM reviewer...")
 
-            # 2. Read test source once
             test_source = test_path.read_text(encoding="utf-8")
-
-            # 3. Process each failure
+            attempted_this_iteration = 0
             fixed_this_iteration = 0
+            stop_after_iteration = False
+
             for result in failed:
                 _progress(f"Reviewing: {result.name}...")
                 detail = classify_failure(result.error_message)
 
-                # Pre-screen: skip LLM for clearly unfixable failures
                 if not self._pre_screen_failure(detail):
-                    _progress(f"  ⏭ Pre-screened as unfixable ({detail.category})")
+                    _progress(f"  Pre-screened as unfixable ({detail.category})")
                     report.unfixable += 1
                     self._maybe_add_interactive_candidate(report, result, detail)
                     continue
 
-                # Get prior attempts for this test (reflection context)
                 prior = per_test_attempts.get(result.name, [])
                 patch = self._review_and_suggest(result, detail, test_source, test_path=test_path, prior_attempts=prior)
-                report.total_llm_calls += 1  # Count each LLM reviewer call
+                report.total_llm_calls += 1
 
                 if patch is None:
                     report.unfixable += 1
                     self._maybe_add_interactive_candidate(report, result, detail)
                     continue
 
-                # Apply the patch
-                if self._apply_patch(test_path, test_source, patch):
-                    report.patches.append(patch)
-                    fixed_this_iteration += 1
-                    # AI-035: a verified locator replacement writes back to the
-                    # RAG store (guarded — learning never breaks healing).
-                    if patch.strategy == "replace_locator" and self._learn_from_patch(test_path, result, patch):
-                        report.learned += 1
-                    # Record the attempt for reflection if it fails again
-                    per_test_attempts.setdefault(result.name, []).append(
-                        {
-                            "strategy": patch.strategy,
-                            "old_text": patch.old_text[:120],
-                            "new_text": patch.new_text[:120],
-                            "diagnosis": patch.diagnosis,
-                        }
-                    )
-                    # Refresh source after patch
-                    test_source = test_path.read_text(encoding="utf-8")
-                else:
+                original_patch_bytes = test_path.read_bytes()
+                original_patch_sha = hashlib.sha256(original_patch_bytes).hexdigest()
+                evidence_context = (
+                    self._evidence_context(test_path, result.name) if patch.strategy == "replace_locator" else ([], "")
+                )
+                if not self._apply_patch(test_path, test_source, patch):
                     report.unfixable += 1
+                    _record_attempt(
+                        result,
+                        patch,
+                        status="patch-failed",
+                        verification_status="not-run",
+                        message="patch old_text was not found in the test source",
+                        original_sha=original_patch_sha,
+                    )
                     per_test_attempts.setdefault(result.name, []).append(
                         {
                             "strategy": patch.strategy,
@@ -437,42 +528,123 @@ class SelfHealingRunner:
                             "diagnosis": f"PATCH FAILED: {patch.diagnosis}",
                         }
                     )
+                    continue
+
+                attempted_this_iteration += 1
+                patched_sha = hashlib.sha256(test_path.read_bytes()).hexdigest()
+                verification_run = self._run_pytest(test_path, [result.name])
+                verification = self._verification_outcome(verification_run, result.name)
+
+                if verification.passed:
+                    report.patches.append(patch)
+                    fixed_this_iteration += 1
+                    if patch.strategy == "replace_locator" and self._learn_from_patch(
+                        test_path,
+                        result,
+                        patch,
+                        evidence_context=evidence_context,
+                    ):
+                        report.learned += 1
+                    _record_attempt(
+                        result,
+                        patch,
+                        status="applied",
+                        verification_status="passed",
+                        message="verification re-run passed - patch kept",
+                        exit_code=0,
+                        original_sha=original_patch_sha,
+                        patched_sha=patched_sha,
+                    )
+                    per_test_attempts.setdefault(result.name, []).append(
+                        {
+                            "strategy": patch.strategy,
+                            "old_text": patch.old_text[:120],
+                            "new_text": patch.new_text[:120],
+                            "diagnosis": patch.diagnosis,
+                            "outcome": "applied",
+                        }
+                    )
+                else:
+                    try:
+                        test_path.write_bytes(original_patch_bytes)
+                    except OSError as exc:
+                        logger.warning("Could not restore patch bytes: %s", exc)
+                    restored_sha = hashlib.sha256(test_path.read_bytes()).hexdigest()
+                    restored_ok = restored_sha == original_patch_sha
+                    report.reverted += 1
+                    _record_attempt(
+                        result,
+                        patch,
+                        status="reverted",
+                        verification_status=verification.status,
+                        message=verification.message,
+                        exit_code=verification.exit_code,
+                        tail=verification.tail,
+                        original_sha=original_patch_sha,
+                        patched_sha=patched_sha,
+                        restored_sha=restored_sha,
+                        restored_matches=restored_ok,
+                    )
+                    per_test_attempts.setdefault(result.name, []).append(
+                        {
+                            "strategy": patch.strategy,
+                            "old_text": patch.old_text[:120],
+                            "new_text": patch.new_text[:120],
+                            "diagnosis": patch.diagnosis,
+                            "outcome": f"reverted ({verification.status})",
+                        }
+                    )
+                    if verification.status in ("timed-out", "collection-error"):
+                        note = f"{result.name}: {verification.message}"
+                        report.run_error = f"{report.run_error} {note}".strip() if report.run_error else note
+                        stop_after_iteration = True
+
+                test_source = test_path.read_text(encoding="utf-8")
 
             report.fixed += fixed_this_iteration
-
-            # 4. Scope the next pass (and the final re-check) to the tests
-            # that failed in THIS iteration — even when nothing was fixed,
-            # so a no-op heal never re-runs the whole suite (B-070).
             current_test_names = [r.name for r in failed]
-
-            if fixed_this_iteration == 0:
-                logger.info("No fixable failures — stopping")
+            if attempted_this_iteration == 0 or stop_after_iteration:
                 break
 
-        # Final state (B-070): when no patch was applied the test file is
+        # Final state (B-070): when no patch was kept the test file is
         # unchanged since the last run — reuse those results instead of
-        # burning another full-suite pass (~11 min on a 48-test suite).
+        # burning another suite pass.
         if report.patches:
             final_run = self._run_pytest(test_path, current_test_names)
         elif last_run is not None:
             final_run = last_run
-            _progress("No patches applied — reusing last run results (no extra test pass)")
+            _progress("No patches kept - reusing last run results (no extra test pass)")
         else:
             final_run = self._run_pytest(test_path, current_test_names)
         if report.patches and not final_run.results:
-            # Honesty: the verification re-run could not collect (or timed
-            # out). The patches were never proven to fix anything, so they
-            # must not be reported as fixed.
+            # Honesty: a final verification re-run that collects nothing cannot
+            # prove a kept patch. Restore the original bytes and count them as
+            # reverted, never as fixed.
+            try:
+                test_path.write_bytes(original_bytes)
+            except OSError:
+                pass
+            for entry in attempts:
+                if entry.get("status") == "applied":
+                    entry["status"] = "reverted"
+                    entry["verification_status"] = "collection-error"
+                    entry["message"] = "final verification produced no results; restored original file"
+                    entry["restored_sha256"] = original_sha
+                    entry["restored_matches_original"] = True
+            report.reverted += len(report.patches)
             report.fixed = 0
             report.remaining = report.total_failures
+            report.patches.clear()
             report.run_error = (
-                "Patched re-run produced no results (collection error or "
-                f"timeout) - {report.total_failures} failure(s) unverified; "
-                "the patch may have broken collection."
+                "Patched re-run produced no results (collection error or timeout) - "
+                f"{report.total_failures} failure(s) unverified; the original file was restored."
             )
         else:
-            report.remaining = len([r for r in final_run.results if r.status == "failed"])
-        report.iterations = iteration
+            final_failed = [r for r in final_run.results if r.status in ("failed", "error")]
+            report.remaining = len(final_failed)
+            # Never report a failure as fixed while it is still in remaining.
+            report.fixed = max(0, report.total_failures - report.remaining)
+        report.iterations = last_iteration
         report.final_results = _finalize_package(final_run).results
         report.attempt_history = dict(per_test_attempts)
         if self._llm_failures:
@@ -480,9 +652,61 @@ class SelfHealingRunner:
                 f"LLM reviewer unavailable for {len(self._llm_failures)} failure(s) "
                 f"({', '.join(self._llm_failures)}) — check the LLM Provider / Base URL in the sidebar."
             )
-            # Never clobber a more severe collection-error message.
             report.run_error = f"{report.run_error} {llm_note}".strip() if report.run_error else llm_note
+        _write_receipt()
         return report
+
+    @staticmethod
+    def _verification_outcome(run_result: RunResult, target_name: str) -> VerificationResult:
+        """Turn a parsed verification re-run into an honest pass/revert outcome."""
+        raw = run_result.raw_output or ""
+        if not run_result.results:
+            low = raw.lower()
+            if "timed out" in low or "timed-out" in low:
+                return VerificationResult(
+                    False,
+                    "timed-out",
+                    TIMED_OUT,
+                    failure_excerpt(raw),
+                    "verification produced no results (timeout); the test did not finish",
+                )
+            return VerificationResult(
+                False,
+                "collection-error",
+                1,
+                failure_excerpt(raw),
+                "verification produced no results (collection error)",
+            )
+        failed = [r for r in run_result.results if r.status in ("failed", "error")]
+        if failed:
+            return VerificationResult(
+                False,
+                "failed",
+                1,
+                failure_excerpt(raw),
+                failed[0].error_message or "the test still failed",
+            )
+        skipped = [r for r in run_result.results if r.status == "skipped"]
+        if skipped:
+            return VerificationResult(
+                False,
+                "skipped",
+                0,
+                failure_excerpt(raw),
+                "the test was skipped instead of passing",
+            )
+        passed = [r for r in run_result.results if r.status == "passed"]
+        target_base = target_name.split("[", 1)[0]
+        matched = [r for r in passed if not target_base or r.name.split("[", 1)[0] == target_base]
+        if matched:
+            return VerificationResult(True, "passed", 0, "", "")
+        return VerificationResult(
+            False,
+            "collection-error",
+            1,
+            failure_excerpt(raw),
+            "verification did not report the target test",
+        )
 
     # ------------------------------------------------------------------
     # Internal: test execution
@@ -493,70 +717,19 @@ class SelfHealingRunner:
         test_path: Path,
         test_names: list[str] | None = None,
     ) -> RunResult:
-        """Run pytest on a test file (optionally specific tests) and return parsed results."""
-        import os
-        import subprocess
-        import sys
-
-        # Mirror PipelineRunService's timeout. A hardcoded 300s here silently
-        # timed out suites that take longer, which then masqueraded as "no
-        # failures" (empty RunResult). Scales with the suite; PIPELINE_TEST_TIMEOUT
-        # overrides.
-        from src.pipeline_run_service import resolve_test_timeout
-
-        timeout_secs = resolve_test_timeout(test_path)
-
-        cmd = [
-            sys.executable,
-            "-m",
-            "pytest",
-            "-v",
-            "--tb=short",
-            "--no-header",
-            "-p",
-            "no:cacheprovider",
-            "-o",
-            "addopts=",  # Override pytest.ini addopts (disables xdist parallel mode outside uv)
-        ]
-        if test_names:
-            # Exact nodeid selection (B-070): one -k flag per name is wrong —
-            # pytest keeps only the LAST -k flag, and -k matching is
-            # substring-based, so a subset re-run could silently run the
-            # wrong tests. `file::name` selects exactly that test (all of
-            # its browser parametrisations). The bare file arg must NOT also
-            # be passed — pytest would run the union (the whole file).
-            for name in test_names:
-                cmd.append(f"{test_path.absolute()}::{name.split('[', 1)[0]}")
-        else:
-            cmd.append(str(test_path.absolute()))
-
-        env: dict[str, str] | None = None
-        if (test_path.parent / "package_manifest.json").is_file():
-            # t-2158: intermediate heal iterations must not rewrite report/
-            # manifest counts; the final merged result is recorded below.
-            env = os.environ.copy()
-            env["AITEST_SKIP_PACKAGE_REFRESH"] = "1"
-        try:
-            proc = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                env=env,
-                # pytest output is UTF-8. On Windows the default ``text=True``
-                # codec is the locale (cp1252), and a byte outside it (0x81 in
-                # a failure traceback) raised UnicodeDecodeError - the same
-                # crash j-0141 fixed in PipelineRunService, reached here by the
-                # "Self-Heal Failed Tests" button. Decode explicitly.
-                encoding="utf-8",
-                errors="replace",
-                timeout=timeout_secs,
-                cwd=str(test_path.parent.parent),  # repo root
+        """Run pytest under the repair bounds and return parsed results."""
+        run = run_pytest_bounded(
+            test_path,
+            test_names,
+            wall_timeout=VERIFY_TIMEOUT_S,
+            per_test_timeout=VERIFY_TEST_TIMEOUT_S,
+        )
+        if run.timed_out:
+            return RunResult(
+                results=[],
+                raw_output=f"pytest timed out after {run.bound_seconds}s wall bound\n{run.output}",
             )
-            output = proc.stdout + "\n" + proc.stderr
-        except subprocess.TimeoutExpired:
-            return RunResult(results=[], raw_output=f"pytest timed out after {timeout_secs}s")
-
-        return parse_pytest_output(output)
+        return parse_pytest_output(run.output)
 
     # ------------------------------------------------------------------
     # Internal: pre-screening
@@ -917,19 +1090,25 @@ Analyze this failure and suggest a fix."""
         test_path: Path,
         result: TestResult,
         patch: AppliedPatch,
+        evidence_context: tuple[list[dict[str, Any]], str] | None = None,
     ) -> bool:
-        """Write a self-healing-corrected locator to the RAG store.
+        """Write a self-healing-corrected locator to the RAG store after verification.
 
         Returns True when the pattern was upserted (new or dedup'd hit).
         Best-effort and guarded: a learning failure never breaks healing.
         Only ``replace_locator`` patches carry a usable corrected selector.
+        The evidence context is captured before the patch/verification re-run so
+        a passing re-run that rewrites the sidecar cannot hide the old selector.
         """
         if patch.strategy != "replace_locator":
             return False
         try:
             from src.rag_learn import learn_from_patch as _learn
 
-            evidence_steps, base_url = self._evidence_context(test_path, result.name)
+            if evidence_context is None:
+                evidence_steps, base_url = self._evidence_context(test_path, result.name)
+            else:
+                evidence_steps, base_url = evidence_context
             outcome = _learn(
                 old_text=patch.old_text,
                 new_text=patch.new_text,

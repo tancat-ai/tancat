@@ -25,7 +25,13 @@ import pytest
 
 import src.locator_repair as locator_repair
 import src.ui.ui_run_results as ui_run_results
-from src.locator_repair import CodegenOutcome, _extract_locator, extract_locator_from_line, run_codegen_session
+from src.locator_repair import (
+    CodegenOutcome,
+    VerificationResult,
+    _extract_locator,
+    extract_locator_from_line,
+    run_codegen_session,
+)
 from src.pytest_output_parser import RunResult, TestResult
 
 
@@ -421,6 +427,17 @@ class _FakeST:
         self.buttons: list[str] = []
         self.clicked: set[str] = set()
         self.blocks: list[str] = []
+        self.metrics: dict[str, Any] = {}
+
+    @contextlib.contextmanager
+    def grid(self, *args: Any, **kwargs: Any) -> Any:
+        yield
+
+    def metric(self, label: str, value: Any, *args: Any, **kwargs: Any) -> None:
+        self.metrics[str(label)] = value
+
+    def success(self, message: str, **kwargs: Any) -> None:
+        self.messages.append(("success", message))
 
     @contextlib.contextmanager
     def spinner(self, *args: Any, **kwargs: Any) -> Any:
@@ -518,6 +535,7 @@ def test_skip_repair_panel_applies_a_captured_locator(monkeypatch: pytest.Monkey
             "skip_repair_test_name": "test_skip",
             "skip_repair_line": 2,
             "skip_repair_steps": [],
+            "skip_repair_step_type": "click",
             "skip_repair_status": "browser_opening",
         }
     )
@@ -525,6 +543,11 @@ def test_skip_repair_panel_applies_a_captured_locator(monkeypatch: pytest.Monkey
         ui_run_results,
         "run_codegen_session",
         lambda *args, **kwargs: CodegenOutcome("captured", locator="#cart"),
+    )
+    monkeypatch.setattr(
+        locator_repair,
+        "verify_test_file",
+        lambda *args, **kwargs: VerificationResult(True, "passed", 0, "", ""),
     )
 
     with pytest.raises(_Rerun):
@@ -578,6 +601,11 @@ def test_locator_repair_panel_applies_a_captured_locator(monkeypatch: pytest.Mon
         ui_run_results,
         "run_codegen_session",
         lambda *args, **kwargs: CodegenOutcome("captured", locator="#new"),
+    )
+    monkeypatch.setattr(
+        locator_repair,
+        "verify_test_file",
+        lambda *args, **kwargs: VerificationResult(True, "passed", 0, "", ""),
     )
     monkeypatch.setattr(locator_repair, "apply_patch_to_file", lambda patch: applied.append(patch))
 
@@ -695,6 +723,10 @@ def test_fix_locator_opens_the_browser_at_the_failed_step(monkeypatch: pytest.Mo
     with pytest.raises(_Rerun):
         ui_run_results._render_failed_tests_repair([result], run_result)
 
+    # The real run records the file; this fixture's TestResult carries the
+    # relative display path, so point the session at the temp file it made.
+    fake_st.session_state["repair_test_file"] = str(test_file)
+
     urls: list[str] = []
     applied: list[Any] = []
 
@@ -703,6 +735,15 @@ def test_fix_locator_opens_the_browser_at_the_failed_step(monkeypatch: pytest.Mo
         return CodegenOutcome("captured", locator="#new")
 
     monkeypatch.setattr(ui_run_results, "run_codegen_session", _capture)
+    monkeypatch.setattr(
+        locator_repair,
+        "verify_test_file",
+        lambda *args, **kwargs: VerificationResult(True, "passed", 0, "", ""),
+    )
+    monkeypatch.setattr(
+        "src.rag_learn.record_learned_locator",
+        lambda **kwargs: {"inserted": 1, "exists": 0, "reason": ""},
+    )
     monkeypatch.setattr(locator_repair, "apply_patch_to_file", lambda patch: applied.append(patch))
 
     with pytest.raises(_Rerun):

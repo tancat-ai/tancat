@@ -29,8 +29,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
+import src.locator_repair as locator_repair
 from src import rag_learn
-from src.locator_repair import CodegenOutcome, apply_fix_from_codegen
+from src.locator_repair import CodegenOutcome, VerificationResult, apply_fix_from_codegen
 from src.rag_bundled import golden_site_hash
 from src.rag_learn import learn_from_manual_fix
 from src.rag_retriever import RAGRetriever
@@ -57,6 +58,16 @@ def test_file(tmp_path: Path) -> Path:
     path = tmp_path / "test_login.py"
     path.write_text(_TEST_SOURCE, encoding="utf-8")
     return path
+
+
+@pytest.fixture(autouse=True)
+def _verification_passes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Unit tests isolate the patch/learn logic; real verification is tested separately."""
+    monkeypatch.setattr(
+        locator_repair,
+        "verify_test_file",
+        lambda *args, **kwargs: VerificationResult(True, "passed", 0, "", ""),
+    )
 
 
 @pytest.fixture()
@@ -338,7 +349,7 @@ class TestTheRetrievalPathKeepsTheLessonOnItsSite:
     """Site scoping, proved through a real store and the real retriever."""
 
     def test_a_fix_on_site_a_is_not_retrieved_for_site_b(self) -> None:
-        store = RAGStore(_InMemoryBackend(dimension=16), _FakeEmbedder(dimension=16))
+        store = RAGStore(_InMemoryBackend(dimension=16), _FakeEmbedder(dimension=16))  # type: ignore[arg-type]
         learned = learn_from_manual_fix(
             step_type="fill",
             description="username",

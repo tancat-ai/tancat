@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import ast
 import json
-import subprocess
 import sys
 from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -392,34 +391,47 @@ class TestRunPytest:
         assert result.total == 1
         assert result.failed == 0
 
-    def test_run_pytest_pins_utf8_decoding(self, tmp_path: Path) -> None:
+    def test_run_pytest_pins_utf8_decoding(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         """The decode must be explicit, not the interpreter's locale default.
 
         On Linux (CI) ``text=True`` already defaults to UTF-8, so a byte test
-        alone cannot catch a regression there. This asserts the kwargs the fix
-        added, so the Windows behaviour stays covered on every platform.
+        alone cannot catch a regression there. This asserts the Popen kwargs
+        used by the bounded runner so the Windows behaviour stays covered.
         """
         test_file = tmp_path / "test_pin.py"
         test_file.write_text("def test_pass():\n    assert True\n", encoding="utf-8")
+        seen: dict[str, Any] = {}
 
-        with patch("subprocess.run") as mock_run:
-            mock_run.return_value = subprocess.CompletedProcess(args=[], returncode=0, stdout="", stderr="")
-            SelfHealingRunner._run_pytest(test_file)
+        class _FakePopen:
+            returncode = 0
+            stdout = None
+            stderr = None
 
-        kwargs = mock_run.call_args.kwargs
-        assert kwargs["encoding"] == "utf-8"
-        assert kwargs["errors"] == "replace"
+            def __init__(self, cmd: list[str], **kwargs: Any) -> None:
+                seen.update(kwargs)
 
-    def test_survives_non_cp1252_bytes_and_parses_results(self, tmp_path: Path) -> None:
+            def communicate(self, timeout: float | None = None) -> tuple[str, str]:
+                return "", ""
+
+        monkeypatch.setattr("src.locator_repair.subprocess.Popen", _FakePopen)
+        SelfHealingRunner._run_pytest(test_file)
+
+        assert seen["encoding"] == "utf-8"
+        assert seen["errors"] == "replace"
+        assert seen["text"] is True
+
+    def test_survives_non_cp1252_bytes_and_parses_results(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """A byte outside cp1252 in the output must not crash the run (t-0717).
 
         Same shape as the PipelineRunService fix (j-0141): the child writes
         the 0x81 UTF-8 byte (undefined in cp1252) followed by a normal pytest
         summary, and the real result must still parse.
         """
+
         test_file = tmp_path / "test_encoding.py"
         test_file.write_text("def test_probe():\n    assert True\n", encoding="utf-8")
-        real_run = subprocess.run
         child = (
             "import sys\n"
             "sys.stdout.buffer.write(chr(0x81).encode('utf-8'))\n"
@@ -428,14 +440,11 @@ class TestRunPytest:
             "print('generated_tests/test_demo.py::test_probe PASSED [100%]')\n"
             "print('=' * 30 + ' 1 passed in 0.01s ' + '=' * 30)\n"
         )
-
-        def run_child(_cmd: list[str], **kwargs: Any) -> Any:
-            # Exercise the real subprocess decode path, with the kwargs
-            # _run_pytest passed, but with a child that emits the byte.
-            return real_run([sys.executable, "-c", child], **kwargs)
-
-        with patch("subprocess.run", run_child):
-            result = SelfHealingRunner._run_pytest(test_file)
+        monkeypatch.setattr(
+            "src.locator_repair.pytest_verify_command",
+            lambda *a, **k: [sys.executable, "-c", child],
+        )
+        result = SelfHealingRunner._run_pytest(test_file)
 
         assert result.total == 1
         assert result.passed == 1
@@ -496,7 +505,7 @@ class TestHealIntegration:
         assert report.total_failures + report.fixed >= 0  # always valid
 
     def test_heal_applies_locator_fix_to_file(self, tmp_path: Path) -> None:
-        """End-to-end: mock LLM, verify the test file is actually patched."""
+        """End-to-end: mock LLM, verify the passing test file is actually patched."""
         import json
 
         original_code = (
@@ -507,14 +516,14 @@ class TestHealIntegration:
         test_file = tmp_path / "test_locator_fix.py"
         test_file.write_text(original_code, encoding="utf-8")
 
-        # LLM suggests fixing the selector
+        # LLM suggests fixing the selector to a line that makes the test pass.
         reviewer_response = json.dumps(
             {
                 "fixable": True,
                 "diagnosis": "Wrong selector for button",
                 "strategy": "replace_locator",
                 "old_line": "raise TimeoutError(\"page.wait_for_selector: Timeout 30000ms exceeded. waiting for locator('#broken-btn')\")",
-                "new_line": "raise TimeoutError(\"page.wait_for_selector: Timeout 30000ms exceeded. waiting for locator('#real-btn')\")",
+                "new_line": "assert '#real-btn'",
                 "confidence": 0.9,
             }
         )
@@ -523,12 +532,14 @@ class TestHealIntegration:
         mock_llm.generate_test.return_value = reviewer_response
 
         runner = SelfHealingRunner(llm_client=mock_llm, max_iterations=2)
-        runner.heal(test_file)
+        report = runner.heal(test_file)
 
-        # Verify the file was actually patched
+        # Verify the file was actually patched and the test passed verification
         patched = test_file.read_text(encoding="utf-8")
         assert "#real-btn" in patched, f"Expected #real-btn in patched file, got: {patched}"
         assert "#broken-btn" not in patched, f"#broken-btn should be gone, got: {patched}"
+        assert report.fixed == 1
+        assert report.remaining == 0
 
 
 # ---------------------------------------------------------------------------
@@ -833,9 +844,12 @@ class TestHealPreScreenIntegration:
         runner = SelfHealingRunner(llm_client=mock_llm, max_iterations=2)
         report = runner.heal(test_file)
 
-        # LLM should be called — locator timeouts are screenable
+        # LLM should be called - locator timeouts are screenable. The patch
+        # still raises, so verification fails and the original file is restored.
         assert mock_llm.generate_test.called, "LLM should be called for locator timeout"
-        assert report.fixed >= 1
+        assert report.fixed == 0
+        assert report.remaining == 1
+        assert report.reverted >= 1
 
     def test_pre_screened_locator_timeout_becomes_interactive_candidate(self, tmp_path: Path) -> None:
         """When the LLM can't fix a locator timeout, it should become an
@@ -1796,12 +1810,14 @@ class TestHealNoOpRerun:
         runner._run_pytest = fake  # type: ignore[method-assign]
         report = runner.heal(test_file)
 
-        # iteration 1 (all) -> iteration 2 (subset) -> final re-check (subset)
+        # iteration 1 (all) -> verification of patch (subset) -> iteration 2 (subset)
         assert run_calls == [None, ["test_a"], ["test_a"]]
-        assert report.fixed == 1
+        assert report.fixed == 0, "a patch that still fails verification is never fixed"
         assert report.remaining == 1
+        assert report.reverted == 1
         assert report.iterations == 2
-        assert "#a-fixed" in test_file.read_text(encoding="utf-8")
+        assert "#a-fixed" not in test_file.read_text(encoding="utf-8")
+        assert "#a" in test_file.read_text(encoding="utf-8")
 
 
 class TestHealHonestFixedCount:

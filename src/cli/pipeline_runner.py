@@ -1068,8 +1068,9 @@ def repair_locator_cli(session: Any) -> None:
         print(yellow("  No locator captured — the browser was closed or nothing was clicked."))
         return
 
-    # Apply the patch, and - only if it lands - teach the library at this site
-    # (j-0248). The UI repair button goes through the same call.
+    # Apply the patch, verify it by re-running the failed test, and teach the
+    # library only when the test passes (j-0248, t-2243). The UI repair button
+    # goes through the same call.
     test_file = result.file_path
     step_label, step_url, step_type = repair_step_context(
         getattr(session, "pipeline_saved_path", "") or test_file,
@@ -1083,20 +1084,25 @@ def repair_locator_cli(session: Any) -> None:
         step_label=step_label,
         step_type=step_type,
         page_url=step_url or failure_url,
+        test_name=result.name,
     )
 
     if not outcome.applied:
-        print(red(f"  Patch failed: {outcome.reason}"))
+        if outcome.reverted:
+            print(red(f"  Patch reverted: {outcome.reason}"))
+            print(yellow("  The test did not pass, so the original file was restored."))
+        else:
+            print(red(f"  Patch failed: {outcome.reason}"))
         return
 
     print(green(f"  Patched `{replacement.locator}` into {test_file}"))
+    print(green(f"  Verified by re-running `{result.name}` - the test passed."))
     learned = outcome.learned or {}
     if learned.get("inserted") or learned.get("exists"):
         verb = "Learned" if learned.get("inserted") else "Already known, reinforced"
         print(green(f"  {verb} for this site only - the next run on {step_url or failure_url} can use it."))
     else:
         print(yellow(f"  Learning skipped: {learned.get('reason', 'unknown reason')}"))
-    print(yellow("  Run 'Run Generated Tests' to verify the fix."))
 
 
 def self_heal_cli(session: Any) -> None:
@@ -1111,10 +1117,21 @@ def self_heal_cli(session: Any) -> None:
     run_result = getattr(session, "pipeline_run_result", None)
     if is_run_result(run_result):
         failed_count = sum(1 for r in run_result.results if r.status == "failed")
-        if failed_count == 0:
+        raw_low = (run_result.raw_output or "").lower()
+        run_problem = (
+            run_result.errors > 0
+            or not run_result.results
+            or "timed out" in raw_low
+            or "error collecting" in raw_low
+            or "errors during collection" in raw_low
+        )
+        if failed_count == 0 and not run_problem:
             print(green("  All tests pass — nothing to heal."))
             return
-        print(cyan(f"  Found {failed_count} failed test(s). Starting self-healing..."))
+        if failed_count:
+            print(cyan(f"  Found {failed_count} failed test(s). Starting self-healing..."))
+        else:
+            print(yellow("  The last run had no results (timeout or collection error). Starting self-healing..."))
     else:
         print(yellow("  No test results available. Running self-healing on all tests..."))
 
@@ -1134,10 +1151,13 @@ def self_heal_cli(session: Any) -> None:
     print_header("Self-Healing Results")
     print(f"  Failures found : {report.total_failures}")
     print(f"  Fixed          : {green(str(report.fixed))}")
+    print(f"  Reverted       : {yellow(str(report.reverted)) if report.reverted > 0 else '0'}")
     print(f"  Learned        : {green(str(report.learned)) if report.learned > 0 else str(report.learned)}")
     print(f"  Remaining      : {red(str(report.remaining)) if report.remaining > 0 else green('0')}")
     print(f"  Unfixable      : {yellow(str(report.unfixable)) if report.unfixable > 0 else '0'}")
     print(f"  Iterations     : {report.iterations}")
+    if report.run_error:
+        print(red(f"  Run error      : {report.run_error}"))
     print()
 
     if report.patches:
@@ -1150,14 +1170,19 @@ def self_heal_cli(session: Any) -> None:
             print()
 
     if report.all_fixed:
-        print(green("  All failures fixed! Run 'Run Generated Tests' to verify."))
+        print(green("  All failures fixed and verified! Run 'Run Generated Tests' to re-check."))
         print()
         render_nav(BACK_MAIN)
         choice = nav_input("  Run tests now? [Y/n] ").strip().lower()
         if choice != "n":
             run_generated_tests(session, rerun_failed=False)
     elif report.remaining > 0:
-        print(yellow(f"  {report.remaining} test(s) still failing."))
+        print(
+            yellow(
+                f"  {report.fixed} fixed, {report.remaining} test(s) still failing, "
+                f"{report.reverted} patch(es) reverted."
+            )
+        )
         print()
         print("  Options:")
         print("    [1] Re-run tests to see current state")
