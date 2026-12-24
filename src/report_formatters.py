@@ -406,10 +406,15 @@ def generate_local_report(
         lines.append(f"- **Status:** {status}")
         lines.append(f"- **Duration:** {duration:.2f}s")
         test_id = str(test.get("test_id") or "")
+        test_file = str(test.get("test_file") or "")
         if test_id:
-            test_file = str(test.get("test_file") or "")
             where = f" in {test_file}" if test_file else ""
             lines.append(f"- **Test:** `{test_id}`{where}")
+        if test_file:
+            lines.append(f"- **Test file:** {test_file}")
+        condition_ref = str(test.get("condition_ref") or "")
+        if condition_ref:
+            lines.append(f"- **Condition ref:** {condition_ref}")
         story_ref = str(test.get("story_ref") or "")
         if story_ref:
             lines.append(f"- **Story ref:** {story_ref}")
@@ -577,6 +582,21 @@ def generate_jira_report(
         status_emoji = _status_icon(status)
         lines.append(f"=== {idx}. {test_name} {status_emoji} ===")
         lines.append("")
+        criterion = str(test.get("criterion") or test_name)
+        if criterion:
+            lines.append(f"*Criterion:* {criterion}")
+        test_id = str(test.get("test_id") or "")
+        if test_id:
+            lines.append(f"*Test:* `{test_id}`")
+        test_file = str(test.get("test_file") or "")
+        if test_file:
+            lines.append(f"*Test file:* {test_file}")
+        condition_ref = str(test.get("condition_ref") or "")
+        if condition_ref:
+            lines.append(f"*Condition ref:* {condition_ref}")
+        story_ref = str(test.get("story_ref") or "")
+        if story_ref:
+            lines.append(f"*Story ref:* {story_ref}")
         lines.append(f"*Status:* {status}")
         lines.append(f"*Duration:* {duration:.2f}s")
 
@@ -892,12 +912,29 @@ def generate_html_report(
         # see why it passed. A reference under the criterion heading, not a new headline: the
         # criterion stays the first thing a reader sees, and the node id is in code type.
         test_id = str(test.get("test_id", "") or "")
+        test_file = str(test.get("test_file", "") or "")
         if test_id:
-            test_file = str(test.get("test_file", "") or "")
             where = f" in {escape_html(test_file)}" if test_file else ""
             lines.append(
                 "                <div class='detail-row'><span class='detail-label'>Test:</span><span>"
                 f"<code>{escape_html(test_id)}</code>{where}</span></div>"
+            )
+        if test_file:
+            lines.append(
+                "                <div class='detail-row'><span class='detail-label'>Test file:</span><span>"
+                f"{escape_html(test_file)}</span></div>"
+            )
+        condition_ref = str(test.get("condition_ref", "") or "")
+        if condition_ref:
+            lines.append(
+                "                <div class='detail-row'><span class='detail-label'>Condition ref:</span><span>"
+                f"{escape_html(condition_ref)}</span></div>"
+            )
+        story_ref = str(test.get("story_ref", "") or "")
+        if story_ref:
+            lines.append(
+                "                <div class='detail-row'><span class='detail-label'>Story ref:</span><span>"
+                f"{escape_html(story_ref)}</span></div>"
             )
 
         verification_label, verification = _verification_render_pair(test)

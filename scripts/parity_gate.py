@@ -122,15 +122,52 @@ _PACKAGE_RUNTIME_DIRS = {"__pycache__", ".pytest_cache", ".mypy_cache", "logs"}
 
 # Facts each format must carry (spec 3.2 table; the same set Part A checks).
 _FORMAT_FIELDS: dict[str, tuple[str, ...]] = {
-    "markdown": ("status", "duration_s", "test_id", "story_ref", "skip_reason", "failure_note", "criterion"),
-    "json": ("status", "duration_s", "criterion", "test_id", "story_ref", "skip_reason", "failure_note"),
-    "html": ("status", "duration_s", "test_id", "criterion", "skip_reason", "failure_note"),
-    "jira": ("status", "duration_s", "criterion", "skip_reason", "failure_note"),
+    "markdown": (
+        "status",
+        "duration_s",
+        "test_id",
+        "condition_ref",
+        "story_ref",
+        "skip_reason",
+        "failure_note",
+        "criterion",
+    ),
+    "json": (
+        "status",
+        "duration_s",
+        "criterion",
+        "test_id",
+        "condition_ref",
+        "story_ref",
+        "skip_reason",
+        "failure_note",
+    ),
+    "html": (
+        "status",
+        "duration_s",
+        "test_id",
+        "condition_ref",
+        "story_ref",
+        "criterion",
+        "skip_reason",
+        "failure_note",
+    ),
+    "jira": (
+        "status",
+        "duration_s",
+        "criterion",
+        "test_id",
+        "condition_ref",
+        "story_ref",
+        "skip_reason",
+        "failure_note",
+    ),
     "csv": (
         "status",
         "duration_s",
         "condition_ref",
         "story_ref",
+        "test_id",
         "step_count",
         "step_types",
         "criterion",
@@ -139,7 +176,16 @@ _FORMAT_FIELDS: dict[str, tuple[str, ...]] = {
         "verdict",
         "page_url",
     ),
-    "junit": ("status", "duration_s", "failure_reason", "skip_reason"),
+    "junit": (
+        "status",
+        "duration_s",
+        "condition_ref",
+        "story_ref",
+        "criterion",
+        "test_id",
+        "failure_reason",
+        "skip_reason",
+    ),
 }
 
 
@@ -733,7 +779,7 @@ def _extract_ci_markdown(text: str) -> dict[str, Any]:
         chunks.append(current)
 
     field_re = re.compile(
-        r"(?:^| · )(duration(?:_s)?|time|test id|test_id|story ref|story_ref|condition_ref|criterion|verdict|skip reason|skip_reason|reason|failure_note|failure_reason): "
+        r"(?:^| \u00b7 )(duration(?:_s)?|time|test id|test_id|test file|test_file|story ref|story_ref|condition ref|condition_ref|criterion|verdict|skip reason|skip_reason|reason|failure_note|failure_reason): "
     )
     tests: dict[str, dict[str, Any]] = {}
     for chunk in chunks:
@@ -753,6 +799,8 @@ def _extract_ci_markdown(text: str) -> dict[str, Any]:
             "status": status,
             "duration_s": None,
             "test_id": key,
+            "test_file": "",
+            "condition_ref": "",
             "story_ref": "",
             "criterion": "",
             "verdict": "",
@@ -776,9 +824,11 @@ def _extract_ci_markdown(text: str) -> dict[str, Any]:
                     fields["duration_s"] = round(float(num.group(1)), 2)
             elif label in ("test id", "test_id"):
                 fields["test_id"] = _base_test_name(value.strip("`"))
+            elif label in ("test file", "test_file"):
+                fields["test_file"] = value.strip()
             elif label in ("story ref", "story_ref"):
                 fields["story_ref"] = value.strip()
-            elif label == "condition_ref":
+            elif label in ("condition ref", "condition_ref"):
                 fields["condition_ref"] = value.strip()
             elif label == "criterion":
                 fields["criterion"] = value
@@ -919,7 +969,7 @@ def check_leg_s_formats(leg: LegResult, report: Report) -> dict[str, dict[str, A
     if not sidecars:
         report.add("live", f"{leg.name} evidence sidecars", ">=1", 0)
         return extracted
-    truth_tests = _truth_tests(sidecars)
+    truth_tests = _truth_tests(sidecars, leg.package_dir)
     wall_duration = _leg_run_duration(leg)
     truth_totals = _truth_totals(sidecars, wall_duration)
     truth_sidecars: dict[str, dict[str, Any]] = {}
@@ -980,10 +1030,19 @@ def check_leg_s_formats(leg: LegResult, report: Report) -> dict[str, dict[str, A
         for base, expected in truth_tests.items():
             if fmt == "ndjson":
                 actual_sidecar = _lookup_format_test(fmt, got, base, expected)
+                base_sidecar_any: Any = truth_sidecars.get(base)
+                expected_sidecar: Any = base_sidecar_any
+                if isinstance(base_sidecar_any, dict) and expected.get("test_file"):
+                    raw_disk_test = base_sidecar_any.get("test")
+                    disk_test: dict[str, Any] = raw_disk_test if isinstance(raw_disk_test, dict) else {}
+                    expected_sidecar = {
+                        **base_sidecar_any,
+                        "test": {**disk_test, "test_file": expected["test_file"]},
+                    }
                 report.add(
                     "live",
                     f"{leg.name} ndjson {base} full sidecar",
-                    truth_sidecars.get(base),
+                    expected_sidecar,
                     actual_sidecar or None,
                 )
                 continue
