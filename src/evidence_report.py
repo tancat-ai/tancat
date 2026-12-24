@@ -32,6 +32,7 @@ _STATUS_COLORS: dict[str, str] = {
     "partial_pass": "#FAC775",  # Yellow
     "failed": "#F09595",  # Red
     "skipped": "#6B7280",  # Gray
+    "after_failure": "#D97706",  # Amber - ran after an earlier failure
 }
 
 # Badge colours (text, background) keyed by step type
@@ -135,6 +136,7 @@ _STATUS_WORDS: dict[str, str] = {
     "error": "Error",
     "skipped": "Skipped",
     "partial_pass": "Partial pass",
+    "after_failure": "After failure",
 }
 
 
@@ -864,7 +866,7 @@ def generate_annotated_screenshot(
 
   function statusLabel(s) {{
     const key = String(s || "").toLowerCase();
-    return {{passed: "Passed", failed: "Failed", error: "Error", skipped: "Skipped", partial_pass: "Partial pass"}}[key]
+    return {{passed: "Passed", failed: "Failed", error: "Error", skipped: "Skipped", partial_pass: "Partial pass", after_failure: "After failure"}}[key]
       || key.replace(/_/g, " ");
   }}
 

@@ -58,6 +58,7 @@ _STATUS_COLORS: dict[str, str] = {
     "partial_pass": "#FAC775",  # Yellow
     "failed": "#F09595",  # Red
     "skipped": "#6B7280",  # Gray
+    "after_failure": "#D97706",  # Amber - ran after an earlier failed step
 }
 
 # Step type colors for heatmap overlay
@@ -468,7 +469,11 @@ def _extract_step_points_by_url(
         raw_run_count = result.get("run_count")
         run_count = int(raw_run_count) if isinstance(raw_run_count, (int, float)) else 1
         status = str(result.get("status") or "passed").strip().lower()
-        if is_failed_step(step):
+        if result.get("off_course"):
+            # Every later step after the first failure is off-course: it ran,
+            # but is not clean evidence and must not count as Passed (d-0377).
+            status = "after_failure"
+        elif is_failed_step(step):
             status = "failed"
         elif status not in ("passed", "partial_pass", "failed", "skipped"):
             status = "passed"
@@ -529,7 +534,7 @@ def _extract_step_points_by_url(
                         **common,
                     },
                 )
-        if not placed and page_url and status in ("failed", "partial_pass", "skipped"):
+        if not placed and page_url and status in ("failed", "partial_pass", "skipped", "after_failure"):
             # No measurable element: keep the claim on the page it ran on.
             _add_point(
                 page_url,
@@ -616,7 +621,7 @@ def _dominant_status(status_counts: dict[str, int]) -> str:
     """
     if not status_counts:
         return "passed"
-    severity = {"failed": 3, "partial_pass": 2, "skipped": 1, "passed": 0}
+    severity = {"failed": 4, "partial_pass": 3, "after_failure": 2, "skipped": 1, "passed": 0}
     return max(status_counts.items(), key=lambda kv: (kv[1], severity.get(kv[0], 0)))[0]
 
 
@@ -738,6 +743,7 @@ def _aggregate_points(points: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "failed": status_counts.get("failed", 0),
                 "partial_pass": status_counts.get("partial_pass", 0),
                 "skipped": status_counts.get("skipped", 0),
+                "after_failure": status_counts.get("after_failure", 0),
                 "dominant_status": _dominant_status(status_counts),
             }
         )
@@ -806,6 +812,7 @@ def _outcome_list_html(unlocated: list[dict[str, Any]]) -> str:
         "error": "Error",
         "skipped": "Skipped",
         "partial_pass": "Partial pass",
+        "after_failure": "After failure",
     }
     for point in unlocated:
         status = str(point.get("status", ""))
@@ -882,6 +889,7 @@ _HEATMAP_BLOCK_JS = """
           <td style="padding:6px;text-align:center;">${{elem.test_count}}</td>
           <td style="padding:6px;text-align:center;">${{elem.total}}</td>
           <td style="padding:6px;text-align:center;color:${{STATUS_COLORS.passed}};">${{elem.passed}}</td>
+          <td style="padding:6px;text-align:center;color:${{STATUS_COLORS.after_failure}};">${{elem.after_failure}}</td>
           <td style="padding:6px;text-align:center;color:${{STATUS_COLORS.partial_pass}};">${{elem.partial_pass}}</td>
           <td style="padding:6px;text-align:center;color:${{STATUS_COLORS.failed}};">${{elem.failed}}</td>
         </tr>
@@ -930,7 +938,7 @@ _HEATMAP_BLOCK_JS = """
       const locator = elem.locators[0] || "N/A";
       const labels = elem.labels.join(", ") || "N/A";
       const tests = (elem.tests || []).join(", ") || "N/A";
-      const tooltip = `Circle for ${{escapeHtml(locator)}}\nWhat was checked: ${{escapeHtml(labels)}}\nTests that used it: ${{elem.test_count}}\nChecks on it: ${{elem.total}} (passed ${{elem.passed}}, failed ${{elem.failed}}, partial ${{elem.partial_pass}})\nTest names: ${{escapeHtml(tests)}}`;
+      const tooltip = `Circle for ${{escapeHtml(locator)}}\nWhat was checked: ${{escapeHtml(labels)}}\nTests that used it: ${{elem.test_count}}\nChecks on it: ${{elem.total}} (passed ${{elem.passed}}, after failure ${{elem.after_failure}}, failed ${{elem.failed}}, partial ${{elem.partial_pass}})\nTest names: ${{escapeHtml(tests)}}`;
 
       out.push(`
         <g class="point-group" style="cursor:pointer;pointer-events:auto;" data-element-idx="${{idx}}">
@@ -1130,6 +1138,7 @@ def generate_suite_heatmap(
       <button class="heatmap-filter-btn" data-filter="passed" style="padding:4px 12px;border:1px solid #1D9E75;border-radius:16px;background:#1D9E75;color:#fff;cursor:pointer;font-size:12px;">Passed</button>
       <button class="heatmap-filter-btn" data-filter="partial_pass" style="padding:4px 12px;border:1px solid #FAC775;border-radius:16px;background:#FAC775;color:#333;cursor:pointer;font-size:12px;">Partial pass</button>
       <button class="heatmap-filter-btn" data-filter="failed" style="padding:4px 12px;border:1px solid #F09595;border-radius:16px;background:#F09595;color:#333;cursor:pointer;font-size:12px;">Failed</button>
+      <button class="heatmap-filter-btn" data-filter="after_failure" style="padding:4px 12px;border:1px solid #D97706;border-radius:16px;background:#D97706;color:#fff;cursor:pointer;font-size:12px;">After failure</button>
     </div>
     <div class="suite-wrap" style="position:relative;width:100%;max-width:{max_width or 1100}px;max-height:640px;overflow:auto;border:1px solid #eee;border-radius:8px;background:#fafafa;">
       {bg_html}
@@ -1148,6 +1157,7 @@ def generate_suite_heatmap(
             <th style="padding:6px;">Tests</th>
             <th style="padding:6px;">Checks</th>
             <th style="padding:6px;">Passed</th>
+            <th style="padding:6px;">After failure</th>
             <th style="padding:6px;">Partial pass</th>
             <th style="padding:6px;">Failed</th>
           </tr>
@@ -1185,6 +1195,7 @@ def generate_suite_heatmap(
       <span style="color:{_STATUS_COLORS["partial_pass"]};font-weight:700;">Partial pass: {status_counts.get("partial_pass", 0)}</span>
       <span style="color:{_STATUS_COLORS["failed"]};font-weight:700;">Failed: {status_counts.get("failed", 0)}</span>
       <span style="color:{_STATUS_COLORS["skipped"]};font-weight:700;">Skipped: {status_counts.get("skipped", 0)}</span>
+      <span style="color:{_STATUS_COLORS["after_failure"]};font-weight:700;">After failure: {status_counts.get("after_failure", 0)}</span>
     </span>
     {arrivals_html}
     <span><strong>Tests on this page:</strong> {len(test_outcomes)} (passed {tp}, failed {tf}, skipped {ts})</span>
@@ -1199,6 +1210,7 @@ def generate_suite_heatmap(
     <span style="color:{_STATUS_COLORS["passed"]};font-weight:700;">● Passed</span>
     <span style="color:{_STATUS_COLORS["partial_pass"]};font-weight:700;">● Partial pass</span>
     <span style="color:{_STATUS_COLORS["failed"]};font-weight:700;">● Failed</span>
+    <span style="color:{_STATUS_COLORS["after_failure"]};font-weight:700;">● After failure</span>
     <span style="color:{_EVIDENCE_STEP_COLORS["navigate"]};font-weight:700;">● Go to page</span>
     <span style="color:{_EVIDENCE_STEP_COLORS["fill"]};font-weight:700;">● Fill</span>
     <span style="color:{_EVIDENCE_STEP_COLORS["click"]};font-weight:700;">● Click</span>
