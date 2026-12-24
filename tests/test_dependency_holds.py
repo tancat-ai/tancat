@@ -8,6 +8,7 @@ together, and keep the audience split from regressing.
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -157,3 +158,26 @@ def test_release_checklist_names_the_hold_review() -> None:
     )
     for path in docs:
         assert "review dependency holds table" in _text(path).lower(), f"{path.name} has no holds review item"
+
+
+def test_touched_markdown_docs_have_working_relative_links() -> None:
+    """A link in a moved/maintainer doc must resolve from that doc's own folder."""
+    docs = (
+        SECURITY,
+        CONTRIBUTING,
+        ROOT / "docs" / "implementation" / "pypi-first-release.md",
+    )
+    link = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+    for doc in docs:
+        for match in link.finditer(_text(doc)):
+            target = match.group(1).strip()
+            if target.startswith("#") or re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", target):
+                continue
+            path_part = target.split("#", 1)[0].split("?", 1)[0]
+            resolved = (doc.parent / path_part).resolve()
+            assert resolved.exists(), (
+                f"{doc.relative_to(ROOT)}: relative link {target!r} resolves to missing {resolved}"
+            )
+            assert resolved.is_relative_to(ROOT.resolve()), (
+                f"{doc.relative_to(ROOT)}: relative link {target!r} escapes the repository"
+            )
