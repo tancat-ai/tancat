@@ -484,18 +484,21 @@ def generate_jira_report(
     test_execution_date: str = "",
     project_key: str = "",
 ) -> str:
-    """Generate markdown report in Jira attachment format.
+    """Generate Jira-ready Markdown for pasting or attaching into a Jira issue.
+
+    This is not a Jira import file: Jira Cloud does not import JUnit or this
+    Markdown automatically. The text is written to be pasted or attached into
+    an issue; relative screenshot paths still need the image files attached.
 
     Args:
         coverage: List of test coverage dictionaries with test_name, status, screenshots, duration
         test_execution_date: Optional ISO date string (e.g., "2026-03-12")
-        project_key: Optional Jira project key (B-036 Phase 4 — export-time
+        project_key: Optional project key (B-036 Phase 4 — export-time
             field). When non-empty, a ``Project:`` line is included in the
-            header so the exported report shows which Jira project it
-            belongs to.
+            header so the report shows which Jira project it belongs to.
 
     Returns:
-        Markdown formatted report string compatible with Jira attachments
+        Jira-ready Markdown report string
     """
     # Use provided date or current time
     if test_execution_date:
@@ -505,6 +508,9 @@ def generate_jira_report(
 
     lines = [
         "# Test Coverage Report",
+        "",
+        "Jira-ready Markdown - paste or attach this report into a Jira issue. "
+        "Jira Cloud does not import this file automatically.",
         "",
         exec_line,
         "",

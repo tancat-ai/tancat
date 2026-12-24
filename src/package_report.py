@@ -39,7 +39,7 @@ from src.pipeline_artifact_manager import (
 )
 from src.pytest_output_parser import RunResult, TestResult
 from src.report_builder import build_report_dicts
-from src.report_formatters import generate_html_report, generate_local_report
+from src.report_formatters import generate_html_report, generate_jira_report, generate_local_report
 
 _TEST_DEF_RE = re.compile(r"^def\s+(test_[A-Za-z0-9_]+)\s*\(", re.MULTILINE)
 _EVIDENCE_MARKER_RE = re.compile(
@@ -266,6 +266,17 @@ def _finalize_coverage_summary(package: Path, run_result: RunResult) -> None:
     path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
+def _existing_jira_project_key(report_path: Path) -> str:
+    """Preserve the Project header of an existing Jira-ready Markdown report."""
+    try:
+        for line in report_path.read_text(encoding="utf-8").splitlines()[:12]:
+            if line.strip().lower().startswith("project:"):
+                return line.split(":", 1)[1].strip()
+    except OSError:
+        return ""
+    return ""
+
+
 def refresh_package_after_run(
     package_dir: str | Path,
     results: Sequence[dict[str, Any]],
@@ -441,6 +452,20 @@ def refresh_package_after_run(
             for path in row.get("screenshot_paths", []) or []
         ]
 
+    # Regenerate an already-present Jira-ready Markdown report with this run's rows.
+    # Only an existing report is rewritten: a Free/CI package without one is left
+    # without one (the export gate is unchanged); the Project header is preserved.
+    jira_report = ""
+    jira_path = package / "report_jira.md"
+    if jira_path.is_file():
+        from src.report_formats import jira_export_enabled, resolve_jira_project_key
+
+        if jira_export_enabled():
+            jira_report = generate_jira_report(
+                rows,
+                project_key=_existing_jira_project_key(jira_path) or resolve_jira_project_key(),
+            )
+
     # Write the report files beside the package (same names the generation report uses).
     html = generate_html_report(
         rows,
@@ -489,6 +514,8 @@ def refresh_package_after_run(
     (package / "report.html").write_text(html, encoding="utf-8")
     (package / "report_local.md").write_text(markdown, encoding="utf-8")
     (package / "report_local.json").write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    if jira_report:
+        jira_path.write_text(jira_report, encoding="utf-8")
 
     # Manifest: relative paths for this execution's sidecars only (t-2158).
     all_sidecars = sorted(evidence_dir.glob("*.evidence.json")) if evidence_dir.is_dir() else []
@@ -507,7 +534,11 @@ def refresh_package_after_run(
     if package.name == "package" and manifest.run_id:
         manifest.package_name = manifest.run_id
     written_reports = [("html", "report.html"), ("markdown", "report_local.md"), ("json", "report_local.json")]
+    if jira_report:
+        written_reports.append(("jira", "report_jira.md"))
     keep = [r for r in manifest.reports if r.get("format") not in {"html", "markdown", "local", "json"}]
+    if jira_report:
+        keep = [r for r in keep if r.get("format") != "jira"]
     manifest.reports = keep
     for fmt, name in written_reports:
         add_report_to_manifest(manifest, fmt, name)
@@ -529,4 +560,5 @@ def refresh_package_after_run(
         "skipped": run_result.skipped,
         "evidence_paths": len(sidecars),
         "run_results_count": manifest.run_results_count,
+        "report_jira": str(jira_path) if jira_report else "",
     }

@@ -220,3 +220,40 @@ def test_the_two_false_claims_are_fixed_on_the_page(page: str) -> None:
         assert "an uninstall asks first" in text
     if page == "trust.html":
         assert "a scan in ci fails the build" in text
+
+
+def test_jira_markdown_is_not_sold_as_a_jira_export() -> None:
+    """Jira Cloud does not import JUnit or this Markdown: it is Jira-ready Markdown only."""
+    from src.report_formatters import generate_jira_report
+
+    index = _text(LANDING / "index.html")
+    pricing = _text(LANDING / "pricing.html")
+    terms = _text(LANDING / "terms.html")
+    assert "Jira-ready Markdown to paste or attach into a Jira issue" in index
+    assert "convert anything by hand" not in index
+    assert "Jira-ready Markdown report" in pricing
+    assert "Jira-ready Markdown report" in terms
+    for page in sorted(LANDING.glob("*.html")):
+        text = _text(page)
+        assert "Jira export" not in text, f"{page.name} calls it a Jira export"
+        assert "Jira evidence export" not in text, f"{page.name} calls it a Jira evidence export"
+
+    for doc in (
+        REPO_ROOT / "docs" / "user" / "guides" / "evidence.md",
+        REPO_ROOT / "docs" / "user" / "reference" / "licensing.md",
+    ):
+        text = _text(doc)
+        assert "Jira-ready Markdown" in text, f"{doc.name} does not name Jira-ready Markdown"
+        assert "Jira export" not in text, f"{doc.name} calls it a Jira export"
+
+    ui_help = _text(REPO_ROOT / "src" / "ui" / "streamlit_app.py")
+    assert "Jira-ready Markdown report header" in ui_help
+    assert "Jira test-case IDs" not in ui_help
+    headless = _text(REPO_ROOT / "src" / "cli" / "headless.py")
+    assert "Jira-ready Markdown report_jira.md header" in headless
+
+    report = generate_jira_report([], test_execution_date="2026-12-24", project_key="PAY")
+    header_lines = report.splitlines()[:8]
+    assert any(line.startswith("Jira-ready Markdown - paste or attach") for line in header_lines)
+    assert any("Jira Cloud does not import this file automatically" in line for line in header_lines)
+    assert "Project: PAY" in header_lines

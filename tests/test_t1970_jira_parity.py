@@ -213,7 +213,7 @@ def test_headless_says_the_refusal_in_text_and_json(
             assert not any(
                 line.lower().startswith("jira report:") and "not produced" not in line for line in report_lines
             ), report_lines
-            assert f"Jira report: not produced - {_FREE_REFUSAL}" in out
+            assert f"Jira-ready Markdown: not produced - {_FREE_REFUSAL}" in out
         assert not (package / "report_jira.md").exists(), "free tier wrote report_jira.md"
 
 
@@ -260,7 +260,7 @@ def test_ui_stores_the_refusal_and_shows_it_as_a_warning(tmp_path: Path) -> None
     at.session_state["pipeline_jira_blocked"] = state.get("pipeline_jira_blocked")
     at.run(timeout=APPTEST_TIMEOUT)
     assert not at.exception
-    assert [w.value for w in at.warning] == [f"Jira report: not produced - {bundle.jira_blocked}"]
+    assert [w.value for w in at.warning] == [f"Jira-ready Markdown: not produced - {bundle.jira_blocked}"]
 
 
 # ---------------------------------------------------------------------------

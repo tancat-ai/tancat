@@ -75,7 +75,6 @@ LAYER_MAP = {
     "cli/input_parser.py": "interface",
     "cli/test_orchestrator.py": "interface",
     "cli/evidence_generator.py": "interface",
-    "cli/report_generator.py": "interface",
     "cli/__init__.py": "interface",
     "src/ui_pipeline.py": "interface",
     # Orchestration

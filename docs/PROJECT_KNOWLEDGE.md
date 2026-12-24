@@ -37,7 +37,7 @@
 
 ### Screenshot Reports: 3 Formats
 1. `local.md` — relative paths for local viewing
-2. `jira.md` — Jira attachment format (`!filename.png|thumbnail!`)
+2. `jira.md` — Jira-ready Markdown to paste or attach into a Jira issue (`!filename.png|thumbnail!`)
 3. `standalone.html` — base64-embedded, fully self-contained
 
 ### Screenshot Capture During Scraping

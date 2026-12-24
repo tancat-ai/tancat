@@ -43,36 +43,6 @@ Constructor parameters and return value:
 - Uses the inherited `Enum` construction behavior.
 - No custom `__init__`, methods, parameters, or return values are defined.
 
-### `class ReportFormat(Enum)`
-
-```python
-class ReportFormat(Enum):
-    CONFLUENCE = "confluence"
-    JIRA_XML = "jira_xml"
-    JSON = "json"
-    MARKDOWN = "markdown"
-    LOCAL = "local"
-    JIRA = "jira"
-    SHAREABLE = "shareable"
-```
-
-Defines supported evidence and report output formats.
-
-Members:
-
-- `CONFLUENCE: ReportFormat` - HTML intended for Confluence or Confluence Cloud.
-- `JIRA_XML: ReportFormat` - XML intended for Jira import.
-- `JSON: ReportFormat` - Structured JSON data format.
-- `MARKDOWN: ReportFormat` - Markdown documentation output.
-- `LOCAL: ReportFormat` - Relative-path report output for local viewing.
-- `JIRA: ReportFormat` - Absolute-path report output for Jira uploads.
-- `SHAREABLE: ReportFormat` - Clean team documentation output.
-
-Constructor parameters and return value:
-
-- Uses the inherited `Enum` construction behavior.
-- No custom `__init__`, methods, parameters, or return values are defined.
-
 ### `class DetectionMode(Enum)`
 
 ```python

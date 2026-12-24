@@ -49,7 +49,7 @@ Executable pytest file (sync format, ready to run)
 - **Streamlit UI** — Primary interface for non-technical QA testers
 - **CLI** — Command-line mode for CI/CD integration
 - **Evidence Tracking** — Annotated screenshots, Gantt timelines, heat maps
-- **Multi-Format Reports** — Markdown, Jira, or standalone HTML
+- **Multi-Format Reports** — local Markdown, Jira-ready Markdown, or standalone HTML
 
 ## Quick Start
 
@@ -234,7 +234,7 @@ Phase 3: PERSISTENCE + REPORTING
   failure_reporter  evidence_loader
         │
         ▼
-  report_formatters → markdown / jira / html
+  report_formatters → local markdown / Jira-ready markdown / html
 ```
 
 For a full module map and dependency graph, see [ARCHITECTURE.md](https://github.com/tancat-ai/tancat/blob/main/docs/ARCHITECTURE.md).

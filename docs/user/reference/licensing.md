@@ -16,7 +16,7 @@ tells the app what the licence allows.
 | Evidence export (CSV / NDJSON / JUnit / HTML) | Yes | Yes |
 | Self-healing | Yes | Yes |
 | RAG / flow-memory learning | Yes | Yes |
-| Jira report export | - | Yes |
+| Jira-ready Markdown report | - | Yes |
 | Page Object Model mode | - | Yes |
 | Multi-site suites | - | Yes |
 | CI / headless runs | - | Yes |
@@ -53,7 +53,7 @@ charge.
 A version released **after** your year of updates has ended will not start. It asks
 you to buy the update or reinstall the version you own, and names the date of the
 version it is comparing, so the reason is not a guess. What you already paid for
-carries on: on the version you hold, your runs, evidence exports and Jira export stay
+carries on: on the version you hold, your runs, evidence exports and the Jira-ready Markdown report stay
 as they were. The year of updates buys new versions, not the features you already
 have.
 

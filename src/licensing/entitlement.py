@@ -22,7 +22,7 @@ surface can say Free while another says Pro.
 The two things are separate, and this is the rule the owner set on 2026-12-10:
 
 - the **update window** decides WHICH VERSIONS MAY RUN. A licence whose window has
-  closed keeps its full tier - unlimited runs, Jira export - for the version it
+  closed keeps its full tier - unlimited runs, Jira-ready Markdown - for the version it
   holds; it may not run a release published after the window ended, and that build
   refuses to start with :func:`refusal_message`;
 - the **store** decides whether the entitlement exists at all. A key the store

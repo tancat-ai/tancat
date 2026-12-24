@@ -1083,7 +1083,7 @@ def _config_command(argv: list[str]) -> int:
         if argv[0] == "get":
             print(
                 f"jira_project_key = {resolve_jira_project_key()} "
-                "(report_jira.md header; --jira-project-key overrides it)"
+                "(Jira-ready Markdown report_jira.md header; --jira-project-key overrides it)"
             )
             return 0
         if argv[0] != "set":

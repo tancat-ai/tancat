@@ -296,7 +296,7 @@ def _add_run_arguments(parser: argparse.ArgumentParser) -> None:
         "--jira-project-key",
         default="",
         help=(
-            "Jira project key the report_jira.md header names (max 10 chars, upper-cased). "
+            "Project key the Jira-ready Markdown report_jira.md header names (max 10 chars, upper-cased). "
             "Precedence: --jira-project-key, then the saved setting jira_project_key (what the "
             "menu and the UI edit), then TEST."
         ),
@@ -709,9 +709,10 @@ def run(args: argparse.Namespace) -> int:
             if path:
                 print(f"   {name} report: {path}")
         # t-1970: the same refusal sentence the menu prints, so a headless run
-        # never just leaves the Jira report path out silently.
+        # never just leaves the Jira-ready Markdown path out silently.
         for name, sentence in written_reports.blocked.items():
-            print(f"   {name.capitalize()} report: not produced - {sentence}")
+            label = "Jira-ready Markdown" if name == "jira" else f"{name.capitalize()} report"
+            print(f"   {label}: not produced - {sentence}")
     return EXIT_OK
 
 
