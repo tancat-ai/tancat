@@ -66,19 +66,79 @@ def _status_word(status: str) -> str:
 
 
 def _format_run_id_date(run_id: str) -> str:
-    """Show a run id as a readable date; keep an unknown id as it is.
+    """Show a run id or ISO timestamp as a readable date; keep an unknown id as it is.
 
-    Run ids look like ``20261216-133759-generate``. The old code passed them to
-    ``pd.to_datetime``, which raised DateParseError when a test actually had
-    history rows (d-0351 exposed it once the name matching was fixed).
+    Run ids look like ``20261216-133759-generate``; legacy packages record an
+    ISO-8601 timestamp instead. The old code passed ids to ``pd.to_datetime``,
+    which raised DateParseError when a test actually had history rows (d-0351
+    exposed it once the name matching was fixed).
     """
     import re
 
-    match = re.match(r"^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})", run_id.strip())
+    raw = str(run_id or "").strip()
+    match = re.match(r"^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})", raw)
+    if match:
+        year, month, day, hour, minute = match.groups()
+        return f"{year}-{month}-{day} {hour}:{minute}"
+    if "T" in raw:
+        try:
+            from datetime import datetime
+
+            parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+            return parsed.strftime("%Y-%m-%d %H:%M")
+        except ValueError:
+            return raw
+    return raw
+
+
+def _short_package_date(raw: str) -> str:
+    """Readable date from a run id, ISO timestamp or package name; empty when unknown."""
+    import re
+
+    match = re.search(r"(\d{4})-?(\d{2})-?(\d{2})[T _-]?(\d{2}):?(\d{2})", str(raw or "").strip())
     if not match:
-        return run_id
+        return ""
     year, month, day, hour, minute = match.groups()
-    return f"{year}-{month}-{day} {hour}:{minute}"
+    try:
+        from datetime import date
+
+        month_abbr = date(int(year), int(month), 1).strftime("%b")
+    except ValueError:
+        return ""
+    return f"{month_abbr} {int(day)}, {hour}:{minute}"
+
+
+def _package_identity_for_run(run: Any) -> str:
+    """The package key a recorded run belongs to, matching evidence ``test_package``.
+
+    Run-layout packages are identified by their ``runs/<run-id>`` folder; legacy
+    packages by their ``generated_tests/<package-name>`` folder. This is the same
+    id the evidence index records, so "This package" scoping can compare them.
+    """
+    raw = str(getattr(run, "test_package", "") or "").strip()
+    if raw:
+        parts = Path(raw).parts
+        if "runs" in parts:
+            index = len(parts) - 1 - parts[::-1].index("runs")
+            if index + 1 < len(parts):
+                return parts[index + 1]
+        if "generated_tests" in parts:
+            index = len(parts) - 1 - parts[::-1].index("generated_tests")
+            if index + 1 < len(parts):
+                return parts[index + 1]
+        name = Path(raw).name
+        if name and name != "package":
+            return name
+    return str(getattr(run, "run_id", "") or raw)
+
+
+def _run_package_cell(run: Any) -> str:
+    """Package cell: the package name plus its run/date when one is recorded."""
+    key = _package_identity_for_run(run)
+    stamp = _short_package_date(str(getattr(run, "run_id", "") or "")) or _short_package_date(
+        str(getattr(run, "created_at", "") or "")
+    )
+    return f"{key} ({stamp})" if stamp and stamp not in key else key
 
 
 def _history_rows_for_test(test_name: str, runs: list[Any]) -> list[dict[str, Any]]:
@@ -87,15 +147,22 @@ def _history_rows_for_test(test_name: str, runs: list[Any]) -> list[dict[str, An
     d-0351: the evidence sidecar names the test ``test_x[chromium]`` but the
     run-results table stores ``test_x``; exact matching found nothing and
     every test claimed it had no history. Match on the parameter-free name.
+    d-0376: each row also carries the package it came from, so runs of the same
+    test name in different packages are not read as one test's clean history.
     """
     base_name = _base_test_name(test_name)
     rows: list[dict[str, Any]] = []
     for run in runs:
+        package_key = _package_identity_for_run(run)
+        package_cell = _run_package_cell(run)
+        run_date = _format_run_id_date(str(getattr(run, "run_id", "") or ""))
         for test in run.results:
             if _base_test_name(test.name) == base_name:
                 rows.append(
                     {
-                        "Run Date": _format_run_id_date(run.run_id),
+                        "Run Date": run_date,
+                        "Package": package_cell,
+                        "Package Key": package_key,
                         "Status": test.status,
                         "Duration (s)": test.duration,
                         "Error": test.error_message or "",
@@ -646,7 +713,10 @@ class EvidenceViewer:
             self._render_annotated_overlay(sidecar_path, clean_name)
 
         with history_tab:
-            self._render_test_run_history(selected_result.test_name)
+            self._render_test_run_history(
+                selected_result.test_name,
+                selected_package=str(getattr(selected_result, "test_package", "") or ""),
+            )
 
     def _render_annotated_overlay(self, sidecar_path: Path, clean_name: str) -> None:
         """Render the annotated overlay: every step's marker on its own frame.
@@ -720,7 +790,7 @@ class EvidenceViewer:
         except Exception as e:
             st.error(f"Failed to render the suite heatmap: {e}", icon=":material/error:")
 
-    def _render_test_run_history(self, test_name: str) -> None:
+    def _render_test_run_history(self, test_name: str, selected_package: str = "") -> None:
         from src.run_result_persistence import load_all_executions
 
         runs = load_all_executions(get_storage().generated_tests_dir())
@@ -733,14 +803,51 @@ class EvidenceViewer:
             )
             return
 
-        df = pd.DataFrame(history_data)
-        display_df = df.rename(columns={"Run Date": "Run date", "Duration (s)": "Duration (seconds)"})
-        display_df["Status"] = display_df["Status"].map(_status_word)
+        package_keys = sorted({str(row["Package Key"]) for row in history_data if row.get("Package Key")})
+        can_scope = len(package_keys) >= 2 and bool(selected_package) and selected_package in package_keys
+        scope = "all"
+        if can_scope:
+            all_label = f"All packages ({len(package_keys)})"
+            choice = st.radio(
+                "Scope",
+                [all_label, "This package"],
+                horizontal=True,
+                key=f"run_history_scope_{_base_test_name(test_name)}",
+            )
+            scope = "package" if choice == "This package" else "all"
 
+        visible_rows = [
+            row for row in history_data if scope == "all" or str(row.get("Package Key") or "") == selected_package
+        ]
+
+        storage = get_storage()
+        workspace = str(getattr(storage, "workspace", "default") or "default")
+        source = f"Source: workspace run ledger (run_results.sqlite) - workspace {workspace}"
+        run_word = "run" if len(visible_rows) == 1 else "runs"
+        package_word = "package" if len(package_keys) == 1 else "packages"
+        if scope == "package":
+            source += f", showing this package ({selected_package}), {len(visible_rows)} {run_word}."
+        elif len(package_keys) >= 2:
+            source += f", showing all packages ({len(package_keys)} {package_word}), {len(visible_rows)} {run_word}."
+        else:
+            source += f", {len(package_keys)} {package_word}, {len(visible_rows)} {run_word}."
+        st.caption(source)
+
+        chart_df = pd.DataFrame(
+            [
+                {
+                    "Run date": row["Run Date"],
+                    "Duration (seconds)": float(row["Duration (s)"] or 0.0),
+                    "Status": _status_word(str(row["Status"])),
+                    "Package": row["Package"],
+                }
+                for row in visible_rows
+            ]
+        )
         import plotly.express as px
 
         fig = px.bar(
-            display_df,
+            chart_df,
             x="Run date",
             y="Duration (seconds)",
             color="Status",
@@ -751,6 +858,7 @@ class EvidenceViewer:
                 "Error": "#f97316",
                 "Partial pass": "#f59e0b",
             },
+            hover_data=["Package"],
             title=f"Test history - {test_name.replace('[chromium]', '').strip()}",
         )
         fig.update_layout(margin={"t": 40, "b": 0, "l": 0, "r": 0}, font={"family": EVIDENCE_FONT_FAMILY})
@@ -758,8 +866,18 @@ class EvidenceViewer:
         fig.update_xaxes(type="category")
         st.plotly_chart(fig, use_container_width=True)
 
-        st.caption("All recorded runs:")
-        st.dataframe(display_df, width="stretch", hide_index=True)
+        st.caption("Runs for this test:")
+        display_rows = [
+            {
+                "Run date": row["Run Date"],
+                "Package": row["Package"],
+                "Status": _status_word(str(row["Status"])),
+                "Duration": f"{float(row['Duration (s)'] or 0.0):.1f}s",
+                "Error": row["Error"],
+            }
+            for row in visible_rows
+        ]
+        st.dataframe(display_rows, width="stretch", hide_index=True)
 
     # ── Coverage Heatmap tab ─────────────────────────────────────────────
 
