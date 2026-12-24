@@ -38,7 +38,6 @@ Menu-driven terminal interface with retro CHOICE-style rendering:
 | `src/cli/pipeline_runner.py` | Pipeline execution, test running, reports |
 | `src/cli/input_parser.py` | Multi-format input parsing (Jira, Gherkin, bullets, plain text) |
 | `src/cli/evidence_generator.py` | Screenshot capture and evidence collection |
-| `src/cli/report_generator.py` | Jira/Confluence/Markdown report generation |
 | `src/cli/test_case_orchestrator.py` | Legacy orchestration pipeline |
 | `src/cli/run_results_display.py` | Structured ASCII run results for terminals |
 | `src/cli/config.py` | Backwards-compatible config re-exports |

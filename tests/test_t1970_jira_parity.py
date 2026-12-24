@@ -2,9 +2,9 @@
 
 Same run, same `report_jira.md` header on the menu, the Streamlit UI and a
 headless `tancat run`: one project-key rule (flag, then the saved setting the
-menu and the UI edit, then TEST). A refused Jira export is said in a sentence
-wherever it is blocked. CI declares no Jira report and writes none (the action
-exports AITEST_JIRA_EXPORT=0). A Jira report that is written is one export in
+menu and the UI edit, then TEST). A refused Jira-ready Markdown report is said in a
+sentence wherever it is blocked. CI declares no Jira-ready Markdown report and writes
+none (the action exports AITEST_JIRA_EXPORT=0). One that is written is one export in
 the usage ledger, like CSV, NDJSON and JUnit.
 """
 
@@ -27,7 +27,7 @@ from tests.test_usage_meter import _paid_license
 
 _CRITERIA = "1. Backpack in cart"
 _CODE = "def test_01_backpack(page):\n    pass\n"
-_FREE_REFUSAL = "Jira export requires a paid tier."
+_FREE_REFUSAL = "The Jira-ready Markdown report requires a paid tier."
 
 
 @pytest.fixture(autouse=True)
@@ -213,7 +213,7 @@ def test_headless_says_the_refusal_in_text_and_json(
             assert not any(
                 line.lower().startswith("jira report:") and "not produced" not in line for line in report_lines
             ), report_lines
-            assert f"Jira report: not produced - {_FREE_REFUSAL}" in out
+            assert f"Jira-ready Markdown: not produced - {_FREE_REFUSAL}" in out
         assert not (package / "report_jira.md").exists(), "free tier wrote report_jira.md"
 
 
@@ -260,7 +260,7 @@ def test_ui_stores_the_refusal_and_shows_it_as_a_warning(tmp_path: Path) -> None
     at.session_state["pipeline_jira_blocked"] = state.get("pipeline_jira_blocked")
     at.run(timeout=APPTEST_TIMEOUT)
     assert not at.exception
-    assert [w.value for w in at.warning] == [f"Jira report: not produced - {bundle.jira_blocked}"]
+    assert [w.value for w in at.warning] == [f"Jira-ready Markdown: not produced - {bundle.jira_blocked}"]
 
 
 # ---------------------------------------------------------------------------

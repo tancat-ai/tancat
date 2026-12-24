@@ -15,18 +15,6 @@ class AnalysisMode(Enum):
     AUTO = "auto"  # Fast first, thorough if complex
 
 
-class ReportFormat(Enum):
-    """Report output format."""
-
-    CONFLUENCE = "confluence"  # HTML for Confluence/Cloud
-    JIRA_XML = "jira_xml"  # XML for Jira import
-    JSON = "json"  # JSON data format
-    MARKDOWN = "markdown"  # Markdown documentation
-    LOCAL = "local"  # Relative paths, for local viewing
-    JIRA = "jira"  # Absolute paths, for Jira uploads
-    SHAREABLE = "shareable"  # Clean, for team documentation
-
-
 class DetectionMode(Enum):
     """How to detect input format."""
 
@@ -76,7 +64,7 @@ class Environment(Enum):
 # default — consumers set it at export time (Streamlit export panel / CLI
 # menu / SettingsStore "jira_project_key"). The env-var read was removed;
 # the constant stays for backwards compatibility (src/cli/config.py re-exports
-# it and src/cli/report_generator.py uses it as its default).
+# it).
 JIRA_PROJECT_KEY: str = "TEST"
 
 # Screenshot storage configuration

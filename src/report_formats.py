@@ -62,7 +62,7 @@ REPORT_FORMATS: dict[str, str] = {
     "markdown": "Markdown (local)",
     "json": "JSON",
     "html": "HTML",
-    "jira": "Jira",
+    "jira": "Jira-ready Markdown",
     "csv": "CSV",
     "ndjson": "NDJSON",
     "junit": "JUnit XML",

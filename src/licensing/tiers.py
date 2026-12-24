@@ -2,7 +2,7 @@
 
 A single data-driven table mapping a tier key to its label, feature claims, and
 usage limits. The **feature toggles the tier gates are enforcement points that
-already exist in the code** (POM flag, Jira export, self-heal, RAG) — this table
+already exist in the code** (POM flag, Jira-ready Markdown report, self-heal, RAG) — this table
 is the entitlement side; the gates read ``feature_enabled`` / ``limit_for``.
 
 Published tiers (owner decision 2026-10-03): **Free and Pro only**. The top
@@ -19,13 +19,13 @@ They are unpublished: see :data:`RETIRED_TIERS` and :func:`published_tiers`.
 | Published tier | Claims (additive)                              | Limits                  |
 |-----------------|------------------------------------------------|-------------------------|
 | free            | core generate, evidence export (CSV/JSON/HTML), self-heal, RAG/flow learning | runs 5/mo, exports 3/mo |
-| pro             | + Jira export, POM mode, CI runs, support | unlimited               |
+| pro             | + Jira-ready Markdown, POM mode, CI runs, support | unlimited               |
 
 Retired (still resolvable, not sold, no price):
 
 | Retired key   | Why it stays                                                                  |
 |---------------|-------------------------------------------------------------------------------|
-| self-serve    | Legacy gate for Jira export; B-085 owns deleting or folding it into ``pro``. |
+| self-serve    | Legacy gate for the Jira-ready Markdown report; B-085 owns deleting or folding it into ``pro``. |
 | airgap        | Owner retired it 2026-10-03; kept so an issued licence still verifies.        |
 """
 
@@ -54,7 +54,7 @@ FEATURES = {
     "evidence_export": "evidence export (CSV/JSON/HTML)",
     "self_heal": "self-healing",
     "rag_learning": "RAG / flow-memory learning",
-    "jira_export": "Jira report export",
+    "jira_export": "Jira-ready Markdown report",
     "pom": "Page Object Model mode",
     "ci_runs": "CI / headless runs",
     "private_network": "private-network target support",

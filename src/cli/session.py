@@ -87,8 +87,8 @@ class Session:
     consent_mode: str = "auto-dismiss"
     pom_mode: bool = False
 
-    # Export-time Jira project key (B-036 Phase 4) — feeds Jira test-case
-    # IDs and the Jira report header.
+    # Export-time Jira project key (B-036 Phase 4) — shown in the
+    # Jira-ready Markdown report header.
     jira_project_key: str = "TEST"
 
     # Requirements

@@ -34,7 +34,7 @@ class PipelineReportBundle:
     # per-test verification verdict without scraping the markdown/HTML.
     local_json: str = ""
     local_json_path: str = ""
-    #: Set when the Jira export was refused by the tier gate (Phase 6e): the
+    #: Set when the Jira-ready Markdown report was refused by the tier gate (Phase 6e): the
     #: free reports are still produced, but report_jira.md was not written.
     jira_blocked: str = ""
 
@@ -58,7 +58,7 @@ class PipelineReportService:
             generated_code: The generated test code.
             run_result: Parsed pytest run results.
             package_dir: Where to save report files (empty = don't save).
-            jira_project_key: Jira project key shown in the Jira report
+            jira_project_key: Jira project key shown in the Jira-ready Markdown report
                 header (B-036 Phase 4 — export-time field; default "").
         """
         criteria_lines = [line.strip() for line in criteria_text.splitlines() if line.strip()]
@@ -179,7 +179,7 @@ class PipelineReportService:
             if jira_report:
                 _write_text_atomic(jira_path, jira_report)
                 jira_report_path = str(jira_path.absolute())
-                # t-1970: a written Jira report is one export in the ledger, the
+                # t-1970: a written Jira-ready Markdown report is one export in the ledger, the
                 # same as CSV/NDJSON/JUnit. The gate above allows only tiers that
                 # grant jira_export (Pro, no export cap); recording keeps the
                 # ledger complete and must never break the export. t-2152: the
@@ -194,7 +194,7 @@ class PipelineReportService:
                             content_hash=_report_content_hash(jira_report),
                         )
                     except Exception as exc:  # pragma: no cover - defensive
-                        logger.warning("Could not record the Jira export: %s", exc)
+                        logger.warning("Could not record the Jira-ready Markdown export: %s", exc)
             html_path.write_text(html_report, encoding="utf-8")
             json_path.write_text(local_json, encoding="utf-8")
             local_report_path = str(local_path.absolute())
@@ -234,7 +234,7 @@ def _write_text_atomic(path: Path, text: str) -> None:
 
 
 def _report_content_hash(report: str) -> str:
-    """Content hash for the Jira export meter - ignores the header clock.
+    """Content hash for the Jira-ready Markdown export meter - ignores the header clock.
 
     ``generate_jira_report`` stamps ``Generated: YYYY-MM-DD HH:MM:SS`` in the
     header, so two identical rebuilds a second apart differ only on that line.

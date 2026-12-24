@@ -12,7 +12,6 @@ Backwards-compatible re-export layer. All enums and defaults are defined in `src
 | `CaptureLevel` | Enum | Screenshot capture levels (`BASIC`, `STANDARD`, `THOROUGH`) |
 | `DetectionMode` | Enum | Element detection strategies |
 | `JIRA_PROJECT_KEY` | `str` | Default Jira project key |
-| `ReportFormat` | Enum | Output report formats |
 | `ScreenshotNaming` | Enum | Filename conventions for screenshots |
 
 ## Design Patterns

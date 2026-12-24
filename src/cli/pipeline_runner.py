@@ -807,9 +807,9 @@ def generate_reports(session: Any) -> None:
 
         print(green(f"  Local report:  {bundle.local_report_path}"))
         if bundle.jira_blocked:
-            print(yellow(f"  Jira report:   not produced - {bundle.jira_blocked}"))
+            print(yellow(f"  Jira-ready Markdown: not produced - {bundle.jira_blocked}"))
         else:
-            print(green(f"  Jira report:   {bundle.jira_report_path}"))
+            print(green(f"  Jira-ready Markdown: {bundle.jira_report_path}"))
         print(green(f"  HTML report:   {bundle.html_report_path}"))
         if bundle.local_json_path:
             print(green(f"  JSON report:   {bundle.local_json_path}"))
@@ -832,7 +832,7 @@ def view_reports(session: Any) -> None:
         options.append(f"Local report ({session.pipeline_local_report_path})")
         paths.append(session.pipeline_local_report_path)
     if session.pipeline_jira_report_path:
-        options.append(f"Jira report ({session.pipeline_jira_report_path})")
+        options.append(f"Jira-ready Markdown ({session.pipeline_jira_report_path})")
         paths.append(session.pipeline_jira_report_path)
     if session.pipeline_html_report_path:
         options.append(f"HTML report ({session.pipeline_html_report_path})")

@@ -250,7 +250,7 @@ def test_the_limit_line_names_the_return_date_and_what_pro_changes() -> None:
     assert "your next free run returns on 12 January" in line
     assert "your next free export returns on 14 January" in line
     assert "Pro removes these caps" in line
-    assert "Jira export, POM and CI runs" in line
+    assert "Jira-ready Markdown report, POM and CI runs" in line
 
 
 def test_the_summary_fills_in_when_the_next_slot_returns(tmp_path: Path) -> None:

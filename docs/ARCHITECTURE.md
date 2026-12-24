@@ -23,7 +23,7 @@ The system is designed as an **Intelligence Pipeline** that transforms unstructu
 | `src/ui/ui_evidence.py` | `EvidenceViewer` — annotated screenshots, Gantt charts, heatmaps, run history. |
 | `src/ui/ui_run_results.py` | `RunResultsDisplay` — test run results with failure classification and locator repair buttons. |
 | `src/ui/ui_run_comparison.py` | `RunComparison` — pick a package + two runs on Evidence & Reports; per-test status deltas (Changed/Fixed/Regressed). |
-| `src/ui/ui_downloads.py` | `RenderDownloads` — report download buttons (manifest, local/Jira/HTML reports). |
+| `src/ui/ui_downloads.py` | `RenderDownloads` — report download buttons (manifest, local/Jira-ready Markdown/HTML reports). |
 | `src/ui/ui_saved_packages.py` | `SavedPackagePanel` — sidebar and main panel for loading saved test packages (AI-026). |
 | `src/ui/ui_sidebar.py` | `SidebarConfig` — configuration sidebar (provider selection, POM mode toggle). Uses `provider_config.py` for unified provider config. |
 
@@ -34,11 +34,10 @@ The system is designed as an **Intelligence Pipeline** that transforms unstructu
 | Module | Role |
 |--------|------|
 | `src/cli/main.py` | CLI entry point (argparse-based). Triggers the generation pipeline for CI/CD integration. |
-| `src/cli/config.py` | `AnalysisMode`, `ReportFormat` enums and CLI configuration. |
+| `src/cli/config.py` | Backwards-compatible re-exports of config enums and defaults. |
 | `src/cli/input_parser.py` | Parses user story input and file arguments. |
 | `src/cli/test_case_orchestrator.py` | CLI-specific test orchestration wrapper. |
-| `src/cli/evidence_generator.py` | CLI evidence collection and export. |
-| `src/cli/report_generator.py` | CLI report generation (HTML/Markdown/Jira). |
+| `src/cli/evidence_generator.py` | CLI bug evidence capture (screenshots, failure classification). |
 | `src/cli/session.py` | CLI session state management. |
 | `src/cli/pipeline_runner.py` | CLI pipeline execution wrapper — bridges CLI args to `TestOrchestrator`. |
 | `src/cli/color.py` | ANSI colour codes for terminal output; auto-disables when stdout is not a TTY. |
@@ -174,9 +173,9 @@ The system is designed as an **Intelligence Pipeline** that transforms unstructu
 | `src/run_result_persistence.py` | Pytest run-outcome persistence: persist/load run results, flakiness detection, run comparison, and run history aggregation. |
 | `src/sqlite_persistence.py` | SQLite-backed persistence for run results. Mirrors the JSON-based `run_result_persistence.py` API — wrapper layer delegates transparently. Database at `evidence/run_results.sqlite`. AI-012 Phase 1. |
 | `src/pipeline_run_service.py` | Tracks pipeline run history: run_id, timestamps, artifacts. Supports `run_saved_test()` for re-running from saved package paths. |
-| `src/pipeline_report_service.py` | Aggregates execution results, coverage metrics, and screenshots into HTML/Markdown/Jira reports. |
+| `src/pipeline_report_service.py` | Aggregates execution results, coverage metrics, and screenshots into HTML/local Markdown/Jira-ready Markdown reports. |
 | `src/report_builder.py` | Builds report dictionaries from test results merged with evidence data. |
-| `src/report_formatters.py` | Renders reports in 3 formats: local MD, Jira MD, base64 HTML. Includes failure diagnostics section. |
+| `src/report_formatters.py` | Renders reports in 3 formats: local Markdown, Jira-ready Markdown, base64 HTML. Includes failure diagnostics section. |
 | `src/evidence_report.py` | Evidence-specific report helpers. Extracted from `report_utils.py`. |
 | `src/evidence_tracker.py` (`EvidenceTracker`) | Captures runtime diagnostics during test execution: failure_note, diagnosis, screenshots. Delegates to `evidence_serializer.py` and `screenshot_capture.py`. |
 | `src/credential_redaction.py` | AI-045 §8.4 — credential redaction for evidence artifacts: sensitive-field classification (locator + live attrs + label), value/label/URL redaction, and `masked_screenshot_page` (blanks filled password/API-key inputs for the screenshot capture, restores after). Consumed by `evidence_tracker.fill/navigate/_record_step`; sidecar JSON + PNGs never persist typed secrets. |
@@ -362,7 +361,7 @@ The RAG pipeline augments placeholder resolution with retrieval from a vector st
 **`src/settings_store.py`** persists app settings on the `secure_config` pattern — Fernet-encrypted, machine-keyed `%LOCALAPPDATA%\TanCat/settings.enc` (separate file from `config.enc` so API-key storage and settings storage never clobber each other). API: `SettingsStore` class + module-level `load_setting/save_setting/save_settings/get_all_settings/reset_settings`; corruption-tolerant (missing/undecryptable file ⇒ defaults, never crashes).
 
 - **Migrated sidebar state** (consumers set these): `pom_mode`, `consent_mode`, `provider`/`model_name`, `workspace` — Streamlit sidebar (`SidebarConfig.render()`, `render_settings()`) and CLI `Session` (`create_session()` seeds from the store; settings win over env, env is the fallback).
-- **`JIRA_PROJECT_KEY`**: env read removed from `src/config.py` (constant default `TEST`) — export-time field in the Streamlit export panel + CLI menu (`Session.jira_project_key`), feeding `JiraReportGenerator` test-case IDs and a `Project:` header line in the Jira report (`PipelineReportService.build_reports(jira_project_key=...)`).
+- **`JIRA_PROJECT_KEY`**: env read removed from `src/config.py` (constant default `TEST`) — export-time field in the Streamlit export panel + CLI menu (`Session.jira_project_key`), shown as the `Project:` header line in the Jira-ready Markdown report (`PipelineReportService.build_reports(jira_project_key=...)`).
 - **`OCR_BACKEND`**: persisted setting (default `pymupdf`); the env read in `get_ocr_backend()` is now a fallback only.
 - **`LANGGRAPH_ENABLED`**: removed outright (dead flag) — `--use-graph` is the supported path; `TestGenerator.generate_skeleton(use_graph=...)` replaces the env read.
 - **Streamlit "Learned Patterns" section** (folded in from AI-035 deferral): `SidebarConfig.render_settings()` shows RAG store stats (`store_stats()` — golden/doc/learned counts) with a guarded prune button.
@@ -403,7 +402,6 @@ graph TD
         CLIRunResults[src/cli/run_results_display.py]
         CLITestOrch[src/cli/test_case_orchestrator.py]
         CLIEvidence[src/cli/evidence_generator.py]
-        CLIRender[src/cli/report_generator.py]
     end
 
     subgraph "Orchestration Layer"
@@ -672,7 +670,7 @@ graph TD
 4. **Classification**: `FailureClassifier` maps error messages to categories (`LOCATOR_TIMEOUT`, `STRICT_VIOLATION`, etc.).
 5. **Persistence**: Run results stored to JSON (`run_result_persistence.py`) or SQLite (`sqlite_persistence.py`).
 6. **Visualization**: `RunHistoryChart` (Plotly) or `RunHistoryCLI` (ASCII) renders trends.
-7. **Output**: Final HTML/Markdown/Jira reports with failure diagnostics. UI run results panel offers `LocatorRepair` (codegen LLM session) for failing tests.
+7. **Output**: Final HTML, local Markdown and Jira-ready Markdown reports with failure diagnostics. UI run results panel offers `LocatorRepair` (codegen LLM session) for failing tests.
 
 ### E. Journey Scraping Flow (AI-009 Phase B)
 1. **Input**: User defines `credential_profile` and `journey_steps` in the Streamlit UI sidebar (`src/ui/ui_journey.py`).

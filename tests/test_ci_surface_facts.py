@@ -353,5 +353,5 @@ def test_the_ci_parity_docs_name_the_deliberate_differences() -> None:
     assert "CI surface - facts and deliberate differences" in text
     assert "PipelineRunService" in text
     assert "never auto-fixes" in text
-    assert "No Jira format" in text
+    assert "No Jira-ready Markdown format" in text
     assert "One duration convention" in text

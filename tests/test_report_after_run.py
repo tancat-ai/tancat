@@ -384,3 +384,71 @@ def test_a_run_package_report_finds_sibling_evidence_overlays_heatmap_and_truthf
     assert all((package / path).resolve().parent == evidence.resolve() for path in manifest["evidence_paths"])
     assert all(not Path(path).is_absolute() for path in manifest["evidence_paths"])
     assert all(not Path(r["path"]).is_absolute() for r in manifest["reports"])
+
+
+def _refresh_results() -> list[dict[str, Any]]:
+    return [
+        {
+            "name": "test_tc01_01_passes",
+            "status": "passed",
+            "duration": 0.03,
+            "error_message": "",
+            "file_path": "test_tc01.py",
+        },
+        {
+            "name": "test_tc01_02_fails",
+            "status": "failed",
+            "duration": 0.01,
+            "error_message": "assert 'expected' == 'actual'",
+            "file_path": "test_tc01.py",
+        },
+        {
+            "name": "test_tc01_03_skipped",
+            "status": "skipped",
+            "duration": 0.0,
+            "error_message": "check not run: nothing recorded a page",
+            "file_path": "test_tc01.py",
+            "skip_reason": "check not run: nothing recorded a page",
+        },
+    ]
+
+
+def test_refresh_rewrites_an_existing_stale_jira_ready_markdown_report(tmp_path: Path) -> None:
+    """A direct run-tests refresh must not leave report_jira.md on the old run."""
+    from src.package_report import refresh_package_after_run
+
+    package = _make_package(tmp_path)
+    jira = package / "report_jira.md"
+    jira.write_text(
+        "# Test Coverage Report\n\nGenerated: 2020-01-01 00:00:00\n\nProject: PAY\n\nstale old report\n",
+        encoding="utf-8",
+    )
+
+    written = refresh_package_after_run(package, _refresh_results(), wall_duration_s=2.0, count_run=False)
+
+    assert written["written"] is True
+    assert written["report_jira"] == str(jira)
+    text = jira.read_text(encoding="utf-8")
+    assert "2020-01-01" not in text and "stale old report" not in text
+    assert "Jira-ready Markdown" in text
+    assert "Project: PAY" in text
+    assert "Total Tests: 3" in text
+    assert "Passed: 1" in text and "Failed: 2" in text
+    manifest = json.loads((package / "package_manifest.json").read_text(encoding="utf-8"))
+    jira_entries = [r for r in manifest["reports"] if r["format"] == "jira"]
+    assert len(jira_entries) == 1
+    assert jira_entries[0]["path"] == "report_jira.md"
+
+
+def test_refresh_does_not_create_a_jira_report_when_none_exists(tmp_path: Path) -> None:
+    """A package with no Jira-ready Markdown stays without one on a run refresh."""
+    from src.package_report import refresh_package_after_run
+
+    package = _make_package(tmp_path)
+    assert not (package / "report_jira.md").exists()
+
+    refresh_package_after_run(package, _refresh_results(), wall_duration_s=2.0, count_run=False)
+
+    assert not (package / "report_jira.md").exists()
+    manifest = json.loads((package / "package_manifest.json").read_text(encoding="utf-8"))
+    assert "jira" not in {r["format"] for r in manifest["reports"]}

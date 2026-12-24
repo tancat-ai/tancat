@@ -1103,8 +1103,8 @@ def run_fix_page() -> None:
             )
 
             # B-036 Phase 4: Jira project key is an export-time field —
-            # persisted, default "TEST". It feeds Jira test-case IDs and the
-            # exported Jira report header (``PipelineReportService``).
+            # persisted, default "TEST". It is shown in the Jira-ready
+            # Markdown report header (``PipelineReportService``).
             from src.report_formats import DEFAULT_JIRA_PROJECT_KEY, normalise_jira_project_key
 
             _stored_jira_key = (
@@ -1115,7 +1115,7 @@ def run_fix_page() -> None:
                 "Jira Project Key",
                 value=_stored_jira_key,
                 max_chars=10,
-                help="Prefix used for Jira test-case IDs and the Jira report header (default TEST).",
+                help="Prefix shown in the Jira-ready Markdown report header (default TEST).",
                 key="jira_project_key",
             )
             _edited_jira_key = normalise_jira_project_key(jira_project_key) or DEFAULT_JIRA_PROJECT_KEY
