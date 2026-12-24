@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://tancat.dev/docs/
+    about: Install, configure your LLM, first run, evidence and troubleshooting.
+  - name: Support email
+    url: mailto:hello@tancat.dev
+    about: Pro email support - hello@tancat.dev. Free tier uses docs and public GitHub issues.
+  - name: Security policy
+    url: https://github.com/tancat-ai/tancat/security/advisories/new
+    about: Report a security vulnerability privately. Do not open a public issue.

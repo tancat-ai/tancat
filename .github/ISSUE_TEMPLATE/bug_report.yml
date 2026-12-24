@@ -1,0 +1,77 @@
+name: Bug report
+description: Report a defect in TanCat.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Questions and account or licensing help go to hello@tancat.dev, not GitHub.
+        This issue is public. Please do not paste licence keys, `licence.json`, `.env`,
+        API keys, passwords or customer data. Use dummy or redacted data where possible.
+  - type: input
+    id: version
+    attributes:
+      label: TanCat version
+      description: Output of `tancat --version`.
+      placeholder: "e.g. 0.1.3"
+    validations:
+      required: true
+  - type: input
+    id: os-install
+    attributes:
+      label: Operating system and install method
+      description: Windows, macOS or Linux version, and TanCat-Setup.exe, uv tool install, or source clone.
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What went wrong, including the exact error or message.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected to happen
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The story and URL, or a minimal example. Redacted or demo data is fine.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: tancat doctor output (optional)
+      description: Paste the text, not a screenshot. Skim it for local paths first.
+      render: text
+    validations:
+      required: false
+  - type: input
+    id: run-id
+    attributes:
+      label: Run id and failing test name (optional)
+      description: The run id is the folder name under Documents\TanCat\runs or ~/TanCat/runs.
+    validations:
+      required: false
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot (optional)
+      description: Attach or drag a screenshot only after removing private or customer data, keys and passwords.
+    validations:
+      required: false
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Public issue and safety checks
+      options:
+        - label: I removed licence keys, licence.json, .env files, API keys, passwords and customer data.
+          required: true
+        - label: I understand this issue is public and have used dummy or redacted data where possible.
+          required: true
