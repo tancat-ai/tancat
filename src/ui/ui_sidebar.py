@@ -1,4 +1,4 @@
-"""Sidebar configuration panel."""
+"""Sidebar configuration panel and Settings page."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from typing import Any, cast
 
 import streamlit as st
 
-from src.project import project_display_name, project_workspace
+from src.project import apply_rag_scope, project_display_name, project_workspace
 from src.provider_config import PROVIDER_LABELS, SUPPORTED_PROVIDERS
 from src.settings_store import DEFAULT_SETTINGS, load_setting, save_setting
 
@@ -38,9 +38,9 @@ def _saved_index(options: tuple[str, ...], stored_value: str, default: str) -> i
 # pre-AI-055 dropdown are mapped to these when read, so an old saved value is
 # never lost and never silently kept as something the build cannot run.
 _OCR_LABELS: dict[str, str] = {
-    "auto": "Automatic - text, then OCR for scanned pages",
-    "cpu": "CPU OCR - for scanned pages",
-    "power": "GPU OCR - needs CUDA/ROCm GPU",
+    "auto": "Automatic - PDF text, then OCR for scanned pages",
+    "cpu": "CPU - OCR for scanned pages on the CPU",
+    "power": "Power - OCR for scanned pages on a CUDA/ROCm GPU",
 }
 _OCR_LEGACY_NAMES: dict[str, str] = {
     "pymupdf": "auto",
@@ -155,18 +155,21 @@ class SidebarConfig:
         return provider
 
     @staticmethod
-    def render_test_structure() -> bool:
-        """Render the Test Structure section; return the POM mode value."""
-        # AI-010 Phase 4: POM mode toggle
+    def render_test_structure(container: Any = None, *, show_heading: bool = True) -> bool:
+        """Render the POM selector in *container* (sidebar by default); return the value."""
+        # AI-010 Phase 4: POM mode toggle. Default stays off.
+        box = container if container is not None else st.sidebar
         if "pom_mode" not in st.session_state:
             st.session_state["pom_mode"] = bool(load_setting(SETTING_POM_MODE, False))
 
-        st.sidebar.divider()
-        st.sidebar.subheader("Test Structure")
-        pom_mode = st.sidebar.toggle(
+        if show_heading:
+            box.divider()
+            box.subheader("Test Structure")
+        pom_mode = box.toggle(
             "Page Object Model",
-            value=st.session_state.pom_mode,
+            value=bool(st.session_state.pom_mode),
             help="Generate tests using Page Object Model classes with evidence-aware locators",
+            key="pom_mode_toggle",
         )
         st.session_state.pom_mode = pom_mode
         if pom_mode != bool(load_setting(SETTING_POM_MODE, False)):
@@ -251,75 +254,68 @@ class SidebarConfig:
         return explicit
 
     @staticmethod
-    def _render_ocr_refusal() -> None:
-        """Show, above the Settings expander, a configured backend that cannot run.
-
-        The picker lives in a collapsed expander; a refusal must not hide there.
-        The factory raises the same line, so the two never drift.
-        """
+    def _render_ocr_refusal(container: Any = None) -> None:
+        """Show a configured OCR backend that cannot run, inside *container*."""
         from src.ocr_backends import configured_ocr_backend_error
 
+        box = container if container is not None else st.sidebar
         refusal = configured_ocr_backend_error()
         if refusal:
-            st.sidebar.error(refusal)
+            box.error(refusal)
 
     @staticmethod
-    def _render_ocr_backend() -> str:
-        """Render the OCR backend picker; return the canonical value to store.
+    def _render_ocr_backend(container: Any = None) -> str:
+        """Render the OCR backend picker in *container*; return the value to store.
 
         Only backends this build can run are offered, and the store is kept in
         step with the panel in every case - including when nothing is
         installable and no choice can be shown. A saved backend that cannot run
         is named and replaced with Automatic, so nothing silently falls back.
         """
+        box = container if container is not None else st
         choices, notes = _ocr_backend_choices()
         stored_raw = str(load_setting(SETTING_OCR_BACKEND, "auto") or "auto")
         stored = _OCR_LEGACY_NAMES.get(stored_raw, stored_raw)
 
         if stored not in choices and stored_raw != "auto":
-            st.caption(f"Saved OCR backend '{stored_raw}' cannot run on this build; using Automatic.")
+            box.caption(f"Saved OCR backend '{stored_raw}' cannot run on this build; using Automatic.")
         effective = stored if stored in choices else "auto"
 
         if choices:
             ocr_backend = str(
-                st.selectbox(
+                box.selectbox(
                     "How PDFs are read",
                     choices,
                     index=choices.index(effective),
                     format_func=_format_ocr_backend,
                     help=(
                         "Automatic uses text already in the PDF and OCR for scanned pages. "
-                        "CPU OCR uses the local CPU; GPU OCR needs a CUDA or ROCm GPU."
+                        "CPU runs OCR on the local CPU; Power needs a CUDA or ROCm GPU."
                     ),
                     key="ocr_backend_setting",
                 )
             )
             for note in notes:
-                st.caption(note)
+                box.caption(note)
         else:
             ocr_backend = "auto"
             for note in notes:
-                st.warning(note)
+                box.warning(note)
 
         if ocr_backend != stored_raw:
             save_setting(SETTING_OCR_BACKEND, ocr_backend)
         # Say plainly which engine is actually in use (the owner's question 3).
-        st.caption(f"Engine in use: {_format_ocr_backend(ocr_backend)}")
+        box.caption(f"Engine in use: {_format_ocr_backend(ocr_backend)}")
         return ocr_backend
 
     @staticmethod
-    def _render_pdf_reader_notice() -> None:
-        """Say plainly when this build has no PDF reader.
-
-        Separate from the OCR picker's note: that one covers the OCR tiers,
-        while a build with no reader cannot read a PDF at all - document mode
-        has no reader. Rendered wherever Settings renders, so the user meets it
-        without having to open a particular dropdown.
-        """
+    def _render_pdf_reader_notice(container: Any = None) -> None:
+        """Say plainly when this build has no PDF reader."""
         from src.pdf_ingest import pdf_reader_available, pdf_reader_missing_message
 
+        box = container if container is not None else st.sidebar
         if not pdf_reader_available():
-            st.sidebar.warning(pdf_reader_missing_message())
+            box.warning(pdf_reader_missing_message())
 
     @staticmethod
     def _render_learned_patterns(container: Any = None) -> None:
@@ -344,9 +340,13 @@ class SidebarConfig:
         learned = int(stats.get("learned", 0))
         golden = int(stats.get("golden", 0))
         docs = int(stats.get("doc", 0))
+        total = int(stats.get("total", learned + golden + docs))
 
         box.subheader("Learned Locators")
-        box.caption(f"**From your runs:** {learned} | **Bundled examples:** {golden} | **From documents:** {docs}")
+        box.caption(
+            f"**From your runs:** {learned} | **Bundled examples:** {golden} | "
+            f"**From documents:** {docs} | **Total stored:** {total}"
+        )
 
         prune_key = "prune_learned_confirm"
         if learned and box.button(
@@ -414,6 +414,109 @@ class SidebarConfig:
                 except Exception as exc:
                     box.error(f"Clear failed: {exc}")
                 st.session_state[prune_key] = False
+
+    @staticmethod
+    def _project_host_default() -> str:
+        first_url = str(st.session_state.get("starting_url") or st.session_state.get("last_starting_url") or "")
+        return project_display_name("", first_url)
+
+    @staticmethod
+    def _sync_project_field(key: str, sync_key: str | None) -> None:
+        raw = str(st.session_state.get(key, "") or "").strip()
+        host_default = SidebarConfig._project_host_default()
+        explicit = "" if raw == host_default else raw
+        stored = str(load_setting(SETTING_WORKSPACE, "") or "").strip()
+        if explicit != stored:
+            save_setting(SETTING_WORKSPACE, explicit)
+        if sync_key:
+            st.session_state[sync_key] = explicit or host_default
+
+    @staticmethod
+    def render_project_field(
+        container: Any = None,
+        *,
+        key: str = "workspace_setting",
+        sync_key: str | None = None,
+        show_workspace: bool = False,
+    ) -> str:
+        """Render the project name field and apply its storage/RAG scope.
+
+        The two copies (sidebar and Settings page) use different widget keys
+        and keep each other in step through ``on_change``, so both always show
+        the one stored value. Leaving the field at the host default clears the
+        explicit project name, exactly as before.
+        """
+        from src.storage import get_storage, init_storage
+
+        box = container if container is not None else st.sidebar
+        stored = str(load_setting(SETTING_WORKSPACE, "") or "").strip()
+        host_default = SidebarConfig._project_host_default()
+        display = stored or host_default
+        if key not in st.session_state:
+            st.session_state[key] = display
+        if sync_key and sync_key not in st.session_state:
+            st.session_state[sync_key] = display
+
+        def _changed() -> None:
+            SidebarConfig._sync_project_field(key, sync_key)
+
+        project = str(
+            box.text_input(
+                "Project name",
+                key=key,
+                on_change=_changed,
+                help=(
+                    "Groups this project's tests, evidence and learned locators under one name. "
+                    "Leave the site host for one environment; set a name to share learning across sites."
+                ),
+            )
+        )
+        explicit = "" if project.strip() == host_default else project.strip()
+        if explicit != stored:
+            save_setting(SETTING_WORKSPACE, explicit)
+        apply_rag_scope(explicit)
+        workspace = project_workspace(explicit, os.environ.get("WORKSPACE", ""))
+        if get_storage().workspace != workspace:
+            init_storage(workspace=workspace)
+        if show_workspace:
+            box.caption(f"Workspace: `{workspace}`")
+        return explicit
+
+    @staticmethod
+    def render_account_summary(container: Any = None) -> None:
+        """Compact account footer for the sidebar; full details live in Settings."""
+        box = container if container is not None else st.sidebar
+        try:
+            from src.licensing.license import license_status
+            from src.usage_meter import UsageMeter
+
+            status = license_status()
+            summary = UsageMeter().summary()
+        except Exception:
+            box.caption("Account: unavailable right now.")
+            return
+
+        level = SidebarConfig.licence_level(status)
+        labels = {
+            "pro": "Pro licence active",
+            "invalid": "licence file invalid - free tier",
+            "inactive": "licence inactive - free tier",
+            "window_closed": "updates window closed - this build cannot run",
+            "none": "free tier - no licence key",
+        }
+        box.caption(f"Account: {labels.get(level, 'free tier')}")
+
+        runs_used, runs_limit = summary.runs_used, summary.runs_limit
+        exports_used, exports_limit = summary.exports_used, summary.exports_limit
+        runs_text = f"{runs_used} (unlimited)" if runs_limit is None else f"{runs_used}/{runs_limit} this month"
+        exports_text = (
+            f"{exports_used} (unlimited)" if exports_limit is None else f"{exports_used}/{exports_limit} this month"
+        )
+        box.caption(f"Usage: {runs_text} runs | {exports_text} exports")
+        window_end = getattr(status, "window_end", None)
+        if level == "pro" and window_end:
+            box.caption(f"Updates to: {window_end}")
+        box.caption("Open Settings > Account for activation and update details.")
 
     @staticmethod
     def render_license_usage(container: Any = None) -> None:
@@ -586,3 +689,108 @@ class SidebarConfig:
                 st.rerun()
             else:
                 box.error(result.message)
+
+
+class SettingsPage:
+    """The Settings page: every saved choice, grouped by what it changes."""
+
+    @staticmethod
+    def render() -> None:
+        st.title("Settings", icon=":material/settings:")
+        st.caption(
+            "Everything TanCat saves on this machine, grouped by what it changes. Changes save as you make them."
+        )
+        SettingsPage._generation()
+        st.divider()
+        SettingsPage._learning_and_memory()
+        st.divider()
+        SettingsPage._browser_and_ocr()
+        st.divider()
+        SettingsPage._data_and_storage()
+        st.divider()
+        SettingsPage._account()
+
+    @staticmethod
+    def _generation() -> None:
+        st.subheader("Generation", icon=":material/science:")
+        st.caption(
+            "What this changes: whether generated tests are one flat test file or reusable Page Object Model classes."
+        )
+        st.caption(
+            "Flat keeps locators inline in one test file (the default). "
+            "Page Object Model puts reusable page classes in pages/."
+        )
+        SidebarConfig.render_test_structure(container=st, show_heading=False)
+        _current = bool(st.session_state.get("pom_mode", load_setting(SETTING_POM_MODE, False)))
+        st.caption(f"Current: {'Page Object Model' if _current else 'Flat - one test file per story'}")
+        st.caption("Page Object Model is listed on the Pro plan. This build does not lock the switch.")
+
+    @staticmethod
+    def _learning_and_memory() -> None:
+        st.subheader("Learning & memory", icon=":material/psychology:")
+        st.caption(
+            "What this changes: what TanCat learns from your runs on this machine. "
+            "Clearing removes learned data only; bundled examples and document text stay."
+        )
+        SidebarConfig._render_learned_patterns(container=st)
+        SidebarConfig._render_flow_memory(container=st)
+
+    @staticmethod
+    def _browser_and_ocr() -> None:
+        st.subheader("Browser & OCR", icon=":material/document_scanner:")
+        st.caption(
+            "What this changes: how TanCat reads PDFs. Automatic uses PDF text first and OCR for scanned pages. "
+            "CPU runs OCR on the local CPU; Power uses a CUDA or ROCm GPU."
+        )
+        SidebarConfig._render_ocr_refusal(container=st)
+        SidebarConfig._render_pdf_reader_notice(container=st)
+        SidebarConfig._render_ocr_backend(container=st)
+        _browsers = os.environ.get("PLAYWRIGHT_BROWSERS_PATH", "").strip()
+        st.caption(f"Browser folder: `{_browsers or 'default Playwright browser folder'}`")
+        st.caption(
+            "Advanced environment overrides (read at launch): `OCR_BACKEND=auto|cpu|power` is the fallback "
+            "when no saved choice is set; `PLAYWRIGHT_BROWSERS_PATH` points Playwright at a browser folder."
+        )
+
+    @staticmethod
+    def _data_and_storage() -> None:
+        from src.storage import get_storage
+
+        st.subheader("Data & storage", icon=":material/folder_open:")
+        st.caption("What this changes: the project name that groups this work and where saved tests and evidence live.")
+        SidebarConfig.render_project_field(
+            container=st,
+            key="workspace_setting_page",
+            sync_key="workspace_setting",
+        )
+        storage = get_storage()
+        st.caption(f"Workspace: `{storage.workspace}`")
+        st.caption(f"State folder: `{storage.state_workspace_dir()}`")
+        st.caption(f"Artefacts folder: `{storage.workspace_dir()}`")
+        st.caption(f"Saved tests: `{storage.generated_tests_dir()}`")
+        st.caption(f"Runs: `{storage.runs_dir()}`")
+        st.caption(f"Results database: `{storage.db_path()}`")
+        st.caption(
+            "These locations are read-only here. Change the roots before launch with `TANCAT_STORAGE_ROOT` "
+            "or `TANCAT_ARTEFACTS_ROOT`. Existing runs stay where they are."
+        )
+
+    @staticmethod
+    def _account() -> None:
+        from src.licensing.license import license_status
+
+        st.subheader("Account", icon=":material/badge:")
+        st.caption(
+            "What this changes: which licence this machine holds and how much of the free monthly allowance is left."
+        )
+        status = license_status()
+        level = SidebarConfig.licence_level(status)
+        labels = {
+            "pro": "Pro licence active",
+            "invalid": "licence file invalid - free tier",
+            "inactive": "licence inactive - free tier",
+            "window_closed": "updates window closed - this build cannot run",
+            "none": "free tier - no licence key",
+        }
+        st.caption(f"Current: {labels.get(level, 'free tier')}")
+        SidebarConfig.render_license_usage(container=st)

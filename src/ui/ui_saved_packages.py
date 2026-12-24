@@ -180,6 +180,72 @@ class SavedPackagePanel:
             if loaded:
                 self._render_loaded_summary(container=box)
 
+    def render_loader(self, container: Any = None, *, key_prefix: str = "run_fix_packages") -> None:
+        """Render the package loader on Run & Fix (moved out of the sidebar)."""
+        from src.run_result_persistence import compute_run_history, get_flaky_tests, load_all_executions
+
+        box = container if container is not None else st
+        packages = self._discover_packages()
+        if not packages:
+            box.info(
+                "No saved packages yet. Run the pipeline to generate one.",
+                icon=":material/info:",
+            )
+            return
+
+        box.caption("Run a saved package again, or load it to review its evidence on Evidence & Reports.")
+        if box.button(
+            "Run All Saved Tests",
+            icon=":material/play_arrow:",
+            key=f"{key_prefix}_run_project",
+            help="Run every saved package in this project.",
+        ):
+            self._handle_run_project(container=box)
+
+        project_summary = st.session_state.get("project_run_summary")
+        if project_summary:
+            box.caption(
+                f"Project run: {project_summary['packages']} package(s) | "
+                f"{project_summary['passed']} passed | {project_summary['failed']} failed | "
+                f"{project_summary['skipped']} skipped"
+                + (f" | {project_summary['partial_pass']} partial" if project_summary.get("partial_pass") else "")
+            )
+
+        labels = [_format_package_label(pkg) for pkg, _root in packages]
+        selected_index = box.selectbox(
+            "Choose a saved package",
+            options=range(len(labels)),
+            format_func=lambda i: labels[i],
+            key=f"{key_prefix}_selector",
+        )
+        if box.button(
+            "Load Saved Package",
+            icon=":material/folder_open:",
+            key=f"{key_prefix}_load",
+        ):
+            chosen, package_root = packages[selected_index]
+            st.session_state.loaded_package_manifest = chosen.to_dict()
+            st.session_state.loaded_package_root = str(package_root)
+            from src.settings_store import save_setting
+            from src.ui.ui_sidebar import SETTING_LAST_PACKAGE
+
+            save_setting(SETTING_LAST_PACKAGE, chosen.run_id or chosen.package_name)
+
+            all_runs = load_all_executions(package_root)
+            st.session_state.loaded_package_runs = [asdict(run_item) for run_item in all_runs]
+            if all_runs:
+                history = compute_run_history(all_runs)
+                st.session_state.loaded_package_history = asdict(history)  # type: ignore[arg-type]
+                flaky = get_flaky_tests(all_runs)
+                st.session_state.loaded_package_flaky = [{"name": name, "counts": counts} for name, counts in flaky]
+            else:
+                st.session_state.loaded_package_history = None
+                st.session_state.loaded_package_flaky = []
+            st.rerun()
+
+        if st.session_state.get("loaded_package_manifest"):
+            self._render_loaded_summary(container=box)
+
     def _handle_run_project(self, container: Any = None) -> None:
         """Run every package in the project and show the aggregate (t-0510)."""
         from src.pipeline_run_service import discover_project_packages, run_project_packages

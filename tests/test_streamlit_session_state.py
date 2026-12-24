@@ -53,9 +53,10 @@ class TestWidgetStatePersistence:
         assert len(app_test.sidebar.text_input) >= 1
 
     def test_user_story_text_area_accessible(self, app_test: AppTest) -> None:
-        """User story text area is accessible after rerun."""
+        """Requirements and Additional URLs text areas live in main content now."""
         app_test.run(timeout=APPTEST_TIMEOUT)
-        assert len(app_test.sidebar.text_area) >= 1
+        labels = {box.label for box in app_test.text_area}
+        assert {"Requirements", "Additional URLs"} <= labels
 
     def test_provider_selector_accessible(self, app_test: AppTest) -> None:
         """Provider selector survives rerun."""

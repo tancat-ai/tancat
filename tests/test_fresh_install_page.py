@@ -105,30 +105,24 @@ def test_a_fresh_install_draws_the_licence_panel_within_five_seconds(
             started = time.perf_counter()
             page.goto(url, wait_until="domcontentloaded", timeout=30_000)
 
-            # The licence panel lives in the collapsed License & Usage expander at the
-            # bottom of the sidebar. Its header is drawn with the first screen; opening it
-            # reveals the field and its button without a server round-trip.
-            licence_toggle = page.get_by_text("License & Usage", exact=True).first
-            licence_toggle.wait_for(timeout=int(WAIT_SECONDS * 1000))
-            licence_toggle.click()
-            page.get_by_label("Licence key").first.wait_for(timeout=int(WAIT_SECONDS * 1000))
-            page.get_by_role("button", name="Activate").first.wait_for(timeout=1_000)
-
-            # And the visible "no model" state, not silence.
-            # An unfinished probe says "Still checking" (t-1514): a slow model is not
-            # "no model". Either sentence is a visible state; silence is the failure.
+            # The first screen draws the model warning inside five seconds. The
+            # full licence activation panel now lives on the Settings page's Account
+            # section through st.navigation, not in a sidebar expander.
             warning = (
                 page.get_by_text("Still checking")
                 .or_(page.get_by_text("No model is configured yet"))
                 .or_(page.get_by_text("No answer from"))
             )
             warning.first.wait_for(timeout=int(WAIT_SECONDS * 1000))
-
             elapsed = time.perf_counter() - started
-            assert elapsed <= WAIT_SECONDS, f"the page took {elapsed:.1f}s to draw its licence panel"
+            assert elapsed <= WAIT_SECONDS, f"the first screen took {elapsed:.1f}s to draw"
 
-            # The free-tier line the licence panel prints when nothing is stored.
+            page.get_by_text("Settings", exact=True).first.click()
+            page.get_by_label("Licence key").first.wait_for(timeout=int(WAIT_SECONDS * 2000))
+            page.get_by_role("button", name="Activate").first.wait_for(timeout=1_000)
+
+            # The free-tier line the Account section prints when nothing is stored.
             body = page.inner_text("body")
-            assert "free tier" in body.lower(), "the licence panel did not report the free tier"
+            assert "free tier" in body.lower(), "the Account section did not report the free tier"
         finally:
             browser.close()

@@ -1,9 +1,10 @@
 """Streamlit UI for the intelligent scraping pipeline.
 
 Multi-page layout:
-  - Test Generator — requirements → plan → pipeline → export
-  - Run & Fix — run the current suite, repair locators, review this run's evidence
-  - Evidence & Reports — evidence viewer, Gantt, heatmap, run history, saved packages
+  - Test Generator - pages to scrape, requirements -> plan -> pipeline -> export
+  - Run & Fix - run the current suite, load a saved package, repair locators
+  - Evidence & Reports - evidence viewer, Gantt, heatmap, run history
+  - Settings - generation, learning, browser/OCR, data/storage, account
 """
 
 from __future__ import annotations
@@ -53,7 +54,9 @@ from src.ui.ui_sidebar import (
     SETTING_JIRA_PROJECT_KEY,
     SETTING_LAST_PACKAGE,
     SETTING_MODEL_NAME,
+    SETTING_POM_MODE,
     SETTING_WORKSPACE,
+    SettingsPage,
     SidebarConfig,
 )
 from src.ui_pipeline import (
@@ -82,6 +85,7 @@ pom_mode: bool
 _PAGE_GENERATOR: st.Page
 _PAGE_RUN_FIX: st.Page
 _PAGE_EVIDENCE: st.Page
+_PAGE_SETTINGS: st.Page
 
 
 def _init_session_state() -> None:
@@ -134,7 +138,7 @@ def _init_session_state() -> None:
 # ---------------------------------------------------------------------------
 def main() -> None:
     """Render the TanCat Streamlit app."""
-    global _PAGE_GENERATOR, _PAGE_RUN_FIX, _PAGE_EVIDENCE
+    global _PAGE_GENERATOR, _PAGE_RUN_FIX, _PAGE_EVIDENCE, _PAGE_SETTINGS
     global base_url, consent_mode, model_name, pom_mode, provider, provider_base_url, urls_input
 
     # The same one-time folder move the CLI does (j-0411). The app is the other way a buyer
@@ -352,74 +356,22 @@ def main() -> None:
         st.sidebar.code(_hc_report, language=None)
 
     st.sidebar.divider()
-    st.sidebar.subheader("Pages To Scrape")
-
-    # Migrate legacy auto-keys (label-based) into stable keys
-    if not st.session_state.get("starting_url") and st.session_state.get("Starting URL"):
-        st.session_state.starting_url = st.session_state.get("Starting URL")
-    if not st.session_state.get("additional_urls") and st.session_state.get("Additional URLs"):
-        st.session_state.additional_urls = st.session_state.get("Additional URLs")
-
-    # ---- Commonly-used fields (always visible) ----
-    base_url = st.sidebar.text_input(
-        "Starting URL",
-        placeholder="https://your-site.example/",
-        key="starting_url",
+    st.sidebar.subheader("Project & Workspace")
+    # Kept in the sidebar for the current task; Settings shows the same field
+    # and the full storage paths, kept in step through the shared callback.
+    SidebarConfig.render_project_field(
+        container=st.sidebar,
+        key="workspace_setting",
+        sync_key="workspace_setting_page",
+        show_workspace=True,
     )
 
-    # ---- Advanced: less-commonly-tweaked settings ----
-    with st.sidebar.expander("Advanced", expanded=False):
-        urls_input = st.text_area(
-            "Additional URLs",
-            placeholder="https://your-site.example/products\nhttps://your-site.example/cart",
-            height=120,
-            key="additional_urls",
-        )
-        # B-036 Phase 4: consent mode persists through the SettingsStore.
-        _stored_consent = load_setting(SETTING_CONSENT_MODE, "auto-dismiss")
-        consent_mode = st.selectbox(
-            "Consent Handling",
-            ["auto-dismiss", "leave-as-is", "test-consent-flow"],
-            index=["auto-dismiss", "leave-as-is", "test-consent-flow"].index(
-                _stored_consent
-                if _stored_consent in ["auto-dismiss", "leave-as-is", "test-consent-flow"]
-                else "auto-dismiss"
-            ),
-            key="consent_mode",
-            help=(
-                "Auto-dismiss is best for normal local app testing. "
-                "Use the other modes when consent behavior is part of what you want to test."
-            ),
-        )
-        if consent_mode != _stored_consent:
-            save_setting(SETTING_CONSENT_MODE, consent_mode)
-
-    # Persist the latest non-empty values so a rerun doesn't accidentally
-    # wipe the run configuration during button-triggered rerenders.
-    if base_url.strip():
-        st.session_state.last_starting_url = base_url
-    if urls_input.strip():
-        st.session_state.last_additional_urls = urls_input
-
-    pom_mode = SidebarConfig.render_test_structure()
-
-    # B-036 Phase 4: collapsible settings and learning sections. Re-initialises
-    # storage immediately when the workspace setting changed, so evidence/tests
-    # land in the right place.
-    _settings = SidebarConfig.render_settings()
-    # t-0510: the project name is the RAG scope; an unset project keeps host[:port].
-    apply_rag_scope(str(_settings.get("project", "") or ""))
-    _workspace = str(_settings.get("workspace", "default") or "default")
-    if get_storage().workspace != _workspace:
-        init_storage(workspace=_workspace)
-
-    # Saved package loader (sidebar footer area)
-    SavedPackagePanel().render_sidebar()
-
-    # Licence and usage live at the bottom of the sidebar, collapsed.
+    # Compact account footer; full activation, update and usage details live in Settings.
     st.sidebar.divider()
-    with st.sidebar.expander("License & Usage", expanded=False) as _licence_box:
-        SidebarConfig.render_license_usage(container=_licence_box)
+    SidebarConfig.render_account_summary(container=st.sidebar)
+
+    # Generation stays flat by default; Settings owns the persisted POM switch.
+    pom_mode = bool(load_setting(SETTING_POM_MODE, False))
 
     # ---------------------------------------------------------------------------
     # Navigation
@@ -427,8 +379,9 @@ def main() -> None:
     _PAGE_GENERATOR = st.Page(generator_page, title="Test Generator", icon=":material/science:")
     _PAGE_RUN_FIX = st.Page(run_fix_page, title="Run & Fix", icon=":material/play_arrow:")
     _PAGE_EVIDENCE = st.Page(evidence_page, title="Evidence & Reports", icon=":material/insights:")
+    _PAGE_SETTINGS = st.Page(settings_page, title="Settings", icon=":material/settings:", url_path="settings")
 
-    pg = st.navigation([_PAGE_GENERATOR, _PAGE_RUN_FIX, _PAGE_EVIDENCE])
+    pg = st.navigation([_PAGE_GENERATOR, _PAGE_RUN_FIX, _PAGE_EVIDENCE, _PAGE_SETTINGS])
     pg.run()
 
 
@@ -462,9 +415,58 @@ def _render_logo_header() -> None:
         st.markdown("Generate placeholder-first pytest sync Playwright tests, then resolve them against scraped pages.")
 
 
+def _render_pages_to_scrape() -> None:
+    """Render the Test Generator's own target-page controls (moved out of the sidebar)."""
+    global base_url, urls_input, consent_mode
+    # Migrate legacy auto-keys (label-based) into stable keys.
+    if not st.session_state.get("starting_url") and st.session_state.get("Starting URL"):
+        st.session_state.starting_url = st.session_state.get("Starting URL")
+    if not st.session_state.get("additional_urls") and st.session_state.get("Additional URLs"):
+        st.session_state.additional_urls = st.session_state.get("Additional URLs")
+    with st.container(border=True):
+        st.subheader("Pages To Scrape", icon=":material/language:")
+        st.caption("The starting page and any extra pages this story should visit. These belong to the Test Generator.")
+        start_col, consent_col = st.columns([2, 1])
+        with start_col:
+            base_url = st.text_input(
+                "Starting URL",
+                placeholder="https://your-site.example/",
+                key="starting_url",
+            )
+        with consent_col:
+            _stored_consent = load_setting(SETTING_CONSENT_MODE, "auto-dismiss")
+            consent_mode = st.selectbox(
+                "Consent Handling",
+                ["auto-dismiss", "leave-as-is", "test-consent-flow"],
+                index=["auto-dismiss", "leave-as-is", "test-consent-flow"].index(
+                    _stored_consent
+                    if _stored_consent in ["auto-dismiss", "leave-as-is", "test-consent-flow"]
+                    else "auto-dismiss"
+                ),
+                key="consent_mode",
+                help=(
+                    "Auto-dismiss is best for normal local app testing. "
+                    "Use the other modes when consent behavior is part of what you want to test."
+                ),
+            )
+            if consent_mode != _stored_consent:
+                save_setting(SETTING_CONSENT_MODE, consent_mode)
+        urls_input = st.text_area(
+            "Additional URLs",
+            placeholder="https://your-site.example/products\nhttps://your-site.example/cart",
+            height=90,
+            key="additional_urls",
+        )
+    if base_url.strip():
+        st.session_state.last_starting_url = base_url
+    if urls_input.strip():
+        st.session_state.last_additional_urls = urls_input
+
+
 def generator_page() -> None:
     """Test Generator page — the full generation pipeline."""
     _render_logo_header()
+    _render_pages_to_scrape()
 
     # ------------------------------------------------------------------
     # Requirements input
@@ -1063,10 +1065,14 @@ def run_fix_page() -> None:
         or st.session_state.get("pipeline_saved_path")
         or is_run_result(st.session_state.get("pipeline_run_result"))
     )
+    with st.expander("Saved Packages", icon=":material/inventory_2:", expanded=not has_suite) as _saved_box:
+        SavedPackagePanel().render_loader(container=_saved_box, key_prefix="run_fix_packages")
     if not has_suite:
         with st.container(border=True):
             st.subheader("No current suite loaded", icon=":material/folder_open:")
-            st.write("Generate tests on the **Test Generator** page, or load a saved package from the sidebar.")
+            st.write(
+                "Generate tests on the **Test Generator** page, or load a saved package from **Saved Packages** above."
+            )
             if st.button("Go to Test Generator", type="primary", icon=":material/science:"):
                 st.switch_page(_PAGE_GENERATOR)
         return
@@ -1206,6 +1212,14 @@ def evidence_page() -> None:
     EvidenceViewer(base_dir).render()
 
     RunComparison().render()
+
+
+# ---------------------------------------------------------------------------
+# Page: Settings
+# ---------------------------------------------------------------------------
+def settings_page() -> None:
+    """Settings page - generation, learning, browser/OCR, data/storage, account."""
+    SettingsPage.render()
 
 
 if __name__ == "__main__":
