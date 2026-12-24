@@ -3,7 +3,8 @@
 # Schedule: weekly, Monday. Each update arrives as a pull request to review.
 # A known vulnerability in a pinned dependency raises a Dependabot alert on the
 # repository (Security tab) in addition to any weekly update PR.
-# The durable note lives in SECURITY.md, section "Dependency Management".
+# The durable note and the dependency holds table live in CONTRIBUTING.md, section
+# "Dependency Management".
 #
 # Ecosystems in use:
 #   - uv              -> pyproject.toml + uv.lock (the Python project)
@@ -19,19 +20,23 @@ updates:
       interval: "weekly"
       day: "monday"
     open-pull-requests-limit: 5
-    # Deliberate pins - never propose updates for these (the durable note is in
-    # SECURITY.md, section "Dependency Management"; the reasons are the RAG
-    # keepalive notes in pyproject.toml).
+    # Deliberate holds - never propose updates for these (the durable note and
+    # the dependency holds table are in CONTRIBUTING.md, section "Dependency
+    # Management"; the reasons are the RAG keepalive notes in pyproject.toml and
+    # the table).
     #   pymilvus  pinned to 3.0.0: 3.0.2 reworks the channel/reconnect lifecycle
     #             and stops the client recovering from the gRPC ping throttle,
     #             which degraded RAG to "Too many pings" GOAWAYs (t-0685).
-    #   grpcio    held by the [tool.uv] constraint at 1.83.0 until the Python
-    #             3.15 move: 1.83.0 has no cp315 wheel, so 3.15 needs a newer one.
+    #   grpcio    Dependabot ignore retained from the old 1.83.0 hold; the
+    #             [tool.uv] constraint was lifted by t-1658 after the RAG bisect
+    #             cleared grpcio. Revisit at the Python 3.15 move and remove this
+    #             stale ignore once confirmed.
     #   torch     held below 2.16 (owner 2026-12-24): torch 2.16 refuses
     #             rapidocr 3.10.1's legacy PyTorch checkpoint (UnpicklingError:
     #             weights_only=True with a checkpoint not in zipfile format),
     #             failing CPU OCR tests. Revisit when rapidocr supports torch
-    #             2.16 or at the post-launch OCR review.
+    #             2.16 or at the post-launch OCR review q-0576 (review-by
+    #             2027-03-31).
     # Omitting `versions` ignores every version, i.e. all updates.
     ignore:
       - dependency-name: "pymilvus"
@@ -40,7 +45,8 @@ updates:
     groups:
       # Routine minor and patch bumps arrive as one pull request per week.
       # Major bumps stay ungrouped so each is reviewed on its own - this repo
-      # pins some dependencies deliberately (see the RAG notes in pyproject.toml).
+      # pins some dependencies deliberately (see the RAG notes in pyproject.toml
+      # and the dependency holds table in CONTRIBUTING.md).
       python-minor-patch:
         patterns:
           - "*"

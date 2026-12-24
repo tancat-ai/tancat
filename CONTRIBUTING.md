@@ -11,6 +11,7 @@ Thank you for your interest in contributing! This document explains how to get i
 - [How to Request a Feature](#how-to-request-a-feature)
 - [Security](#security)
 - [Development Setup](#development-setup)
+- [Dependency Management](#dependency-management)
 - [Making a Pull Request](#making-a-pull-request)
 - [Coding Standards](#coding-standards)
 - [Commit Message Format](#commit-message-format)
@@ -125,6 +126,60 @@ cp .env.example .env
 
 > ⚠️ **Always use `uv add <package>` to add dependencies. Never use `pip install` directly** —
 > `pip` is not on PATH in this project's virtual environment.
+
+---
+
+## Dependency Management
+
+Dependencies are managed with [uv](https://github.com/astral-sh/uv) and pinned in `uv.lock`. Use
+`uv sync` to install and `uv add <package>` to add or change a dependency; never use `pip install`.
+To check for known vulnerabilities in current dependencies:
+
+```bash
+uvx pip-audit
+```
+
+Run `uvx pip-audit` as part of your local review before submitting a pull request that updates
+dependencies.
+
+### Automated updates (Dependabot)
+
+Dependabot is configured in [`.github/dependabot.yml`](.github/dependabot.yml) and replaces manual
+dependency watching.
+
+- **Weekly, on Mondays.** Update pull requests are opened on that schedule, grouped to keep the
+review queue small: one pull request for Python (`uv`) minor and patch bumps, and one for GitHub
+Actions. Major version bumps arrive as their own pull request, because this repo pins some
+dependencies on purpose.
+- **Security alerts are on.** A known vulnerability in a pinned dependency raises a Dependabot
+alert in the repository's Security tab, independent of the weekly update pull requests.
+- **Deliberate holds are excluded where listed.** The `uv` ecosystem has an `ignore` list for the
+dependencies marked as ignored in the table below; Dependabot opens no update pull request for an
+ignored dependency. Exact pins such as rapidocr are tracked by the review-by date instead. The table
+is the durable control: when a hold changes, update the table, `.github/dependabot.yml` and
+`uv.lock` together.
+- **There is no npm ecosystem** - the repo has no `package.json` or JS lockfile.
+
+Every Dependabot pull request is a normal pull request: it is reviewed and merged like any other
+change, and it does not merge itself.
+
+### Dependency holds
+
+Review this table before every release and at each review-by date.
+
+| Dependency | Held range | Reason | Since | Revisit trigger | Review-by date |
+|---|---|---|---|---|---|
+| torch | `<2.16` (`torch>=2.0,<2.16`) | rapidocr 3.10.1's legacy PyTorch checkpoint is refused by torch 2.16 (`UnpicklingError: weights_only=True` with a checkpoint not in zipfile format), failing CPU OCR tests | 2026-12-24 | rapidocr supports 2.16, or OCR review q-0576 | 2027-03-31 |
+| grpcio | 1.83.0 (Dependabot ignore retained; constraint lifted 2026-12-09 by t-1658) | Python 3.15 move; the RAG keepalive bisect cleared grpcio, so no runtime pin remains and `uv.lock` resolves 1.86.0 - only the Dependabot ignore remains | 2026-10-11 | Python 3.15 move - confirm and remove the stale ignore | 2027-03-31 |
+| pymilvus | `==3.0.0` | RAG keepalive ping fix upstream: 3.0.2 caused "Too many pings" GOAWAYs; 3.0.4 measured not good enough (t-1662) | 2026-10-11 | RAG keepalive ping fix upstream - re-run `scripts/uat.py --all-sites` | 2027-03-31 |
+| rapidocr | `==3.10.1` | Exact pin: the vendored PP-OCRv6 model paths and PyTorch engine wiring are validated against 3.10.1; relaxing the pin could let an untested release into the lock. The review-by date is the check. | 2026-12-14 | Review-by date is the check; post-launch OCR review q-0576 | 2027-03-31 |
+
+`rapidocr==3.10.1` stays an exact pin rather than a compatible range. The vendored PP-OCRv6 files
+and the PyTorch engine parameters in `src/ocr_backends.py` are validated against 3.10.1, and the
+torch hold above exists because torch 2.16 breaks that release. Relaxing the pin could let an
+untested rapidocr release enter `uv.lock` without the OCR review. The review-by date is the check:
+at each review, inspect new rapidocr releases and run the OCR tests before moving the pin and the
+torch hold together.
 
 ---
 
