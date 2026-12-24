@@ -69,7 +69,12 @@ dependencies = [
     # (sentence-transformers) run on the CPU, but the default Linux wheel drags
     # in ~5GB of CUDA (nvidia-*) machinery per image. The index below serves the
     # CPU build; see [tool.uv.sources] / [[tool.uv.index]] at the end of file.
-    "torch",
+    # Held below 2.16 (owner 2026-12-24): torch 2.16 refuses rapidocr 3.10.1's
+    # legacy PyTorch checkpoint (UnpicklingError: weights_only=True with a
+    # checkpoint not in zipfile format), so the CPU OCR tests error. Revisit
+    # when rapidocr supports torch 2.16 or at the post-launch OCR review q-0576
+    # (review-by 2027-03-31; see CONTRIBUTING.md, Dependency Management).
+    "torch>=2.0,<2.16",
 ]
 
 # Console entry point (B-057): without this, `pip install tancat` / `uv tool
@@ -106,7 +111,8 @@ pdf = [
 # PyTorch engine has Python 3.15 wheels).  ``rapidocr_onnxruntime`` stopped at
 # 1.4.4 (2025-01) and caps below Python 3.13, so it is retired.  The PP-OCRv6
 # models are vendored in ``src/data/ocr/`` and pinned by SHA256, so no model
-# download happens at runtime.
+# download happens at runtime. The exact rapidocr pin is deliberate; the
+# review-by date in CONTRIBUTING.md (Dependency Management) is the check.
 ocr = [
     "rapidocr==3.10.1",
     # RapidOCR depends on the GUI build opencv-python. The server/headless build

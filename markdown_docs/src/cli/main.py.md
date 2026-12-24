@@ -90,7 +90,6 @@ Entry point with `argparse`:
 |----------|-------------|
 | `run_analysis(parsed)` | Runs `KeywordAnalyzer.analyze_parsed()` |
 | `run_generation(parsed, output_dir, url)` | Orchestrates test generation via `TestCaseOrchestrator` |
-| `run_evidence_generation(output_dir)` | Generates evidence via `EvidenceGenerator` |
 | `generate_reports_legacy(parsed, analysis_result, output_dir)` | Generates Jira reports |
 
 ## Architecture

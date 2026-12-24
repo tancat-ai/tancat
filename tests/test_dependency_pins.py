@@ -152,3 +152,34 @@ def test_the_pins_this_job_did_not_change_are_still_declared() -> None:
     for name in ("streamlit", "plotly", "pandas", "sentence-transformers", "milvus-lite"):
         requirement = _requirement(name)
         assert "==" in requirement, f"{name} lost its exact pin during the audit: {requirement!r}"
+
+
+def test_torch_is_held_below_2_16_for_rapidocr() -> None:
+    """torch 2.16 refuses rapidocr 3.10.1's legacy checkpoint (owner 2026-12-24).
+
+    The pin, the lock, the Dependabot ignore and the dependency holds table in
+    CONTRIBUTING.md are one decision: keep CPU OCR working on torch 2.15 until
+    rapidocr supports 2.16 or the post-launch OCR review revisits it.
+    """
+    requirement = _requirement("torch")
+    assert ">=2.0" in requirement and "<2.16" in requirement, f"torch lost its <2.16 range: {requirement!r}"
+
+    locked = [str(p.get("version", "")) for p in _lock()["package"] if p.get("name") == "torch"]
+    assert locked, "uv.lock has no torch entry"
+    for version in locked:
+        parsed = _version_tuple(version)
+        assert (2, 15) <= parsed < (2, 16), f"uv.lock torch is {version}; it must resolve on 2.15.x, below 2.16"
+
+    pyproject_text = PYPROJECT.read_text(encoding="utf-8")
+    assert "torch 2.16 refuses rapidocr 3.10.1" in pyproject_text
+    assert "post-launch OCR review" in pyproject_text
+    assert 'torch = { index = "pytorch-cpu" }' in pyproject_text
+
+    dependabot = (REPO_ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+    assert 'dependency-name: "torch"' in dependabot
+    assert "post-launch OCR review" in dependabot
+
+    contributing = (REPO_ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
+    assert "rapidocr 3.10.1's legacy PyTorch checkpoint" in contributing
+    assert "OCR review q-0576" in contributing
+    assert "2027-03-31" in contributing

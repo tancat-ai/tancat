@@ -122,8 +122,9 @@ python -m cli.evidence_cli export --format csv --status failed -o evidence.csv
 
 ## Reports
 
-The same data can be rendered as a standalone HTML report, Markdown, or a Jira
-export. The HTML report embeds the screenshots and the step table, so it can be
+The same data can be rendered as a standalone HTML report, local Markdown, or
+Jira-ready Markdown to paste or attach into a Jira issue. The HTML report embeds
+the screenshots and the step table, so it can be
 attached to a ticket and read without the tool.
 
 ## Next

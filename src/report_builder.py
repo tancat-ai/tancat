@@ -86,6 +86,58 @@ def _find_matching_run_result(run_map: dict[str, TestResult], test_name: str) ->
     return None
 
 
+_EVIDENCE_MARKER_RE = re.compile(
+    r"@pytest\.mark\.evidence\((?P<args>[^)]*)\)\s*\n\s*def\s+(?P<name>test_[A-Za-z0-9_]+)",
+    re.MULTILINE,
+)
+_TEST_DEF_RE = re.compile(r"^def\s+(test_[A-Za-z0-9_]+)\s*\(", re.MULTILINE)
+
+
+def _source_test_metadata(package_dir: str | Path) -> dict[str, dict[str, str]]:
+    """Read condition_ref/story_ref/file from test source decorators.
+
+    Generation-time reports and packages without a sidecar can still know the
+    real condition and story each test declares. Returns a map keyed by the
+    base test name (pytest's parameter suffix stripped).
+    """
+    metadata: dict[str, dict[str, str]] = {}
+    package = Path(package_dir)
+    if not package.is_dir():
+        return metadata
+    for path in sorted(package.glob("test_*.py")):
+        try:
+            code = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        refs: dict[str, tuple[str, str]] = {}
+        for match in _EVIDENCE_MARKER_RE.finditer(code):
+            args = match.group("args")
+            cond = re.search(r"condition_ref\s*=\s*[\"\']([^\"\']+)[\"\']", args)
+            story = re.search(r"story_ref\s*=\s*[\"\']([^\"\']+)[\"\']", args)
+            refs[match.group("name")] = (cond.group(1) if cond else "", story.group(1) if story else "")
+        try:
+            rel = path.resolve().relative_to(package.resolve()).as_posix()
+        except ValueError:
+            rel = path.name
+        for name in _TEST_DEF_RE.findall(code):
+            condition_ref, story_ref = refs.get(name, ("", ""))
+            metadata[_normalise_test_name(name)] = {
+                "condition_ref": condition_ref,
+                "story_ref": story_ref,
+                "test_file": rel,
+            }
+    return metadata
+
+
+def _source_info(linked_tests: Any, metadata: dict[str, dict[str, str]]) -> dict[str, str]:
+    names = linked_tests if isinstance(linked_tests, list) else [linked_tests]
+    for name in names:
+        info = metadata.get(_normalise_test_name(str(name)))
+        if info:
+            return info
+    return {}
+
+
 def build_report_dicts(
     coverage_analysis: dict | None,
     run_result: RunResult | None,
@@ -102,9 +154,11 @@ def build_report_dicts(
             surface failure diagnostics.
 
     Returns:
-        List of dicts with keys: test_name, status, icon, tc_id, story_ref,
-        expected_locators, actual_locators, matched_locators, run_status, run_result,
-        failure_note, suggested_locators, available_elements, screenshot_paths
+        List of dicts with traceability fields (condition_ref, story_ref, criterion,
+        test_id, test_file, status, icon, tc_id), failure diagnostics, expected
+        locators and verification facts. ``tc_id`` is an alias of the real
+        condition_ref (empty when unknown); the old synthetic ``TC-001`` id is
+        never presented as a condition.
     """
     if coverage_analysis is None:
         return []
@@ -126,13 +180,15 @@ def build_report_dicts(
         evidence_map = load_evidence_from_dir(Path(evidence_dir))
     elif package_dir:
         evidence_map = load_evidence_for_package(package_dir)
+    source_metadata = _source_test_metadata(package_dir) if package_dir else {}
 
     results: list[dict] = []
     for req in requirements:
         # Handle both RequirementCoverage objects and dicts
         req_story_ref = ""
+        req_condition_ref = ""
         if isinstance(req, RequirementCoverage):
-            tc_id = req.id
+            req_condition_ref = str(getattr(req, "condition_ref", "") or "")
             # The criterion text carries its own enumeration ("6. [T06] …") and
             # every report format prepends its own index ("{idx}. …"), so strip
             # the leading "N. " to avoid "6. 6. [T06] …" duplication.
@@ -141,7 +197,7 @@ def build_report_dicts(
             linked_tests = req.linked_tests
             req_story_ref = str(getattr(req, "story_ref", "") or "")
         elif isinstance(req, dict):
-            tc_id = str(req.get("id", req.get("tc_id", "")))
+            req_condition_ref = str(req.get("condition_ref", "") or "")
             description = re.sub(r"^\d+\.\s+", "", str(req.get("description", req.get("test_name", "unknown"))))
             cov_status = str(req.get("status", "unknown"))
             _lt = req.get("linked_tests", req.get("test_name"))
@@ -184,13 +240,17 @@ def build_report_dicts(
         journey: dict[str, Any] = {}
         screenshots: list[dict[str, Any]] = []
         evidence_story_ref = ""
+        evidence_condition_ref = ""
         evidence_test: dict[str, Any] = {}
 
         if evidence_map and run is not None:
             evidence = match_evidence_to_test(evidence_map, run.name)
             if evidence:
                 evidence_test = evidence.get("test", {}) if isinstance(evidence.get("test"), dict) else {}
-                evidence_story_ref = str(evidence_test.get("story_ref", "") or "")
+                evidence_story_ref = str(evidence_test.get("story_ref", "") or evidence.get("story_ref", "") or "")
+                evidence_condition_ref = str(
+                    evidence_test.get("condition_ref", "") or evidence.get("condition_ref", "") or ""
+                )
                 verification = get_verification(evidence)
                 diag = get_failure_diagnostics(evidence)
                 failed = diag.get("failed_steps", [])
@@ -228,7 +288,14 @@ def build_report_dicts(
                 # t-1063: the journey failure summary the user reads.
                 journey = diag.get("journey", {}) or {}
 
-        tc_id_display = str(tc_id)
+        source_info = _source_info(linked_tests, source_metadata)
+        condition_ref = str(
+            evidence_condition_ref or req_condition_ref or source_info.get("condition_ref") or ""
+        ).strip()
+        story_ref = str(evidence_story_ref or req_story_ref or source_info.get("story_ref") or "").strip()
+        # The old ``tc_id`` came from coverage_utils' synthetic TC-001 numbering.
+        # Keep the key as a real-condition alias only; never show TC-001 as real.
+        tc_id_display = condition_ref
         icon = _status_icon(status)
         # t-1804 (A15): a report row must name the TEST that produced its evidence, not
         # only the criterion. The heading stays the criterion - a reader who does not read
@@ -236,7 +303,11 @@ def build_report_dicts(
         # The run's own node name and file win; without a run, the first linked test name.
         linked_list = linked_tests if isinstance(linked_tests, list) else [linked_tests]
         test_id = run.name if run is not None else (str(linked_list[0]) if linked_list and linked_list[0] else "")
-        test_file = run.file_path if run is not None else ""
+        test_file = (
+            str(run.file_path)
+            if run is not None and str(run.file_path or "").strip()
+            else str(source_info.get("test_file") or "")
+        )
 
         checked_locator = ""
         if isinstance(verification, dict):
@@ -250,13 +321,14 @@ def build_report_dicts(
             {
                 "test_name": description,
                 "criterion": str(evidence_test.get("criterion") or description),
+                "condition_ref": condition_ref,
                 # t-1804: the generated test itself - a stable pytest node name and its file.
                 "test_id": test_id,
                 "test_file": test_file,
                 "status": status,
                 "icon": icon,
                 "tc_id": tc_id_display,
-                "story_ref": req_story_ref or evidence_story_ref,
+                "story_ref": story_ref,
                 "expected_locators": expected_locators,
                 "actual_locators": [],
                 "matched_locators": [],

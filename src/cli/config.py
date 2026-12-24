@@ -11,7 +11,6 @@ from src.config import (
     AnalysisMode,
     CaptureLevel,
     DetectionMode,
-    ReportFormat,
     ScreenshotNaming,
 )
 
@@ -20,6 +19,5 @@ __all__ = [
     "CaptureLevel",
     "DetectionMode",
     "JIRA_PROJECT_KEY",
-    "ReportFormat",
     "ScreenshotNaming",
 ]

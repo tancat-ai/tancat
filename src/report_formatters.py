@@ -406,10 +406,15 @@ def generate_local_report(
         lines.append(f"- **Status:** {status}")
         lines.append(f"- **Duration:** {duration:.2f}s")
         test_id = str(test.get("test_id") or "")
+        test_file = str(test.get("test_file") or "")
         if test_id:
-            test_file = str(test.get("test_file") or "")
             where = f" in {test_file}" if test_file else ""
             lines.append(f"- **Test:** `{test_id}`{where}")
+        if test_file:
+            lines.append(f"- **Test file:** {test_file}")
+        condition_ref = str(test.get("condition_ref") or "")
+        if condition_ref:
+            lines.append(f"- **Condition ref:** {condition_ref}")
         story_ref = str(test.get("story_ref") or "")
         if story_ref:
             lines.append(f"- **Story ref:** {story_ref}")
@@ -503,18 +508,21 @@ def generate_jira_report(
     test_execution_date: str = "",
     project_key: str = "",
 ) -> str:
-    """Generate markdown report in Jira attachment format.
+    """Generate Jira-ready Markdown for pasting or attaching into a Jira issue.
+
+    This is not a Jira import file: Jira Cloud does not import JUnit or this
+    Markdown automatically. The text is written to be pasted or attached into
+    an issue; relative screenshot paths still need the image files attached.
 
     Args:
         coverage: List of test coverage dictionaries with test_name, status, screenshots, duration
         test_execution_date: Optional ISO date string (e.g., "2026-03-12")
-        project_key: Optional Jira project key (B-036 Phase 4 — export-time
+        project_key: Optional project key (B-036 Phase 4 — export-time
             field). When non-empty, a ``Project:`` line is included in the
-            header so the exported report shows which Jira project it
-            belongs to.
+            header so the report shows which Jira project it belongs to.
 
     Returns:
-        Markdown formatted report string compatible with Jira attachments
+        Jira-ready Markdown report string
     """
     # Use provided date or current time
     if test_execution_date:
@@ -524,6 +532,9 @@ def generate_jira_report(
 
     lines = [
         "# Test Coverage Report",
+        "",
+        "Jira-ready Markdown - paste or attach this report into a Jira issue. "
+        "Jira Cloud does not import this file automatically.",
         "",
         exec_line,
         "",
@@ -577,6 +588,21 @@ def generate_jira_report(
         status_emoji = _status_icon(status)
         lines.append(f"=== {idx}. {test_name} {status_emoji} ===")
         lines.append("")
+        criterion = str(test.get("criterion") or test_name)
+        if criterion:
+            lines.append(f"*Criterion:* {criterion}")
+        test_id = str(test.get("test_id") or "")
+        if test_id:
+            lines.append(f"*Test:* `{test_id}`")
+        test_file = str(test.get("test_file") or "")
+        if test_file:
+            lines.append(f"*Test file:* {test_file}")
+        condition_ref = str(test.get("condition_ref") or "")
+        if condition_ref:
+            lines.append(f"*Condition ref:* {condition_ref}")
+        story_ref = str(test.get("story_ref") or "")
+        if story_ref:
+            lines.append(f"*Story ref:* {story_ref}")
         lines.append(f"*Status:* {status}")
         lines.append(f"*Duration:* {duration:.2f}s")
 
@@ -892,12 +918,29 @@ def generate_html_report(
         # see why it passed. A reference under the criterion heading, not a new headline: the
         # criterion stays the first thing a reader sees, and the node id is in code type.
         test_id = str(test.get("test_id", "") or "")
+        test_file = str(test.get("test_file", "") or "")
         if test_id:
-            test_file = str(test.get("test_file", "") or "")
             where = f" in {escape_html(test_file)}" if test_file else ""
             lines.append(
                 "                <div class='detail-row'><span class='detail-label'>Test:</span><span>"
                 f"<code>{escape_html(test_id)}</code>{where}</span></div>"
+            )
+        if test_file:
+            lines.append(
+                "                <div class='detail-row'><span class='detail-label'>Test file:</span><span>"
+                f"{escape_html(test_file)}</span></div>"
+            )
+        condition_ref = str(test.get("condition_ref", "") or "")
+        if condition_ref:
+            lines.append(
+                "                <div class='detail-row'><span class='detail-label'>Condition ref:</span><span>"
+                f"{escape_html(condition_ref)}</span></div>"
+            )
+        story_ref = str(test.get("story_ref", "") or "")
+        if story_ref:
+            lines.append(
+                "                <div class='detail-row'><span class='detail-label'>Story ref:</span><span>"
+                f"{escape_html(story_ref)}</span></div>"
             )
 
         verification_label, verification = _verification_render_pair(test)

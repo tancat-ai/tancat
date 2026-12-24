@@ -367,14 +367,6 @@
       "parse": "ast-sanitized"
     },
     {
-      "source": "src/cli/report_generator.py",
-      "doc": "markdown_docs/src/cli/report_generator.py.md",
-      "status": "updated-2026-10-02",
-      "symbols_added": 0,
-      "helpers_added": 4,
-      "parse": "ast"
-    },
-    {
       "source": "src/cli/retro_ui.py",
       "doc": "markdown_docs/src/cli/retro_ui.py.md",
       "status": "updated-2026-10-02",

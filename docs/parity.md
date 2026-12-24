@@ -153,17 +153,17 @@ Deliberate CI differences, recorded rather than gaps:
   `summary.json`, `report.*`, `junit.xml`, `junit-evidence.xml` and the action-state file. The PR
   comment (`report.md` header + repair-candidate / `/adapt` text) and nightly issue body
   (`action/issue_body.py`, read from `report.json`) exist only in CI; no local tracker is called.
-- **No Jira format in the declared CI set.** `SURFACE_FORMATS["ci_action"]` is markdown/json/html;
-  nothing in CI consumes Jira and CI files an issue instead.
+- **No Jira-ready Markdown format in the declared CI set.** `SURFACE_FORMATS["ci_action"]` is markdown/json/html;
+  nothing in CI consumes Jira-ready Markdown and CI files an issue instead.
 - **Cache copies keep the CI shape.** A generate-and-run cache hit runs the cached package copy
   (`<workspace>/cache/packages/<key>`, no `run.json`), so its evidence stays beside the package
   rather than in a run folder - the documented CI cache mechanism, not a workspace run layout.
 - **No interactive plan review.** Headless and CI generate from criteria without the UI/menu
   Living Test Plan sign-off; the package differs by the absence of the review record.
 
-### G4 - the issue (Jira) export (t-1970)
+### G4 - Jira-ready Markdown report (t-1970)
 
-Same run, same issue export, whichever surface produced it. Facts that MUST agree:
+Same run, same Jira-ready Markdown report, whichever surface produced it. Facts that MUST agree:
 
 - **Project key.** One rule everywhere: an explicit key (headless `--jira-project-key`), then the
   saved setting `jira_project_key` (what the menu field and the Streamlit field edit), then
@@ -171,24 +171,24 @@ Same run, same issue export, whichever surface produced it. Facts that MUST agre
   `report_jira.md`; the `Project: KEY` header in that file is the same on the menu, the UI and
   `tancat run` for the same inputs. `PipelineReportService.build_reports` applies the rule, so a
   caller that passes no key (the UI) cannot drift to a blank header.
-- **Refusal is a sentence.** On the free tier the Jira export is refused (Pro-only). The service
+- **Refusal is a sentence.** On the free tier the Jira-ready Markdown report is refused (Pro-only). The service
   returns the refusal in `PipelineReportBundle.jira_blocked`. The menu prints
-  `Jira report:   not produced - <sentence>`, headless prints the same sentence and puts it in the
+  `Jira-ready Markdown: not produced - <sentence>`, headless prints the same sentence and puts it in the
   JSON payload as `reports_blocked.jira`, and the UI stores `pipeline_jira_blocked` and shows it
   as a warning above the download buttons. No surface only drops the download silently.
-- **CI writes no Jira report.** `action/entrypoint.sh` exports `AITEST_JIRA_EXPORT=0`. That makes
+- **CI writes no Jira-ready Markdown report.** `action/entrypoint.sh` exports `AITEST_JIRA_EXPORT=0`. That makes
   the report service skip the gate, the generation and the file: the inner `tancat run` drops no
   incidental `report_jira.md` into the package. This matches `SURFACE_FORMATS["ci_action"] =
   ("markdown", "json", "html")` - CI's issue body and PR/MR comment are the artefacts, and a
   Jira markdown is not declared because nothing consumes it and CI never charged for it (A8/A16).
   `docs/ci.md` says the same.
-- **Metering.** A Jira report that is actually written is recorded as one export in the ledger
+- **Metering.** A Jira-ready Markdown report that is actually written is recorded as one export in the ledger
   (`UsageMeter.record_export("jira", path)`), like CSV, NDJSON and JUnit. A refusal is recorded as
   nothing. Only a tier that grants `jira_export` passes the gate (Pro has no export cap), so
   recording changes no refusal; it keeps the ledger's export count truthful and makes the
   "exports used" figure the same story as the other metered exports.
 
-Deliberate differences that stay: CI writes no Jira markdown (above); the local surfaces do not
+Deliberate differences that stay: CI writes no Jira-ready Markdown (above); the local surfaces do not
 write the CI issue body or the PR/MR comment (those belong to the action).
 
 ## What exists, and what this adds

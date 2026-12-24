@@ -30,7 +30,7 @@ class RenderDownloads:
             disabled=not bool(st.session_state.get("pipeline_local_report")),
         )
         download_cols[2].download_button(
-            label="Download Jira Report",
+            label="Download Jira-ready Markdown",
             data=st.session_state.get("pipeline_jira_report", ""),
             file_name="report_jira.md",
             mime="text/markdown",
@@ -51,10 +51,10 @@ class RenderDownloads:
         if blocked:
             # t-1970: a refusal is always said in a sentence on screen, not only
             # a dead download button (the menu prints the same sentence).
-            st.warning(f"Jira report: not produced - {blocked}")
+            st.warning(f"Jira-ready Markdown: not produced - {blocked}")
         if st.session_state.get("pipeline_local_report_path"):
             st.caption(f"Local report: {st.session_state.pipeline_local_report_path}")
         if st.session_state.get("pipeline_jira_report_path"):
-            st.caption(f"Jira report: {st.session_state.pipeline_jira_report_path}")
+            st.caption(f"Jira-ready Markdown: {st.session_state.pipeline_jira_report_path}")
         if st.session_state.get("pipeline_html_report_path"):
             st.caption(f"HTML report: {st.session_state.pipeline_html_report_path}")

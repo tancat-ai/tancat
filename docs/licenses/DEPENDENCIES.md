@@ -94,7 +94,7 @@ Every package declared in `pyproject.toml`, with the licence it resolved to.
 | pytest-xdist | 3.8.0 | MIT |  |
 | pre-commit | 4.7.0 | MIT |  |
 | pandas-stubs | 3.1.2.261202 | BSD-3-Clause |  |
-| types-PyYAML | 6.0.12.20261206 | Apache-2.0 |  |
+| types-PyYAML | 6.0.12.20261217 | Apache-2.0 |  |
 | jupyter | 1.1.1 | BSD; BSD License |  |
 | ipykernel | 7.4.0 | BSD-3-Clause |  |
 | nest-asyncio | 1.6.0 | BSD; BSD License |  |
@@ -199,7 +199,7 @@ against the build machine.
 therefore cannot carry a hand-written note), so this originality record lives
 here instead.
 
-## Appendix: full locked set (223 entries)
+## Appendix: full locked set (229 entries)
 
 The complete resolved environment, including transitive dependencies, for
 completeness. TanCat itself is described at the top of this file. Sorted by name.
@@ -250,10 +250,13 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | greenlet | 3.5.4 | MIT AND PSF-2.0 | https://greenlet.readthedocs.io |
 | grpcio | 1.86.0 | Apache-2.0 | https://grpc.io |
 | h11 | 0.16.0 | MIT; MIT License | https://github.com/python-hyper/h11 |
-| hf-xet | 1.5.2 | Apache-2.0 | https://github.com/huggingface/xet-core |
+| hf-xet | 1.8.2 | Apache-2.0 | https://github.com/huggingface/xet-core |
 | httpcore | 1.0.9 | BSD-3-Clause | https://www.encode.io/httpcore/ |
+| httpcore2 | 2.18.1 | BSD-3-Clause | https://github.com/pydantic/httpx2 |
 | httpx | 0.29.0 | BSD-3-Clause | https://github.com/encode/httpx |
-| huggingface-hub | 1.25.1 | Apache Software License; Apache-2.0 | https://github.com/huggingface/huggingface_hub |
+| httpx2 | 2.18.1 | BSD-3-Clause | https://github.com/pydantic/httpx2 |
+| httpx2-jsfetch | 1.0 | UNKNOWN - run licence_record.py --write | - |
+| huggingface-hub | 2.8.0 | Apache Software License; Apache-2.0 | https://github.com/huggingface/huggingface_hub |
 | identify | 2.6.19 | MIT | https://github.com/pre-commit/identify |
 | idna | 3.18 | BSD-3-Clause | https://github.com/kjd/idna |
 | iniconfig | 2.3.0 | MIT | https://github.com/pytest-dev/iniconfig |
@@ -284,6 +287,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | jupyterlab-pygments | 0.3.0 | BSD License; Copyright (c) 2015 Project Jupyter Contributors | https://github.com/jupyterlab/jupyterlab_pygments |
 | jupyterlab-server | 2.28.0 | BSD License; Copyright (c) 2015-2017, Project Jupyter Contributors | https://jupyterlab-server.readthedocs.io |
 | jupyterlab-widgets | 3.0.16 | BSD License; Copyright (c) 2015 Project Jupyter Contributors | https://github.com/jupyter-widgets/ipywidgets |
+| kernels | 0.19.3 | Apache-2.0 | https://github.com/huggingface/kernels |
 | langchain-core | 1.5.2 | MIT; MIT License | https://docs.langchain.com/ |
 | langchain-protocol | 0.0.18 | MIT; MIT License | https://github.com/langchain-ai/agent-protocol/tree/main/streaming |
 | langgraph | 1.3.2 | MIT | https://docs.langchain.com/oss/python/langgraph/overview |
@@ -333,7 +337,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | pathspec | 1.1.1 | Mozilla Public License 2.0 (MPL 2.0) | https://python-path-specification.readthedocs.io/en/latest/index.html |
 | pdfminer-six | 20260107 | MIT | https://github.com/pdfminer/pdfminer.six |
 | pdfplumber | 0.11.11 | MIT License | https://github.com/jsvine/pdfplumber |
-| pexpect | 4.9.0 | ISC License (ISCL) | https://pexpect.readthedocs.io/ |
+| pexpect | 4.9.0 | ISC License (ISCL); ISC license | https://pexpect.readthedocs.io/ |
 | pillow | 13.0.0 | MIT-CMU | https://python-pillow.org |
 | platformdirs | 4.11.0 | MIT | https://github.com/tox-dev/platformdirs |
 | playwright | 1.66.0 | Apache-2.0 | https://github.com/Microsoft/playwright-python |
@@ -403,15 +407,17 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | text-unidecode | 1.3 | Artistic License; GNU General Public License (GPL); GNU General Public License v2 or later (GPLv2+) | https://github.com/kmike/text-unidecode/ |
 | threadpoolctl | 3.6.0 | BSD License; BSD-3-Clause | https://github.com/joblib/threadpoolctl |
 | tinycss2 | 1.5.1 | BSD License | https://www.courtbouillon.org/tinycss2 |
-| tokenizers | 0.23.2 | Apache Software License | https://github.com/huggingface/tokenizers |
+| tokenizers | 0.23.3 | Apache Software License | https://github.com/huggingface/tokenizers |
+| tomlkit | 0.15.3 | MIT | https://github.com/python-poetry/tomlkit |
 | torch | 2.15.0 | Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND ISC AND MIT AND Zlib | https://pytorch.org |
 | torch | 2.15.0+cpu | Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND ISC AND MIT AND Zlib | https://pytorch.org |
 | tornado | 6.6.1 | Apache Software License; Apache-2.0 | http://www.tornadoweb.org/ |
 | tqdm | 4.70.0 | MPL-2.0 AND MIT | https://tqdm.github.io |
 | traitlets | 5.15.1 | BSD 3-Clause License | https://github.com/ipython/traitlets |
-| transformers | 5.17.0 | Apache 2.0 License | https://github.com/huggingface/transformers |
+| transformers | 5.25.0 | Apache 2.0 License | https://github.com/huggingface/transformers |
+| truststore | 0.10.5 | MIT | https://github.com/sethmlarson/truststore |
 | typer | 0.27.2 | MIT | https://github.com/fastapi/typer |
-| types-pyyaml | 6.0.12.20261206 | Apache-2.0 | https://github.com/python/typeshed |
+| types-pyyaml | 6.0.12.20261217 | Apache-2.0 | https://github.com/python/typeshed |
 | typing-extensions | 4.16.0 | PSF-2.0 | https://github.com/python/typing_extensions |
 | typing-inspection | 0.4.2 | MIT | https://github.com/pydantic/typing-inspection |
 | tzdata | 2026.3 | Apache-2.0 | https://github.com/python/tzdata |

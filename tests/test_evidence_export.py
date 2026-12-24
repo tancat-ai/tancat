@@ -223,8 +223,8 @@ class TestExportCsv:
         import io as _io
 
         text = export_evidence(index, "csv")
-        rows = list(_csv.reader(_io.StringIO(text.lstrip("\ufeff"))))
-        sidecar_col = [r[-1] for r in rows[1:]]
+        rows = list(_csv.DictReader(_io.StringIO(text.lstrip("\ufeff"))))
+        sidecar_col = [r["sidecar_path"] for r in rows]
         assert sidecar_col, "expected data rows"
         assert all("\\" not in p for p in sidecar_col), sidecar_col
 

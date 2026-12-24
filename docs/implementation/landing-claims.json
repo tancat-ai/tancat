@@ -72,18 +72,18 @@
     },
     {
       "id": "c07",
-      "claim": "HTML for the report, JUnit XML for the pipeline, CSV ... NDJSON ... and a Jira export",
+      "claim": "HTML for the report, JUnit XML for the pipeline, CSV ... NDJSON ... and Jira-ready Markdown to paste or attach into a Jira issue",
       "pages": [
         "index.html"
       ],
       "kind": "feature",
       "source": "src/report_formatters.py",
       "status": "verified",
-      "verified": "2026-12-14",
+      "verified": "2026-12-24",
       "match": [
         {
           "file": "src/report_formatters.py",
-          "contains": "jira"
+          "contains": "Jira-ready Markdown"
         }
       ],
       "priority": 10
@@ -360,7 +360,7 @@
     },
     {
       "id": "c27",
-      "claim": "Jira evidence export",
+      "claim": "Jira-ready Markdown report",
       "pages": [
         "pricing.html",
         "index.html",
@@ -369,7 +369,7 @@
       "kind": "feature",
       "source": "src/licensing/tiers.py jira_export; formatter",
       "status": "verified",
-      "verified": "2026-12-14"
+      "verified": "2026-12-24"
     },
     {
       "id": "c28",
@@ -1093,8 +1093,8 @@
     "Your own LLM, bounded egress": "c82",
     "Playwright Pytest test generator": "c83",
     "Unlimited test runs & evidence exports": "c26",
-    "Jira evidence export": "c27",
     "Email support - direct from the developer": "c28",
-    "Perpetual licence - one licence key, activated once - 12 months of updates included": "c84"
+    "Perpetual licence - one licence key, activated once - 12 months of updates included": "c84",
+    "Jira-ready Markdown report": "c27"
   }
 }
