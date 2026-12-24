@@ -17,7 +17,7 @@ tancat doctor
 
 It checks uv, Python, the browser, the model endpoint, the licence, the workspace
 and the UI port. Each line is `OK` or `FAIL`; when a line is `FAIL`, the fix is
-printed beside it. Copy the text of the whole output, not a screenshot.
+printed below it. Copy the text of the whole output, not a screenshot.
 
 ## What to send
 
@@ -54,15 +54,18 @@ customer data.
 
 ## Troubleshooting
 
-- **Start here:** run `tancat doctor` and read the fix beside any `FAIL` line, as
+- **Start here:** run `tancat doctor` and read the fix below any `FAIL` line, as
   described in [Run tancat doctor first](#run-tancat-doctor-first).
 - **Model unreachable:** check the endpoint with **Check LLM** / `tancat check-llm`.
   The check names the part that failed - unreachable, invalid key, missing model or
   an empty response. See
   [Check the endpoint before you write a story](../getting-started/configure-llm.md#check-the-endpoint-before-you-write-a-story).
-- **Licence service cannot be reached:** activation or update cannot reach our
-  licence service, so TanCat stays on the Free tier until you connect and retry.
-  See [If activation fails](../reference/licensing.md#if-activation-fails).
+- **Licence service cannot be reached during activation:** TanCat stays on the
+  Free tier until you connect and retry. See
+  [If activation fails](../reference/licensing.md#if-activation-fails).
+- **Licence service cannot be reached during an update check:** the upgrade goes
+  ahead on the licence stored on this machine. See
+  [When the licence is checked](../reference/licensing.md#when-the-licence-is-checked).
 - **Installer stopped:** read the message on screen, then see
   [Install](../getting-started/install.md) for requirements and the Windows setup
   path. If it still fails, send the message and your `tancat doctor` output.

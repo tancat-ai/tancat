@@ -58,7 +58,8 @@ def test_the_support_page_covers_the_required_guidance() -> None:
         "security policy",
         "private vulnerability reporting",
         "model unreachable",
-        "licence service cannot be reached",
+        "licence service cannot be reached during activation",
+        "licence service cannot be reached during an update check",
         "installer stopped",
         "where run files are",
     ):
@@ -68,6 +69,13 @@ def test_the_support_page_covers_the_required_guidance() -> None:
     assert "do not promise an email reply" in lowered
     assert "public github issues" in lowered
     assert "hello@tancat.dev" in text
+    assert "stays on the free tier until you connect and retry" in lowered
+    assert "upgrade goes ahead on the licence stored on this machine" in lowered
+    assert "../reference/licensing.md#if-activation-fails" in text
+    assert "../reference/licensing.md#when-the-licence-is-checked" in text
+    assert "printed below it" in lowered
+    assert "read the fix below any `fail` line" in lowered
+    assert "beside" not in lowered
     assert "do not open a public issue" in lowered
     assert "status page" not in lowered, "support must not promise a status page"
     for forbidden in ("C:\\Users\\", "C:/Users/", "/Users/", "/home/"):
@@ -112,9 +120,13 @@ def test_the_bug_report_form_asks_for_the_minimum_evidence() -> None:
     assert all(option["required"] is True for option in safety["attributes"]["options"])
     labels = " ".join(option["label"].lower() for option in safety["attributes"]["options"])
     assert "licence keys" in labels and "public" in labels
-    markdown = " ".join(item["attributes"]["value"] for item in body if item["type"] == "markdown").lower()
+    markdown = " ".join(
+        " ".join(item["attributes"]["value"] for item in body if item["type"] == "markdown").split()
+    ).lower()
     assert "do not paste" in markdown
     assert "public" in markdown
+    assert "pro account or licensing help" in markdown
+    assert "free tier uses the docs and public github issues" in markdown
 
 
 def test_the_feature_request_form_and_config_are_valid() -> None:
@@ -125,6 +137,11 @@ def test_the_feature_request_form_and_config_are_valid() -> None:
     assert by_id["solution"]["validations"]["required"] is True
     assert by_id["safety"]["type"] == "checkboxes"
     assert all(option["required"] is True for option in by_id["safety"]["attributes"]["options"])
+    markdown = " ".join(
+        " ".join(item["attributes"]["value"] for item in form["body"] if item["type"] == "markdown").split()
+    ).lower()
+    assert "pro account or licensing help" in markdown
+    assert "free tier uses the docs and public github issues" in markdown
 
     config = _yaml(TEMPLATES / "config.yml")
     assert config["blank_issues_enabled"] is False

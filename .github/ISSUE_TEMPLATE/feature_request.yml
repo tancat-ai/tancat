@@ -6,9 +6,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        Questions and account or licensing help go to hello@tancat.dev, not GitHub.
-        This issue is public. Please do not paste licence keys, `licence.json`, `.env`,
-        API keys, passwords or customer data.
+        Pro account or licensing help goes to hello@tancat.dev, not GitHub; the Free
+        tier uses the docs and public GitHub issues. This issue is public. Please do not
+        paste licence keys, `licence.json`, `.env`, API keys, passwords or customer data.
   - type: textarea
     id: problem
     attributes:
