@@ -391,7 +391,7 @@ def _write_reports(
     call - so a headless run leaves the same evidence, and the format contents
     cannot drift from the other surfaces. Returns the paths it wrote and any
     refusal sentence (t-1970: the Jira project key follows one rule, and a
-    blocked Jira export is reported as a sentence).
+    blocked Jira-ready Markdown report is reported as a sentence).
 
     A report failure is reported and does not fail the run: the tests are still
     generated and saved, and the caller keeps its exit code.

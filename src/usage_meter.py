@@ -10,7 +10,7 @@ may run a provider that reports no ``usage`` — §9 Q6 accepts unknown).
 
 Free tier: N runs + M evidence exports per 30 days. At the limit, new **runs**
 block with an upgrade prompt; evidence **exports** block the non-core formats
-(CSV/NDJSON/JUnit are core; Jira export is the gated one — a clear, honest
+(CSV/NDJSON/JUnit are core; the Jira-ready Markdown report is the gated one - a clear, honest
 line). Configuration, all local, no network:
 
 - ``AITEST_FREE_TIER_RUNS`` (default 5) — monthly run cap on the free tier.
@@ -68,7 +68,9 @@ def _parse_iso(value: str | None) -> datetime | None:
     return dt
 
 
-_UPGRADE_PROMPT = "Pro removes the cap and adds Jira export, POM and CI runs; request a licence at tancat.dev."
+_UPGRADE_PROMPT = (
+    "Pro removes the cap and adds the Jira-ready Markdown report, POM and CI runs; request a licence at tancat.dev."
+)
 
 
 class FreeTierLimitError(RuntimeError):
@@ -460,7 +462,7 @@ class UsageMeter:
         the code and remove this check. It exists so the paid tier means
         something - a nudge, not a lock.
 
-        Jira export is the one paid-gated format and requires the ``jira_export``
+        The Jira-ready Markdown report is the one paid-gated format and requires the ``jira_export``
         claim (Pro). It gets **no free allowance**: a free deployment is refused
         it outright, not merely once a monthly cap is spent. Every other format
         (HTML / CSV / NDJSON / JUnit) is free and always passes.
@@ -489,7 +491,7 @@ class UsageMeter:
             return
         summary = self.summary()
         raise FreeTierLimitError(
-            f"Jira export requires a paid tier. {_UPGRADE_PROMPT}",
+            f"The Jira-ready Markdown report requires a paid tier. {_UPGRADE_PROMPT}",
             run_remaining=summary.runs_remaining or 0,
             export_remaining=summary.exports_remaining or 0,
         )
@@ -562,9 +564,7 @@ def free_tier_limit_line(summary: UsageSummary) -> str:
     if not returns:
         return ""
     caps = "these caps" if len(returns) == 2 else "this cap"
-    return (
-        f"Free-tier limit reached: {' and '.join(returns)}; Pro removes {caps} and adds Jira export, POM and CI runs."
-    )
+    return f"Free-tier limit reached: {' and '.join(returns)}; Pro removes {caps} and adds the Jira-ready Markdown report, POM and CI runs."
 
 
 def _epoch(now: datetime | None) -> int | None:

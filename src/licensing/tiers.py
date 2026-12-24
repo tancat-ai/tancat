@@ -25,7 +25,7 @@ Retired (still resolvable, not sold, no price):
 
 | Retired key   | Why it stays                                                                  |
 |---------------|-------------------------------------------------------------------------------|
-| self-serve    | Legacy gate for Jira export; B-085 owns deleting or folding it into ``pro``. |
+| self-serve    | Legacy gate for the Jira-ready Markdown report; B-085 owns deleting or folding it into ``pro``. |
 | airgap        | Owner retired it 2026-10-03; kept so an issued licence still verifies.        |
 """
 

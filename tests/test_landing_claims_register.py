@@ -252,6 +252,30 @@ def test_jira_markdown_is_not_sold_as_a_jira_export() -> None:
     headless = _text(REPO_ROOT / "src" / "cli" / "headless.py")
     assert "Jira-ready Markdown report_jira.md header" in headless
 
+    usage_meter = _text(REPO_ROOT / "src" / "usage_meter.py")
+    assert "Jira-ready Markdown report" in usage_meter
+    assert "adds the Jira-ready Markdown report, POM and CI runs" in usage_meter
+    assert "The Jira-ready Markdown report requires a paid tier." in usage_meter
+    assert "Jira export" not in usage_meter
+    assert "Jira import" not in usage_meter
+
+    for source in sorted((REPO_ROOT / "src").rglob("*.py")):
+        text = _text(source)
+        rel = source.relative_to(REPO_ROOT)
+        assert "Jira export" not in text, f"{rel} still says Jira export"
+        for line in text.splitlines():
+            if "Jira import" in line and "not a Jira import file" not in line:
+                raise AssertionError(f"{rel} still sells a Jira import: {line.strip()}")
+
+    for current_doc in (
+        REPO_ROOT / "README.md",
+        REPO_ROOT / "docs" / "ARCHITECTURE.md",
+        REPO_ROOT / "docs" / "ci.md",
+        REPO_ROOT / "docs" / "parity.md",
+        REPO_ROOT / "docs" / "PROJECT_KNOWLEDGE.md",
+    ):
+        assert "Jira export" not in _text(current_doc), f"{current_doc.name} still says Jira export"
+
     report = generate_jira_report([], test_execution_date="2026-12-24", project_key="PAY")
     header_lines = report.splitlines()[:8]
     assert any(line.startswith("Jira-ready Markdown - paste or attach") for line in header_lines)
