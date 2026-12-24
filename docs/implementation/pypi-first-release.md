@@ -60,6 +60,9 @@ The GitHub side needs the environment too: **Settings -> Environments -> New env
 
 ## The release itself
 
+- Before tagging a release, review dependency holds table in
+  [CONTRIBUTING.md](../CONTRIBUTING.md#dependency-management) and refresh any hold whose
+  review-by date is due.
 - The front door runs, on `main`: `git tag v0.1.0 && git push origin v0.1.0`.
 - The tag must equal the version in `pyproject.toml` (today `0.1.0` -> `v0.1.0`; on launch day `1.0.0` -> `v1.0.0`). To release a
   different version, bump `[project].version` first, merge it, then tag.

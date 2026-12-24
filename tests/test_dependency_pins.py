@@ -157,9 +157,9 @@ def test_the_pins_this_job_did_not_change_are_still_declared() -> None:
 def test_torch_is_held_below_2_16_for_rapidocr() -> None:
     """torch 2.16 refuses rapidocr 3.10.1's legacy checkpoint (owner 2026-12-24).
 
-    The pin, the lock, the Dependabot ignore and the durable SECURITY.md note are
-    one decision: keep CPU OCR working on torch 2.15 until rapidocr supports 2.16
-    or the post-launch OCR review revisits it.
+    The pin, the lock, the Dependabot ignore and the dependency holds table in
+    CONTRIBUTING.md are one decision: keep CPU OCR working on torch 2.15 until
+    rapidocr supports 2.16 or the post-launch OCR review revisits it.
     """
     requirement = _requirement("torch")
     assert ">=2.0" in requirement and "<2.16" in requirement, f"torch lost its <2.16 range: {requirement!r}"
@@ -179,6 +179,7 @@ def test_torch_is_held_below_2_16_for_rapidocr() -> None:
     assert 'dependency-name: "torch"' in dependabot
     assert "post-launch OCR review" in dependabot
 
-    security = (REPO_ROOT / "SECURITY.md").read_text(encoding="utf-8")
-    assert "Torch is held below 2.16" in security
-    assert "post-launch OCR review" in security
+    contributing = (REPO_ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
+    assert "rapidocr 3.10.1's legacy PyTorch checkpoint" in contributing
+    assert "OCR review q-0576" in contributing
+    assert "2027-03-31" in contributing
