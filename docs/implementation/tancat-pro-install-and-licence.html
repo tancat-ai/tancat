@@ -99,7 +99,7 @@ evidence are never touched by an install, an upgrade or an uninstall. The licenc
 it is activated against your purchase, and it is stored on the machine you install it on and read from there from then on.</p>
 <ul>
   <li><strong>Activate:</strong> <code>tancat licence activate XXXX-XXXX-XXXX-XXXX-XXXX</code>, or the same field in the
-    sidebar&rsquo;s <em>License &amp; Usage</em> panel (left column, under the LLM check). The key is in your order email.</li>
+    UI under <strong>Settings &gt; Account</strong> (left navigation). The key is in your order email.</li>
   <li><strong>If the key is already on its maximum number of machines:</strong> one licence covers one machine. Run
     <code>tancat licence release</code> on the old machine, then activate here. If you no longer have that machine, write to
     hello@tancat.dev and we will release it for you.</li>
@@ -112,9 +112,10 @@ it is activated against your purchase, and it is stored on the machine you insta
 the store reports the key as revoked or expired, the upgrade is refused and the version you are running keeps working. If
 the check cannot be made, the upgrade goes ahead on the licence stored on your machine. A key the store disables is
 noticed at your next update, not before.</div>
-<div class="box"><strong>Check it worked.</strong> Open the UI: the sidebar shows <em>License &amp; Usage</em>. An
-activated licence reports unlimited runs and exports. A missing key, or one the service cannot confirm, leaves the
-product working on the free tier; it never locks you out of the free core, and it never asks you to pay again.</div>
+<div class="box"><strong>Check it worked.</strong> Open the UI and go to <strong>Settings &gt; Account</strong>: it shows the
+licence status and usage counters, while the sidebar keeps a compact account summary. An activated licence reports
+unlimited runs and exports. A missing key, or one the service cannot confirm, leaves the product working on the free
+tier; it never locks you out of the free core, and it never asks you to pay again.</div>
 
 <h2>5. Where your data goes</h2>
 <p>Your data stays on your machines when you point TanCat at a local or self-hosted LLM. The product runtime makes outbound calls only to <strong>your</strong> configured LLM endpoint, <strong>your</strong> target site, <strong>our licence service</strong> when you activate a key and again when you install an update (nothing in between), and at most <strong>one version check a day</strong> to pypi.org if you leave the update check on. There is no telemetry. The version check sends nothing about you and settings turns it off. Cloud OpenAI and OpenRouter are supported if you choose them. Verified by an audit that runs in CI: <code>docs/security/egress-audit.md</code>.</p>

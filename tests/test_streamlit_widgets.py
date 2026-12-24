@@ -195,16 +195,17 @@ class TestUrlInputs:
             f"Sidebar text_input set changed. Got: {labels}{EXACT_SET_HINT}"
         )
 
-    def test_additional_urls_text_area_exists(self, at: AppTest) -> None:
-        """Additional URLs must be the only text_area in the sidebar."""
-        labels = [w.label for w in at.sidebar.text_area]
-        assert labels == ["Additional URLs"], f"Expected only the Additional URLs text_area. Got: {labels}"
+    def test_additional_urls_text_area_lives_on_generator_page(self, at: AppTest) -> None:
+        """Additional URLs moved to Test Generator; the sidebar has no text_area."""
+        assert [w.label for w in at.sidebar.text_area] == []
+        main_labels = [w.label for w in at.text_area]
+        assert "Additional URLs" in main_labels, f"Expected Additional URLs in main content. Got: {main_labels}"
+        assert "Requirements" in main_labels, f"Expected Requirements in main content. Got: {main_labels}"
 
-    def test_url_input_has_help_text(self, at: AppTest) -> None:
-        """Target URL input should have helpful placeholder or help text."""
-        url_input = at.sidebar.text_input[0]
-        # Verify the widget is accessible (no exception on access)
-        _ = url_input.label
+    def test_url_input_has_placeholder_on_generator_page(self, at: AppTest) -> None:
+        """Starting URL lives in main content with its placeholder."""
+        url_input = next(w for w in at.text_input if w.label == "Starting URL")
+        assert "example" in str(url_input.placeholder)
 
 
 # ---------------------------------------------------------------------------
@@ -216,8 +217,8 @@ class TestConsentMode:
     """Verify consent mode selector options and defaults."""
 
     def test_consent_mode_has_three_options(self, at: AppTest) -> None:
-        """Consent Handling should offer exactly three modes."""
-        consent_box = next(box for box in at.sidebar.selectbox if box.label == "Consent Handling")
+        """Consent Handling should offer exactly three modes on Test Generator."""
+        consent_box = next(box for box in at.selectbox if box.label == "Consent Handling")
         options = [str(o) for o in consent_box.options]
         expected = {"auto-dismiss", "leave-as-is", "test-consent-flow"}
         actual = set(options)
@@ -225,7 +226,7 @@ class TestConsentMode:
 
     def test_consent_mode_defaults_to_auto_dismiss(self, at: AppTest) -> None:
         """Consent Handling should default to 'auto-dismiss'."""
-        consent_box = next(box for box in at.sidebar.selectbox if box.label == "Consent Handling")
+        consent_box = next(box for box in at.selectbox if box.label == "Consent Handling")
         consent_value = consent_box.value  # type: ignore[attr-defined]
         assert consent_value == "auto-dismiss", f"Expected 'auto-dismiss', got '{consent_value}'"
 
