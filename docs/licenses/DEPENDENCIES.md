@@ -94,7 +94,7 @@ Every package declared in `pyproject.toml`, with the licence it resolved to.
 | pytest-xdist | 3.8.0 | MIT |  |
 | pre-commit | 4.7.0 | MIT |  |
 | pandas-stubs | 3.1.2.261202 | BSD-3-Clause |  |
-| types-PyYAML | 6.0.12.20261206 | Apache-2.0 |  |
+| types-PyYAML | 6.0.12.20261217 | Apache-2.0 |  |
 | jupyter | 1.1.1 | BSD; BSD License |  |
 | ipykernel | 7.4.0 | BSD-3-Clause |  |
 | nest-asyncio | 1.6.0 | BSD; BSD License |  |
@@ -333,7 +333,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | pathspec | 1.1.1 | Mozilla Public License 2.0 (MPL 2.0) | https://python-path-specification.readthedocs.io/en/latest/index.html |
 | pdfminer-six | 20260107 | MIT | https://github.com/pdfminer/pdfminer.six |
 | pdfplumber | 0.11.11 | MIT License | https://github.com/jsvine/pdfplumber |
-| pexpect | 4.9.0 | ISC License (ISCL) | https://pexpect.readthedocs.io/ |
+| pexpect | 4.9.0 | ISC License (ISCL); ISC license | https://pexpect.readthedocs.io/ |
 | pillow | 13.0.0 | MIT-CMU | https://python-pillow.org |
 | platformdirs | 4.11.0 | MIT | https://github.com/tox-dev/platformdirs |
 | playwright | 1.66.0 | Apache-2.0 | https://github.com/Microsoft/playwright-python |
@@ -411,7 +411,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | traitlets | 5.15.1 | BSD 3-Clause License | https://github.com/ipython/traitlets |
 | transformers | 5.17.0 | Apache 2.0 License | https://github.com/huggingface/transformers |
 | typer | 0.27.2 | MIT | https://github.com/fastapi/typer |
-| types-pyyaml | 6.0.12.20261206 | Apache-2.0 | https://github.com/python/typeshed |
+| types-pyyaml | 6.0.12.20261217 | Apache-2.0 | https://github.com/python/typeshed |
 | typing-extensions | 4.16.0 | PSF-2.0 | https://github.com/python/typing_extensions |
 | typing-inspection | 0.4.2 | MIT | https://github.com/pydantic/typing-inspection |
 | tzdata | 2026.3 | Apache-2.0 | https://github.com/python/tzdata |
