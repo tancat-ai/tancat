@@ -27,6 +27,7 @@ Utility and automation scripts for the tancat-ai/tancat project.
 | `maintenance/make_landing_assets.py` | Regenerate landing favicon/icons/OG card/previews/PDF + source fingerprint | Pillow + Chromium (OG card needs network) |
 | `maintenance/landing_assets_guard.py` | Fail when landing assets drift from their sources (CI + pre-commit) | Nothing - stdlib + git |
 | `eval/eval_harness.py` | Eval harness — regression detection vs. golden keys | Nothing (static) / Browser (full) |
+| `eval/staging_uat.py` | Staging UAT leg for opencode-go `deepseek-v4.1-flash`: secret check, one-repeat e2e args, baseline record and drift classification | `OPENCODE_GO_API_KEY` for a live run; offline for checks |
 | `eval/learning_impact.py` | AI-059 sidecar metrics and controlled cold/warm store comparison | Nothing (metrics) / deterministic mock runner (baseline) |
 | `map_3d/*.py` | 3D documentation map generation | Nothing |
 

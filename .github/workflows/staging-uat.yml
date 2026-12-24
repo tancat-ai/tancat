@@ -1,0 +1,125 @@
+name: Staging UAT (opencode-go)
+
+# Lightweight staging UAT leg: product-path e2e eval on the opencode-go
+# gateway with the pinned staging cloud model. A small trigger run covers
+# eval-007 only; the weekly schedule and a full dispatch cover all 9 public
+# mock/eval stories. A score change on the same code and model name is flagged
+# as a possible model update (exit 0), never failed; a crash, missed condition
+# or false-positive jump fails. No customer data and no repository secret value
+# is printed.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Staging UAT scope (smoke = trigger small set, full = all 9 stories)"
+        required: true
+        default: "smoke"
+        type: choice
+        options:
+          - smoke
+          - full
+  schedule:
+    - cron: "0 6 * * 1"
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-uat-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  STAGING_UAT_PROVIDER: opencode-go
+  STAGING_UAT_MODEL: deepseek-v4.1-flash
+  STAGING_UAT_MODEL_URL: https://opencode.ai/inference/go/openai/v1
+  STAGING_UAT_BASELINE: fixtures/heldout_runs/2026-12-24-staging-uat/baseline.json
+
+jobs:
+  staging-uat:
+    name: Staging UAT (${{ github.event_name }})
+    if: github.event_name != 'pull_request' || github.event.label.name == 'uat'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Check the opencode-go secret
+        id: secret
+        env:
+          OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
+        run: |
+          uv run python scripts/eval/staging_uat.py check-secret --github-output "$GITHUB_OUTPUT"
+
+      - name: Resolve staging UAT mode
+        id: mode
+        if: steps.secret.outputs.configured == 'true'
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+            MODE="full"
+          elif [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            MODE="smoke"
+          else
+            MODE="${{ github.event.inputs.mode || 'smoke' }}"
+          fi
+          RUN_GROUP="staging-uat-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${MODE}"
+          echo "mode=${MODE}" >> "$GITHUB_OUTPUT"
+          echo "run_group=${RUN_GROUP}" >> "$GITHUB_OUTPUT"
+          echo "Staging UAT mode=${MODE} run_group=${RUN_GROUP} (one repeat; wall cap enforced by script)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run staging UAT e2e eval and drift check
+        id: uat
+        if: steps.secret.outputs.configured == 'true'
+        timeout-minutes: 45
+        env:
+          OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
+          OPENCODE_GO_BASE_URL: ${{ env.STAGING_UAT_MODEL_URL }}
+          OPENCODE_GO_MODEL: ${{ env.STAGING_UAT_MODEL }}
+          LLM_PROVIDER: ${{ env.STAGING_UAT_PROVIDER }}
+          AITEST_LLM_TEMPERATURE: "0.0"
+          AITEST_ENABLE_THINKING: "0"
+        run: |
+          uv run python scripts/eval/staging_uat.py run \
+            --mode "${{ steps.mode.outputs.mode }}" \
+            --provider "$STAGING_UAT_PROVIDER" \
+            --model "$STAGING_UAT_MODEL" \
+            --model-url "$STAGING_UAT_MODEL_URL" \
+            --run-group "${{ steps.mode.outputs.run_group }}" \
+            --repeat-group "${{ steps.mode.outputs.run_group }}" \
+            --evidence-dir "staging_uat_evidence/${{ steps.mode.outputs.run_group }}" \
+            --db "staging_uat.sqlite" \
+            --baseline "$STAGING_UAT_BASELINE"
+
+      - name: Upload staging UAT evidence
+        if: always() && steps.secret.outputs.configured == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: staging-uat-${{ github.run_id }}-${{ steps.mode.outputs.mode || 'unknown' }}
+          path: |
+            staging_uat.sqlite
+            staging_uat_evidence/
+          retention-days: 14
+
+      - name: Say when the secret is absent
+        if: steps.secret.outputs.configured != 'true'
+        run: |
+          echo "Staging UAT skipped: repository secret OPENCODE_GO_API_KEY is not configured."
+          echo "Staging UAT skipped: repository secret OPENCODE_GO_API_KEY is not configured." >> "$GITHUB_STEP_SUMMARY"

@@ -7,9 +7,11 @@ There are two different evaluation questions, and they need two different tools:
    scraped pages and captured generated code and compares locators with golden keys.
 2. **What does a buyer actually get from story to executed tests?** - the **e2e**
    eval (`eval_harness.py run --mode e2e`). It runs the real product path with a real
-   local model, saves the buyer package and executes it with the product run service,
+   model, saves the buyer package and executes it with the product run service,
    then measures criteria coverage, fresh resolution accuracy, execution outcomes,
-   false positives and time. It is manual / pre-release only; CI has no model.
+   false positives and time. It is manual / pre-release only for the local model;
+   the bounded staging UAT leg runs in CI against the opencode-go cloud model
+   (`deepseek-v4.1-flash`, one repeat, public mock/eval sites only).
 
 The two numbers are not interchangeable. A static score says nothing about whether the
 product's generated tests execute; an e2e score says nothing about a quick locator
@@ -22,7 +24,7 @@ regression.
 | static | `run --mode static` | captured code vs golden keys | no / no | every change (CI) |
 | resolver | `run --mode resolver` | resolution against frozen scraped pages | no / no | resolver/RAG changes |
 | full | `run --mode full [--regenerate]` | captured code (or direct orchestrator) + pytest | optional / yes | milestones |
-| e2e | `run --mode e2e` | product path: ui_pipeline -> package -> PipelineRunService -> pytest | yes / yes | manual, pre-release |
+| e2e | `run --mode e2e` | product path: ui_pipeline -> package -> PipelineRunService -> pytest | yes / yes | manual, pre-release; weekly/trigger staging UAT in CI |
 | parity | `parity_check.py` / `parity_gate.py --live` | surfaces/modes agree on one input | live leg: yes / yes | offline per PR; live pre-launch |
 
 Parity is covered in `docs/parity.md`; parity holds inputs fixed and asks whether
@@ -152,7 +154,9 @@ flaky rather than averaged away. `--repeats 1` is a smoke run, labelled as such.
   repeat, no failed/incomplete stories), at least 3 repeats, and matching dataset key,
   model (path/build/server defaults), temperature, thinking, RAG state, pom mode and
   pytest settings. It is stored as a named `repeat_group` in `eval_runs`; `RUNS.md`
-  indexes recorded legs; there is no separate e2e score file.
+  indexes recorded legs; there is no separate e2e score file. (The staging UAT drift
+  baseline below is a separate one-repeat fixture, not this 3-repeat comparison
+  baseline.)
 - Compare with:
   `eval_harness.py e2e-compare <baseline-repeat-group> <candidate-repeat-group> --db <db>`.
   It prints median/range deltas and returns 6 when not comparable, 2 when a regression is
@@ -242,6 +246,108 @@ Known worse story: eval-003's name-field checks now assert the typed value
 there (defect **d-0374**). The 2026-12-18 leg only checked visibility, so the lower passed
 count is a more truthful check, not a lost feature; the fix is tracked by d-0374.
 
+### Staging UAT leg (opencode-go / deepseek-v4.1-flash)
+
+The staging UAT route is `.github/workflows/staging-uat.yml`. It uses the
+`opencode-go` gateway with the cost-efficient `deepseek-v4.1-flash` model for a
+weekly and release-candidate look at the product path, instead of the local 27B.
+It targets only `scripts/eval/dataset` (public mock/eval sites), never customer
+data, and runs one repeat.
+
+- Triggers: `workflow_dispatch` with `mode=smoke` (default) or `mode=full`; a
+  weekly `schedule` (Monday 06:00 UTC) runs `full`; a pull request carrying the
+  `uat` label runs `smoke`.
+- One model variable: workflow env `STAGING_UAT_MODEL: deepseek-v4.1-flash` and
+  `STAGING_UAT_MODEL_URL: https://opencode.ai/inference/go/openai/v1` (the
+  `STAGING_UAT_PROVIDER` is `opencode-go`). The model name is not repeated in
+  the steps.
+- Secret: repository secret `OPENCODE_GO_API_KEY`, passed only as an env var and
+  never printed or put in a command line. If the secret is absent the secret
+  check prints `Staging UAT skipped: repository secret OPENCODE_GO_API_KEY is not
+  configured.` and the run ends green with no model call.
+- Bounds: one repeat (`--repeats 1`), `smoke` runs only `eval-007` (1 story), and
+  `full` runs all 9 stories. The script caps wall time at 600 s for `smoke` and
+  2700 s for `full`; the workflow bounds the eval step at 45 min and the job at
+  60 min.
+
+The wrapper `scripts/eval/staging_uat.py run` launches the existing product-path
+eval with the same provider settings the product uses:
+
+```
+python scripts/eval/eval_harness.py run --mode e2e \
+  --provider opencode-go --model deepseek-v4.1-flash \
+  --model-url https://opencode.ai/inference/go/openai/v1 \
+  --repeats 1 --run-group <leg> --db <db> \
+  --evidence-dir <dir> [--story-filter eval-007]
+```
+
+The e2e preflight sends the bearer key and the product's `x-opencode-client` and
+`x-opencode-session` headers, so listing models and the run use the same
+authentication. The model leg's baseline fixture is
+`fixtures/heldout_runs/2026-12-24-staging-uat/baseline.json` with its
+configuration record in `fixtures/heldout_runs/2026-12-24-staging-uat/README.md`.
+When this route was added on 2026-12-24 no paid model call was made, so the
+fixture is marked `baseline_status: pending`; that is configuration, not a
+score.
+
+**Recording a baseline (human, after looking).** Dispatch `mode=full` once the
+secret exists, review the report and evidence, then commit the recorded fixture:
+
+```
+python scripts/eval/staging_uat.py record-baseline \
+  --run-dir <evidence-dir> \
+  --out fixtures/heldout_runs/2026-12-24-staging-uat/baseline.json \
+  --mode full
+```
+
+The fixture stores model, endpoint, commit, dataset key, overall metrics and
+per-story metrics. Do not record a baseline from a broken run.
+
+**Drift classification.** `scripts/eval/staging_uat.py drift --run-dir <dir>
+--baseline <fixture> --mode full` (also run automatically by `run`) compares the
+run with the fixture:
+
+| Result | Exit | Meaning |
+|---|---|---|
+| `match` | 0 | same code, model and metrics |
+| `possible_model_update` | 0 | same code and model name, score metrics differ; flagged clearly, build stays green |
+| `baseline_pending` | 0 | healthy first run with no recorded baseline yet; prints the record command |
+| `code_changed` | 0 | baseline and candidate commits differ; not a clean model-only comparison |
+| `broken` | 2 | crash/incomplete story, missed condition, test-error increase, or false-positive jump (baseline + 1 tolerance) |
+| `not_comparable` | 6 | model, endpoint, provider or dataset changed |
+
+Score variation alone never fails the build. A crash, missed condition or
+false-pass jump does. The `smoke` run compares only `eval-007` against its
+per-story baseline row; `full` compares all 9 stories.
+
+**Pre/post comparison with no code change.** Compare the recorded baseline with
+a fresh run on the same commit, or compare two full legs recorded on the same
+commit:
+
+```
+# same checkout before and after the provider updates the model
+python scripts/eval/eval_harness.py run --mode e2e --provider opencode-go \
+  --model deepseek-v4.1-flash --model-url https://opencode.ai/inference/go/openai/v1 \
+  --repeats 1 --run-group staging-uat-pre --repeat-group staging-uat-pre \
+  --db scratch/staging_uat.sqlite --evidence-dir scratch/staging_uat/pre
+python scripts/eval/eval_harness.py run --mode e2e --provider opencode-go \
+  --model deepseek-v4.1-flash --model-url https://opencode.ai/inference/go/openai/v1 \
+  --repeats 1 --run-group staging-uat-post --repeat-group staging-uat-post \
+  --db scratch/staging_uat.sqlite --evidence-dir scratch/staging_uat/post
+python scripts/eval/eval_harness.py e2e-compare staging-uat-pre staging-uat-post \
+  --db scratch/staging_uat.sqlite --expected-repeats 1 --expected-stories 9
+python scripts/eval/staging_uat.py drift --run-dir scratch/staging_uat/post \
+  --baseline fixtures/heldout_runs/2026-12-24-staging-uat/baseline.json --mode full
+```
+
+**If opencode-go changes the model name or endpoint.** Update the single
+workflow env variable (`STAGING_UAT_MODEL` or `STAGING_UAT_MODEL_URL`), run one
+healthy `mode=full` dispatch, and record a new baseline fixture with
+`record-baseline`. The old baseline is reported `not_comparable` (model or
+endpoint changed), so the two model legs are not mixed. A model update under the
+same name is detected as `possible_model_update`; compare the same commit before
+and after before recording the new baseline.
+
 ## Running e2e manually
 
 ```bash
@@ -260,10 +366,12 @@ python scripts/eval/eval_harness.py run --mode e2e --story-filter eval-002 \
 python scripts/eval/eval_harness.py e2e-compare e2e-2026-12-18 e2e-2026-12-19
 ```
 
-Do not run e2e in CI or on every PR. It needs the real local model (~36GB VRAM for the
-27B model), a browser, and live-site access; a full 9-story pass is roughly 30-60 minutes
-and 3 repeats 1.5-3 hours (measured seeds: eval-002 ~3.2 min for 6 conditions; eval-005
-generation ~205s). Static mode remains the per-change gate.
+Do not run the local-model e2e in the per-change gate or on every PR. It needs the
+real local model (~36GB VRAM for the 27B model), a browser, and live-site access; a
+full 9-story pass is roughly 30-60 minutes and 3 repeats 1.5-3 hours (measured seeds:
+eval-002 ~3.2 min for 6 conditions; eval-005 generation ~205s). The bounded staging
+UAT route above is the only CI e2e leg (cloud model, one repeat, public mock/eval
+sites). Static mode remains the per-change gate.
 
 ## Pre-release rerun pack (PACK)
 
@@ -311,8 +419,9 @@ It lists every changed file as **E2E** (run the full 9-story e2e compare), **E2E
 exits 0. When any file is E2E, run the full e2e compare and record its result in the
 e2e baseline table (`fixtures/heldout_runs/RUNS.md`) before asking the owner for a
 release pass. The trigger list lives in `scripts/eval/e2e_trigger.py` as one commented
-table; extend it there when a change proves it can shift e2e behaviour. This adds no CI
-model step - the e2e eval stays manual.
+table; extend it there when a change proves it can shift e2e behaviour. This adds no
+per-PR CI model step - the full e2e compare stays manual; the weekly/trigger staging
+UAT leg is separate and bounded as described above.
 
 ## Known current failures it surfaces
 

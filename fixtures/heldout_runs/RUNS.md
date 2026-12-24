@@ -64,6 +64,12 @@ current baseline is the 2026-12-23 row. (The 2026-12-18 leg's only repeat variat
 eval-002's test outcomes from a site ad overlay; it was a self-compare validity check, not
 a delta against an earlier baseline.)
 
+The separate **staging UAT** leg (`opencode-go` / `deepseek-v4.1-flash`, one repeat,
+small `eval-007` trigger or all 9 stories weekly/release) has its configuration and
+pending baseline fixture at `fixtures/heldout_runs/2026-12-24-staging-uat/`. It is not a
+measured row here until a human reviews a full dispatch and records it; no paid call was
+made when the route was added (2026-12-24).
+
 ## How to read a row, and what a row must carry
 
 A full-mode row is worth nothing without its settings. For every leg above the settings live in

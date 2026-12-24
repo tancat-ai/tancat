@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "leg": "staging-uat",
+  "baseline_status": "pending",
+  "recorded_at": null,
+  "provider": "opencode-go",
+  "model": "deepseek-v4.1-flash",
+  "model_url": "https://opencode.ai/inference/go/openai/v1",
+  "git_commit": null,
+  "dataset_key": "9:f618e7b1155f",
+  "dataset_size": 114,
+  "story_ids": [
+    "eval-001",
+    "eval-002",
+    "eval-003",
+    "eval-004",
+    "eval-005",
+    "eval-006",
+    "eval-007",
+    "eval-008",
+    "eval-010"
+  ],
+  "metrics": null,
+  "stories": {},
+  "tolerances": {
+    "false_positive_jump": 1
+  },
+  "notes": "Pending first human-reviewed full dispatch; no paid model call was made when this leg was added. This is configuration, not a score."
+}
