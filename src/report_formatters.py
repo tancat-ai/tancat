@@ -140,6 +140,7 @@ def _suite_heatmap_lines(
         "        <h2>Suite Heatmap - Per-URL Element Coverage</h2>",
         "        <p class='timestamp'>Which elements each page of the product was exercised on, across the whole suite. "
         "A circle's number is how many times that element was hit; its colour is the outcome. "
+        "Steps that ran after an earlier failure are marked After failure in amber and are not counted as passed. "
         "Every marker sits on the frame the step was measured on.</p>",
     ]
     for idx, url in enumerate(urls):
@@ -479,6 +480,24 @@ def generate_local_report(
     return "\n".join(lines)
 
 
+def _steps_after_failure_count(test: dict[str, Any]) -> int:
+    """Count steps that ran after an earlier failure for one report row."""
+    journey = test.get("journey")
+    if isinstance(journey, dict):
+        later = journey.get("later_steps")
+        if isinstance(later, (int, float)) and not isinstance(later, bool):
+            return int(later)
+    steps = test.get("steps")
+    if isinstance(steps, list):
+        count = 0
+        for step in steps:
+            result = step.get("result") if isinstance(step, dict) else None
+            if isinstance(result, dict) and result.get("off_course"):
+                count += 1
+        return count
+    return 0
+
+
 def generate_jira_report(
     coverage: list[dict[str, Any]],
     test_execution_date: str = "",
@@ -527,6 +546,9 @@ def generate_jira_report(
             ]
         )
     )
+    later_steps = sum(_steps_after_failure_count(test) for test in coverage if isinstance(test, dict))
+    if later_steps:
+        lines.append(f"Steps after a failure: {later_steps} ran, not counted as passes.")
     lines.append("")
 
     if coverage:

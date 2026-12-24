@@ -166,6 +166,7 @@ def test_relevant_suggestion_shows_stability_not_false_relevance(tmp_path: Path)
 def test_suite_heatmap_summary_explains_checks_tests_and_screenshots() -> None:
     html = generate_suite_heatmap(evidence_dir=FIXTURE_EVIDENCE, page_url=PRODUCTS)
     assert "<strong>Checks recorded:</strong> 9 (7 shown as circles, 2 with no element position)" in html
+    assert "Passed: 5" in html and "Failed: 1" in html and "Skipped: 1" in html and "After failure: 2" in html
     assert "Opened this page: 4 times (once per test that navigated here)" in html
     assert "<strong>Tests on this page:</strong> 4 (passed 1, failed 2, skipped 1)" in html
     assert "evidence points" not in html
