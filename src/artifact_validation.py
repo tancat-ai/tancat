@@ -38,7 +38,9 @@ from src.heatmap_utils import (
 )
 
 #: Statuses the heatmap / gantt colour maps understand.
-KNOWN_STATUSES: frozenset[str] = frozenset({"passed", "partial_pass", "failed", "skipped", "pending", "unknown"})
+KNOWN_STATUSES: frozenset[str] = frozenset(
+    {"passed", "partial_pass", "failed", "skipped", "after_failure", "pending", "unknown"}
+)
 
 _POINT_RANGE = (0.0, 100.0)
 
@@ -291,7 +293,7 @@ def validate_suite_heatmap(evidence_dir: Path, page_url: str) -> list[ArtifactIs
     truth_points = _sidecar_points_for_page(evidence_dir, page_url)
     truth_counts = _count_statuses([p.get("status", "passed") for p in truth_points if not p.get("arrival")])
     payload_counts = _count_statuses([p.get("status", "passed") for p in non_arrival])
-    for status in ("failed", "partial_pass", "skipped"):
+    for status in ("failed", "partial_pass", "skipped", "after_failure"):
         expected = truth_counts.get(status, 0)
         got = payload_counts.get(status, 0)
         if got < expected:
@@ -361,7 +363,7 @@ def validate_suite_heatmap(evidence_dir: Path, page_url: str) -> list[ArtifactIs
                 )
             if counts.get("passed", 0) + counts.get("partial_pass", 0) + counts.get("failed", 0) + counts.get(
                 "skipped", 0
-            ) != len(statuses):
+            ) + counts.get("after_failure", 0) != len(statuses):
                 issues.append(
                     ArtifactIssue(
                         artifact="heatmap",
@@ -404,9 +406,10 @@ def validate_suite_heatmap(evidence_dir: Path, page_url: str) -> list[ArtifactIs
     # --- Rendered summary numbers must match the payload ----------------------
     rendered_counts = {
         "passed": re.search(r"Passed: (\d+)", html),
-        "partial_pass": re.search(r"Partial: (\d+)", html),
+        "partial_pass": re.search(r"Partial pass: (\d+)", html),
         "failed": re.search(r"Failed: (\d+)", html),
         "skipped": re.search(r"Skipped: (\d+)", html),
+        "after_failure": re.search(r"After failure: (\d+)", html),
     }
     for status, match in rendered_counts.items():
         expected = payload_counts.get(status, 0)

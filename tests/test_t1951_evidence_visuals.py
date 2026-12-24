@@ -148,6 +148,8 @@ class TestSuiteHeatmap:
         html = generate_suite_heatmap(evidence_dir=evidence_dir, page_url=PRODUCTS)
 
         # Failed 0 / Skipped 0 was the old lie: 1 failed check + 1 skipped test on this page.
+        assert re.search(r"Passed: (\d+)", html).group(1) == "5"  # type: ignore[union-attr]
+        assert re.search(r"After failure: (\d+)", html).group(1) == "2"  # type: ignore[union-attr]
         assert re.search(r"Failed: (\d+)", html).group(1) == "1"  # type: ignore[union-attr]
         assert re.search(r"Skipped: (\d+)", html).group(1) == "1"  # type: ignore[union-attr]
         assert "Tests on this page:</strong> 4 (passed 1, failed 2, skipped 1)" in html
@@ -179,6 +181,8 @@ class TestSuiteHeatmap:
 
     def test_cart_heatmap_lists_the_failed_price_check(self, evidence_dir: Path) -> None:
         html = generate_suite_heatmap(evidence_dir=evidence_dir, page_url=CART)
+        assert re.search(r"Passed: (\d+)", html).group(1) == "1"  # type: ignore[union-attr]
+        assert re.search(r"After failure: (\d+)", html).group(1) == "1"  # type: ignore[union-attr]
         assert re.search(r"Failed: (\d+)", html).group(1) == "1"  # type: ignore[union-attr]
         assert "Checks with no element position (1)" in html
         assert "Blue Top price" in html
