@@ -27,10 +27,16 @@ updates:
     #             which degraded RAG to "Too many pings" GOAWAYs (t-0685).
     #   grpcio    held by the [tool.uv] constraint at 1.83.0 until the Python
     #             3.15 move: 1.83.0 has no cp315 wheel, so 3.15 needs a newer one.
+    #   torch     held below 2.16 (owner 2026-12-24): torch 2.16 refuses
+    #             rapidocr 3.10.1's legacy PyTorch checkpoint (UnpicklingError:
+    #             weights_only=True with a checkpoint not in zipfile format),
+    #             failing CPU OCR tests. Revisit when rapidocr supports torch
+    #             2.16 or at the post-launch OCR review.
     # Omitting `versions` ignores every version, i.e. all updates.
     ignore:
       - dependency-name: "pymilvus"
       - dependency-name: "grpcio"
+      - dependency-name: "torch"
     groups:
       # Routine minor and patch bumps arrive as one pull request per week.
       # Major bumps stay ungrouped so each is reviewed on its own - this repo
