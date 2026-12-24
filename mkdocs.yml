@@ -76,6 +76,7 @@ nav:
       - How the pipeline works: guides/pipeline.md
       - Placeholders, resolution and skips: guides/skips.md
       - Evidence and reports: guides/evidence.md
+      - Support and troubleshooting: guides/support.md
   - Reference:
       - Licensing and tiers: reference/licensing.md
 

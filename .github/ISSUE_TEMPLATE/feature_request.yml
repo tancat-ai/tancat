@@ -1,0 +1,47 @@
+name: Feature request
+description: Suggest a new capability or an improvement for TanCat.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Pro account or licensing help goes to hello@tancat.dev, not GitHub; the Free
+        tier uses the docs and public GitHub issues. This issue is public. Please do not
+        paste licence keys, `licence.json`, `.env`, API keys, passwords or customer data.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: Describe the task or workflow that is hard or missing today.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: What would you like TanCat to do?
+      description: Describe the change you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or workarounds tried (optional)
+    validations:
+      required: false
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context (optional)
+      description: TanCat version, install method or an example, with no secrets or customer data.
+    validations:
+      required: false
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Public issue and safety checks
+      options:
+        - label: I removed licence keys, licence.json, .env files, API keys, passwords and customer data.
+          required: true
+        - label: I understand this issue is public.
+          required: true
