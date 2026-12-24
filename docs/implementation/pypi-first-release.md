@@ -60,6 +60,7 @@ The GitHub side needs the environment too: **Settings -> Environments -> New env
 
 ## The release itself
 
+- Before tagging: read the commits since the last tag (`git log "$(git describe --tags --abbrev=0)..origin/main" --no-merges`) and add any missing user-visible change to `CHANGELOG.md` [Unreleased] under Added / Changed / Fixed / Removed. Then rename `[Unreleased]` to the release version. Keep internal-only commits out unless they change what a user or tester does.
 - Before tagging a release, review dependency holds table in
   [CONTRIBUTING.md](../../CONTRIBUTING.md#dependency-management) and refresh any hold whose
   review-by date is due.

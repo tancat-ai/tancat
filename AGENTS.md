@@ -215,7 +215,7 @@ Two files track active work; each owns a different class of item. **This split i
 - If `landing/` or the install/licence doc changed: run `python scripts/maintenance/make_landing_assets.py` and commit the regenerated assets + `docs/implementation/landing-asset-sources.json` (CI gate `landing-assets-freshness` fails otherwise)
 - If `graphify-out/graph.json` is stale: run `graphify update .` then regenerate callflow.html
 - If new `src/` files added: run `document-manager` skill to update markdown_docs
-- If notable changes shipped: update `CHANGELOG.md` [Unreleased] section
+- If the change is visible to a user or tester: add one entry to `CHANGELOG.md` [Unreleased] under Added / Changed / Fixed / Removed, in plain language first, with the test or source that proves it. Internal-only work stays out unless it changes what a user does.
 - If modules added/removed/renamed: update `docs/ARCHITECTURE.md`
 
 ---
