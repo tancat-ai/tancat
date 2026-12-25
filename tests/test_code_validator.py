@@ -1,5 +1,7 @@
 """Unit tests for the code_validator module."""
 
+import pytest
+
 from src.code_validator import (
     validate_generated_locator_quality,
     validate_python_syntax,
@@ -441,3 +443,115 @@ def test_page_load(page):
         result = validate_generated_locator_quality(code)
         assert result is not None
         assert "to_be_connected" in result
+
+
+class TestValidatePlaywrightRegex:
+    """Playwright 1.66 rejects Python-only regex syntax sent to JavaScript."""
+
+    def test_js_compatible_regex_passed_to_playwright_passes(self) -> None:
+        code = """
+import re
+from playwright.sync_api import expect
+
+def test_regex(page):
+    page.get_by_text(re.compile(r"^Order [0-9]{1,3}$"))
+    page.get_by_role("button", name=re.compile(r"Add to cart"))
+    page.locator("#list").filter(has_text=re.compile(r"foo|bar", re.IGNORECASE | re.MULTILINE))
+    expect(page).to_have_url(re.compile(r".*/cart$"))
+    page.get_by_text(re.compile(r"\\\\A"))
+"""
+        assert validate_generated_locator_quality(code) is None
+
+    @pytest.mark.parametrize(
+        ("regex_expression", "expected_token", "expected_reason"),
+        [
+            ('re.compile(r"\\AOrder")', r"\A", "start-of-string"),
+            ('re.compile(r"Order\\Z")', r"\Z", "end-of-string"),
+            ('re.compile(r"Order\\z")', r"\z", "end-of-string"),
+            ('re.compile(r"Add (?P<item>.+)")', "(?P<name>...)", "named group"),
+            ('re.compile(r"Add (?P=item)")', "(?P=name)", "named backreference"),
+            ('re.compile(r"foo(?#comment)")', "(?#...)", "inline comment"),
+            ('re.compile(r"(?i)cart")', "(?i)", "inline flag"),
+            ('re.compile(r"foo{,3}")', "{,3}", "quantifier"),
+        ],
+    )
+    def test_python_only_regex_forms_are_rejected_with_a_named_reason(
+        self, regex_expression: str, expected_token: str, expected_reason: str
+    ) -> None:
+        code = f"""
+import re
+
+def test_regex(page):
+    page.get_by_text({regex_expression})
+"""
+        result = validate_generated_locator_quality(code)
+        assert result is not None
+        assert "Python-only regex syntax" in result
+        assert expected_token in result
+        assert expected_reason in result
+
+    def test_filter_and_expect_regex_arguments_are_checked(self) -> None:
+        snippets = (
+            'page.locator("#list").filter(has_text=re.compile(r"\\Afoo"))',
+            'expect(page).to_have_url(re.compile(r"(?i).*/cart"))',
+            'page.get_by_role("button", name=re.compile(r"Add (?P<item>.+)"))',
+        )
+        for snippet in snippets:
+            code = f"""
+import re
+from playwright.sync_api import expect
+
+def test_regex(page):
+    {snippet}
+"""
+            result = validate_generated_locator_quality(code)
+            assert result is not None, snippet
+            assert "Python-only regex syntax" in result
+
+    def test_regex_assigned_to_a_variable_and_passed_to_playwright_is_checked(self) -> None:
+        code = """
+import re
+
+def test_regex(page):
+    pattern = re.compile(r"(?i)cart")
+    page.get_by_text(pattern)
+"""
+        result = validate_generated_locator_quality(code)
+        assert result is not None
+        assert "(?i)" in result
+        assert "inline flag" in result
+
+    def test_unsupported_regex_flags_are_rejected(self) -> None:
+        for flag in ("re.VERBOSE", "re.ASCII", "re.LOCALE"):
+            code = f"""
+import re
+
+def test_regex(page):
+    page.get_by_text(re.compile(r"foo", {flag}))
+"""
+            result = validate_generated_locator_quality(code)
+            assert result is not None, flag
+            assert "unsupported regex flag" in result
+            assert flag in result
+
+    def test_string_literals_are_not_flagged_as_regexes(self) -> None:
+        code = """
+import re
+
+def test_regex(page):
+    page.get_by_text(r"(?i)cart")
+    page.get_by_text(r"foo{,3}")
+"""
+        assert validate_generated_locator_quality(code) is None
+
+    def test_python_only_regex_not_passed_to_playwright_is_allowed(self) -> None:
+        code = """
+import re
+
+def test_regex(page):
+    pattern = re.compile(r"(?i)cart")
+    assert pattern.search("Cart")
+    example = "page.get_by_text(re.compile(r'(?i)cart'))"
+    assert example
+"""
+        assert validate_generated_locator_quality(code) is None

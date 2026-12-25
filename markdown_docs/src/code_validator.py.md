@@ -6,7 +6,7 @@ Validates generated Python test code before it is saved or executed. Catches syn
 
 ## Module Metadata
 
-- **Lines:** 174
+- **Lines:** 373
 - **Imports:** `ast`, `re`
 
 ## Functions
@@ -34,6 +34,7 @@ Detects known flaky/invalid Playwright patterns. Returns `None` if all checks pa
 | `expect(page.title())` / `expect(page.url())` | Not valid — use `expect(page).to_have_title(...)` |
 | `expect(page).to_be_connected()` | Not a valid Playwright assertion |
 | `re.compile(...)` without `import re` | Missing import |
+| Python-only regex syntax in a Playwright call (`\A`, `\Z`, `\z`, `(?P<...>)`, `(?i)`, `{,3}`, unsupported `re` flags) | Use a JavaScript-compatible pattern; pass flags as `re.compile(..., re.IGNORECASE)` |
 | `screenshot` custom helpers/marks | Project-specific markers not available |
 | Root URL assertion without trailing `/` | Use canonical URL with `/` |
 | `sync_playwright()` | Use pytest-playwright fixture style |
