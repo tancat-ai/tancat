@@ -1021,12 +1021,12 @@ def check_leg_s_formats(leg: LegResult, report: Report) -> dict[str, dict[str, A
             report.add("live", f"{leg.name} junit one classname per run", 1, len(got.get("classnames") or []))
         if fmt == "csv":
             missing_refs = []
-            evidence_names = {p.name for p in leg.evidence_dir.glob("*")} if leg.evidence_dir.is_dir() else set()
+            package_root = leg.package_dir.resolve()
             for test in (got.get("tests") or {}).values():
                 rel = str(test.get("sidecar_path") or "")
-                if not rel or pathlib_name(rel) not in evidence_names:
+                if not rel or Path(rel).is_absolute() or not (package_root / rel).resolve().is_file():
                     missing_refs.append(rel)
-            report.add("live", f"{leg.name} csv sidecar refs resolve", [], sorted(set(missing_refs)))
+            report.add("live", f"{leg.name} csv sidecar refs resolve from package", [], sorted(set(missing_refs)))
         for base, expected in truth_tests.items():
             if fmt == "ndjson":
                 actual_sidecar = _lookup_format_test(fmt, got, base, expected)

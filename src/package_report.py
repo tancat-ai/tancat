@@ -38,7 +38,7 @@ from src.pipeline_artifact_manager import (
     update_last_run_at,
 )
 from src.pytest_output_parser import RunResult, TestResult
-from src.report_builder import build_report_dicts
+from src.report_builder import build_report_dicts, status_counts
 from src.report_formatters import generate_html_report, generate_jira_report, generate_local_report
 
 _TEST_DEF_RE = re.compile(r"^def\s+(test_[A-Za-z0-9_]+)\s*\(", re.MULTILINE)
@@ -490,13 +490,7 @@ def refresh_package_after_run(
         },
     )
     summary = {
-        "total": run_result.total,
-        "passed": run_result.passed,
-        "failed": run_result.failed,
-        "skipped": run_result.skipped,
-        "errors": run_result.errors,
-        "pending": sum(1 for r in rows if r.get("status") == "pending"),
-        "unknown": sum(1 for r in rows if r.get("status") not in ("passed", "failed", "skipped", "pending")),
+        **status_counts(rows),
         "duration_s": round(run_result.duration, 3),
     }
     payload = {

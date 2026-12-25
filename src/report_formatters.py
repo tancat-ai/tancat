@@ -15,7 +15,7 @@ from src.evidence_loader import effective_test_status
 from src.evidence_report import generate_annotated_screenshot, overlay_counts
 from src.heatmap_utils import generate_suite_heatmap, list_evidence_urls
 from src.paths import evidence_dir_for_package
-from src.report_builder import _status_icon, _status_summary, escape_html
+from src.report_builder import _status_icon, escape_html, status_counts
 
 
 def _effective_row_status(test: dict[str, Any]) -> str:
@@ -42,12 +42,24 @@ def _effective_row_status(test: dict[str, Any]) -> str:
     return effective_test_status({"status": raw}, steps)
 
 
-def _effective_status_summary(coverage: list[dict[str, Any]]) -> tuple[int, int, int, int, int]:
-    """Summary counts over the honest status of every row."""
+def _effective_status_counts(coverage: list[dict[str, Any]]) -> dict[str, int]:
+    """Disjoint summary counts over the honest status of every row."""
     effective_rows = [
         {**test, "status": _effective_row_status(test)} if isinstance(test, dict) else test for test in coverage
     ]
-    return _status_summary(effective_rows)
+    return status_counts(effective_rows)
+
+
+def _effective_status_summary(coverage: list[dict[str, Any]]) -> tuple[int, int, int, int, int]:
+    """Legacy 5-tuple over honest row statuses (errors/partials fold into failed)."""
+    counts = _effective_status_counts(coverage)
+    return (
+        counts["passed"],
+        counts["failed"] + counts["errors"] + counts["partial_pass"],
+        counts["pending"],
+        counts["skipped"],
+        counts["unknown"],
+    )
 
 
 def _index_sidecars(
@@ -365,14 +377,18 @@ def generate_local_report(
         lines.append("")
     lines.extend(["## Summary", ""])
 
-    passed_count, failed_count, pending_count, skipped_count, unknown_count = _effective_status_summary(coverage)
+    counts = _effective_status_counts(coverage)
 
     lines.append(f"- **Total Tests:** {len(coverage)}")
-    lines.append(f"- **Passed:** {passed_count}")
-    lines.append(f"- **Failed:** {failed_count}")
-    lines.append(f"- **Skipped:** {skipped_count}")
-    lines.append(f"- **Pending:** {pending_count}")
-    lines.append(f"- **Unknown:** {unknown_count}")
+    lines.append(f"- **Passed:** {counts['passed']}")
+    lines.append(f"- **Failed:** {counts['failed']}")
+    if counts["errors"]:
+        lines.append(f"- **Errors:** {counts['errors']}")
+    if counts["partial_pass"]:
+        lines.append(f"- **Partial pass:** {counts['partial_pass']}")
+    lines.append(f"- **Skipped:** {counts['skipped']}")
+    lines.append(f"- **Pending:** {counts['pending']}")
+    lines.append(f"- **Unknown:** {counts['unknown']}")
     lines.append("")
 
     if coverage:
@@ -543,20 +559,24 @@ def generate_jira_report(
         lines.extend([f"Project: {project_key.strip().upper()}", ""])
     lines.extend(["## Summary", ""])
 
-    passed_count, failed_count, pending_count, skipped_count, unknown_count = _effective_status_summary(coverage)
-
-    lines.append(
-        " | ".join(
-            [
-                f"Total Tests: {len(coverage)}",
-                f"Passed: {passed_count}",
-                f"Failed: {failed_count}",
-                f"Skipped: {skipped_count}",
-                f"Pending: {pending_count}",
-                f"Unknown: {unknown_count}",
-            ]
-        )
+    counts = _effective_status_counts(coverage)
+    summary_parts = [
+        f"Total Tests: {len(coverage)}",
+        f"Passed: {counts['passed']}",
+        f"Failed: {counts['failed']}",
+    ]
+    if counts["errors"]:
+        summary_parts.append(f"Errors: {counts['errors']}")
+    if counts["partial_pass"]:
+        summary_parts.append(f"Partial pass: {counts['partial_pass']}")
+    summary_parts.extend(
+        [
+            f"Skipped: {counts['skipped']}",
+            f"Pending: {counts['pending']}",
+            f"Unknown: {counts['unknown']}",
+        ]
     )
+    lines.append(" | ".join(summary_parts))
     later_steps = sum(_steps_after_failure_count(test) for test in coverage if isinstance(test, dict))
     if later_steps:
         lines.append(f"Steps after a failure: {later_steps} ran, not counted as passes.")
@@ -687,11 +707,13 @@ def generate_html_report(
         screenshots_dir: Directory containing screenshot files (optional, used for embedding)
         title: Optional package/story name shown under the heading so a report
             saved on its own says which run it belongs to.
-        totals: Optional (passed, failed, pending, skipped, unknown) for the
-            summary line; a legacy 4-tuple is read as (passed, failed, pending,
-            unknown). A caller whose rows are not one-per-test - the CI report
-            names only the failures - must pass the real counts here, or the
-            summary would count rows and contradict its own report (j-0296).
+        totals: Optional counts for the summary cards. A 4-tuple is read as
+            (passed, failed, pending, unknown); a 5-tuple as (passed, failed,
+            pending, skipped, unknown); a 7-tuple as (passed, failed, errors,
+            partial_pass, pending, skipped, unknown). A caller whose rows are
+            not one-per-test - the CI report names only the failures - must
+            pass the real counts here, or the summary would count rows and
+            contradict its own report (j-0296).
         evidence_dir: The evidence folder, resolved through src.paths when not
             supplied (sibling of package/ for a run, package/evidence/ day one).
         run_id: Optional product run id; rendered as the report's ``Run:`` line
@@ -708,12 +730,28 @@ def generate_html_report(
         # contradict the report this file was built from.
         if len(totals) == 4:
             passed_count, failed_count, pending_count, unknown_count = totals
-            skipped_count = 0
+            skipped_count = errors_count = partial_count = 0
+        elif len(totals) == 5:
+            passed_count, failed_count, pending_count, skipped_count, unknown_count = totals
+            errors_count = partial_count = 0
+        elif len(totals) >= 7:
+            passed_count, failed_count, errors_count, partial_count, pending_count, skipped_count, unknown_count = (
+                totals[:7]
+            )
         else:
-            passed_count, failed_count, pending_count, skipped_count, unknown_count = totals[:5]
-        total_tests = passed_count + failed_count + pending_count + skipped_count + unknown_count
+            raise ValueError(f"HTML summary totals must have 4, 5 or 7 values, got {len(totals)}")
+        total_tests = (
+            passed_count + failed_count + errors_count + partial_count + pending_count + skipped_count + unknown_count
+        )
     else:
-        passed_count, failed_count, pending_count, skipped_count, unknown_count = _effective_status_summary(coverage)
+        counts = _effective_status_counts(coverage)
+        passed_count = counts["passed"]
+        failed_count = counts["failed"]
+        errors_count = counts["errors"]
+        partial_count = counts["partial_pass"]
+        skipped_count = counts["skipped"]
+        pending_count = counts["pending"]
+        unknown_count = counts["unknown"]
         total_tests = len(coverage)
 
     resolved_evidence: Path | None = None
@@ -802,11 +840,13 @@ def generate_html_report(
         "        .container { max-width: 1200px; margin: auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }",
         "        h1 { color: #333; border-bottom: 2px solid #007bff; padding-bottom: 10px; }",
         "        h2 { color: #555; margin-top: 30px; }",
-        "        .summary { display: grid; grid-template-columns: repeat(6, 1fr); gap: 20px; margin: 20px 0; }",
+        "        .summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 20px 0; }",
         "        .stat { text-align: center; padding: 20px; border-radius: 8px; }",
         "        .stat.total { background: #e3f2fd; }",
         "        .stat.passed { background: #e8f5e9; }",
         "        .stat.failed { background: #ffebee; }",
+        "        .stat.errors { background: #fde2e1; }",
+        "        .stat.partial_pass { background: #fff3e0; }",
         "        .stat.skipped { background: #ede7f6; }",
         "        .stat.pending { background: #fff8e1; }",
         "        .stat.unknown { background: #eceff1; }",
@@ -818,6 +858,7 @@ def generate_html_report(
         "        .status-badge { padding: 5px 12px; border-radius: 4px; font-size: 14px; font-weight: 500; }",
         "        .status-passed { background: #4caf50; color: white; }",
         "        .status-failed { background: #f44336; color: white; }",
+        "        .status-error { background: #b71c1c; color: white; }",
         "        .status-skipped { background: #607d8b; color: white; }",
         "        .status-pending { background: #f9a825; color: white; }",
         "        .status-partial_pass { background: #fb8c00; color: white; }",
@@ -848,6 +889,8 @@ def generate_html_report(
         f"            <div class='stat total'><div class='stat-value'>{total_tests}</div><div class='stat-label'>Total Tests</div></div>",
         f"            <div class='stat passed'><div class='stat-value'>{passed_count}</div><div class='stat-label'>Passed</div></div>",
         f"            <div class='stat failed'><div class='stat-value'>{failed_count}</div><div class='stat-label'>Failed</div></div>",
+        f"            <div class='stat errors'><div class='stat-value'>{errors_count}</div><div class='stat-label'>Errors</div></div>",
+        f"            <div class='stat partial_pass'><div class='stat-value'>{partial_count}</div><div class='stat-label'>Partial pass</div></div>",
         f"            <div class='stat skipped'><div class='stat-value'>{skipped_count}</div><div class='stat-label'>Skipped</div></div>",
         f"            <div class='stat pending'><div class='stat-value'>{pending_count}</div><div class='stat-label'>Pending</div></div>",
         f"            <div class='stat unknown'><div class='stat-value'>{unknown_count}</div><div class='stat-label'>Unknown</div></div>",
@@ -872,7 +915,7 @@ def generate_html_report(
             short = escape_html(str(test.get("test_name", ""))[:40])
             cls = (
                 " class='nav-failed'"
-                if status == "failed"
+                if status in ("failed", "error")
                 else (" class='nav-partial_pass'" if status == "partial_pass" else "")
             )
             nav_links.append(f"<a href='#test-{idx}'{cls} title='{short}'>{_status_icon(status)} {idx}</a>")
@@ -890,7 +933,7 @@ def generate_html_report(
 
         status_class = (
             f"status-{status}"
-            if status in ["passed", "failed", "skipped", "pending", "partial_pass"]
+            if status in ["passed", "failed", "error", "skipped", "pending", "partial_pass"]
             else "status-unknown"
         )
         status_icon = _status_icon(status)

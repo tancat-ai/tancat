@@ -359,22 +359,43 @@ def build_report_dicts(
     return results
 
 
-def _status_summary(coverage: list[dict[str, Any]]) -> tuple[int, int, int, int, int]:
-    """Return passed, failed, pending, skipped, unknown counts."""
-    passed = failed = pending = skipped = unknown = 0
+#: Statuses with their own summary count. Kept in one place so CSV rows, JSON
+#: summaries and HTML cards cannot bucket an error or partial pass as Unknown.
+REPORT_STATUSES: tuple[str, ...] = ("passed", "failed", "errors", "partial_pass", "skipped", "pending", "unknown")
+
+
+def status_counts(coverage: list[dict[str, Any]]) -> dict[str, int]:
+    """Count every row into one disjoint status bucket.
+
+    Keys are ``total``, ``passed``, ``failed``, ``errors``, ``partial_pass``,
+    ``skipped``, ``pending`` and ``unknown``. ``error`` rows count as ``errors``
+    and ``partial_pass`` keeps its own bucket; only genuinely absent/unrecognised
+    statuses are ``unknown``. The buckets sum to ``total``.
+    """
+    counts = dict.fromkeys(("total", *REPORT_STATUSES), 0)
     for row in coverage:
-        status = row.get("status", "unknown")
-        if status == "passed":
-            passed += 1
-        elif status == "failed":
-            failed += 1
-        elif status == "pending":
-            pending += 1
-        elif status == "skipped":
-            skipped += 1
+        if not isinstance(row, dict):
+            continue
+        counts["total"] += 1
+        status = str(row.get("status") or "unknown").strip().lower()
+        if status == "error":
+            counts["errors"] += 1
+        elif status in counts and status != "total":
+            counts[status] += 1
         else:
-            unknown += 1
-    return passed, failed, pending, skipped, unknown
+            counts["unknown"] += 1
+    return counts
+
+
+def _status_summary(coverage: list[dict[str, Any]]) -> tuple[int, int, int, int, int]:
+    """Legacy 5-tuple (passed, failed, pending, skipped, unknown).
+
+    Error and partial_pass are folded into ``failed`` here so a legacy caller
+    never reports them as Unknown. New renderers use :func:`status_counts`.
+    """
+    counts = status_counts(coverage)
+    non_passing = counts["failed"] + counts["errors"] + counts["partial_pass"]
+    return counts["passed"], non_passing, counts["pending"], counts["skipped"], counts["unknown"]
 
 
 def _status_icon(status: str) -> str:
@@ -382,6 +403,8 @@ def _status_icon(status: str) -> str:
     icons = {
         "passed": "\U00002705",
         "failed": "\U0000274c",
+        "error": "\U0000274c",
+        "partial_pass": "\U000026a0\U0000fe0f",
         "pending": "\U000023f3",
         "skipped": "\U000023ed",
         "unknown": "\U00002753",
