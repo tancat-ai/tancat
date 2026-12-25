@@ -44,30 +44,30 @@ Every package declared in `pyproject.toml`, with the licence it resolved to.
 
 | Package | Version | Licence | Flag |
 |---|---|---|---|
-| playwright | 1.66.0 | Apache-2.0 |  |
+| playwright | 1.66.1 | Apache-2.0 |  |
 | pytest-playwright | 0.10.0 | Apache License |  |
 | python-dotenv | 1.2.4 | BSD-3-Clause |  |
-| streamlit | 1.68.0 | Apache-2.0 |  |
+| streamlit | 1.69.0 | Apache-2.0 |  |
 | httpx | 0.29.0 | BSD-3-Clause |  |
 | beautifulsoup4 | 4.15.0 | MIT License |  |
 | plotly | 7.2.0 | MIT |  |
 | pandas | 3.1.2 | BSD-3-Clause |  |
 | pillow | 13.0.0 | MIT-CMU | Note |
-| pyyaml | 6.0.4 | MIT; MIT License |  |
+| pyyaml | 6.0.5 | MIT; MIT License |  |
 | pytest-timeout | 2.4.0 | DFSG approved; MIT; MIT License |  |
 | cryptography | 51.0.1 | Apache-2.0 OR BSD-3-Clause |  |
 | pymilvus | 3.0.0 | Apache Software License |  |
 | sentence-transformers | 6.3.0 | Apache-2.0 |  |
 | milvus-lite | 3.2.2 | Apache Software License; Apache-2.0 |  |
 | faiss-cpu | 1.16.1 | MIT |  |
-| langgraph | 1.3.2 | MIT |  |
+| langgraph | 1.3.5 | MIT |  |
 | torch | 2.15.0+cpu | Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND ISC AND MIT AND Zlib |  |
 
 ### PDF extra (`[project.optional-dependencies].pdf`)
 
 | Package | Version | Licence | Flag |
 |---|---|---|---|
-| pypdfium2 | 5.15.2 | BSD-3-Clause, Apache-2.0, dependency licenses | Note |
+| pypdfium2 | 5.16.0 | BSD-3-Clause, Apache-2.0, dependency licenses | Note |
 | pdfplumber | 0.11.11 | MIT License |  |
 
 ### OCR extra (`[project.optional-dependencies].ocr`)
@@ -81,17 +81,17 @@ Every package declared in `pyproject.toml`, with the licence it resolved to.
 
 | Package | Version | Licence | Flag |
 |---|---|---|---|
-| mkdocs-material | 9.8.2 | MIT |  |
+| mkdocs-material | 9.8.3 | MIT |  |
 
 ### Dev group (`[dependency-groups].dev`)
 
 | Package | Version | Licence | Flag |
 |---|---|---|---|
-| ruff | 0.17.7 | MIT |  |
-| mypy | 2.4.1 | MIT |  |
+| ruff | 0.17.8 | MIT |  |
+| mypy | 2.5.0 | MIT |  |
 | pytest | 9.2.0 | MIT |  |
 | pytest-cov | 7.1.0 | MIT |  |
-| pytest-xdist | 3.8.0 | MIT |  |
+| pytest-xdist | 3.9.0 | MIT |  |
 | pre-commit | 4.7.0 | MIT |  |
 | pandas-stubs | 3.1.2.261202 | BSD-3-Clause |  |
 | types-PyYAML | 6.0.12.20261217 | Apache-2.0 |  |
@@ -214,7 +214,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | argon2-cffi | 25.1.0 | MIT | https://github.com/hynek/argon2-cffi/blob/main/CHANGELOG.md |
 | argon2-cffi-bindings | 25.1.0 | MIT | https://github.com/hynek/argon2-cffi-bindings/blob/main/CHANGELOG.md |
 | arrow | 1.4.0 | Apache Software License | https://github.com/arrow-py/arrow |
-| ast-serialize | 0.12.1 | MIT | https://github.com/mypyc/ast_serialize |
+| ast-serialize | 0.13.1 | MIT | https://github.com/mypyc/ast_serialize |
 | asttokens | 3.0.2 | Apache 2.0 | https://github.com/gristlabs/asttokens |
 | async-lru | 2.3.0 | MIT License | https://github.com/aio-libs/async-lru |
 | attrs | 26.1.0 | MIT | https://www.attrs.org/en/stable/changelog.html |
@@ -290,13 +290,13 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | kernels | 0.19.3 | Apache-2.0 | https://github.com/huggingface/kernels |
 | langchain-core | 1.5.2 | MIT; MIT License | https://docs.langchain.com/ |
 | langchain-protocol | 0.0.18 | MIT; MIT License | https://github.com/langchain-ai/agent-protocol/tree/main/streaming |
-| langgraph | 1.3.2 | MIT | https://docs.langchain.com/oss/python/langgraph/overview |
-| langgraph-checkpoint | 4.3.2 | MIT | https://github.com/langchain-ai/langgraph/tree/main/libs/checkpoint |
-| langgraph-prebuilt | 1.1.3 | MIT | https://github.com/langchain-ai/langgraph/tree/main/libs/prebuilt |
+| langgraph | 1.3.5 | MIT | https://docs.langchain.com/oss/python/langgraph/overview |
+| langgraph-checkpoint | 4.4.2 | MIT | https://github.com/langchain-ai/langgraph/tree/main/libs/checkpoint |
+| langgraph-prebuilt | 1.2.0 | MIT | https://github.com/langchain-ai/langgraph/tree/main/libs/prebuilt |
 | langgraph-sdk | 0.4.17 | MIT | https://github.com/langchain-ai/langgraph/tree/main/libs/sdk-py |
 | langsmith | 0.10.12 | MIT | https://smith.langchain.com/ |
 | lark | 1.3.1 | MIT; MIT License | https://github.com/lark-parser/lark |
-| librt | 0.16.0 | MIT | https://github.com/mypyc/librt |
+| librt | 0.17.0 | MIT | https://github.com/mypyc/librt |
 | markdown | 3.11 | BSD-3-Clause | https://Python-Markdown.github.io/ |
 | markdown-it-py | 4.2.0 | MIT License | https://github.com/executablebooks/markdown-it-py |
 | markupsafe | 3.0.3 | BSD-3-Clause | https://github.com/pallets/markupsafe/ |
@@ -308,11 +308,11 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | mistune | 3.3.4 | BSD License; BSD-3-Clause | https://github.com/lepture/mistune |
 | mkdocs | 1.6.1 | BSD-2-Clause | https://github.com/mkdocs/mkdocs |
 | mkdocs-get-deps | 0.2.2 | MIT | https://github.com/mkdocs/get-deps |
-| mkdocs-material | 9.8.2 | MIT | https://github.com/squidfunk/mkdocs-material |
+| mkdocs-material | 9.8.3 | MIT | https://github.com/squidfunk/mkdocs-material |
 | mkdocs-material-extensions | 1.3.1 | MIT | https://github.com/facelessuser/mkdocs-material-extensions |
 | mpmath | 1.3.0 | BSD; BSD License | http://mpmath.org/ |
-| mypy | 2.4.1 | MIT | https://www.mypy-lang.org/ |
-| mypy-extensions | 1.1.0 | MIT | https://github.com/python/mypy_extensions |
+| mypy | 2.5.0 | MIT | https://www.mypy-lang.org/ |
+| mypy-extensions | 1.2.0 | MIT | https://github.com/python/mypy_extensions |
 | narwhals | 2.24.0 | MIT | https://github.com/narwhals-dev/narwhals |
 | nbclient | 0.11.0 | BSD 3-Clause License | https://jupyter.org |
 | nbconvert | 7.17.2 | BSD 3-Clause License | https://jupyter.org |
@@ -340,7 +340,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | pexpect | 4.9.0 | ISC License (ISCL); ISC license | https://pexpect.readthedocs.io/ |
 | pillow | 13.0.0 | MIT-CMU | https://python-pillow.org |
 | platformdirs | 4.11.0 | MIT | https://github.com/tox-dev/platformdirs |
-| playwright | 1.66.0 | Apache-2.0 | https://github.com/Microsoft/playwright-python |
+| playwright | 1.66.1 | Apache-2.0 | https://github.com/Microsoft/playwright-python |
 | plotly | 7.2.0 | MIT | https://plotly.com/python/ |
 | pluggy | 1.6.0 | MIT; MIT License | UNKNOWN |
 | pre-commit | 4.7.0 | MIT | https://github.com/pre-commit/pre-commit |
@@ -359,13 +359,13 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | pygments | 2.20.0 | BSD-2-Clause | https://pygments.org |
 | pymdown-extensions | 12.1 | MIT | https://github.com/facelessuser/pymdown-extensions |
 | pymilvus | 3.0.0 | Apache Software License | https://github.com/milvus-io/pymilvus |
-| pypdfium2 | 5.15.2 | BSD-3-Clause, Apache-2.0, dependency licenses | https://github.com/pypdfium2-team/pypdfium2 |
+| pypdfium2 | 5.16.0 | BSD-3-Clause, Apache-2.0, dependency licenses | https://github.com/pypdfium2-team/pypdfium2 |
 | pytest | 9.2.0 | MIT | https://docs.pytest.org/en/latest/ |
 | pytest-asyncio | 1.5.0 | Apache-2.0 | https://github.com/pytest-dev/pytest-asyncio |
 | pytest-cov | 7.1.0 | MIT | https://pytest-cov.readthedocs.io/en/latest/changelog.html |
 | pytest-playwright | 0.10.0 | Apache License | https://github.com/microsoft/playwright-pytest |
 | pytest-timeout | 2.4.0 | DFSG approved; MIT; MIT License | https://github.com/pytest-dev/pytest-timeout |
-| pytest-xdist | 3.8.0 | MIT | https://github.com/pytest-dev/pytest-xdist |
+| pytest-xdist | 3.9.0 | MIT | https://github.com/pytest-dev/pytest-xdist |
 | python-dateutil | 2.9.0.post0 | Apache Software License; BSD License; Dual License | https://github.com/dateutil/dateutil |
 | python-discovery | 1.6.4 | MIT License; Permission is hereby granted, free of charge, to any person obtaining a | https://github.com/tox-dev/python-discovery |
 | python-dotenv | 1.2.4 | BSD-3-Clause | https://github.com/theskumar/python-dotenv |
@@ -373,7 +373,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | python-multipart | 0.0.32 | Apache-2.0 | https://github.com/Kludex/python-multipart |
 | python-slugify | 8.0.4 | MIT; MIT License | https://github.com/un33k/python-slugify |
 | pywinpty | 3.0.5 | MIT License | https://github.com/andfoy/pywinpty |
-| pyyaml | 6.0.4 | MIT; MIT License | https://pyyaml.org/ |
+| pyyaml | 6.0.5 | MIT; MIT License | https://pyyaml.org/ |
 | pyyaml-env-tag | 1.1 | MIT | https://github.com/waylan/pyyaml-env-tag |
 | pyzmq | 27.1.0 | BSD 3-Clause License | https://pyzmq.readthedocs.org |
 | rapidocr | 3.10.1 | Apache-2.0 | https://github.com/RapidAI/RapidOCR/releases |
@@ -386,7 +386,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | rfc3987-syntax | 1.1.0 | MIT | https://github.com/willynilly/rfc3987-syntax |
 | rich | 15.0.0 | MIT; MIT License | https://github.com/Textualize/rich |
 | rpds-py | 2026.6.3 | MIT | https://github.com/crate-py/rpds |
-| ruff | 0.17.7 | MIT | https://docs.astral.sh/ruff |
+| ruff | 0.17.8 | MIT | https://docs.astral.sh/ruff |
 | safetensors | 0.8.0 | Apache Software License | https://github.com/huggingface/safetensors |
 | scikit-learn | 1.9.0 | BSD-3-Clause | https://scikit-learn.org |
 | scipy | 1.18.0 | BSD License; Copyright (c) 2001-2002 Enthought, Inc. 2003, SciPy Developers. | https://scipy.org/ |
@@ -400,7 +400,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | soupsieve | 4.0 | MIT | https://github.com/facelessuser/soupsieve |
 | stack-data | 0.6.3 | MIT; MIT License | http://github.com/alexmojaki/stack_data |
 | starlette | 1.3.1 | BSD-3-Clause | https://github.com/Kludex/starlette |
-| streamlit | 1.68.0 | Apache-2.0 | https://streamlit.io |
+| streamlit | 1.69.0 | Apache-2.0 | https://streamlit.io |
 | sympy | 1.14.0 | BSD; BSD License | https://sympy.org |
 | tenacity | 9.1.4 | Apache 2.0; Apache Software License | https://github.com/jd/tenacity |
 | terminado | 0.18.1 | BSD 2-Clause License | https://github.com/jupyter/terminado |
