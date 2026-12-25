@@ -120,6 +120,13 @@ python -m cli.evidence_cli export --format csv --status failed -o evidence.csv
 `search` also accepts `--domain`, `--condition-prefix`, `--story-ref` and
 `--step-type`. `export` accepts `--format csv|ndjson|junit` and the same filters.
 
+## Evidence bundle
+
+The evidence zip is raw evidence only: it contains the files in the run's `evidence/`
+folder under `evidence/...`. It adds no manifest, file hashes, run or package id header,
+logs or generated reports; it does not copy the workspace results database unless a
+database file already sits in the evidence folder.
+
 ## Reports
 
 The same data can be rendered as a standalone HTML report, local Markdown, or

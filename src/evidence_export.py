@@ -62,6 +62,50 @@ def _in_package(result: object, package: str | None) -> bool:
     return f"/{package}/" in f"/{value}/"
 
 
+def _package_relative_sidecar_path(index: EvidenceIndex, sidecar_path: str) -> str:
+    """Return a sidecar path relative to its package folder (POSIX separators).
+
+    Evidence rows store absolute paths for lookup. An exported row instead names
+    the path relative to the package it belongs to, so a CSV is portable across
+    machines: ``evidence/test.evidence.json`` for a legacy package and
+    ``../evidence/test.evidence.json`` for a run package (whose evidence folder
+    sits beside ``package/``). A row with no package context falls back to the
+    file name and never leaks an absolute path or drive letter.
+    """
+    abs_path = _sidecar_abs_path(index, sidecar_path)
+    parent = abs_path.parent
+    if parent.name == "evidence":
+        run_dir = parent.parent
+        if run_dir.parent.name == "runs" or (run_dir / "package").is_dir():
+            package_root = run_dir / "package"
+        else:
+            package_root = run_dir
+        try:
+            rel = os.path.relpath(abs_path, package_root)
+        except ValueError:
+            rel = abs_path.name
+        return rel.replace("\\", "/")
+    return abs_path.name.replace("\\", "/")
+
+
+def _csv_list_cell(values: object) -> str:
+    """Join a step list for CSV with an unambiguous backslash-escaped form.
+
+    ``|`` separates items, so a literal backslash, pipe, CR or LF in an item is
+    escaped as ``\\``, ``\\|``, ``\\r`` or ``\\n``. Labels without those
+    characters are unchanged, preserving the documented pipe-joined format while
+    stopping a pipe or multi-line label from shifting or splitting cells.
+    """
+    if not values:
+        return ""
+    parts: list[str] = []
+    for value in values if isinstance(values, (list, tuple)) else [values]:
+        raw = "" if value is None else str(value)
+        escaped = raw.replace("\\", "\\\\").replace("|", "\\|").replace("\r", "\\r").replace("\n", "\\n")
+        parts.append(escaped)
+    return "|".join(parts)
+
+
 def _csv_text(
     index: EvidenceIndex,
     *,
@@ -81,6 +125,11 @@ def _csv_text(
         step_count, step_types, step_labels, duration_s,
         test_package, sidecar_path, reason, criterion, verdict,
         run_time, test_id, test_file
+
+    ``sidecar_path`` is relative to the package folder (``evidence/...`` or
+    ``../evidence/...``). ``step_types`` and ``step_labels`` are pipe-joined with
+    backslash escaping for literal backslashes, pipes and newlines; other cells
+    are RFC 4180 quoted by :mod:`csv` when they contain commas or newlines.
 
     Parameters
     ----------
@@ -108,10 +157,10 @@ def _csv_text(
     )
     results = [r for r in results if _in_package(r, test_package)]
 
-    buf = io.StringIO()
-    buf.write("\ufeff")  # BOM for Excel UTF‑8 detection
+    buf = io.StringIO(newline="")
+    buf.write("\ufeff")  # BOM for Excel UTF-8 detection
 
-    writer = csv.writer(buf)
+    writer = csv.writer(buf, lineterminator="\n")
     writer.writerow(
         [
             "test_name",
@@ -148,14 +197,13 @@ def _csv_text(
                 r.status,
                 r.page_url,
                 len(steps),
-                "|".join(s.get("type", "") for s in steps),
-                "|".join(s.get("label", "") for s in steps),
+                _csv_list_cell([s.get("type", "") for s in steps]),
+                _csv_list_cell([s.get("label", "") for s in steps]),
                 sidecar.get("test", {}).get("duration_s", 0.0) if sidecar else 0.0,
                 r.test_package,
-                # POSIX separators: the index stores OS-native paths (backslashes
-                # on Windows), but consumers (pandas/Splunk/Excel on any OS) get
-                # one portable form.
-                str(r.sidecar_path).replace("\\", "/"),
+                # Package-relative POSIX path: no drive letter, no machine home,
+                # resolves from the package folder on any OS.
+                _package_relative_sidecar_path(index, r.sidecar_path),
                 _reason_for(sidecar, r.status),
                 str((sidecar or {}).get("test", {}).get("criterion", "") or ""),
                 _verdict_for(sidecar, r.status),
@@ -190,6 +238,12 @@ def _ndjson_text(
     file in ``test[test_file]`` when it can be read from the package. Ready for
     ``jq``, ``pandas.read_json(lines=True)``, Splunk, or Elasticsearch.
 
+    A sidecar that is missing or unreadable at export time is not silently
+    dropped: its line is a documented placeholder object carrying
+    ``evidence_missing: true``, the index's test facts, and an empty ``steps``
+    list. That keeps the exported line count equal to the selected rows and
+    makes the missing evidence visible to a reader.
+
     Parameters
     ----------
     index:
@@ -220,7 +274,32 @@ def _ndjson_text(
     file_cache: dict[str, tuple[str, str]] = {}
     for r in results:
         sidecar = _load_sidecar(index, r.sidecar_path)
+        abs_path = _sidecar_abs_path(index, r.sidecar_path)
         if sidecar is None:
+            _classname, test_file = _test_module_and_file(r, None, abs_path, file_cache)
+            placeholder_test: dict[str, Any] = {
+                "name": r.test_name,
+                "condition_ref": r.condition_ref,
+                "story_ref": r.story_ref,
+                "status": r.status,
+                "duration_s": 0.0,
+                "test_package": r.test_package,
+                "sidecar_path": _package_relative_sidecar_path(index, r.sidecar_path),
+            }
+            if test_file:
+                placeholder_test["test_file"] = test_file
+            lines.append(
+                json.dumps(
+                    {
+                        "schema_version": "1.0",
+                        "evidence_missing": True,
+                        "note": "Sidecar missing or unreadable at export time; fields come from the evidence index.",
+                        "test": placeholder_test,
+                        "steps": [],
+                    },
+                    ensure_ascii=False,
+                )
+            )
             continue
         from src.evidence_loader import effective_test_status
 
@@ -229,7 +308,6 @@ def _ndjson_text(
         test_update: dict[str, Any] = {}
         if honest != str(test.get("status") or ""):
             test_update["status"] = honest
-        abs_path = _sidecar_abs_path(index, r.sidecar_path)
         _classname, test_file = _test_module_and_file(r, sidecar, abs_path, file_cache)
         if test_file and not test.get("test_file"):
             test_update["test_file"] = test_file
@@ -769,7 +847,7 @@ def _write_text_atomic(path: Path, text: str) -> None:
     """
     fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
             handle.write(text)
         os.replace(tmp_name, path)
     except BaseException:

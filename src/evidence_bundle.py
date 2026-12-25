@@ -10,6 +10,10 @@ This module is the one bundle path, shared by the menu and by
 * it zips **every file in ``<package>/evidence/``** - the sidecars, the
   screenshots and the evidence index - with paths relative to the package, so the
   zip opens to ``evidence/...`` and a reader can see what the run left behind;
+* the bundle is deliberately raw evidence only: it has no manifest, file hashes,
+  run/package id header, results database (unless a file already sits in the
+  evidence folder), log or generated report. The archive names and file bytes are
+  the record a reader can inspect;
 * it never writes a partial zip: the archive is built under ``<name>.part`` and
   moved into place, so a failure leaves the old file (if any) untouched;
 * a missing package, a missing evidence folder or an empty one raises

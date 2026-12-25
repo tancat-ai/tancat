@@ -408,6 +408,8 @@ def _render_markdown(report: dict[str, object]) -> str:
 
     site = report.get("url") or "—"
     model = report.get("model") or "—"
+    partial_pass = int(str(tests.get("partial_pass") or 0))
+    partial_segment = f" \u00b7 {partial_pass} partial pass" if partial_pass else ""
     lines = [
         "## 🤖 AI Test Generator — results",
         "",
@@ -416,7 +418,7 @@ def _render_markdown(report: dict[str, object]) -> str:
         "| Metric | Value |",
         "|---|---|",
         f"| Tests | {tests['total']} ({tests['passed']} passed · {failed} failed · "
-        f"{errors} errors · {skipped} skipped) |",
+        f"{errors} errors{partial_segment} \u00b7 {skipped} skipped) |",
         f"| Duration | {tests['duration_s']}s |",
         "",
     ]
@@ -547,14 +549,20 @@ def _coverage_rows_for_html(report: dict[str, object]) -> list[dict[str, Any]]:
     return rows
 
 
-def _report_totals(report: dict[str, object]) -> tuple[int, int, int, int, int]:
-    """(passed, failed, pending, skipped, unknown) for the HTML summary."""
+def _report_totals(report: dict[str, object]) -> tuple[int, int, int, int, int, int, int]:
+    """(passed, failed, errors, partial_pass, pending, skipped, unknown) for HTML."""
     raw_tests = report.get("tests") or {}
     tests: dict[str, object] = raw_tests if isinstance(raw_tests, dict) else {}
+    raw_summary = report.get("summary") or {}
+    summary: dict[str, object] = raw_summary if isinstance(raw_summary, dict) else {}
     passed = int(tests.get("passed") or 0)  # type: ignore[call-overload]
-    failed = int(tests.get("failed") or 0) + int(tests.get("errors") or 0)  # type: ignore[call-overload]
+    failed = int(tests.get("failed") or 0)  # type: ignore[call-overload]
+    errors = int(tests.get("errors") or 0)  # type: ignore[call-overload]
+    partial_pass = int(tests.get("partial_pass") or 0)  # type: ignore[call-overload]
+    pending = int(summary.get("pending") or 0)  # type: ignore[call-overload]
     skipped = int(tests.get("skipped") or 0)  # type: ignore[call-overload]
-    return passed, failed, 0, skipped, 0
+    unknown = int(summary.get("unknown") or 0)  # type: ignore[call-overload]
+    return passed, failed, errors, partial_pass, pending, skipped, unknown
 
 
 def _report_title(report: dict[str, object]) -> str:
@@ -642,18 +650,22 @@ def main(argv: list[str] | None = None) -> int:
         product_duration = product_payload.get("duration_s")
     if isinstance(product_duration, (int, float)):
         duration_s = round(float(product_duration), 3)
+    partial_pass_count = sum(1 for row in results if row.get("status") == "partial_pass")
     counts = {
         "total": stats["total"],
         "passed": stats["passed"],
         "failed": stats["failed"],
         "errors": stats["errors"],
+        "partial_pass": partial_pass_count,
         "skipped": stats["skipped"],
         "duration_s": duration_s,
     }
     summary = {
         **counts,
         "pending": 0,
-        "unknown": sum(1 for row in results if row.get("status") not in ("passed", "failed", "skipped", "error")),
+        "unknown": sum(
+            1 for row in results if row.get("status") not in ("passed", "failed", "skipped", "error", "partial_pass")
+        ),
     }
     report: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,

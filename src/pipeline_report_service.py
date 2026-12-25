@@ -14,6 +14,7 @@ from typing import Any
 
 from src.coverage_utils import build_coverage_analysis
 from src.pytest_output_parser import RunResult
+from src.report_builder import status_counts
 from src.report_utils import build_report_dicts, generate_html_report, generate_jira_report, generate_local_report
 
 logger = logging.getLogger(__name__)
@@ -140,14 +141,7 @@ class PipelineReportService:
         jira_report_path = ""
         html_report_path = ""
         summary = {
-            "total": len(coverage_rows),
-            "passed": sum(1 for row in coverage_rows if row.get("status") == "passed"),
-            "failed": sum(1 for row in coverage_rows if row.get("status") == "failed"),
-            "skipped": sum(1 for row in coverage_rows if row.get("status") == "skipped"),
-            "pending": sum(1 for row in coverage_rows if row.get("status") == "pending"),
-            "unknown": sum(
-                1 for row in coverage_rows if row.get("status") not in ("passed", "failed", "skipped", "pending")
-            ),
+            **status_counts(coverage_rows),
             "duration_s": round(float(run_result.duration or 0.0), 3),
         }
         local_json = json.dumps(

@@ -20,22 +20,6 @@ from .pipeline_models import ExportMode
 _DB_FILENAMES: tuple[str, ...] = ("run_results.sqlite", "playwright_tests.db")
 
 
-def _find_sqlite_db(source: Path) -> Path | None:
-    """Locate the package run-history SQLite DB (current or legacy name).
-
-    t-1965: the evidence folder comes from the path resolver - a run package
-    keeps evidence in ``runs/<id>/evidence/``, a legacy one in
-    ``<package>/evidence/``.
-    """
-    from src.paths import evidence_dir_for_package
-
-    for db_name in _DB_FILENAMES:
-        for candidate in (evidence_dir_for_package(source) / db_name, source / db_name):
-            if candidate.exists():
-                return candidate
-    return None
-
-
 def _is_docstring_statement(stmt: ast.stmt) -> bool:
     """Return True for a bare string-expression statement (docstring)."""
     return isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant) and isinstance(stmt.value.value, str)
@@ -190,15 +174,15 @@ def export_clean_suite(
     if manifest_src.exists():
         shutil.copy2(str(manifest_src), str(export_dir / "scrape_manifest.json"))
 
-    # Ship the package's evidence and its run-history DB (t-1965). A run
-    # package keeps its evidence in runs/<id>/evidence and the run-history DB in
-    # the workspace evidence folder; a legacy package keeps both in
-    # <package>/evidence. The export always puts them under <export>/evidence/.
-    from src.paths import evidence_dir_for_package, run_paths_for_package
+    # Ship only the evidence that belongs to this source package (t-1965,
+    # t-2262). A run package keeps its evidence in runs/<id>/evidence and a
+    # legacy package in <package>/evidence; copy files from that resolved folder
+    # and nowhere else. Do not fall back to the workspace results DB (which can
+    # hold history for other runs).
+    from src.paths import evidence_dir_for_package
 
     evidence_dest = export_dir / "evidence"
     evidence_source = evidence_dir_for_package(source)
-    copied_db = False
     if evidence_source.is_dir():
         for item in sorted(evidence_source.rglob("*")):
             if not item.is_file():
@@ -206,28 +190,6 @@ def export_clean_suite(
             target = evidence_dest / item.relative_to(evidence_source)
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(str(item), str(target))
-            if item.name in _DB_FILENAMES:
-                copied_db = True
-                for suffix in ("-wal", "-shm"):
-                    wal_src = item.parent / f"{item.name}{suffix}"
-                    if wal_src.exists():
-                        shutil.copy2(str(wal_src), str(evidence_dest / wal_src.name))
-    if not copied_db:
-        # AI-012: single SQLite file replaces the JSON directory. B-032: the DB
-        # is run_results.sqlite (playwright_tests.db is the legacy name).
-        sqlite_db_src = _find_sqlite_db(source)
-        if sqlite_db_src is None:
-            # A run package: the workspace DB lives outside the run folder.
-            run_paths = run_paths_for_package(source)
-            if run_paths is not None and run_paths.results_db.exists():
-                sqlite_db_src = run_paths.results_db
-        if sqlite_db_src is not None:
-            evidence_dest.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(str(sqlite_db_src), str(evidence_dest / sqlite_db_src.name))
-            for suffix in ("-wal", "-shm"):
-                wal_src = sqlite_db_src.parent / f"{sqlite_db_src.name}{suffix}"
-                if wal_src.exists():
-                    shutil.copy2(str(wal_src), str(evidence_dest / wal_src.name))
 
     # Update package_manifest.json with export info
     _update_package_manifest(source, export_dir, export_mode)
@@ -307,46 +269,69 @@ def _update_package_manifest(source: Path, export_dir: Path, export_mode: Export
     (export_dir / "package_manifest.json").write_text(json.dumps(manifest_data, indent=2), encoding="utf-8")
 
 
+def _ascii(value: object) -> str:
+    """Return a value as ASCII text for the generated README."""
+    return str(value or "").encode("ascii", "replace").decode("ascii")
+
+
+def _exported_evidence_lines(export_dir: Path) -> list[str]:
+    """Describe exactly which evidence files were copied into the export."""
+    evidence_dir = export_dir / "evidence"
+    files = (
+        sorted(path.relative_to(export_dir).as_posix() for path in evidence_dir.rglob("*") if path.is_file())
+        if evidence_dir.is_dir()
+        else []
+    )
+    if not files:
+        return ["- No evidence or screenshots were copied (the source package had no evidence files)."]
+    sidecars = [path for path in files if path.endswith(".evidence.json")]
+    image_suffixes = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
+    screenshots = [path for path in files if Path(path).suffix.lower() in image_suffixes]
+    databases = [path for path in files if Path(path).name in _DB_FILENAMES]
+    other = [path for path in files if path not in sidecars and path not in screenshots and path not in databases]
+    lines = [
+        "- Copied from the source package under `evidence/`: "
+        f"{len(sidecars)} evidence sidecar(s), {len(screenshots)} screenshot(s), "
+        f"{len(databases)} run-history database file(s), {len(other)} other file(s)."
+    ]
+    lines.append("- Copied files: " + ", ".join(f"`{path}`" for path in files))
+    return lines
+
+
 def _generate_export_readme(export_dir: Path, export_mode: ExportMode, source: Path) -> None:
-    """Generate README.md with export metadata."""
+    """Generate an ASCII README describing only files actually in the export."""
     mode_label = "POM" if export_mode == ExportMode.POM else "Flat"
 
-    # Try to read source story from package_manifest.json
     source_story = ""
     base_url = ""
     provider = ""
     model = ""
+    generated_at = "Unknown"
 
     manifest_path = source / "package_manifest.json"
     if manifest_path.exists():
         try:
             data: dict[str, Any] = json.loads(manifest_path.read_text(encoding="utf-8"))
-            source_story = data.get("source_story", "")
-            base_url = data.get("starting_url", "")
-            provider = data.get("provider", "")
-            model = data.get("model", "")
+            source_story = _ascii(data.get("source_story", ""))
+            base_url = _ascii(data.get("starting_url", ""))
+            provider = _ascii(data.get("provider", ""))
+            model = _ascii(data.get("model", ""))
+            generated_at = _ascii(data.get("created_at", "Unknown"))
         except json.JSONDecodeError:
             pass
 
-    pages_note = "- `pages/` — Page object modules" if export_mode == ExportMode.POM else ""
-    package_name = export_dir.name
+    contents = ["- `test_*.py` - Generated test files"]
+    if export_mode == ExportMode.POM and (export_dir / "pages").is_dir():
+        contents.append("- `pages/` - Page object modules")
+    if (export_dir / "scrape_manifest.json").is_file():
+        contents.append("- `scrape_manifest.json` - Original scrape data from the source package")
+    if (export_dir / "package_manifest.json").is_file():
+        contents.append("- `package_manifest.json` - Package metadata")
+    evidence_lines = _exported_evidence_lines(export_dir)
+    if (export_dir / "evidence").is_dir() and any(path.is_file() for path in (export_dir / "evidence").rglob("*")):
+        contents.append("- `evidence/` - Files copied from the source package (listed below)")
 
-    # Read created_at from package_manifest.json
-    generated_at = "Unknown"
-    if manifest_path.exists():
-        try:
-            manifest_data: dict[str, Any] = json.loads(manifest_path.read_text(encoding="utf-8"))
-            generated_at = manifest_data.get("created_at", "Unknown")
-        except json.JSONDecodeError:
-            pass
-
-    # Check if SQLite DB was included in export
-    has_sqlite = (export_dir / "evidence" / "run_results.sqlite").exists()
-    if not has_sqlite:
-        has_sqlite = (export_dir / "evidence" / "playwright_tests.db").exists()
-    sqlite_note = "- `evidence/run_results.sqlite` — Run history (SQLite)" if has_sqlite else ""
-
-    readme = f"""# Exported Test Suite: {package_name}
+    readme = f"""# Exported Test Suite: {_ascii(export_dir.name)}
 
 **Generated:** {generated_at}
 **Exported:** {datetime.now().isoformat()}
@@ -356,11 +341,10 @@ def _generate_export_readme(export_dir: Path, export_mode: ExportMode, source: P
 **LLM Provider:** {provider} / {model}
 
 ## Contents
-- `test_*.py` — Generated test files
-{pages_note}
-{sqlite_note}
-- `scrape_manifest.json` — Original scrape data
-- `package_manifest.json` — Package metadata
+{chr(10).join(contents)}
+
+## Evidence in this export
+{chr(10).join(evidence_lines)}
 
 ## Running Tests
 ```bash
@@ -368,8 +352,8 @@ pytest test_*.py -v
 ```
 
 ## Notes
-- EvidenceTracker dependency has been stripped
-- Tests use standard Playwright locators
-- Screenshot evidence and failure diagnostics are not captured
+- EvidenceTracker dependency has been stripped.
+- Tests use standard Playwright locators.
+- New runs of these exported tests do not record screenshot evidence or failure diagnostics because the tracker is stripped; the files under `evidence/` are the ones copied from the source package.
 """
-    (export_dir / "README.md").write_text(readme, encoding="utf-8")
+    (export_dir / "README.md").write_text(_ascii(readme), encoding="utf-8")
