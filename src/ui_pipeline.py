@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from src.code_validator import validate_python_syntax
+from src.code_validator import validate_generated_test_code, validate_python_syntax
 from src.journey_models import CredentialProfile, JourneyStep
 from src.llm_client import LLMClient
 from src.orchestrator import TestOrchestrator
@@ -426,6 +426,13 @@ async def run_pipeline(
         session.set("pipeline_saved_path", "")
         session.set("pipeline_manifest_path", "")
         raise ValueError(f"Generated code failed syntax validation: {syntax_error}")
+
+    generated_code_error = validate_generated_test_code(final_code)
+    if generated_code_error:
+        session.set("pipeline_full_code", final_code)
+        session.set("pipeline_saved_path", "")
+        session.set("pipeline_manifest_path", "")
+        raise ValueError(f"Generated code failed validation: {generated_code_error}")
 
     # Write artifacts
     primary_url = target_urls[0] if target_urls else ""

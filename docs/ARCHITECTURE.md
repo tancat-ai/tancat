@@ -125,7 +125,7 @@ The system is designed as an **Intelligence Pipeline** that transforms unstructu
 | `src/skeleton_validator.py` (`SkeletonValidator`) | Validates skeleton uses ONLY placeholders, not real CSS selectors (prevents hallucination). Extracted from `skeleton_parser.py`. |
 | `src/code_postprocessor.py` (`normalise_generated_code()`) | Final code normalization: consent mode handling, newline fixes (`normalise_code_newlines()`), import ordering. Delegates to `code_normalizer.py` and `llm_reasoning_filter.py`. Also provides `strip_evidence_from_test_code()` and `strip_evidence_from_pom()` for export. |
 | `src/code_normalizer.py` | Deterministic code normalization transforms. Extracted from `code_postprocessor.py`. |
-| `src/code_validator.py` (`CodeValidator`) | Validates generated Python for syntax errors and common issues. |
+| `src/code_validator.py` (`CodeValidator`) | Validates generated Python for syntax errors, sync test functions and Playwright locator/regex quality; runs before generated code is written. |
 | `src/export_service.py` (`ExportService`) | Exports clean test suites from generated packages. Supports POM mode (with page objects) and FLAT mode (tests only). Strips EvidenceTracker artifacts for production-ready output. |
 
 #### Locator System

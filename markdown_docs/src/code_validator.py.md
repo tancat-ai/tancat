@@ -6,7 +6,7 @@ Validates generated Python test code before it is saved or executed. Catches syn
 
 ## Module Metadata
 
-- **Lines:** 373
+- **Lines:** 386
 - **Imports:** `ast`, `re`
 
 ## Functions
@@ -19,6 +19,9 @@ Extended validation for test functions:
 1. Runs `validate_python_syntax()` first
 2. Walks AST to detect `async def` (not allowed — must use sync pytest format)
 3. Validates test function naming convention (`test_` prefix)
+
+### `validate_generated_test_code(code: str) -> str | None`
+Runs `validate_test_function()` then `validate_generated_locator_quality()` in the order the writers use, returning the first error or `None`. Called before generated test code is written by `PipelineArtifactWriter.write_run_artifacts`, `ui_pipeline.run_pipeline` and `save_generated_test`.
 
 ### `validate_generated_locator_quality(code: str) -> str | None`
 Detects known flaky/invalid Playwright patterns. Returns `None` if all checks pass, or an error message. Checks for:

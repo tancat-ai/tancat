@@ -371,3 +371,16 @@ def validate_generated_locator_quality(code: str) -> str | None:
         )
 
     return None
+
+
+def validate_generated_test_code(code: str) -> str | None:
+    """Run every generated-test validator in the order a writer should apply them.
+
+    Returns the first error message, or None when the code is safe to write.
+    ``validate_test_function`` runs the syntax and sync-function rules;
+    ``validate_generated_locator_quality`` runs the locator and Playwright regex rules.
+    """
+    function_error = validate_test_function(code)
+    if function_error is not None:
+        return function_error
+    return validate_generated_locator_quality(code)
