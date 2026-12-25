@@ -79,6 +79,186 @@ def validate_test_function(code: str) -> str | None:
     return None  # All checks passed
 
 
+_PLAYWRIGHT_REGEX_METHODS = {
+    "filter",
+    "get_by_alt_text",
+    "get_by_label",
+    "get_by_placeholder",
+    "get_by_role",
+    "get_by_test_id",
+    "get_by_text",
+    "get_by_title",
+    "locator",
+    "route",
+    "unroute",
+    "wait_for_url",
+}
+_PLAYWRIGHT_REGEX_PREFIXES = ("not_to_contain_", "not_to_have_", "to_contain_", "to_have_")
+_ALLOWED_REGEX_FLAG_NAMES = {"DOTALL", "I", "IGNORECASE", "M", "MULTILINE", "NOFLAG", "S", "U", "UNICODE"}
+_UNSUPPORTED_REGEX_FLAG_NAMES = {"A", "ASCII", "DEBUG", "L", "LOCALE", "VERBOSE", "X"}
+_ALLOWED_REGEX_FLAG_MASK = int(re.IGNORECASE | re.MULTILINE | re.DOTALL | re.UNICODE)
+_PYTHON_ONLY_REGEX_SYNTAX = re.compile(r"\{,[0-9]*\}|\(\?P[<=]|\(\?#|\(\?[aiLmsux]+(?:-[aiLmsux]+)?[:)]")
+
+
+def _is_re_compile_call(node: ast.AST) -> bool:
+    """Return True for a direct ``re.compile(...)`` call."""
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == "re"
+        and node.func.attr == "compile"
+    )
+
+
+def _python_only_regex_reason(pattern: str) -> str | None:
+    """Return the first named Python-only regex construct, ignoring literals/classes."""
+    in_class = False
+    index = 0
+    while index < len(pattern):
+        char = pattern[index]
+        if char == "\\":
+            if not in_class:
+                for escape in (r"\A", r"\Z", r"\z"):
+                    if pattern.startswith(escape, index):
+                        kind = "start-of-string" if escape == r"\A" else "end-of-string"
+                        return f"`{escape}` (Python-only {kind} anchor)"
+            index += 2
+            continue
+        if in_class:
+            if char == "]":
+                in_class = False
+            index += 1
+            continue
+        if char == "[":
+            in_class = True
+            index += 1
+            if index < len(pattern) and pattern[index] == "^":
+                index += 1
+            if index < len(pattern) and pattern[index] == "]":
+                index += 1
+            continue
+        match = _PYTHON_ONLY_REGEX_SYNTAX.match(pattern, index)
+        if match:
+            token = match.group(0)
+            if token.startswith("{,"):
+                return f"`{token}` (Python-only quantifier; give the lower bound explicitly, e.g. `{{0,3}}`)"
+            if token.startswith("(?P<"):
+                return "`(?P<name>...)` (Python-only named group)"
+            if token.startswith("(?P="):
+                return "`(?P=name)` (Python-only named backreference)"
+            if token.startswith("(?#"):
+                return "`(?#...)` (Python-only inline comment)"
+            return (
+                f"`{token}` (Python-only inline flag; pass flags such as `re.IGNORECASE` "
+                "as the second argument to `re.compile(...)` instead)"
+            )
+        index += 1
+    return None
+
+
+def _regex_pattern_from_compile(call: ast.Call) -> str | None:
+    """Return a literal ``re.compile`` pattern string, if the first argument is literal."""
+    node: ast.expr | None = call.args[0] if call.args else None
+    if node is None:
+        node = next((kw.value for kw in call.keywords if kw.arg == "pattern"), None)
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    return None
+
+
+def _regex_flags_issue(call: ast.Call) -> str | None:
+    """Return a reason if ``re.compile`` uses a flag Playwright cannot send to JavaScript."""
+    node: ast.expr | None = call.args[1] if len(call.args) > 1 else None
+    if node is None:
+        node = next((kw.value for kw in call.keywords if kw.arg == "flags"), None)
+    if node is None:
+        return None
+    for child in ast.walk(node):
+        if (
+            isinstance(child, ast.Attribute)
+            and isinstance(child.value, ast.Name)
+            and child.value.id == "re"
+            and child.attr not in _ALLOWED_REGEX_FLAG_NAMES
+        ):
+            return (
+                f"`re.{child.attr}` (unsupported regex flag; Playwright supports only IGNORECASE, MULTILINE and DOTALL)"
+            )
+        if isinstance(child, ast.Name) and child.id in _UNSUPPORTED_REGEX_FLAG_NAMES:
+            return f"`{child.id}` (unsupported regex flag; Playwright supports only IGNORECASE, MULTILINE and DOTALL)"
+        if isinstance(child, ast.Constant) and isinstance(child.value, int) and child.value & ~_ALLOWED_REGEX_FLAG_MASK:
+            return (
+                f"`{child.value}` (unsupported regex flag; Playwright supports only IGNORECASE, MULTILINE and DOTALL)"
+            )
+    return None
+
+
+def _compile_call_issue(call: ast.Call) -> str | None:
+    """Return the first validation error for one ``re.compile`` passed to Playwright."""
+    pattern = _regex_pattern_from_compile(call)
+    if pattern is not None:
+        reason = _python_only_regex_reason(pattern)
+        if reason is not None:
+            return (
+                f"Error: Generated code passes Python-only regex syntax to a Playwright call: {reason}. "
+                "Playwright uses JavaScript regular expressions; use a JavaScript-compatible pattern, or pass "
+                'supported flags as `re.compile(r"...", re.IGNORECASE)` instead of embedding them.'
+            )
+    flags_issue = _regex_flags_issue(call)
+    if flags_issue is not None:
+        return f"Error: Generated code passes an unsupported regex flag to a Playwright call: {flags_issue}."
+    return None
+
+
+def _is_playwright_regex_call(call: ast.Call) -> bool:
+    """Return True for Playwright calls whose arguments can be regular expressions."""
+    if not isinstance(call.func, ast.Attribute):
+        return False
+    name = call.func.attr
+    return name in _PLAYWRIGHT_REGEX_METHODS or name.startswith(_PLAYWRIGHT_REGEX_PREFIXES)
+
+
+def _playwright_regex_issue(code: str) -> str | None:
+    """Check regex arguments passed to Playwright; regex used only in Python is left alone."""
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return None
+
+    assignments: dict[str, list[ast.expr]] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    assignments.setdefault(target.id, []).append(node.value)
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.value is not None:
+            assignments.setdefault(node.target.id, []).append(node.value)
+
+    regex_variables: dict[str, ast.Call] = {}
+    for name, values in assignments.items():
+        if values and all(_is_re_compile_call(value) for value in values):
+            last = values[-1]
+            assert isinstance(last, ast.Call)
+            regex_variables[name] = last
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call) or not _is_playwright_regex_call(node):
+            continue
+        arguments = [*node.args, *(keyword.value for keyword in node.keywords)]
+        for argument in arguments:
+            for child in ast.walk(argument):
+                if _is_re_compile_call(child):
+                    assert isinstance(child, ast.Call)
+                    issue = _compile_call_issue(child)
+                    if issue is not None:
+                        return issue
+                elif isinstance(child, ast.Name) and child.id in regex_variables:
+                    issue = _compile_call_issue(regex_variables[child.id])
+                    if issue is not None:
+                        return issue
+    return None
+
+
 def validate_generated_locator_quality(code: str) -> str | None:
     """Validate generated Playwright locator patterns for known flaky/invalid cases."""
     if ".should_be_visible(" in code:
@@ -150,6 +330,10 @@ def validate_generated_locator_quality(code: str) -> str | None:
             "Error: Generated code uses `re.compile(...)` but does not import the `re` module. "
             "Add `import re` at the top of the file or avoid regex assertions for known exact values."
         )
+
+    regex_issue = _playwright_regex_issue(code)
+    if regex_issue is not None:
+        return regex_issue
 
     if re.search(r"from playwright\.sync_api import screenshot", code) or re.search(r"pytest\.mark\.screenshot", code):
         return (
