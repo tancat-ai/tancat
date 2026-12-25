@@ -15,7 +15,7 @@ dependencies = [
     "playwright>=1.40.0",
     "pytest-playwright>=0.4.0",
     "python-dotenv>=1.1.1",
-    "streamlit==1.68.0",
+    "streamlit==1.69.0",
     "httpx>=0.28.1",
     "beautifulsoup4>=4.14.3",
     "plotly==7.2.0",
@@ -129,8 +129,8 @@ docs = [
     "mkdocs-material>=9.6.0",
 ]
 dev = [
-    "ruff==0.17.7",
-    "mypy==2.4.1",
+    "ruff==0.17.8",
+    "mypy==2.5.0",
     "pytest>=8.3.0",
     "pytest-cov>=6.0.0",
     "pytest-xdist>=3.6.0",
