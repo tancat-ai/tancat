@@ -17,7 +17,9 @@ The human overview of what each mode measures and how to read it is `docs/eval.m
 >
 > **`--mode e2e`** drives the buyer product path (SpecAnalyzer -> reviewed conditions ->
 > per-condition generation -> package -> evidence tracker -> `PipelineRunService`)
-> with a running local model and browser. It is manual / pre-release only, never CI.
+> with a running model and browser. The local-model route is manual / pre-release;
+> the bounded staging UAT leg (`scripts/eval/staging_uat.py`, opencode-go
+> `deepseek-v4.1-flash`) runs in CI for a trigger story or all 9 public mock/eval stories.
 > See `docs/eval.md` and `scripts/eval/eval_e2e.py`.
 
 ---
@@ -35,7 +37,7 @@ RAG_ENABLED=1 python scripts/eval/eval_resolver.py --mode static
 # Full E2E — needs running servers
 python scripts/eval/eval_harness.py run --mode full
 
-# Buyer-path e2e (manual/pre-release; local model + browser; never CI)
+# Buyer-path e2e (manual/pre-release for local; staging UAT cloud route in CI)
 python scripts/eval/eval_harness.py run --mode e2e --run-group <leg> --repeats 3 \
   --provider openai-local --model-url http://127.0.0.1:8080/v1 --model <served-model>
 python scripts/eval/eval_harness.py e2e-compare <baseline-repeat-group> <candidate-repeat-group>

@@ -8,8 +8,10 @@ the product path a buyer gets:
 
 with a real local model, on the golden dataset, in an isolated temp environment.
 It records in the same ``eval_runs`` + ``eval_criteria`` SQLite tables under
-``run_group`` / ``repeat_group``. It is manual/pre-release only and never runs in
-CI (CI has no model). Unit tests inject fake product/execution callables.
+``run_group`` / ``repeat_group``. The local-model route is manual/pre-release;
+the bounded staging UAT workflow calls this module with the opencode-go cloud
+model (one repeat, public mock/eval sites only). Unit tests inject fake
+product/execution callables.
 """
 
 from __future__ import annotations
@@ -146,8 +148,37 @@ def _model_origin(base_url: str) -> str:
     return base
 
 
+def _preflight_headers(config: E2EConfig) -> dict[str, str]:
+    """Headers for the model preflight, mirroring what the product sends.
+
+    The opencode-go gateway requires its bearer key and the product's two
+    attribution headers (``x-opencode-client`` and ``x-opencode-session``).
+    The key is never included in an error message or log line.
+    """
+    provider = (config.provider or "").strip().lower()
+    if provider != "opencode-go":
+        return {}
+    key = os.environ.get("OPENCODE_GO_API_KEY", "").strip()
+    if not key:
+        raise E2EModelUnavailableError(
+            "The opencode-go preflight needs an API key. Set OPENCODE_GO_API_KEY "
+            "(and pass --model-url / --model) and run again."
+        )
+    headers: dict[str, str] = {}
+    try:
+        from src.llm_headers import default_headers
+
+        headers.update(default_headers("opencode-go"))
+    except Exception:
+        # A header-config problem must not hide the clear missing-key message;
+        # the product provider will report its own header refusal on the turn.
+        pass
+    headers["Authorization"] = f"Bearer {key}"
+    return headers
+
+
 def preflight_model_endpoint(config: E2EConfig, timeout: float = 5.0) -> dict[str, Any]:
-    """Confirm one local model server answers; return its identity/settings.
+    """Confirm one model endpoint answers; return its identity/settings.
 
     Never starts or stops a server. Raises :class:`E2EModelUnavailableError`
     with one sentence when nothing answers.
@@ -155,21 +186,24 @@ def preflight_model_endpoint(config: E2EConfig, timeout: float = 5.0) -> dict[st
     base = (config.model_url or DEFAULT_MODEL_URL).strip().rstrip("/")
     models_url = f"{base}/models" if base.endswith("/v1") else f"{base}/v1/models"
     origin = _model_origin(base)
+    headers = _preflight_headers(config)
     ids: list[str] = []
     try:
-        with urllib.request.urlopen(models_url, timeout=timeout) as response:
+        models_request = urllib.request.Request(models_url, headers=headers)
+        with urllib.request.urlopen(models_request, timeout=timeout) as response:
             payload = json.loads(response.read().decode("utf-8"))
         data = payload.get("data") if isinstance(payload, dict) else None
         if isinstance(data, list):
             ids = [str(item.get("id") or "") for item in data if isinstance(item, dict)]
     except (OSError, urllib.error.URLError, ValueError) as exc:
         raise E2EModelUnavailableError(
-            f"No local model server answered at {base} (/v1/models failed: {exc}). "
-            "Start llama.cpp first; the e2e eval never starts a model."
+            f"No model server answered at {base} (/v1/models failed: {exc}). "
+            "Start the endpoint or check --model-url; the e2e eval never starts a model."
         ) from exc
     props: dict[str, Any] = {}
     try:
-        with urllib.request.urlopen(f"{origin}/props", timeout=timeout) as response:
+        props_request = urllib.request.Request(f"{origin}/props", headers=headers)
+        with urllib.request.urlopen(props_request, timeout=timeout) as response:
             payload = json.loads(response.read().decode("utf-8"))
             if isinstance(payload, dict):
                 props = payload
@@ -1166,7 +1200,13 @@ class E2ERunner:
                         "generation_mode": "product-path",
                         "pipeline": "linear",
                         "dataset": str(dataset_dir),
+                        "dataset_key": dkey,
+                        "dataset_size": dsize,
                         "git_commit": git_commit,
+                        "provider": provider,
+                        "model": model,
+                        "model_url": config.model_url,
+                        "story_filter": config.story_filter,
                         "run_group": leg_run_group,
                         "repeat_group": base_repeat_group,
                         "repeat_index": repeat_index,
@@ -1614,6 +1654,10 @@ def base_fields_value(rows: list[dict[str, Any]], key: str) -> Any:
 
 
 def config_from_runner(runner: Any, *, pytest_timeout: float = 700.0) -> E2EConfig:
+    provider = str(getattr(runner, "e2e_provider", "") or DEFAULT_PROVIDER)
+    model_url = str(getattr(runner, "e2e_model_url", "") or "")
+    if provider == "opencode-go" and not model_url:
+        model_url = os.environ.get("OPENCODE_GO_BASE_URL", "").strip() or DEFAULT_MODEL_URL
     return E2EConfig(
         dataset_dir=Path(runner.dataset_dir),
         db_path=Path(runner.db_path),
@@ -1621,9 +1665,9 @@ def config_from_runner(runner: Any, *, pytest_timeout: float = 700.0) -> E2EConf
         repeats=int(runner.e2e_repeats) if getattr(runner, "e2e_repeats", None) is not None else DEFAULT_E2E_REPEATS,
         repeat_group=str(getattr(runner, "e2e_repeat_group", "") or ""),
         story_filter=str(getattr(runner, "e2e_story_filter", "") or ""),
-        provider=str(getattr(runner, "e2e_provider", "") or DEFAULT_PROVIDER),
+        provider=provider,
         model_name=str(getattr(runner, "e2e_model_name", "") or ""),
-        model_url=str(getattr(runner, "e2e_model_url", "") or DEFAULT_MODEL_URL),
+        model_url=model_url,
         evidence_dir=Path(runner.evidence_dir) if getattr(runner, "evidence_dir", None) else None,
         work_root=Path(runner.e2e_work_root) if getattr(runner, "e2e_work_root", None) else None,
         pytest_timeout=float(pytest_timeout),
