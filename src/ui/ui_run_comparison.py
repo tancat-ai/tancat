@@ -26,7 +26,30 @@ _STATUS_WORDS = {
     "missing": "Missing",
 }
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-_RESULT_OPTIONS = ("All results", "Passed", "Has failures", "Not run yet")
+#: The result buckets used by both the table text and the Result filter.
+#: "Passed" is strictly total > 0 with every test passed; a run with skipped
+#: tests has its own bucket, so the filter can never call a partial/skipped run
+#: a clean pass. "No tests" is a recorded zero-count execution; "Not run yet"
+#: is no recorded counts at all. "Other result" covers inconsistent/unknown
+#: totals instead of guessing Passed or Has failures.
+_RESULT_ALL = "All results"
+_RESULT_PASSED = "Passed"
+_RESULT_PASSED_WITH_SKIPS = "Passed with skips"
+_RESULT_SKIPPED_ONLY = "Skipped only"
+_RESULT_HAS_FAILURES = "Has failures"
+_RESULT_NO_TESTS = "No tests"
+_RESULT_NOT_RUN = "Not run yet"
+_RESULT_OTHER = "Other result"
+_RESULT_OPTIONS = (
+    _RESULT_ALL,
+    _RESULT_PASSED,
+    _RESULT_PASSED_WITH_SKIPS,
+    _RESULT_SKIPPED_ONLY,
+    _RESULT_HAS_FAILURES,
+    _RESULT_NO_TESTS,
+    _RESULT_NOT_RUN,
+    _RESULT_OTHER,
+)
 _NO_STORY = "(no story recorded)"
 _NO_SITE = "(no site recorded)"
 
@@ -147,9 +170,51 @@ def _counts_from_files(run_data: dict[str, Any], manifest: dict[str, Any]) -> di
     return None
 
 
-def _result_text(counts: dict[str, int] | None) -> tuple[str, str]:
+def _result_kind(counts: dict[str, int] | None) -> str:
+    """Classify a run into one truthful Result bucket.
+
+    Buckets, in check order:
+
+    - Has failures: failed > 0 or errors > 0 (any red result; skipped/passed
+      may coexist but the run is still not green).
+    - No tests: a recorded execution with total == 0 and all counts zero.
+    - Passed: total > 0, passed == total, and failed == errors == skipped == 0.
+    - Passed with skips: total > 0, passed > 0, skipped > 0, failed == errors
+      == 0, and passed + skipped == total.
+    - Skipped only: total > 0, passed == 0, skipped == total, failed == errors
+      == 0.
+    - Not run yet: no recorded counts at all.
+    - Other result: inconsistent or unknown totals (for example passed less
+      than total with no skipped/failed/error count); never guessed as Passed.
+    """
     if counts is None:
-        return "Not run yet", "Not run yet"
+        return _RESULT_NOT_RUN
+    total = int(counts["total"])
+    passed = int(counts["passed"])
+    failed = int(counts["failed"])
+    skipped = int(counts["skipped"])
+    errors = int(counts["errors"])
+    if failed > 0 or errors > 0:
+        return _RESULT_HAS_FAILURES
+    if total == 0 and passed == 0 and skipped == 0 and failed == 0 and errors == 0:
+        return _RESULT_NO_TESTS
+    if total > 0 and failed == 0 and errors == 0 and skipped == 0 and passed == total:
+        return _RESULT_PASSED
+    if total > 0 and failed == 0 and errors == 0 and passed > 0 and skipped > 0 and passed + skipped == total:
+        return _RESULT_PASSED_WITH_SKIPS
+    if total > 0 and failed == 0 and errors == 0 and passed == 0 and skipped == total:
+        return _RESULT_SKIPPED_ONLY
+    return _RESULT_OTHER
+
+
+def _result_text(counts: dict[str, int] | None) -> tuple[str, str]:
+    """Return (readable result summary, result kind) for the picker and filter."""
+    kind = _result_kind(counts)
+    if kind == _RESULT_NOT_RUN:
+        return "Not run yet", kind
+    if kind == _RESULT_NO_TESTS:
+        return "No tests ran", kind
+    assert counts is not None
     parts = [f"{counts['passed']} passed"]
     if counts["failed"]:
         parts.append(f"{counts['failed']} failed")
@@ -157,7 +222,6 @@ def _result_text(counts: dict[str, int] | None) -> tuple[str, str]:
         parts.append(f"{counts['skipped']} skipped")
     if counts["errors"]:
         parts.append(f"{counts['errors']} errors")
-    kind = "Has failures" if counts["failed"] or counts["errors"] else "Passed"
     return ", ".join(parts), kind
 
 
@@ -369,7 +433,7 @@ class RunComparison:
                 continue
             if workspace_value != "All workspaces" and run.workspace != workspace_value:
                 continue
-            if result_value != "All results" and run.result_kind != result_value:
+            if result_value != _RESULT_ALL and run.result_kind != result_value:
                 continue
             filtered.append(run)
 
