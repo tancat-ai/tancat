@@ -799,7 +799,7 @@ class TestOrchestrator:
             scraper = JourneyScraper(
                 starting_url=starting_url,
                 credential_profile=credential_profile,
-                consent_mode=self._consent_mode,
+                consent_mode=getattr(self, "_consent_mode", "auto-dismiss"),
             )
             steps: list[JourneyStep] = []
 
