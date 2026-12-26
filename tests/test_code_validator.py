@@ -555,3 +555,18 @@ def test_regex(page):
     assert example
 """
         assert validate_generated_locator_quality(code) is None
+
+
+def test_validate_generated_test_code_combines_function_and_quality_rules() -> None:
+    from src.code_validator import validate_generated_test_code
+
+    valid = "import re\nfrom playwright.sync_api import Page\n\ndef test_a(page: Page):\n    page.get_by_text(re.compile(r'^Cart$'))\n"
+    assert validate_generated_test_code(valid) is None
+
+    async_test = "async def test_a(page):\n    pass\n"
+    async_result = validate_generated_test_code(async_test)
+    assert async_result is not None and "async def" in async_result
+
+    bad_regex = "import re\n\ndef test_a(page):\n    page.get_by_text(re.compile(r'\\Afoo'))\n"
+    regex_result = validate_generated_test_code(bad_regex)
+    assert regex_result is not None and "Python-only regex syntax" in regex_result

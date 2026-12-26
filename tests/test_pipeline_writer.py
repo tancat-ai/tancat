@@ -248,3 +248,61 @@ class HomePage:
     assert execution.command[:3] == ["python", "-m", "pytest"] or execution.command[1:3] == ["-m", "pytest"]
     assert artifact_set.test_file_path in execution.command
     assert execution.run_result.passed == 1
+
+
+def test_write_run_artifacts_rejects_python_only_regex_in_a_playwright_call(tmp_path: Path) -> None:
+    writer = PipelineArtifactWriter(output_dir=str(tmp_path))
+    run_result = PipelineRunResult(
+        skeleton_code="",
+        final_code=(
+            "import re\n"
+            "from playwright.sync_api import Page\n\n"
+            "def test_checkout(page: Page) -> None:\n"
+            '    page.get_by_text(re.compile(r"(?i)cart"))\n'
+        ),
+        pages_to_scrape=[],
+        scraped_pages={},
+    )
+
+    with pytest.raises(ValueError) as excinfo:
+        writer.write_run_artifacts(run_result=run_result, story_text="Checkout flow")
+
+    message = str(excinfo.value)
+    assert "Python-only regex syntax" in message
+    assert "JavaScript" in message
+    assert list(tmp_path.iterdir()) == [], "a rejected package must leave no half-written folder behind"
+
+
+def test_write_run_artifacts_accepts_a_js_compatible_regex(tmp_path: Path) -> None:
+    writer = PipelineArtifactWriter(output_dir=str(tmp_path))
+    run_result = PipelineRunResult(
+        skeleton_code="",
+        final_code=(
+            "import re\n"
+            "from playwright.sync_api import Page\n\n"
+            "def test_checkout(page: Page) -> None:\n"
+            '    page.get_by_text(re.compile(r"^Cart$"))\n'
+        ),
+        pages_to_scrape=[],
+        scraped_pages={},
+    )
+
+    artifact_set = writer.write_run_artifacts(run_result=run_result, story_text="Checkout flow")
+
+    saved_test = Path(artifact_set.test_file_path).read_text(encoding="utf-8")
+    assert 're.compile(r"^Cart$")' in saved_test
+
+
+def test_write_run_artifacts_rejects_an_async_generated_test(tmp_path: Path) -> None:
+    writer = PipelineArtifactWriter(output_dir=str(tmp_path))
+    run_result = PipelineRunResult(
+        skeleton_code="",
+        final_code="async def test_checkout(page):\n    pass\n",
+        pages_to_scrape=[],
+        scraped_pages={},
+    )
+
+    with pytest.raises(ValueError, match="async def"):
+        writer.write_run_artifacts(run_result=run_result, story_text="Checkout flow")
+
+    assert list(tmp_path.iterdir()) == []

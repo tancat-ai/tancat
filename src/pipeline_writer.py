@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from src.code_validator import validate_python_syntax
+from src.code_validator import validate_generated_test_code, validate_python_syntax
 from src.file_utils import slugify
 from src.generated_conftest import install_into
 from src.paths import RunPaths
@@ -69,6 +69,9 @@ class PipelineArtifactWriter:
         validation_error = validate_python_syntax(run_result.final_code)
         if validation_error:
             raise ValueError(f"Generated code failed syntax validation: {validation_error}")
+        generated_code_error = validate_generated_test_code(run_result.final_code)
+        if generated_code_error:
+            raise ValueError(f"Generated code failed validation: {generated_code_error}")
 
         # t-1769 (d-0251, d-0256): a generated package is self-contained. The evidence fixture and
         if self._run_paths is not None:

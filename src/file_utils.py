@@ -4,7 +4,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-from src.code_validator import validate_python_syntax
+from src.code_validator import validate_generated_test_code, validate_python_syntax
 
 
 def slugify(text: str) -> str:
@@ -63,6 +63,9 @@ def save_generated_test(
     validation_error = validate_python_syntax(test_code)
     if validation_error:
         raise ValueError(f"Generated code failed syntax validation: {validation_error}")
+    generated_code_error = validate_generated_test_code(test_code)
+    if generated_code_error:
+        raise ValueError(f"Generated code failed validation: {generated_code_error}")
 
     header = f'''"""
 Auto-generated Playwright test
