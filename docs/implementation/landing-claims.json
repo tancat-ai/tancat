@@ -657,12 +657,13 @@
       "id": "c51",
       "claim": "TanCat reads a few hardware identifiers ... and sends our licence service a salted digest",
       "pages": [
+        "privacy.html",
         "terms.html"
       ],
       "kind": "feature",
       "source": "src/licensing/signature.py, fingerprint entries (A25)",
       "status": "verified",
-      "verified": "2026-12-14"
+      "verified": "2026-12-26"
     },
     {
       "id": "c52",
@@ -803,7 +804,7 @@
       "kind": "feature",
       "source": "one validate() site",
       "status": "verified",
-      "verified": "2026-12-14",
+      "verified": "2026-12-26",
       "priority": 7
     },
     {

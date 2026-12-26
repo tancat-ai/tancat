@@ -30,3 +30,19 @@ body {
   --md-text-font: 'Inter';
   --md-code-font: 'JetBrains Mono';
 }
+
+/* Landing legal links in the docs footer (overrides/partials/footer.html).
+   The landing pages own the legal text; the docs footer only links to it. */
+.md-footer-legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  margin: 0.25rem 0 0;
+  font-size: 0.7rem;
+}
+
+.md-footer-legal a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
