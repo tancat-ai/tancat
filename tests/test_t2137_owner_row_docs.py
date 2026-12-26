@@ -44,3 +44,20 @@ def test_license_key_ops_no_longer_disclaims_the_signing_certificate() -> None:
     assert "ECDSA P-256" in text
     assert "SIGNING_KEY_JWK" in text
     assert "src/licensing/signature.py" in text
+
+
+def test_launch_checklist_stale_facts_are_corrected() -> None:
+    """The 2026-12-26 audit corrections stay in the launch checklist."""
+    text = CHECKLIST.read_text(encoding="utf-8")
+    assert "name no payment provider" not in text
+    assert "Terms and privacy name <strong>Creem</strong> as merchant of record" in text
+    assert '"call_sites": 20' in text
+    assert "src/licensing/activation.py:482" in text
+    assert "15 sources" not in text
+    assert "20 sources across 8 assets" in text
+    assert "0.1.2" not in text
+    assert "0.1.3" in text
+    assert "only the merchant key" not in text
+    assert "<code>API_KEY</code> and <code>SIGNING_KEY_JWK</code>" in text
+    assert "2026-12-26" in text and "bedb7738" in text
+    assert "2026-12-24-staging-uat/baseline.json</code> is pending" in text

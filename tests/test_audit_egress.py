@@ -7,6 +7,8 @@ the flagging rules.
 
 from __future__ import annotations
 
+import json
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -225,3 +227,21 @@ def test_the_allow_list_is_found_from_a_deep_temp_path(tmp_path: Path) -> None:
 
     assert entry, "the allow-list is not found from a deep POSIX temp path"
     assert "_fetch" in entry
+
+
+def test_the_egress_audit_doc_carries_the_current_table_facts() -> None:
+    """The published audit names the count, date and allow-listed relay line."""
+    import subprocess
+
+    root = Path(__file__).resolve().parent.parent
+    payload = json.loads(
+        subprocess.run(
+            [sys.executable, str(root / "scripts" / "audit_egress.py"), "--json"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+    )
+    doc = (root / "docs" / "security" / "egress-audit.md").read_text(encoding="utf-8")
+    assert f"2026-12-26 run - {payload['scanned_files']} files, {len(payload['call_sites'])} sites, 0 flagged" in doc
+    assert "| 482 | `urllib.request.urlopen(request, timeout=timeout)` | ALLOW-LISTED |" in doc

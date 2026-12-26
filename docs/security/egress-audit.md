@@ -24,7 +24,7 @@ the default OCR path (RapidOCR/PP-OCRv6 on the PyTorch engine) is offline - its
 models are vendored in `src/data/ocr/` and pinned by SHA256, so it never
 downloads anything.
 
-**Verified:** 2026-12-01 - **Gate:** `python scripts/audit_egress.py` - wired into
+**Verified:** 2026-12-26 - **Gate:** `python scripts/audit_egress.py` - wired into
 `scripts/smoke.py` (Gate 0) and CI; **fails** if an unrecognised outbound call
 site is added to the product runtime.
 
@@ -58,32 +58,33 @@ user-configurable or target-derived address (any `*_url` identifier, `endpoint`,
 in the audit (the licence relay and the daily PyPI version check), one call at a
 time and with its reason; anything else is **FLAGGED** and fails the gate.
 
-## 3. Verified call sites (2026-12-01 run - 176 files, 19 sites, 0 flagged)
+## 3. Verified call sites (2026-12-26 run - 189 files, 20 sites, 0 flagged)
 
-Run: `python scripts/audit_egress.py --table` on 2026-12-01. The table below is
+Run: `python scripts/audit_egress.py --table` on 2026-12-26. The table below is
 that output verbatim; re-run the command rather than editing it.
 
 | File | Line | Call | Classification | Reason |
 |------|------|------|----------------|--------|
-| `src/cli/menu_renderer.py` | 358 | `httpx.get(f"{provider_url}/api/tags", timeout=LOCAL_MODEL_LIST_TIMEOUT)` | USER-CONFIGURED | target derived from user config / guarded target site |
-| `src/cli/menu_renderer.py` | 362 | `httpx.get(f"{provider_url}/v1/models", timeout=LOCAL_MODEL_LIST_TIMEOUT)` | USER-CONFIGURED | target derived from user config / guarded target site |
-| `src/cli/menu_renderer.py` | 366 | `httpx.get(f"{provider_url}/v1/models", timeout=LOCAL_MODEL_LIST_TIMEOUT)` | USER-CONFIGURED | target derived from user config / guarded target site |
-| `src/cli/menu_renderer.py` | 394 | `httpx.get(f"{provider_url.rstrip('/')}/models", timeout=8.0, headers=headers)` | USER-CONFIGURED | target derived from user config / guarded target site |
-| `src/licensing/activation.py` | 361 | `urllib.request.Request( # The relay address, in the statement itself: the egress audit cla` | USER-CONFIGURED | target derived from user config / guarded target site |
-| `src/licensing/activation.py` | 375 | `urllib.request.urlopen(request, timeout=timeout)` | ALLOW-LISTED | our licence relay: activation once and the update check once per version; never the store |
-| `src/llm_providers/__init__.py` | 150 | `httpx.Client( base_url=self._base_url, timeout=timeout_value if timeout_value else 300, )` | USER-CONFIGURED | target derived from user config / guarded target site |
-| `src/llm_providers/__init__.py` | 219 | `httpx.Client(base_url=f"{self._base_url}/v1", timeout=300)` | USER-CONFIGURED | target derived from user config / guarded target site |
-| `src/llm_providers/__init__.py` | 299 | `httpx.Client(base_url=f"{self._base_url}/v1", timeout=timeout)` | USER-CONFIGURED | target derived from user config / guarded target site |
-| `src/llm_providers/__init__.py` | 360 | `httpx.Client( base_url=self._base_url, timeout=300, headers={"Authorization": f"Bearer {se` | USER-CONFIGURED | target derived from user config / guarded target site |
-| `src/llm_providers/__init__.py` | 377 | `httpx.get(f"{candidate}/models", timeout=timeout)` | USER-CONFIGURED | target derived from user config / guarded target site |
-| `src/llm_providers/__init__.py` | 477 | `httpx.Client( base_url=self._base_url, timeout=timeout, headers={"Authorization": f"Bearer` | USER-CONFIGURED | target derived from user config / guarded target site |
-| `src/llm_providers/__init__.py` | 543 | `httpx.Client( base_url=self._base_url, timeout=300, # Azure authenticates with the api-key` | USER-CONFIGURED | target derived from user config / guarded target site |
-| `src/llm_providers/__init__.py` | 619 | `httpx.Client( base_url=self._base_url, timeout=timeout, headers={"api-key": self._api_key,` | USER-CONFIGURED | target derived from user config / guarded target site |
-| `src/llm_providers/__init__.py` | 666 | `httpx.get(probe_url, timeout=1.0)` | USER-CONFIGURED | target derived from user config / guarded target site |
-| `src/llm_providers/__init__.py` | 675 | `httpx.get(lm_url, timeout=1.0)` | USER-CONFIGURED | target derived from user config / guarded target site |
-| `src/llm_providers/__init__.py` | 684 | `httpx.get(ollama_url, timeout=1.0)` | USER-CONFIGURED | target derived from user config / guarded target site |
-| `src/version_check.py` | 253 | `urllib.request.Request(url, headers={"Accept": "application/json"})` | USER-CONFIGURED | target derived from user config / guarded target site |
-| `src/version_check.py` | 254 | `urllib.request.urlopen(request, timeout=timeout)` | ALLOW-LISTED | PyPI's JSON for this package (the daily update check); sends nothing about the customer |
+| `src/cli/menu_renderer.py` | 428 | `httpx.get(f"{provider_url}/api/tags", timeout=LOCAL_MODEL_LIST_TIMEOUT)` | USER-CONFIGURED | target derived from user config / guarded target site |
+| `src/cli/menu_renderer.py` | 432 | `httpx.get( f"{provider_url}/v1/models", timeout=LOCAL_MODEL_LIST_TIMEOUT, headers=_extra_h` | USER-CONFIGURED | target derived from user config / guarded target site |
+| `src/cli/menu_renderer.py` | 438 | `httpx.get( f"{provider_url}/v1/models", timeout=LOCAL_MODEL_LIST_TIMEOUT, headers=_extra_h` | USER-CONFIGURED | target derived from user config / guarded target site |
+| `src/cli/menu_renderer.py` | 473 | `httpx.get(f"{provider_url.rstrip('/')}/models", timeout=8.0, headers=headers)` | USER-CONFIGURED | target derived from user config / guarded target site |
+| `src/doctor.py` | 520 | `urllib.request.urlopen(url, timeout=1.0)` | USER-CONFIGURED | target derived from user config / guarded target site |
+| `src/licensing/activation.py` | 468 | `urllib.request.Request( # The relay address, in the statement itself: the egress audit cla` | USER-CONFIGURED | target derived from user config / guarded target site |
+| `src/licensing/activation.py` | 482 | `urllib.request.urlopen(request, timeout=timeout)` | ALLOW-LISTED | our licence relay: activation once and the update check once per version; never the store |
+| `src/llm_providers/__init__.py` | 181 | `httpx.Client( base_url=self._base_url, timeout=timeout_value if timeout_value else 300, he` | USER-CONFIGURED | target derived from user config / guarded target site |
+| `src/llm_providers/__init__.py` | 257 | `httpx.Client(base_url=f"{self._base_url}/v1", timeout=300, headers=self._extra())` | USER-CONFIGURED | target derived from user config / guarded target site |
+| `src/llm_providers/__init__.py` | 337 | `httpx.Client(base_url=f"{self._base_url}/v1", timeout=timeout)` | USER-CONFIGURED | target derived from user config / guarded target site |
+| `src/llm_providers/__init__.py` | 400 | `httpx.Client( base_url=self._base_url, timeout=300, headers=self.merged_headers({"Authoriz` | USER-CONFIGURED | target derived from user config / guarded target site |
+| `src/llm_providers/__init__.py` | 417 | `httpx.get(f"{candidate}/models", timeout=timeout)` | USER-CONFIGURED | target derived from user config / guarded target site |
+| `src/llm_providers/__init__.py` | 517 | `httpx.Client( base_url=self._base_url, timeout=timeout, headers=self.merged_headers({"Auth` | USER-CONFIGURED | target derived from user config / guarded target site |
+| `src/llm_providers/__init__.py` | 637 | `httpx.Client( base_url=self._base_url, timeout=300, # Azure authenticates with the api-key` | USER-CONFIGURED | target derived from user config / guarded target site |
+| `src/llm_providers/__init__.py` | 713 | `httpx.Client( base_url=self._base_url, timeout=timeout, headers=self.merged_headers({"api-` | USER-CONFIGURED | target derived from user config / guarded target site |
+| `src/llm_providers/__init__.py` | 762 | `httpx.get(probe_url, timeout=1.0)` | USER-CONFIGURED | target derived from user config / guarded target site |
+| `src/llm_providers/__init__.py` | 771 | `httpx.get(lm_url, timeout=1.0)` | USER-CONFIGURED | target derived from user config / guarded target site |
+| `src/llm_providers/__init__.py` | 780 | `httpx.get(ollama_url, timeout=1.0)` | USER-CONFIGURED | target derived from user config / guarded target site |
+| `src/version_check.py` | 261 | `urllib.request.Request(url, headers={"Accept": "application/json"})` | USER-CONFIGURED | target derived from user config / guarded target site |
+| `src/version_check.py` | 262 | `urllib.request.urlopen(request, timeout=timeout)` | ALLOW-LISTED | PyPI's JSON for this package (the daily update check); sends nothing about the customer |
 
 Two of these are **ALLOW-LISTED**: the licence relay, reached when a buyer
 activates a key and again when they install a new version, and the daily PyPI
