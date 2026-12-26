@@ -557,6 +557,48 @@ def test_skip_repair_panel_applies_a_captured_locator(monkeypatch: pytest.Monkey
     assert "#cart" in test_file.read_text(encoding="utf-8")
 
 
+def test_skip_repair_capture_passes_persisted_consent_mode_to_setup_script(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    fake_st = _FakeST()
+    _install_fake_st(monkeypatch, fake_st)
+    test_file = tmp_path / "test_skip.py"
+    test_file.write_text('def test_skip(page):\n    pytest.skip("no element")\n', encoding="utf-8")
+    fake_st.session_state.update(
+        {
+            "skip_repair_url": "https://shop.example.com/cart",
+            "skip_repair_file": str(test_file),
+            "skip_repair_test_name": "test_skip",
+            "skip_repair_line": 2,
+            "skip_repair_steps": ["evidence_tracker.navigate('https://shop.example.com/')"],
+            "skip_repair_status": "browser_opening",
+            "starting_url": "https://shop.example.com/",
+        }
+    )
+    seen: dict[str, object] = {}
+
+    def fake_setup(base_url: str, target_url: str, steps: list[str], *, consent_mode: str = "auto-dismiss") -> Any:
+        seen["consent_mode"] = consent_mode
+        return SimpleNamespace(state_file=None, page_url="https://shop.example.com/cart")
+
+    monkeypatch.setattr(ui_run_results, "_run_setup_script", fake_setup)
+    monkeypatch.setattr(
+        ui_run_results,
+        "load_setting",
+        lambda key, default=None: "leave-as-is" if key == "consent_mode" else default,
+    )
+    monkeypatch.setattr(
+        ui_run_results,
+        "run_codegen_session",
+        lambda *args, **kwargs: CodegenOutcome("cannot_replay", reason="state is gone"),
+    )
+
+    with pytest.raises(_Rerun):
+        ui_run_results._render_skip_repair_capture()
+
+    assert seen["consent_mode"] == "leave-as-is"
+
+
 def test_locator_repair_panel_shows_a_failed_session(monkeypatch: pytest.MonkeyPatch) -> None:
     fake_st = _FakeST()
     _install_fake_st(monkeypatch, fake_st)

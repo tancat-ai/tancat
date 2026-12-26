@@ -28,6 +28,7 @@ from src.journey_models import JourneyStep
 from src.journey_scraper import JourneyScraper
 from src.scraper import PageScraper
 from src.stateful_scraper import StatefulPageScraper
+from src.ui import ui_run_results
 from tests.apptest_support import APPTEST_TIMEOUT
 from tests.streamlit_app_test_helpers import APP_PATH
 
@@ -472,3 +473,50 @@ def test_journey_executor_payload_carries_consent_mode(monkeypatch: pytest.Monke
     monkeypatch.setattr("src.journey_executor.subprocess_run", fake_subprocess_run)
     execute_journey([], consent_mode="leave-as-is")
     assert seen["payload"]["consent_mode"] == "leave-as-is"
+
+
+def test_skip_repair_setup_script_leave_as_is_skips_banners_and_modals(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: dict[str, str] = {}
+
+    def fake_run(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        seen["script"] = Path(cmd[1]).read_text(encoding="utf-8")
+        return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    result = ui_run_results._run_setup_script(
+        "https://shop.example.com/",
+        "https://shop.example.com/checkout",
+        ["dismiss_consent_overlays(page)"],
+        consent_mode="leave-as-is",
+    )
+    script = seen["script"]
+    assert result.state_file is None
+    assert "return None" in script
+    assert "Accept All" not in script
+    assert "keyboard.press('Escape')" not in script
+    assert "Continue Shopping" not in script
+    assert "_dismiss_banners(page)" not in script
+    assert "dismiss_consent_overlays" not in script
+
+
+def test_skip_repair_setup_script_auto_dismiss_still_dismisses(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: dict[str, str] = {}
+
+    def fake_run(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        seen["script"] = Path(cmd[1]).read_text(encoding="utf-8")
+        return subprocess.CompletedProcess(args=cmd, returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    result = ui_run_results._run_setup_script(
+        "https://shop.example.com/",
+        "https://shop.example.com/checkout",
+        ["dismiss_consent_overlays(page)"],
+        consent_mode="auto-dismiss",
+    )
+    script = seen["script"]
+    assert result.state_file is None
+    assert "Accept All" in script
+    assert "keyboard.press('Escape')" in script
+    assert "Continue Shopping" in script
+    assert "continue_btn" in script
+    assert "_dismiss_banners(page)" in script

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import streamlit as st
 
+from src.browser_utils import CONSENT_MODE_AUTO_DISMISS, normalize_consent_mode
 from src.coverage_utils import build_coverage_analysis, build_coverage_display_rows
 from src.evidence_loader import humanize_error
 from src.failure_classifier import classify_failure
@@ -19,7 +20,9 @@ from src.locator_repair import (
 )
 from src.pytest_output_parser import RunResult, TestResult
 from src.self_healing import HealingReport, SelfHealingRunner
+from src.settings_store import load_setting
 from src.ui.ui_results import _handle_run_tests
+from src.ui.ui_sidebar import SETTING_CONSENT_MODE
 from src.url_utils import is_stateful_cart_checkout_path, normalize_url_path
 
 
@@ -501,10 +504,13 @@ def _render_skip_repair_capture() -> None:
     state_file = None
     codegen_url = target_url
     setup_warnings: list[str] = []
+    consent_mode = normalize_consent_mode(
+        str(st.session_state.get(SETTING_CONSENT_MODE) or load_setting(SETTING_CONSENT_MODE, "") or "")
+    )
     if steps_before:
         base_url = st.session_state.get("starting_url", "") or st.session_state.get("last_starting_url", "")
         with st.spinner("Running prerequisite steps to set up page state..."):
-            setup_result = _run_setup_script(base_url, target_url, steps_before)
+            setup_result = _run_setup_script(base_url, target_url, steps_before, consent_mode=consent_mode)
         state_file = setup_result.state_file
         if setup_result.page_url:
             codegen_url = setup_result.page_url
@@ -593,12 +599,21 @@ def _render_skip_repair_capture() -> None:
     st.rerun()
 
 
-def _run_setup_script(base_url: str, target_url: str, steps: list[str]) -> SetupScriptResult:
+def _run_setup_script(
+    base_url: str,
+    target_url: str,
+    steps: list[str],
+    *,
+    consent_mode: str = "auto-dismiss",
+) -> SetupScriptResult:
     """Run a setup script to execute prerequisite steps, and save the browser state.
 
     This creates a temporary script that navigates to the base URL, executes the
     given steps (from all previous tests), and saves the context storage state
     (cookies, localStorage) to a temporary JSON file.
+
+    ``consent_mode`` is honored in the generated script: auto-dismiss closes
+    consent banners and confirmation modals; leave-as-is leaves them alone.
 
     Returns:
         SetupScriptResult with the saved state file path and final page URL.
@@ -611,6 +626,11 @@ def _run_setup_script(base_url: str, target_url: str, steps: list[str]) -> Setup
 
     normalized_base = normalize_url_path(base_url)
     normalized_target = normalize_url_path(target_url)
+    mode = normalize_consent_mode(consent_mode)
+    auto_dismiss = mode == CONSENT_MODE_AUTO_DISMISS
+
+    def _dismiss_line(indent: str = "        ") -> list[str]:
+        return [f"{indent}_dismiss_banners(page)"] if auto_dismiss else []
 
     state_file = os.path.join(tempfile.gettempdir(), f"repair_state_{os.urandom(4).hex()}.json")
     page_url_file = f"{state_file}.url"
@@ -620,40 +640,52 @@ def _run_setup_script(base_url: str, target_url: str, steps: list[str]) -> Setup
     _target_path = urlparse(normalized_target).path.rstrip("/")
     _needs_cart_seeding = is_stateful_cart_checkout_path(_target_path)
 
+    if auto_dismiss:
+        helper_lines = [
+            "def _dismiss_banners(page, timeout=2000):",
+            "    '''Best-effort dismissal of cookie/consent banners.'''",
+            "    try: page.keyboard.press('Escape'); page.wait_for_timeout(300)",
+            "    except Exception: pass",
+            "    # Common consent button patterns",
+            "    _btn_texts = [",
+            "        'Consent', 'Accept', 'Accept All', 'OK', 'Got it',",
+            "        'Got It', 'I Agree', 'Agree', 'Allow', 'Allow All',",
+            "    ]",
+            "    for btn_text in _btn_texts:",
+            "        try:",
+            "            btn = page.locator(f'button:has-text(\"{btn_text}\")').first",
+            "            if btn.count() > 0 and btn.is_visible(timeout=500):",
+            "                btn.click(timeout=2000)",
+            "                page.wait_for_timeout(500)",
+            "                break",
+            "        except Exception: continue",
+            "    # Remove Google Consent TVM via JS",
+            "    try:",
+            "        page.evaluate('''",
+            "            () => {",
+            "                const el = document.querySelector('.fc-consent-root');",
+            "                if (el) el.remove();",
+            "                const overlay = document.querySelector('.fc-dialog-overlay');",
+            "                if (overlay) overlay.remove();",
+            "            }''');",
+            "        page.wait_for_timeout(300)",
+            "    except Exception: pass",
+            "",
+        ]
+    else:
+        helper_lines = [
+            "def _dismiss_banners(page, timeout=2000):",
+            "    '''Consent handling is leave-as-is: leave banners and modals alone.'''",
+            "    return None",
+            "",
+        ]
+
     script_lines = [
         "from playwright.sync_api import sync_playwright",
         "import re as _re",
         "from urllib.parse import urljoin",
         "",
-        "def _dismiss_banners(page, timeout=2000):",
-        "    '''Best-effort dismissal of cookie/consent banners.'''",
-        "    try: page.keyboard.press('Escape'); page.wait_for_timeout(300)",
-        "    except Exception: pass",
-        "    # Common consent button patterns",
-        "    _btn_texts = [",
-        "        'Consent', 'Accept', 'Accept All', 'OK', 'Got it',",
-        "        'Got It', 'I Agree', 'Agree', 'Allow', 'Allow All',",
-        "    ]",
-        "    for btn_text in _btn_texts:",
-        "        try:",
-        "            btn = page.locator(f'button:has-text(\"{btn_text}\")').first",
-        "            if btn.count() > 0 and btn.is_visible(timeout=500):",
-        "                btn.click(timeout=2000)",
-        "                page.wait_for_timeout(500)",
-        "                break",
-        "        except Exception: continue",
-        "    # Remove Google Consent TVM via JS",
-        "    try:",
-        "        page.evaluate('''",
-        "            () => {",
-        "                const el = document.querySelector('.fc-consent-root');",
-        "                if (el) el.remove();",
-        "                const overlay = document.querySelector('.fc-dialog-overlay');",
-        "                if (overlay) overlay.remove();",
-        "            }''');",
-        "        page.wait_for_timeout(300)",
-        "    except Exception: pass",
-        "",
+        *helper_lines,
         "try:",
         "    with sync_playwright() as p:",
         "        browser = p.chromium.launch(headless=True)",
@@ -661,12 +693,51 @@ def _run_setup_script(base_url: str, target_url: str, steps: list[str]) -> Setup
         "        page = context.new_page()",
         f"        page.goto({normalized_base!r})",
         "        page.wait_for_timeout(1500)",
-        "        _dismiss_banners(page)",
+        *_dismiss_line(),
     ]
 
     # Cart-seeding: add an item to the cart before navigating to a cart/checkout page.
     # Without this, the cart page will be empty and "Proceed to checkout" etc. won't exist.
     if _needs_cart_seeding:
+        modal_block_lines = [
+            (
+                "        # Dismiss the confirmation modal / added-to-cart popup"
+                if auto_dismiss
+                else "        # Leave confirmation modal / overlays as-is"
+            ),
+            "        if added_to_cart:",
+            (
+                "            print('[setup] Product added to cart, dismissing modal')"
+                if auto_dismiss
+                else "            print('[setup] Product added to cart; leaving overlays as-is')"
+            ),
+            "            page.wait_for_timeout(1000)",
+        ]
+        if auto_dismiss:
+            modal_block_lines.extend(
+                [
+                    "            # B-015 lesson: scope dismissal to modal containers - a",
+                    "            # visible 'Continue Shopping' button on the cart page itself",
+                    "            # (saucedemo) must not be clicked here.",
+                    "            _modal_sel = \"#cartModal, .modal, [role='dialog'], .modal-content\"",
+                    "            continue_btn = page.locator(f\"{_modal_sel} button:has-text('Continue Shopping'), {_modal_sel} .close-modal, {_modal_sel} .modal-footer button\").first",
+                    "            if continue_btn.count() > 0 and continue_btn.is_visible(timeout=2000):",
+                    "                continue_btn.click()",
+                    "                page.wait_for_timeout(1000)",
+                    "            else:",
+                    "                # Modal might have auto-dismissed or used a different pattern",
+                    "                page.wait_for_timeout(1500)",
+                ]
+            )
+        else:
+            modal_block_lines.append("            page.wait_for_timeout(500)")
+        modal_block_lines.extend(
+            [
+                "        else:",
+                "            print('[setup] WARNING: Could not add any product to cart!')",
+            ]
+        )
+
         _product_urls: list[str] = [urljoin(normalized_base, p) for p in ("/products", "/inventory.html")]
         script_lines.extend(
             [
@@ -698,7 +769,7 @@ def _run_setup_script(base_url: str, target_url: str, steps: list[str]) -> Setup
                 "        page.goto(_products_url)",
                 "        page.wait_for_load_state('networkidle')",
                 "        page.wait_for_timeout(1000)",
-                "        _dismiss_banners(page)",
+                *_dismiss_line(),
                 "        page.wait_for_timeout(500)",
                 # Try two strategies: (A) hover to reveal overlay Add-to-cart, (B) click into product detail
                 "        added_to_cart = False",
@@ -733,7 +804,7 @@ def _run_setup_script(base_url: str, target_url: str, steps: list[str]) -> Setup
                 "                product_link.click()",
                 "                page.wait_for_load_state('networkidle')",
                 "                page.wait_for_timeout(1000)",
-                "                _dismiss_banners(page)",
+                *_dismiss_line("                "),
                 "                page.wait_for_timeout(500)",
                 '                add_btn = page.locator(\'button:has-text("Add to cart"), a:has-text("Add to cart")\').first',
                 "                if add_btn.count() > 0 and add_btn.is_visible(timeout=1000):",
@@ -749,31 +820,14 @@ def _run_setup_script(base_url: str, target_url: str, steps: list[str]) -> Setup
                 "                _direct_btn.click()",
                 "                page.wait_for_timeout(1500)",
                 "                added_to_cart = True",
-                "        # Dismiss the confirmation modal / added-to-cart popup",
-                "        if added_to_cart:",
-                "            print('[setup] Product added to cart, dismissing modal')",
-                "            # Wait for confirmation modal",
-                "            page.wait_for_timeout(1000)",
-                "            # B-015 lesson: scope dismissal to modal containers — a",
-                "            # visible 'Continue Shopping' button on the cart page itself",
-                "            # (saucedemo) must not be clicked here.",
-                "            _modal_sel = \"#cartModal, .modal, [role='dialog'], .modal-content\"",
-                "            continue_btn = page.locator(f\"{_modal_sel} button:has-text('Continue Shopping'), {_modal_sel} .close-modal, {_modal_sel} .modal-footer button\").first",
-                "            if continue_btn.count() > 0 and continue_btn.is_visible(timeout=2000):",
-                "                continue_btn.click()",
-                "                page.wait_for_timeout(1000)",
-                "            else:",
-                "                # Modal might have auto-dismissed or used a different pattern",
-                "                page.wait_for_timeout(1500)",
-                "        else:",
-                "            print('[setup] WARNING: Could not add any product to cart!')",
+                *modal_block_lines,
                 "        # Navigate to the TARGET page (view_cart/checkout) to verify cart has items",
                 "        # and to establish the correct page context for codegen.",
                 f'        print("[setup] Navigating to target: {normalized_target!r}")',
                 f"        page.goto({normalized_target!r})",
                 "        page.wait_for_load_state('networkidle')",
                 "        page.wait_for_timeout(1500)",
-                "        _dismiss_banners(page)",
+                *_dismiss_line(),
                 "        page.wait_for_timeout(500)",
                 "        # Verify cart is not empty — log a warning if it appears empty",
                 "        _empty_cart_el = page.locator('#empty_cart, .cart_empty, [id*=\"empty\"]').first",
@@ -785,7 +839,7 @@ def _run_setup_script(base_url: str, target_url: str, steps: list[str]) -> Setup
                 f'        print("[setup] Returning to base URL for step replay: {normalized_base!r}")',
                 f"        page.goto({normalized_base!r})",
                 "        page.wait_for_timeout(1000)",
-                "        _dismiss_banners(page)",
+                *_dismiss_line(),
                 "        page.wait_for_timeout(500)",
             ]
         )
@@ -795,7 +849,10 @@ def _run_setup_script(base_url: str, target_url: str, steps: list[str]) -> Setup
         script_lines.append("        page.wait_for_timeout(300)")
         translated = translate_setup_step_to_python(step)
         if translated:
-            script_lines.extend(translated)
+            if not auto_dismiss:
+                translated = [line for line in translated if "_dismiss_banners(" not in line]
+            if translated:
+                script_lines.extend(translated)
             continue
 
         label_match = re.search(r"label=['\"]([^'\"]+)['\"]", step)
@@ -824,7 +881,7 @@ def _run_setup_script(base_url: str, target_url: str, steps: list[str]) -> Setup
                 f"        page.goto({normalized_target!r})",
                 "        page.wait_for_load_state('networkidle')",
                 "        page.wait_for_timeout(1500)",
-                "        _dismiss_banners(page)",
+                *_dismiss_line(),
                 "        page.wait_for_timeout(500)",
             ]
         )
