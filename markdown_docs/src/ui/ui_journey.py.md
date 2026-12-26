@@ -49,7 +49,7 @@ Converts a URL list into `goto` + `capture` step pairs.
 
 ### `_dict_to_journey_step(d) -> JourneyStep`
 
-Converts a session state dict to `JourneyStep`. Maps UI action names: `goto` → `navigate`.
+Converts a session state dict to `JourneyStep` through the shared contract in `src/journey_models.py`: `goto` saves as `navigate`, `capture` stays `capture`, and an unknown action raises a clear `ValueError`. UI labels are declared in `UI_JOURNEY_ACTION_OPTIONS` (`goto`, `click`, `fill`, `capture`, `wait`).
 
 ## How It Works (Internals)
 

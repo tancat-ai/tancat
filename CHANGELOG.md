@@ -10,6 +10,7 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 ## [Unreleased]
 
 ### Fixed
+- **One journey action contract across the UI, CLI and executor.** Canonical actions are `navigate` (`goto` alias), `click`, `fill`, `wait` and `capture` (`scrape` alias). Every action offered by the UI and CLI now saves and runs through the same validator; the executor handles `scrape` like `capture` and rejects an unknown action with a clear failure instead of silently ignoring it. Saved journey steps now round-trip every field, including the link preference and timeout, and the wait action honors the UI duration field. (2026-12-26, t-2296, j-0563)
 - **Saved settings and headless flags now follow one precedence.** For `pom_mode` and `consent_mode`, an explicit `tancat run` flag (`--pom` / `--no-pom` or `--consent-mode`) wins over the saved UI/CLI setting, and the saved setting wins over the default (flat off; auto-dismiss). Plan Type/Source kind and Test Table Action hint are labelled as metadata/hints, Intent as a fallback hint, the URL-source singleton menu is gone, and `Remove saved key` returns to the menu cleanly. (2026-12-26, t-2298, j-0565)
 - **Consent handling now does what each option says.** Consent Handling offers only `auto-dismiss` (default, closes consent banners automatically) and `leave-as-is`; the unused `test-consent-flow` option is removed. `leave-as-is` keeps consent banners on screen during generation scrapes and generated test runs, while `auto-dismiss` continues to close them. (2026-12-26, t-2287, j-0561)
 
