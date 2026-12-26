@@ -46,7 +46,7 @@ Returns:
 
 Behavior:
 
-- Converts each `JourneyStep` and optional `CredentialProfile` to dictionaries with `asdict()`.
+- Converts each `JourneyStep` with `JourneyStep.to_dict()` (all fields, including `prefer_link`) and the optional `CredentialProfile` with `asdict()`.
 - Builds a JSON payload containing steps, credentials, timeout, and starting URL.
 - Resolves the subprocess target to this module's own `journey_executor.py` path.
 - Calls `subprocess_run(...)` with the `--execute-journey` flag.
@@ -88,12 +88,12 @@ State tracked during execution:
 
 Step handling:
 
-- `goto` / `navigate`: requires `step.url`, navigates with `networkidle`, dismisses consent overlays, updates `base_domain`, detects auth redirects, detects SSO, checks page HTML for CAPTCHA and MFA.
+- Steps are validated through `validate_journey_action()` from the shared contract in `src/journey_models.py`; an unknown action is recorded in `failed_steps` with a clear message instead of being ignored.
+- `navigate` (including the `goto` alias): requires `step.url`, navigates with `networkidle`, dismisses consent overlays when auto-dismiss is active, updates `base_domain`, detects auth redirects, detects SSO, checks page HTML for CAPTCHA and MFA.
 - `click`: clicks by `step.selector` through `_click_with_locator()`, or by `step.text` with Playwright text lookup when no selector is provided.
 - `fill`: requires `step.selector`, resolves credential templates in `step.text`, and fills through `_fill_with_locator()`.
-- `submit`: tries a small ordered set of common submit button selectors and records a failure if none are found.
-- `capture`: extracts elements from current HTML with `PageScraper._extract_elements_from_html(...)`, optionally enriches them with a CDP accessibility snapshot, and stores them under the current URL.
-- `wait`: waits for a numeric duration from `step.description` with a default of `1.0` second, then optionally waits for `step.selector`.
+- `capture` (including the `scrape` alias): extracts elements from current HTML with `PageScraper._extract_elements_from_html(...)`, optionally enriches them with a CDP accessibility snapshot, and stores them under the current URL.
+- `wait`: waits for `journey_wait_seconds(step)` (reads duration from `step.text` first, then `step.description`, default `1.0` second), then optionally waits for `step.selector`.
 
 Failure handling:
 

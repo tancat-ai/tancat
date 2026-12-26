@@ -33,7 +33,9 @@ from src.journey_models import (
     JourneyStep,
     ObservedStep,
     ObservedTrail,
+    journey_wait_seconds,
     substitute_templates,
+    validate_journey_action,
 )
 from src.scraper import PageScraper
 
@@ -103,10 +105,12 @@ def _execute_journey_sync(
                     continue
 
                 try:
-                    if step.action == "goto" or step.action == "navigate":
+                    action = validate_journey_action(step.action)
+                    observed.action = action
+                    if action == "navigate":
                         target_url = step.url or ""
                         if not target_url:
-                            failed_steps.append(f"Step {step_index + 1}: goto/navigate without url")
+                            failed_steps.append(f"Step {step_index + 1}: navigate/goto without url")
                             continue
 
                         page.goto(target_url, wait_until="networkidle", timeout=step.timeout_ms)
@@ -154,7 +158,7 @@ def _execute_journey_sync(
                             error_message = "MFA prompt detected — automated login not supported"
                             failed_steps.append(f"Step {step_index + 1}: {error_message}")
 
-                    elif step.action == "click":
+                    elif action == "click":
                         selector = step.selector
                         text = step.text
                         if not selector and text:
@@ -172,7 +176,7 @@ def _execute_journey_sync(
                         except Exception as e:
                             failed_steps.append(f"Step {step_index + 1}: click '{selector}' failed — {e}")
 
-                    elif step.action == "fill":
+                    elif action == "fill":
                         selector = step.selector
                         if not selector:
                             failed_steps.append(f"Step {step_index + 1}: fill without selector")
@@ -185,28 +189,7 @@ def _execute_journey_sync(
                             failed_steps.append(f"Step {step_index + 1}: fill '{selector}' failed — {e}")
                             observed.error = str(e)
 
-                    elif step.action == "submit":
-                        # Submit — click submit button
-                        submit_selectors = [
-                            "input[type='submit']",
-                            "button[type='submit']",
-                            "button:has-text('Submit')",
-                            "button:has-text('submit')",
-                        ]
-                        clicked = False
-                        for sel in submit_selectors:
-                            try:
-                                loc = page.locator(sel).first
-                                if loc.count() > 0:
-                                    loc.click(timeout=step.timeout_ms)
-                                    clicked = True
-                                    break
-                            except Exception:
-                                continue
-                        if not clicked:
-                            failed_steps.append(f"Step {step_index + 1}: submit — no submit button found")
-
-                    elif step.action == "capture":
+                    elif action == "capture":
                         html = page.content()
                         elements = html_scraper._extract_elements_from_html(html, base_url=page.url)  # noqa: SLF001
                         try:
@@ -217,12 +200,8 @@ def _execute_journey_sync(
                             pass
                         captured_pages[current_url] = elements
 
-                    elif step.action == "wait":
-                        wait_desc = step.description or "1.0"
-                        try:
-                            wait_seconds = float(wait_desc)
-                        except ValueError:
-                            wait_seconds = 1.0
+                    elif action == "wait":
+                        wait_seconds = journey_wait_seconds(step)
                         page.wait_for_timeout(int(wait_seconds * 1000))
                         # Also wait for selector if provided
                         if step.selector:
@@ -273,7 +252,9 @@ def execute_journey(
 
     Serialises steps to JSON, spawns subprocess, deserialises JourneyResult.
     """
-    steps_data = [asdict(s) for s in journey_steps]
+    for step in journey_steps:
+        validate_journey_action(step.action)
+    steps_data = [s.to_dict() for s in journey_steps]
     credential_data = asdict(credential_profile) if credential_profile else None
 
     payload = {
@@ -417,22 +398,27 @@ def _run_execute_journey_entry() -> int:
         )
         return 1
 
-    # Reconstruct journey steps
+    # Reconstruct journey steps through the shared contract/serializer.
     steps_data = payload.get("journey_steps", [])
     steps: list[JourneyStep] = []
-    for s in steps_data:
+    invalid_steps: list[str] = []
+    for index, s in enumerate(steps_data):
         if not isinstance(s, dict):
+            invalid_steps.append(f"Step {index + 1}: journey step is not an object")
             continue
-        steps.append(
-            JourneyStep(
-                action=str(s.get("action", "")),
-                url=str(s["url"]) if s.get("url") else None,
-                selector=str(s["selector"]) if s.get("selector") else None,
-                text=str(s["text"]) if s.get("text") else None,
-                description=str(s.get("description", "")),
-                timeout_ms=int(s.get("timeout_ms", 30_000)),
-            )
+        try:
+            steps.append(JourneyStep.from_dict(s))
+        except ValueError as exc:
+            invalid_steps.append(f"Step {index + 1}: {exc}")
+    if invalid_steps:
+        result = JourneyResult(
+            success=False,
+            captured_pages={},
+            failed_steps=invalid_steps,
+            error_message=invalid_steps[0],
         )
+        print(json.dumps(result.to_dict()))
+        return 0
 
     # Reconstruct credential profile
     credential_data = payload.get("credential_profile")
