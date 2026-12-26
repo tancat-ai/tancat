@@ -55,7 +55,10 @@ def test_logo_header_has_clear_hierarchy_and_attached_subtitle(monkeypatch: pyte
     assert "max-width:52ch" in html
     assert "max-width:68ch" not in html
 
-    # Content is unchanged.
+    # Content: title plus one short plain tagline, no algorithm jargon.
     text = " ".join(html.split())
     assert ">TanCat</h1>" in html
-    assert "Generate placeholder-first pytest sync Playwright tests, then resolve them against scraped pages." in text
+    assert "From user story to Playwright tests." in text
+    assert "placeholder-first" not in text.lower()
+    assert "pytest sync" not in text.lower()
+    assert "scraped pages" not in text.lower()
