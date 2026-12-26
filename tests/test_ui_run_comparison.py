@@ -10,7 +10,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from src.run_result_persistence import PersistedRunResult
-from src.ui.ui_run_comparison import _delta_label, _run_label
+from src.ui.ui_run_comparison import _RESULT_OPTIONS, _delta_label, _result_kind, _result_text, _run_label
 
 
 def _run(**kwargs: object) -> PersistedRunResult:
@@ -46,6 +46,104 @@ def test_run_label_formats_counts() -> None:
 def test_run_label_handles_short_run_id() -> None:
     label = _run_label(_run(run_id="abc123", total=3, passed=2, failed=1))
     assert "2 passed" in label and "1 failed" in label
+
+
+@pytest.mark.parametrize(
+    ("counts", "expected"),
+    [
+        (None, ("Not run yet", "Not run yet")),
+        (
+            {"total": 0, "passed": 0, "failed": 0, "skipped": 0, "errors": 0},
+            ("No tests ran", "No tests"),
+        ),
+        (
+            {"total": 2, "passed": 2, "failed": 0, "skipped": 0, "errors": 0},
+            ("2 passed", "Passed"),
+        ),
+        (
+            {"total": 2, "passed": 1, "failed": 1, "skipped": 0, "errors": 0},
+            ("1 passed, 1 failed", "Has failures"),
+        ),
+        (
+            {"total": 1, "passed": 0, "failed": 0, "skipped": 0, "errors": 1},
+            ("0 passed, 1 errors", "Has failures"),
+        ),
+        (
+            {"total": 3, "passed": 2, "failed": 0, "skipped": 1, "errors": 0},
+            ("2 passed, 1 skipped", "Passed with skips"),
+        ),
+        (
+            {"total": 2, "passed": 0, "failed": 0, "skipped": 2, "errors": 0},
+            ("0 passed, 2 skipped", "Skipped only"),
+        ),
+        (
+            {"total": 3, "passed": 1, "failed": 0, "skipped": 0, "errors": 0},
+            ("1 passed", "Other result"),
+        ),
+    ],
+)
+def test_result_text_and_kind_use_truthful_buckets(counts: dict[str, int] | None, expected: tuple[str, str]) -> None:
+    assert _result_text(counts) == expected
+    assert _result_kind(counts) == expected[1]
+
+
+def test_result_filter_offers_and_selects_every_truthful_bucket(_isolated_storage_root: Path) -> None:
+    root = _isolated_storage_root
+    outcomes: list[tuple[str, dict[str, int] | None]] = [
+        ("passed", {"total": 2, "passed": 2, "failed": 0, "skipped": 0, "errors": 0}),
+        ("failed", {"total": 2, "passed": 1, "failed": 1, "skipped": 0, "errors": 0}),
+        ("error", {"total": 1, "passed": 0, "failed": 0, "skipped": 0, "errors": 1}),
+        ("mixed", {"total": 3, "passed": 2, "failed": 0, "skipped": 1, "errors": 0}),
+        ("skipped", {"total": 2, "passed": 0, "failed": 0, "skipped": 2, "errors": 0}),
+        ("zero", {"total": 0, "passed": 0, "failed": 0, "skipped": 0, "errors": 0}),
+        ("notrun", None),
+        ("other", {"total": 3, "passed": 1, "failed": 0, "skipped": 0, "errors": 0}),
+    ]
+    run_ids: list[str] = []
+    for index, (label, outcome) in enumerate(outcomes):
+        run_id = f"20261224-{120000 + index:06d}-{label}"
+        run_ids.append(run_id)
+        _write_run(
+            root,
+            run_id,
+            created_at=f"2026-12-24T12:{index:02d}:00+00:00",
+            story=f"Story {label}",
+            outcome=outcome,
+        )
+
+    expected_by_filter = {
+        "All results": set(run_ids),
+        "Passed": {run_ids[0]},
+        "Passed with skips": {run_ids[3]},
+        "Skipped only": {run_ids[4]},
+        "Has failures": {run_ids[1], run_ids[2]},
+        "No tests": {run_ids[5]},
+        "Not run yet": {run_ids[6]},
+        "Other result": {run_ids[7]},
+    }
+    assert set(_RESULT_OPTIONS) == set(expected_by_filter)
+
+    at = AppTest.from_function(_render_compare, default_timeout=30)
+    at.run(timeout=30)
+    assert not at.exception, at.exception
+    result_box = next(box for box in at.selectbox if box.label == "Result")
+    assert list(result_box.options) == list(_RESULT_OPTIONS)
+
+    for value, expected in expected_by_filter.items():
+        result_box = next(box for box in at.selectbox if box.label == "Result")
+        result_box.set_value(value)
+        at.run(timeout=30)
+        assert not at.exception, at.exception
+        picker = at.dataframe[0].value
+        assert set(picker["Run id"]) == expected, (value, list(picker["Run id"]))
+        assert len(picker) == len(expected)
+
+    # A skipped-only run is never presented or selectable as Passed.
+    result_box = next(box for box in at.selectbox if box.label == "Result")
+    result_box.set_value("Skipped only")
+    at.run(timeout=30)
+    skipped_table = at.dataframe[0].value
+    assert list(skipped_table["Result"]) == ["0 passed, 2 skipped"]
 
 
 def test_merge_rerun_results_keeps_passing_tests() -> None:
