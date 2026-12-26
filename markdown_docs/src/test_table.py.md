@@ -16,8 +16,10 @@ skeleton function (Phase 3 hook via `table_to_conditions()`).
 ## Classes
 - **`TestRow`** (frozen dataclass): One concrete test scenario expanded from a
   condition. Fields: `id` ("T01"), `condition_ref` ("TC01.03"), `intent`,
-  `expected_action` (SELECT|CLICK|FILL|ASSERT|NAVIGATE), `expected_target`,
-  `row_index`. `to_dict()` / `from_dict()` round-trip for session-state/editor use.
+  `expected_action` (SELECT|CLICK|FILL|ASSERT|NAVIGATE wording hint), `expected_target`,
+  `row_index`. `expected_action` is included in the expected text sent to the
+  generator; it does not select a Playwright method by itself. `to_dict()` /
+  `from_dict()` round-trip for session-state/editor use.
 - **`TestTable`** (frozen dataclass): Tester-reviewable collection of rows with
   CRUD (`add_row`, `remove_row`, `update_row`), confirmation (`confirm`,
   `confirm_condition`), and counting (`rows_for_condition`, `tests_count_for` —
