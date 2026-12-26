@@ -67,7 +67,7 @@ HTTP-based model discovery for each provider type.
 
 ### `_prompt_openai_api_key() -> str`
 
-Prompts for cloud OpenAI API key. Reuses existing env var if present.
+Prompts for a cloud provider API key. Reuses an existing env var or saved key. Choosing `Remove saved key` deletes the saved key, prints a clear return message and returns an empty string so the caller returns to the previous menu instead of immediately asking for a new key.
 
 ## User Story Collection
 
@@ -81,7 +81,7 @@ Interactive input with two modes:
 
 ### `collect_urls() -> tuple[str, str]`
 
-Returns `(starting_url, additional_urls)` via manual entry.
+Returns `(starting_url, additional_urls)` via manual entry. There is no separate URL-source menu; the prompt enters manual URLs directly.
 
 ### `parse_target_urls(base_url, urls_input) -> list[str]`
 

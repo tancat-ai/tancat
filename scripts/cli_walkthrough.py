@@ -214,9 +214,8 @@ NAV_STEPS: list[dict[str, Any]] = [
     dict(prompt="Enter selection:", choice="Enter User Story", expect="User Story Input", timeout=30),
     dict(prompt="Enter selection:", choice="Paste Text", expect="Paste your user story", timeout=30),
     dict(prompt="Paste your user story", send=STORY, expect="Enter selection:", timeout=60),
-    # 7. Enter Target URLs -> manual entry
+    # 7. Enter Target URLs -> Starting URL prompt directly
     dict(prompt="Enter selection:", choice="Target URL", expect="Target URLs", timeout=30),
-    dict(prompt="Enter selection:", choice="Enter manually", expect="Starting URL", timeout=30),
     dict(
         prompt="Starting URL",
         send="https://automationexercise.com/\nhttps://automationexercise.com/\n",
@@ -274,9 +273,8 @@ FULL_STEPS: list[dict[str, Any]] = [
     dict(prompt="Enter selection:", choice="Enter User Story", expect="User Story Input", timeout=30),
     dict(prompt="Enter selection:", choice="Paste Text", expect="Paste your user story", timeout=30),
     dict(prompt="Paste your user story", send=STORY, expect="Enter selection:", timeout=60),
-    # URLs -> manual entry
+    # URLs -> Starting URL prompt directly
     dict(prompt="Enter selection:", choice="Target URL", expect="Target URLs", timeout=30),
-    dict(prompt="Enter selection:", choice="Enter manually", expect="Starting URL", timeout=30),
     dict(
         prompt="Starting URL",
         send="https://automationexercise.com/\nhttps://automationexercise.com/\n",

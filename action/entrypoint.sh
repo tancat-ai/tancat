@@ -374,8 +374,13 @@ run_generate_only() {
     --url "$URL"
     --workspace "$WS_NAME"
     --storage-root "$WORKSPACE_ROOT"
+    --consent-mode auto-dismiss
   )
-  [ "$POM" = "true" ] && DRIVER_ARGS+=(--pom)
+  if [ "$POM" = "true" ]; then
+    DRIVER_ARGS+=(--pom)
+  else
+    DRIVER_ARGS+=(--no-pom)
+  fi
   [ -n "$CREDENTIAL_PROFILE" ] && DRIVER_ARGS+=(--credential-profile "$CREDENTIAL_PROFILE")
   if [ -n "$IGNORE_FILE" ]; then
     DRIVER_ARGS+=(--ignore-file "$(resolve_path "$IGNORE_FILE")")
@@ -470,8 +475,13 @@ run_generate_and_run() {
       --url "$URL"
       --workspace "$WS_NAME"
       --storage-root "$WORKSPACE_ROOT"
+      --consent-mode auto-dismiss
     )
-    [ "$POM" = "true" ] && DRIVER_ARGS+=(--pom)
+    if [ "$POM" = "true" ]; then
+      DRIVER_ARGS+=(--pom)
+    else
+      DRIVER_ARGS+=(--no-pom)
+    fi
     [ -n "$CREDENTIAL_PROFILE" ] && DRIVER_ARGS+=(--credential-profile "$CREDENTIAL_PROFILE")
     if [ -n "$IGNORE_FILE" ]; then
       DRIVER_ARGS+=(--ignore-file "$(resolve_path "$IGNORE_FILE")")

@@ -27,7 +27,18 @@ from src.pytest_output_parser import RunResult, is_run_result
 from src.run_result_persistence import load_all_run_results
 from src.spec_analyzer import TestCondition
 from src.storage import get_storage
-from src.test_table import TestRow, TestTable, table_to_conditions, write_table_record
+from src.test_plan import (
+    PLAN_INTENT_COLUMN_LABEL,
+    PLAN_SRC_COLUMN_LABEL,
+    PLAN_TYPE_COLUMN_LABEL,
+)
+from src.test_table import (
+    ACTION_HINT_COLUMN_LABEL,
+    TestRow,
+    TestTable,
+    table_to_conditions,
+    write_table_record,
+)
 from src.ui_pipeline import (
     PipelineSessionState,
     parse_requirements_text,
@@ -234,20 +245,25 @@ def _display_conditions_table(plan: Any, resolved_targets: dict[str, str] | None
         target = (resolved_targets or {}).get(c.id, "")
         if target:
             print(f"  {'':<{id_w}} {'':<{type_w}} {'':<{intent_w}}   resolved target: {target}")
+    print("  Note: Type and Source kind are metadata; Intent is a fallback hint, not a generation command.")
 
 
 _CONDITION_FIELDS: list[tuple[str, str, list[str]]] = [
-    ("type", "Condition type", ["happy_path", "boundary", "negative", "exploratory", "regression", "ambiguity"]),
+    (
+        "type",
+        PLAN_TYPE_COLUMN_LABEL,
+        ["happy_path", "boundary", "negative", "exploratory", "regression", "ambiguity"],
+    ),
     (
         "intent",
-        "Intent",
+        PLAN_INTENT_COLUMN_LABEL,
         ["element_presence", "element_behavior", "state_assertion", "journey_step", "journey_outcome"],
     ),
     ("text", "Condition text", []),
     ("expected", "Expected result", []),
     ("source", "Source reference", []),
     ("flagged", "Flagged for review", ["true", "false"]),
-    ("src", "Source kind", ["ai", "manual", "automation"]),
+    ("src", PLAN_SRC_COLUMN_LABEL, ["ai", "manual", "automation"]),
 ]
 
 
@@ -451,11 +467,11 @@ def _display_test_rows_table(table: Any) -> None:
         print(yellow("  No test rows in table."))
         return
 
-    id_w, cond_w, action_w, ok_w = 6, 10, 10, 4
+    id_w, cond_w, action_w, ok_w = 6, 10, 12, 4
     terminal = shutil.get_terminal_size((120, 24))
     text_width = max(40, terminal.columns - (2 + id_w + 1 + cond_w + 1 + action_w + 1 + ok_w + 1 + 1))
 
-    print(f"\n  {'ID':<{id_w}} {'Cond':<{cond_w}} {'Action':<{action_w}} {'OK':<{ok_w}} {'Intent'}")
+    print(f"\n  {'ID':<{id_w}} {'Cond':<{cond_w}} {ACTION_HINT_COLUMN_LABEL:<{action_w}} {'OK':<{ok_w}} {'Intent'}")
     print("  " + "-" * max(40, min(120, terminal.columns - 2)))
     for row in table.rows:
         reviewed = "✔" if row.id in table.confirmed_row_ids else "–"
@@ -465,11 +481,12 @@ def _display_test_rows_table(table: Any) -> None:
         )
         for extra in lines[1:]:
             print(f"  {'':<{id_w}} {'':<{cond_w}} {'':<{action_w}} {'':<{ok_w}} {extra}")
+    print("  Note: Action hint is wording in the expected result, not a fixed Playwright method.")
 
 
 _ROW_FIELDS: list[tuple[str, str, list[str]]] = [
     ("intent", "Intent", []),
-    ("expected_action", "Action", ["SELECT", "CLICK", "FILL", "ASSERT", "NAVIGATE"]),
+    ("expected_action", ACTION_HINT_COLUMN_LABEL, ["SELECT", "CLICK", "FILL", "ASSERT", "NAVIGATE"]),
     ("expected_target", "Target", []),
 ]
 

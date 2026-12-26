@@ -27,6 +27,14 @@ from src.spec_analyzer import TestCondition, infer_condition_intent
 
 TestAction = Literal["SELECT", "CLICK", "FILL", "ASSERT", "NAVIGATE"]
 
+#: ``expected_action`` is a wording hint sent with the expected result, not a
+#: deterministic instruction that selects a Playwright method by itself.
+ACTION_HINT_COLUMN_LABEL = "Action hint"
+ACTION_HINT_COLUMN_HELP = (
+    "Wording hint included in the expected result sent to the generator; it does not select a "
+    "Playwright method by itself."
+)
+
 #: Hard ceiling on rows the LLM may produce for a single condition.
 DEFAULT_MAX_ROWS_PER_CONDITION = 10
 
@@ -87,6 +95,7 @@ class TestRow:
     id: str  # "T01"
     condition_ref: str  # "TC01.03"
     intent: str  # "Verify Name A-Z produces ascending name order"
+    #: Wording hint for the expected result sent to the generator (not a fixed method).
     expected_action: TestAction = "ASSERT"
     expected_target: str = ""  # e.g. "sort dropdown, option 'Name A-Z'"
     row_index: int = 0  # display order

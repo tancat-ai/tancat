@@ -128,9 +128,11 @@ Windows user without Git Bash has no documented path. As it should be:
 CI depends on these; the spec pins them:
 
 1. `tancat run`'s flags exactly as printed by `tancat run --help` today: `--story`,
-   `--url`, `--criteria`, `--workspace`, `--storage-root`, `--pom`, `--provider`,
-   `--model`, `--llm-base-url`, `--llm-api-key`, `--credential-profile`, `--ignore-file`,
-   `--danger-zone`, `--allowed-domains`, `--allow-private-networks`, `--json`.
+   `--url`, `--criteria`, `--workspace`, `--storage-root`, `--pom`, `--no-pom`,
+   `--consent-mode`, `--provider`, `--model`, `--llm-base-url`, `--llm-api-key`,
+   `--header`, `--credential-profile`, `--ignore-file`, `--jira-project-key`,
+   `--skeleton-file`, `--conditions-file`, `--danger-zone`, `--allowed-domains`,
+   `--allow-private-networks`, `--json`.
 2. The exit-code triple 0/1/2 and their meanings.
 3. The `--json` object key set: `ok`, `exit_code`, `mode`, `package`, `manifest`,
    `workspace`, `test_count`, `conditions`, `unresolved`, `skipped_lines`, `ignores`,
