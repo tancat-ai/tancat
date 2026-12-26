@@ -48,7 +48,9 @@ from src.journey_models import (
     ObservedStep,
     ObservedTrail,
     ScrapedStep,
+    journey_wait_seconds,
     substitute_templates,
+    validate_journey_action,
 )
 from src.locator_builder import build_robust_locator
 from src.placeholder_resolver import PlaceholderResolver
@@ -154,7 +156,12 @@ class JourneyScraper:
             Dictionary mapping URL → list of scraped elements.
             Elements from later steps may overwrite earlier elements for the same URL.
         """
-        cleaned = [s for s in steps if s and s.action in ("navigate", "click", "fill", "wait", "scrape", "capture")]
+        cleaned: list[JourneyStep] = []
+        for s in steps:
+            if s is None:
+                continue
+            validate_journey_action(s.action)
+            cleaned.append(s)
         if not cleaned:
             # B-055: an empty step list yields no pages and no trail. Never drop
             # that in silence - the caller then resolves against the start page.
@@ -180,18 +187,8 @@ class JourneyScraper:
         """Run the sync Playwright journey in a clean subprocess (avoids Windows nested loop issues)."""
         import subprocess
 
-        # Serialize steps to JSON for subprocess
-        steps_data = [
-            {
-                "action": s.action,
-                "url": s.url,
-                "selector": s.selector,
-                "text": s.text,
-                "description": s.description,
-                "timeout_ms": s.timeout_ms,
-            }
-            for s in steps
-        ]
+        # Serialize every field through the shared journey step serializer.
+        steps_data = [s.to_dict() for s in steps]
         payload = {
             "starting_url": self.starting_url,
             "timeout_ms": self.timeout_ms,
@@ -359,7 +356,7 @@ class JourneyScraper:
 
                     for attempt in range(1, self.max_retries + 1):
                         try:
-                            if step.action == "navigate" and step.url:
+                            if step.action in ("navigate", "goto") and step.url:
                                 current_url = self._navigate_to(page, step.url, step.timeout_ms)
 
                             elif step.action == "click":
@@ -500,11 +497,7 @@ class JourneyScraper:
                                     self._fill_selector(page, selector, step.text, step.timeout_ms)
 
                             elif step.action == "wait":
-                                wait_time = (
-                                    float(step.description)
-                                    if step.description and step.description.replace(".", "").isdigit()
-                                    else 1.0
-                                )
+                                wait_time = journey_wait_seconds(step)
                                 page.wait_for_timeout(int(wait_time * 1000))
 
                             elif step.action == "scrape" and current_url:
@@ -523,7 +516,7 @@ class JourneyScraper:
                                 output[current_url] = elements
 
                             # Auto-scrape after navigation if no explicit scrape step
-                            if step.action == "navigate" and current_url:
+                            if step.action in ("navigate", "goto") and current_url:
                                 elements = self._scrape_current_page(page, current_url, context)
                                 output[current_url] = elements
 

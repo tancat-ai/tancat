@@ -524,16 +524,11 @@ def _collect_journey_inline_inner(session: Session) -> None:
         return
     converted: list[JourneyStep] = []
     for s in raw_steps:
-        converted.append(
-            JourneyStep(
-                action=s["action"],
-                url=s.get("url"),
-                selector=s.get("selector"),
-                text=s.get("text"),
-                description=s.get("description", ""),
-                timeout_ms=int(s.get("timeout_ms", "30000")),
-            )
-        )
+        try:
+            converted.append(JourneyStep.from_dict(s))
+        except ValueError as exc:
+            print(error(f"  Invalid journey step: {exc}"))
+            return
     session.journey_steps = converted
     if session.journey_steps:
         print(green(f"  ✓ Journey configured with {len(session.journey_steps)} step(s)."))

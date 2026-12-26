@@ -8,21 +8,92 @@ without pulling in Playwright or subprocess machinery.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
 from typing import Any
+
+# ---------------------------------------------------------------------------
+# Journey action contract
+# ---------------------------------------------------------------------------
+#: Canonical journey actions handled by the executor and offered by the UI/CLI.
+JOURNEY_ACTION_NAVIGATE = "navigate"
+JOURNEY_ACTION_CLICK = "click"
+JOURNEY_ACTION_FILL = "fill"
+JOURNEY_ACTION_WAIT = "wait"
+JOURNEY_ACTION_CAPTURE = "capture"
+JOURNEY_ACTIONS: tuple[str, ...] = (
+    JOURNEY_ACTION_NAVIGATE,
+    JOURNEY_ACTION_CLICK,
+    JOURNEY_ACTION_FILL,
+    JOURNEY_ACTION_WAIT,
+    JOURNEY_ACTION_CAPTURE,
+)
+
+#: Labels users already know from a surface, mapped to their canonical action.
+JOURNEY_ACTION_ALIASES: dict[str, str] = {
+    "goto": JOURNEY_ACTION_NAVIGATE,
+    "scrape": JOURNEY_ACTION_CAPTURE,
+}
+
+
+def canonical_journey_action(action: str) -> str:
+    """Return the canonical action name for a label or alias (never raises)."""
+    key = "" if action is None else str(action).strip().lower()
+    return JOURNEY_ACTION_ALIASES.get(key, key)
+
+
+def validate_journey_action(action: str) -> str:
+    """Return the canonical action name, or raise ``ValueError`` with the contract.
+
+    Every surface (UI, CLI, executor) saves and runs steps through this one
+    function so a new label cannot silently sit in a surface with no handler.
+    """
+    canonical = canonical_journey_action(action)
+    if canonical not in JOURNEY_ACTIONS:
+        aliases = ", ".join(f"{alias} -> {target}" for alias, target in JOURNEY_ACTION_ALIASES.items())
+        raise ValueError(
+            f"Unknown journey action {action!r}. Supported actions: {', '.join(JOURNEY_ACTIONS)}. "
+            f"Accepted aliases: {aliases}."
+        )
+    return canonical
+
+
+def journey_wait_seconds(step: JourneyStep) -> float:
+    """Return the wait duration for a wait step: ``text`` first, then ``description``.
+
+    The UI stores the duration in ``text`` (next to fill's value); older saved
+    journeys and internal callers put it in ``description``. Both are accepted so
+    existing journeys keep working. A missing or invalid value is 1.0 second.
+    """
+    raw = step.text if step.text not in (None, "") else step.description
+    if raw in (None, ""):
+        return 1.0
+    try:
+        seconds = float(str(raw))
+    except TypeError, ValueError:
+        return 1.0
+    if seconds != seconds:  # NaN
+        return 1.0
+    return max(0.0, seconds)
 
 
 @dataclass
 class JourneyStep:
     """A single action in the scraping journey.
 
+    The shared action contract is :data:`JOURNEY_ACTIONS`; aliases accepted from
+    surfaces are in :data:`JOURNEY_ACTION_ALIASES` (``goto`` -> ``navigate``,
+    ``scrape`` -> ``capture``). Unknown actions are rejected by
+    :func:`validate_journey_action`.
+
     Attributes:
-        action: The action type: "navigate", "click", "fill", "wait", "scrape".
+        action: The action type. Canonical values are "navigate", "click",
+            "fill", "wait", "capture"; "goto" and "scrape" are aliases.
         url: URL to navigate to (for "navigate" action).
-        selector: Element selector to interact with (for "click"/"fill" actions).
-        text: Text to fill into an input (for "fill" action).
+        selector: Element selector to interact with (for "click"/"fill"/"wait").
+        text: Text to fill (for "fill") or duration in seconds (for "wait").
         description: Human-readable description of this step.
-        timeout_ms: Custom timeout for this step (default: 30000).
+        timeout_ms: Custom timeout for this step (default 30000).
         prefer_link: When True the step clicks the HYPERLINK that names the
             destination instead of any element that matches the words
             (t-0847). A navigation whose URL is not in the human's input is
@@ -36,6 +107,46 @@ class JourneyStep:
     description: str = ""
     timeout_ms: int = 30_000
     prefer_link: bool = False
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize every field, including ``prefer_link`` and ``timeout_ms``."""
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any], *, canonicalize_action: bool = True) -> JourneyStep:
+        """Build a step from a saved/payload mapping and validate its action.
+
+        Args:
+            data: Mapping with at least ``action``; other keys default like the dataclass.
+            canonicalize_action: When True (the default for UI/CLI saves) map labels
+                and aliases to their canonical action name. Internal discovery
+                payloads pass False to keep their legacy ``scrape`` label.
+        """
+        if not isinstance(data, Mapping):
+            raise ValueError("Journey step must be a mapping")
+        raw_action = str(data.get("action", "") or "")
+        canonical = validate_journey_action(raw_action)
+        action = canonical if canonicalize_action else raw_action.strip().lower()
+
+        timeout_raw = data.get("timeout_ms", 30_000)
+        try:
+            timeout_ms = int(timeout_raw) if timeout_raw not in (None, "") else 30_000
+        except TypeError, ValueError:
+            timeout_ms = 30_000
+
+        def optional_text(key: str) -> str | None:
+            value = data.get(key)
+            return str(value) if value not in (None, "") else None
+
+        return cls(
+            action=action,
+            url=optional_text("url"),
+            selector=optional_text("selector"),
+            text=optional_text("text"),
+            description=str(data.get("description", "") or ""),
+            timeout_ms=timeout_ms,
+            prefer_link=bool(data.get("prefer_link", False)),
+        )
 
 
 @dataclass
