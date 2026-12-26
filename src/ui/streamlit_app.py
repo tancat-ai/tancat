@@ -403,8 +403,7 @@ def _render_logo_header() -> None:
                 <div style="min-width:0;flex:1;">
                     <h1 style="margin:0;padding:0;font-size:clamp(2.1rem, 3.6vw, 2.5rem);line-height:1.1;font-weight:700;letter-spacing:-0.02em;color:#f1f5f9;">TanCat</h1>
                     <p style="margin:4px 0 0 0;padding:0;color:#a7b4c2;font-size:0.95rem;line-height:1.5;max-width:52ch;">
-                        Generate placeholder-first pytest sync Playwright tests,
-                        then resolve them against scraped pages.
+                        From user story to Playwright tests.
                     </p>
                 </div>
             </div>""",
@@ -412,7 +411,7 @@ def _render_logo_header() -> None:
         )
     else:
         st.title("TanCat")
-        st.markdown("Generate placeholder-first pytest sync Playwright tests, then resolve them against scraped pages.")
+        st.markdown("From user story to Playwright tests.")
 
 
 def _render_pages_to_scrape() -> None:
@@ -424,8 +423,8 @@ def _render_pages_to_scrape() -> None:
     if not st.session_state.get("additional_urls") and st.session_state.get("Additional URLs"):
         st.session_state.additional_urls = st.session_state.get("Additional URLs")
     with st.container(border=True):
-        st.subheader("Pages To Scrape", icon=":material/language:")
-        st.caption("The starting page and any extra pages this story should visit. These belong to the Test Generator.")
+        st.subheader("Pages To Scrape", icon=":material/language:", anchor=False)
+        st.caption("The starting page and any extra pages this test should visit.")
         start_col, consent_col = st.columns([2, 1])
         with start_col:
             base_url = st.text_input(
