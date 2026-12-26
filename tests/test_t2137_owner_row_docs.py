@@ -55,8 +55,12 @@ def test_launch_checklist_stale_facts_are_corrected() -> None:
     assert "src/licensing/activation.py:482" in text
     assert "15 sources" not in text
     assert "20 sources across 8 assets" in text
-    assert "0.1.2" not in text and "0.1.3" not in text
-    assert "1.0.0" in text
+    assert "0.1.2" not in text
+    assert "published <strong>1.0.0</strong> wheel's" not in text
+    assert "published <strong>0.1.3</strong> wheel's" in text
+    assert "src/licensing/activation.py:70" in text
+    assert "1.0.0 source constant" in text
+    assert "pending after v1.0.0 is published" in text
     assert "only the merchant key" not in text
     assert "<code>API_KEY</code> and <code>SIGNING_KEY_JWK</code>" in text
     assert "2026-12-26" in text and "bedb7738" in text
