@@ -2,3 +2,4 @@ User-agent: *
 Allow: /
 
 Sitemap: https://tancat.dev/sitemap.xml
+Sitemap: https://tancat.dev/docs/sitemap.xml

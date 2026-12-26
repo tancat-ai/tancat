@@ -466,3 +466,82 @@ def test_every_walkthrough_frame_carries_its_own_alt_text() -> None:
     first = re.search(r'<img alt="([^"]*)"[^>]*id="flow-image"', html)
     assert first is not None, "the viewer image has no alt in the markup"
     assert first.group(1) == WALKTHROUGH_ALTS["ui"][0], "the markup alt differs from the first frame's alt"
+
+
+# --- 2026-12-26 launch fixes ------------------------------------------------
+
+
+def test_landing_internal_links_and_fragments_resolve() -> None:
+    """Every internal link and #fragment on the landing pages reaches content."""
+    problems: list[str] = []
+    for page in sorted(LANDING.glob("*.html")):
+        html = _read(page)
+        for href in re.findall(r'\bhref="([^"]+)"', html):
+            if href.startswith(("https://", "http://", "mailto:", "tel:", "javascript:")):
+                continue
+            path_part, _, fragment = href.partition("#")
+            if path_part.startswith("/docs"):
+                continue  # the documentation site is built and checked separately
+            if not path_part:
+                target = page
+            elif path_part.startswith("/"):
+                target = LANDING / ("index.html" if path_part == "/" else path_part.lstrip("/"))
+            else:
+                target = (page.parent / path_part).resolve()
+            if path_part.endswith("/") and target.name != "index.html":
+                target = target / "index.html"
+            if not target.is_file():
+                problems.append(f"{page.name}: {href} -> missing {target}")
+                continue
+            if fragment:
+                target_text = _read(target)
+                if f'id="{fragment}"' not in target_text and f'name="{fragment}"' not in target_text:
+                    problems.append(f"{page.name}: {href} -> missing #{fragment} in {target.name}")
+    assert problems == [], "broken landing links:\n  " + "\n  ".join(problems)
+
+
+def test_contact_links_point_at_the_pricing_contact_section() -> None:
+    terms = _read(LANDING / "terms.html")
+    page_404 = _read(LANDING / "404.html")
+    assert 'href="pricing.html#contact"' in terms
+    assert "index.html#contact" not in terms
+    assert 'href="/pricing.html#contact"' in page_404
+    assert 'href="/#contact"' not in page_404
+    assert 'id="contact"' in _read(LANDING / "pricing.html")
+
+
+def test_the_privacy_notice_names_the_salted_machine_fingerprint_digest() -> None:
+    html = _read(LANDING / "privacy.html")
+    flat = " ".join(html.split())
+    assert "sends the licence key, an instance name and a salted digest of a few machine hardware identifiers" in flat
+    assert "never the identifiers themselves" in flat
+    assert "sends only the key and an instance name" not in flat
+
+
+def test_the_sitemap_dates_every_page_and_robots_names_the_docs_sitemap() -> None:
+    xml = _read(LANDING / "sitemap.xml")
+    root = ET.fromstring(xml)
+    ns = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+    urls = list(root.findall(f"{ns}url"))
+    assert len(urls) == 8
+    for url in urls:
+        loc = url.findtext(f"{ns}loc")
+        lastmod = url.findtext(f"{ns}lastmod")
+        assert loc and lastmod, f"sitemap URL has no lastmod: {loc}"
+        assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", lastmod), f"invalid lastmod for {loc}: {lastmod}"
+    robots = _read(LANDING / "robots.txt")
+    assert "Sitemap: https://tancat.dev/sitemap.xml" in robots
+    assert "Sitemap: https://tancat.dev/docs/sitemap.xml" in robots
+
+
+def test_the_docs_footer_links_to_the_landing_legal_pages() -> None:
+    footer = PROJECT_ROOT / "overrides" / "partials" / "footer.html"
+    assert footer.is_file()
+    html = _read(footer)
+    for target in (
+        "https://tancat.dev/privacy.html",
+        "https://tancat.dev/terms.html",
+        "https://tancat.dev/dpa.html",
+        "https://tancat.dev/trust.html",
+    ):
+        assert f'href="{target}"' in html, f"docs footer does not link {target}"
