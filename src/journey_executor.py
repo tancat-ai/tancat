@@ -168,7 +168,7 @@ def _execute_journey_sync(
                             failed_steps.append(f"Step {step_index + 1}: click without selector or text")
                             continue
                         try:
-                            _click_with_locator(page, selector, step.timeout_ms)
+                            _click_with_locator(page, selector, step.timeout_ms, consent_mode=mode)
                         except Exception as e:
                             failed_steps.append(f"Step {step_index + 1}: click '{selector}' failed — {e}")
 
@@ -355,12 +355,21 @@ def _dismiss_consent_overlays(page: Any) -> None:
     dismiss_consent_overlays(page)  # type: ignore[arg-type]
 
 
-def _click_with_locator(page: Any, selector: str, timeout_ms: int) -> None:
+def _click_with_locator(
+    page: Any,
+    selector: str,
+    timeout_ms: int,
+    *,
+    consent_mode: str = "auto-dismiss",
+) -> None:
     """Click an element by selector, with scroll-into-view.
 
     t-0881: an open overlay (an "Added to cart" modal) intercepts the pointer,
     so the click never lands. The same click is retried once after the overlay
     is dismissed; a click that still does not land raises, as before.
+
+    Under ``leave-as-is`` the retry path does not dismiss overlays: the
+    interception error is raised unchanged so a consent banner stays in place.
     """
     from src.browser_utils import click_with_overlay_retry
 
@@ -371,7 +380,7 @@ def _click_with_locator(page: Any, selector: str, timeout_ms: int) -> None:
         locator.scroll_into_view_if_needed(timeout=min(2000, timeout_ms))
     except Exception:
         pass
-    click_with_overlay_retry(page, locator, min(5000, timeout_ms))
+    click_with_overlay_retry(page, locator, min(5000, timeout_ms), consent_mode=consent_mode)
     page.wait_for_timeout(500)
 
 

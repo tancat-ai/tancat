@@ -142,12 +142,31 @@ def strip_pages_needed_block(code: str) -> str:
 
 
 def fix_module_scope_indentation(code: str) -> str:
-    """Ensure imports, class definitions, and test functions are at module scope."""
+    """Ensure imports, class definitions, and test functions are at module scope.
+
+    Lines inside a top-level class body keep their indentation: a test method
+    belongs to its class, so dedenting it to column 0 would leave an empty
+    class header and an IndentationError.
+    """
     module_level_keywords = ("import ", "from ", "def test_", "class ", "@pytest.mark")
     lines = code.splitlines()
     fixed: list[str] = []
+    in_class = False
     for line in lines:
         stripped = line.lstrip()
+        indent = len(line) - len(stripped)
+        if not stripped:
+            fixed.append(line)
+            continue
+        if stripped.startswith("class "):
+            fixed.append(stripped)
+            in_class = True
+            continue
+        if in_class and indent > 0:
+            fixed.append(line)
+            continue
+        if in_class:
+            in_class = False
         if any(stripped.startswith(kw) for kw in module_level_keywords):
             fixed.append(stripped)
         else:
@@ -237,15 +256,37 @@ def fix_indentation(code: str) -> str:
 
 
 def dedent_indented_test_blocks(code: str) -> str:
-    """Dedent malformed top-level test blocks that were shifted right as a unit."""
+    """Dedent malformed top-level test blocks that were shifted right as a unit.
+
+    Test methods inside a top-level class are left indented; only accidental
+    module-level test blocks are dedented.
+    """
     lines = code.splitlines()
     updated_lines: list[str] = []
     index = 0
+    in_class = False
 
     while index < len(lines):
         line = lines[index]
         stripped = line.lstrip()
         indent = len(line) - len(stripped)
+
+        if stripped.startswith("class "):
+            in_class = True
+            updated_lines.append(line)
+            index += 1
+            continue
+        if in_class:
+            if not stripped:
+                updated_lines.append(line)
+                index += 1
+                continue
+            if indent == 0:
+                in_class = False
+            else:
+                updated_lines.append(line)
+                index += 1
+                continue
 
         if indent > 0 and re.match(r"^(?:@pytest\.mark\.evidence|def\s+test_)", stripped):
             block_indent = indent

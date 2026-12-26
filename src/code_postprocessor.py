@@ -2153,26 +2153,38 @@ def rewrite_page_references_in_class_methods(code: str) -> str:
 
 
 def _inject_consent_mode_constant(code: str, consent_mode: str) -> str:
-    """Write ``CONSENT_MODE = "<mode>"`` into the module header before tests.
+    """Write ``CONSENT_MODE = "<mode>"`` at module level in the header.
 
     The generated conftest reads this module constant and passes it to
     EvidenceTracker, so leave-as-is travels with the generated test file.
+    Place it after the module docstring and imports (never inside a class
+    body, even when the tests are methods of a ``class Test...``).
     """
     line = f'CONSENT_MODE = "{consent_mode}"'
-    lines = [existing for existing in code.splitlines() if not re.match(r"^\s*CONSENT_MODE\s*=", existing)]
-    insert_at: int | None = None
+    lines = [existing for existing in code.splitlines() if not re.match(r"^CONSENT_MODE\s*=", existing)]
+
+    insert_at = 0
+    first_code = next((index for index, existing in enumerate(lines) if existing.strip()), None)
+    if first_code is not None:
+        stripped = lines[first_code].lstrip()
+        quote = stripped[:3]
+        if quote in ('"""', "'''"):
+            rest = stripped[3:]
+            if quote in rest:
+                insert_at = first_code + 1
+            else:
+                for index in range(first_code + 1, len(lines)):
+                    if quote in lines[index]:
+                        insert_at = index + 1
+                        break
+
+    last_import = -1
     for index, existing in enumerate(lines):
-        if re.match(r"^\s*def\s+test_", existing):
-            start = index
-            while start > 0 and lines[start - 1].strip().startswith("@"):
-                start -= 1
-            insert_at = start
-            break
-    if insert_at is None:
-        insert_at = 0
-        for index, existing in enumerate(lines):
-            if existing.startswith(("import ", "from ")):
-                insert_at = index + 1
+        if existing.startswith(("import ", "from ")):
+            last_import = index
+    if last_import >= 0:
+        insert_at = max(insert_at, last_import + 1)
+
     before = lines[:insert_at]
     after = lines[insert_at:]
     while before and not before[-1].strip():

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import asyncio
 import contextlib
 import json
@@ -22,7 +23,7 @@ from src.cli.headless import run as headless_run
 from src.cli.session import Session, create_session
 from src.code_postprocessor import _inject_consent_helper, normalise_generated_code
 from src.evidence_tracker import EvidenceTracker
-from src.journey_executor import execute_journey
+from src.journey_executor import _click_with_locator, _execute_journey_sync, execute_journey
 from src.journey_models import JourneyStep
 from src.journey_scraper import JourneyScraper
 from src.scraper import PageScraper
@@ -64,6 +65,22 @@ def test_leave_as_is_bare_goto_gets_no_consent_helper() -> None:
     assert "dismiss_consent_overlays" not in fixed
     assert 'CONSENT_MODE = "leave-as-is"' in fixed
     assert "page.goto(wait_until=" in fixed
+
+
+def test_leave_as_is_constant_is_module_level_for_class_based_tests() -> None:
+    code = (
+        "from playwright.sync_api import Page\n"
+        "\n"
+        "class TestCheckout:\n"
+        "    def test_01(self, page: Page, evidence_tracker) -> None:\n"
+        '        evidence_tracker.navigate("https://example.com/")\n'
+    )
+    fixed = normalise_generated_code(code, consent_mode="leave-as-is", target_url="https://example.com/")
+    ast.parse(fixed)
+    lines = fixed.splitlines()
+    assert lines.index('CONSENT_MODE = "leave-as-is"') < next(
+        index for index, line in enumerate(lines) if line.startswith("class TestCheckout")
+    )
 
 
 def _nav_page() -> MagicMock:
@@ -261,6 +278,124 @@ def test_ui_consent_mode_persists_and_loads_leave_as_is() -> None:
         at.run(timeout=APPTEST_TIMEOUT)
         assert not at.exception, at.exception
         assert next(box for box in at.selectbox if box.label == "Consent Handling").value == "leave-as-is"
+
+
+def _overlay_click_page(clicks: list[int]) -> Any:
+    class _Locator:
+        @property
+        def first(self) -> _Locator:
+            return self
+
+        def count(self) -> int:
+            return 1
+
+        def scroll_into_view_if_needed(self, timeout: int | None = None) -> None:
+            return None
+
+        def click(self, timeout: int | None = None) -> None:
+            clicks.append(int(timeout or 0))
+            if len(clicks) == 1:
+                raise RuntimeError("element intercepts pointer events")
+
+    class _Page:
+        url = "https://example.com/"
+
+        def locator(self, selector: str) -> _Locator:
+            return _Locator()
+
+        def wait_for_timeout(self, ms: int) -> None:
+            return None
+
+    return _Page()
+
+
+def test_journey_click_helper_leave_as_is_does_not_dismiss_on_interception(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    consent: list[Any] = []
+    modals: list[Any] = []
+    monkeypatch.setattr("src.browser_utils.dismiss_consent_overlays", lambda page: consent.append(page))
+    monkeypatch.setattr("src.browser_utils.dismiss_blocking_modals", lambda page: modals.append(page))
+    clicks: list[int] = []
+    page = _overlay_click_page(clicks)
+    with pytest.raises(RuntimeError, match="intercepts pointer events"):
+        _click_with_locator(page, "#submit", 3000, consent_mode="leave-as-is")
+    assert clicks == [3000]
+    assert consent == []
+    assert modals == []
+
+
+def test_journey_click_helper_auto_dismiss_dismisses_and_retries_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    consent: list[Any] = []
+    modals: list[Any] = []
+    monkeypatch.setattr("src.browser_utils.dismiss_consent_overlays", lambda page: consent.append(page))
+    monkeypatch.setattr("src.browser_utils.dismiss_blocking_modals", lambda page: modals.append(page))
+    clicks: list[int] = []
+    page = _overlay_click_page(clicks)
+    _click_with_locator(page, "#submit", 3000, consent_mode="auto-dismiss")
+    assert clicks == [3000, 3000]
+    assert consent == [page]
+    assert modals == [page]
+
+
+@pytest.mark.parametrize("mode", ["auto-dismiss", "leave-as-is"])
+def test_journey_executor_passes_consent_mode_into_click_helper(monkeypatch: pytest.MonkeyPatch, mode: str) -> None:
+    from src import journey_executor
+
+    captured: list[tuple[str, int, str]] = []
+
+    def fake_click(page: Any, selector: str, timeout_ms: int, *, consent_mode: str = "auto-dismiss") -> None:
+        captured.append((selector, timeout_ms, consent_mode))
+
+    class _FakePage:
+        url = "https://example.com/"
+
+        def set_default_timeout(self, timeout: int) -> None:
+            return None
+
+        def title(self) -> str:
+            return ""
+
+        def content(self) -> str:
+            return ""
+
+    class _FakeContext:
+        def new_page(self) -> _FakePage:
+            return _FakePage()
+
+        def close(self) -> None:
+            return None
+
+    class _FakeBrowser:
+        def new_context(self) -> _FakeContext:
+            return _FakeContext()
+
+        def close(self) -> None:
+            return None
+
+    class _FakeChromium:
+        def launch(self, headless: bool = True) -> _FakeBrowser:
+            return _FakeBrowser()
+
+    class _FakePlaywright:
+        chromium = _FakeChromium()
+
+        def __enter__(self) -> _FakePlaywright:
+            return self
+
+        def __exit__(self, *args: Any) -> None:
+            return None
+
+    monkeypatch.setattr(journey_executor, "sync_playwright", lambda: _FakePlaywright())
+    monkeypatch.setattr(journey_executor, "_click_with_locator", fake_click)
+    result = _execute_journey_sync(
+        [JourneyStep(action="click", selector="#submit", timeout_ms=1234)],
+        consent_mode=mode,
+    )
+    assert result.success is True
+    assert captured == [("#submit", 1234, mode)]
 
 
 def test_page_scraper_leave_as_is_keeps_consent_markup(monkeypatch: pytest.MonkeyPatch) -> None:
