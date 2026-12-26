@@ -8,6 +8,19 @@ from typing import cast
 
 from src.spec_analyzer import ConditionIntent, TestCondition, infer_condition_intent
 
+#: UI/CLI labels and help for plan fields that are labels or fallback hints only.
+PLAN_TYPE_COLUMN_LABEL = "Type (label only)"
+PLAN_TYPE_COLUMN_HELP = (
+    "Plan/report grouping label (for example Gantt grouping); it does not change the generated test."
+)
+PLAN_INTENT_COLUMN_LABEL = "Intent (fallback hint)"
+PLAN_INTENT_COLUMN_HELP = (
+    "Derived from the condition text; used only as a fallback action hint when test-row expansion "
+    "cannot run. Normal AI expansion ignores this column."
+)
+PLAN_SRC_COLUMN_LABEL = "Source kind (label only)"
+PLAN_SRC_COLUMN_HELP = "Plan/report grouping label only; it does not change the generated test."
+
 
 @dataclass(frozen=True)
 class TestPlan:

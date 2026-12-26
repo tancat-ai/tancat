@@ -539,7 +539,8 @@ def _prompt_openai_api_key(provider: str = "openai") -> str:
 
             delete_key(provider)
             print(green("  ✓ Saved key removed."))
-            # Fall through to prompt for new key
+            print(yellow("  Returning to the previous menu."))
+            return ""
         # use_saved == 1: fall through to prompt
 
     # 3. Prompt for new key
@@ -595,6 +596,9 @@ def configure_llm(provider: str, base_url: str, model_name: str) -> tuple[str, s
 
     if provider_requires_openai_api_key(provider_key):
         api_key = _prompt_openai_api_key(provider_key)
+        if not api_key:
+            print(yellow("  No API key configured - previous LLM settings kept."))
+            return provider, base_url, model_name
         sync_openai_api_key_to_env(provider_key, api_key)
 
     # A generic compatible endpoint has no safe default URL — require one.
@@ -697,12 +701,6 @@ def _is_valid_target_url(value: str) -> bool:
 def collect_urls() -> tuple[str, str]:
     """Let user enter target URLs. Returns (starting_url, additional_urls)."""
     print_header("Target URLs")
-
-    print_menu(
-        ["Enter manually"],
-        "URL source",
-        back=BACK_MAIN,
-    )
 
     # Validate at entry so an invalid URL fails here, not several steps later
     # at the SSRF guard. An empty line keeps the current (empty) value.

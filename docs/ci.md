@@ -51,6 +51,13 @@ and the issue body). The Jira-ready Markdown report exists on the local surfaces
 `tancat run` run by hand), where its project key is the saved setting or
 `--jira-project-key`. The parity rule and the metering are in `docs/parity.md` (G4).
 
+**Headless flags use one precedence: explicit flag, then the saved setting (UI or CLI menu), then
+the default.** `--pom` / `--no-pom` overrides the saved `pom_mode` setting (default off, flat inline
+locators). `--consent-mode auto-dismiss|leave-as-is` overrides the saved `consent_mode` setting
+(default `auto-dismiss`). `--jira-project-key` overrides the saved `jira_project_key` (default
+`TEST`). An explicit CLI value always wins over a saved setting; a saved setting is used when the
+flag is omitted.
+
 ## 2. GitHub Action
 
 ```yaml

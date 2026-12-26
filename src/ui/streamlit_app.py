@@ -40,8 +40,25 @@ from src.pytest_output_parser import is_run_result
 from src.settings_store import load_setting, save_setting
 from src.spec_analyzer import single_condition_warning
 from src.storage import get_storage, init_storage
-from src.test_plan import TestPlan, apply_editor_rows
-from src.test_table import TestTable, generation_ready, review_count_label, table_to_conditions, write_table_record
+from src.test_plan import (
+    PLAN_INTENT_COLUMN_HELP,
+    PLAN_INTENT_COLUMN_LABEL,
+    PLAN_SRC_COLUMN_HELP,
+    PLAN_SRC_COLUMN_LABEL,
+    PLAN_TYPE_COLUMN_HELP,
+    PLAN_TYPE_COLUMN_LABEL,
+    TestPlan,
+    apply_editor_rows,
+)
+from src.test_table import (
+    ACTION_HINT_COLUMN_HELP,
+    ACTION_HINT_COLUMN_LABEL,
+    TestTable,
+    generation_ready,
+    review_count_label,
+    table_to_conditions,
+    write_table_record,
+)
 from src.test_table import apply_editor_rows as apply_test_table_rows
 from src.ui.ui_evidence import EvidenceViewer
 from src.ui.ui_journey import render_credential_profiles, render_journey_builder
@@ -548,7 +565,7 @@ def generator_page() -> None:
                         "id": st.column_config.TextColumn("ID", disabled=True),
                         "tests": st.column_config.NumberColumn("Tests", disabled=True),
                         "type": st.column_config.SelectboxColumn(
-                            "Type",
+                            PLAN_TYPE_COLUMN_LABEL,
                             options=[
                                 "happy_path",
                                 "boundary",
@@ -557,9 +574,10 @@ def generator_page() -> None:
                                 "regression",
                                 "ambiguity",
                             ],
+                            help=PLAN_TYPE_COLUMN_HELP,
                         ),
                         "intent": st.column_config.SelectboxColumn(
-                            "Intent",
+                            PLAN_INTENT_COLUMN_LABEL,
                             options=[
                                 "element_presence",
                                 "element_behavior",
@@ -567,6 +585,7 @@ def generator_page() -> None:
                                 "journey_step",
                                 "journey_outcome",
                             ],
+                            help=PLAN_INTENT_COLUMN_HELP,
                         ),
                         "text": st.column_config.TextColumn("Condition"),
                         "expected": st.column_config.TextColumn("Expected"),
@@ -582,8 +601,9 @@ def generator_page() -> None:
                             "by the analyzer; tick to flag manually.",
                         ),
                         "src": st.column_config.SelectboxColumn(
-                            "Source Kind",
+                            PLAN_SRC_COLUMN_LABEL,
                             options=["ai", "manual", "automation"],
+                            help=PLAN_SRC_COLUMN_HELP,
                         ),
                     },
                     # Reviewed sits last so the row-header delete checkboxes
@@ -724,8 +744,9 @@ def generator_page() -> None:
                         "condition_ref": st.column_config.TextColumn("Condition", disabled=True),
                         "intent": st.column_config.TextColumn("Intent"),
                         "expected_action": st.column_config.SelectboxColumn(
-                            "Action",
+                            ACTION_HINT_COLUMN_LABEL,
                             options=["SELECT", "CLICK", "FILL", "ASSERT", "NAVIGATE"],
+                            help=ACTION_HINT_COLUMN_HELP,
                         ),
                         "expected_target": st.column_config.TextColumn("Target"),
                     },

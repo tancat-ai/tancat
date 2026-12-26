@@ -18,6 +18,8 @@ Delegates to `parse_requirements_text()` from `src.ui_pipeline`. Returns `(user_
 
 ## Living Test Plan
 
+Plan and Test Table editor labels state which options are metadata: **Type (label only)**, **Intent (fallback hint)** and **Source kind (label only)**; Test Table **Action hint** is wording included in the expected result, not a fixed Playwright method.
+
 ### `build_test_plan(session) -> None` (async)
 
 Analyzes requirements and builds a living test plan via `ui_build_test_plan()`. Displays conditions in a table and prompts for sign-off.

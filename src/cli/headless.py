@@ -242,13 +242,27 @@ def _add_run_arguments(parser: argparse.ArgumentParser) -> None:
         help="Base directory for the workspace (default: repo root). The CI action passes "
         "$GITHUB_WORKSPACE so generated artifacts persist to the runner.",
     )
-    parser.add_argument("--pom", action="store_true", help="Page Object Model mode (off by default)")
+    pom_group = parser.add_mutually_exclusive_group()
+    pom_group.add_argument(
+        "--pom",
+        action="store_true",
+        help=(
+            "Page Object Model mode. Precedence: --pom/--no-pom, then the saved pom_mode "
+            "setting (Settings page or CLI menu), then off (flat inline locators)."
+        ),
+    )
+    pom_group.add_argument(
+        "--no-pom",
+        action="store_true",
+        help="Force flat inline-locator output even when the saved pom_mode setting is on.",
+    )
     parser.add_argument(
         "--consent-mode",
         default="",
         help=(
             "Consent banner handling: auto-dismiss (closes banners automatically) or leave-as-is "
-            "(never dismisses consent banners). Empty uses the saved setting, then auto-dismiss."
+            "(never dismisses consent banners). Precedence: --consent-mode, then the saved "
+            "consent_mode setting (UI or CLI menu), then auto-dismiss."
         ),
     )
     parser.add_argument(
@@ -479,6 +493,12 @@ def run(args: argparse.Namespace) -> int:
         )
         return EXIT_CONFIG_ERROR
     consent_mode = raw_consent or normalize_consent_mode(str(load_setting("consent_mode", "") or ""))
+    if bool(getattr(args, "pom", False)):
+        pom_mode = True
+    elif bool(getattr(args, "no_pom", False)):
+        pom_mode = False
+    else:
+        pom_mode = bool(load_setting("pom_mode", False))
     try:
         urlparse(args.url)
     except ValueError as exc:
@@ -602,7 +622,7 @@ def run(args: argparse.Namespace) -> int:
                 base_url=base_url,
                 target_urls=[args.url],
                 consent_mode=consent_mode,
-                pom_mode=args.pom,
+                pom_mode=pom_mode,
                 credential_profile=credential_profile,
                 session=session,
                 reviewed_conditions=reviewed_conditions,
@@ -675,7 +695,7 @@ def run(args: argparse.Namespace) -> int:
         "selector_reuses": reuse_lines,
         "skipped_lines": _count_skips(code),
         "ignores": ignore_spec.count,
-        "pom_mode": args.pom,
+        "pom_mode": pom_mode,
         "provider": provider,
         "model": model_name,
         "duration_s": duration_s,
