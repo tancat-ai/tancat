@@ -216,6 +216,16 @@ def _records_for_run_result(run_result: RunResult) -> list[dict[str, object]]:
     ]
 
 
+def _sync_manifest_run_count(package_path: Path) -> None:
+    """Keep package_manifest.json aligned with the SQLite execution ledger."""
+    try:
+        from src.pipeline_artifact_manager import sync_manifest_run_stats
+
+        sync_manifest_run_stats(package_path)
+    except Exception:
+        pass
+
+
 def _learn_suite_flows(package_dir: str) -> None:
     """Best-effort suite-level flow learning after a recorded run (AI-042-F3)."""
     try:
@@ -456,7 +466,14 @@ class PipelineRunService:
                 pass
             if persist:
                 persist_run_result(merged, test_package=package_dir)
+                _sync_manifest_run_count(package_path)
                 _learn_suite_flows(package_dir)
+            try:
+                from src.package_report import write_package_junit
+
+                write_package_junit(package_path, merged, extra_path=junit_path)
+            except Exception:
+                pass
             return PipelineExecutionResult(
                 command=command,
                 run_result=merged,
@@ -471,6 +488,7 @@ class PipelineRunService:
             _restore_package_snapshot(snapshot, restore_evidence=True)
             if persist:
                 record_execution(run_result, test_package=package_dir)
+                _sync_manifest_run_count(package_path)
             return PipelineExecutionResult(
                 command=command,
                 run_result=run_result,
@@ -500,7 +518,14 @@ class PipelineRunService:
         # else (t-1783).
         if persist:
             persist_run_result(run_result, test_package=package_dir)
+            _sync_manifest_run_count(package_path)
             _learn_suite_flows(package_dir)
+        try:
+            from src.package_report import write_package_junit
+
+            write_package_junit(package_path, run_result, extra_path=junit_path)
+        except Exception:
+            pass
 
         return PipelineExecutionResult(
             command=command,
@@ -518,6 +543,7 @@ class PipelineRunService:
         """Append one execution without replacing the package's latest snapshot."""
         package_path = self._package_path(saved_path)
         record_execution(run_result, test_package=str(package_path))
+        _sync_manifest_run_count(package_path)
 
     def save_package_result(
         self,
@@ -545,6 +571,13 @@ class PipelineRunService:
             except Exception:
                 pass
         persist_run_result(run_result, test_package=str(package_path))
+        _sync_manifest_run_count(package_path)
+        try:
+            from src.package_report import write_package_junit
+
+            write_package_junit(package_path, run_result)
+        except Exception:
+            pass
         _learn_suite_flows(str(package_path))
 
 
