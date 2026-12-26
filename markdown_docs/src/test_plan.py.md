@@ -22,9 +22,9 @@ Living test plan models and helpers for tester review/sign-off before test gener
 - `src.spec_analyzer` (TestCondition, ConditionIntent, infer_condition_intent)
 
 ## Editor labels
-- `PLAN_TYPE_COLUMN_LABEL` / `PLAN_TYPE_COLUMN_HELP`: Type is a plan/report label only.
+- `PLAN_TYPE_COLUMN_LABEL` / `PLAN_TYPE_COLUMN_HELP`: Type is metadata (a plan/report grouping label); the default pipeline does not use it to generate tests.
 - `PLAN_INTENT_COLUMN_LABEL` / `PLAN_INTENT_COLUMN_HELP`: Intent is a fallback hint; normal AI expansion ignores it.
-- `PLAN_SRC_COLUMN_LABEL` / `PLAN_SRC_COLUMN_HELP`: Source kind is a label only.
+- `PLAN_SRC_COLUMN_LABEL` / `PLAN_SRC_COLUMN_HELP`: Source kind is metadata (a plan/report grouping label).
 
 ## Public API Additions
 

@@ -209,11 +209,11 @@ def test_configure_llm_stops_after_removing_saved_key(
 def test_plan_and_test_table_labels_are_truthful(capsys: pytest.CaptureFixture[str]) -> None:
     from src.cli import pipeline_runner
 
-    assert "label only" in PLAN_TYPE_COLUMN_LABEL
-    assert "does not change the generated test" in PLAN_TYPE_COLUMN_HELP
+    assert PLAN_TYPE_COLUMN_LABEL == "Type (metadata)"
+    assert "does not use it to generate tests" in PLAN_TYPE_COLUMN_HELP
     assert "fallback" in PLAN_INTENT_COLUMN_LABEL
     assert "fallback" in PLAN_INTENT_COLUMN_HELP
-    assert "label only" in PLAN_SRC_COLUMN_LABEL
+    assert PLAN_SRC_COLUMN_LABEL == "Source kind (metadata)"
     assert "does not change the generated test" in PLAN_SRC_COLUMN_HELP
     assert ACTION_HINT_COLUMN_LABEL == "Action hint"
     assert "does not select a Playwright method" in ACTION_HINT_COLUMN_HELP
@@ -288,3 +288,18 @@ def test_export_mode_selectbox_controls_export_mode(monkeypatch: pytest.MonkeyPa
     at.run(timeout=APPTEST_TIMEOUT)
     assert not at.exception, at.exception
     assert calls[-1] == ExportMode.FLAT
+
+
+def test_pom_help_keeps_off_by_default_and_precedence() -> None:
+    parser = headless.build_parser()
+    action = next(a for a in parser._actions if getattr(a, "dest", "") == "pom")
+    help_text = " ".join((action.help or "").split())
+    assert "off by default" in help_text
+    assert "Precedence" in help_text
+    assert "saved pom_mode" in help_text
+
+
+def test_action_entrypoint_pins_no_pom_and_consent() -> None:
+    script = (Path(__file__).resolve().parents[1] / "action" / "entrypoint.sh").read_text(encoding="utf-8")
+    assert "--no-pom" in script
+    assert "--consent-mode auto-dismiss" in script

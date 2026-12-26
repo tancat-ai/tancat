@@ -245,7 +245,7 @@ def _display_conditions_table(plan: Any, resolved_targets: dict[str, str] | None
         target = (resolved_targets or {}).get(c.id, "")
         if target:
             print(f"  {'':<{id_w}} {'':<{type_w}} {'':<{intent_w}}   resolved target: {target}")
-    print("  Note: Type and Source kind are labels only; Intent is a fallback hint, not a generation command.")
+    print("  Note: Type and Source kind are metadata; Intent is a fallback hint, not a generation command.")
 
 
 _CONDITION_FIELDS: list[tuple[str, str, list[str]]] = [

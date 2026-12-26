@@ -248,7 +248,8 @@ def _add_run_arguments(parser: argparse.ArgumentParser) -> None:
         action="store_true",
         help=(
             "Page Object Model mode. Precedence: --pom/--no-pom, then the saved pom_mode "
-            "setting (Settings page or CLI menu), then off (flat inline locators)."
+            "setting (Settings page or CLI menu); off by default when no saved setting is on "
+            "(flat inline locators)."
         ),
     )
     pom_group.add_argument(

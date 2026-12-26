@@ -56,7 +56,8 @@ the default.** `--pom` / `--no-pom` overrides the saved `pom_mode` setting (defa
 locators). `--consent-mode auto-dismiss|leave-as-is` overrides the saved `consent_mode` setting
 (default `auto-dismiss`). `--jira-project-key` overrides the saved `jira_project_key` (default
 `TEST`). An explicit CLI value always wins over a saved setting; a saved setting is used when the
-flag is omitted.
+flag is omitted. The GitHub Action pins `--no-pom` when its `pom` input is false and pins
+`--consent-mode auto-dismiss`, so a runner's saved settings cannot change CI behaviour.
 
 ## 2. GitHub Action
 
