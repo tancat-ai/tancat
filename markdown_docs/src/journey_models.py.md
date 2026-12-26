@@ -4,6 +4,8 @@
 
 `journey_models.py` defines lightweight data models for journey-aware scraping. The module is intentionally limited to pure dataclasses and a small template-substitution helper so callers can import journey data structures without also loading Playwright, subprocess, UI, or pipeline execution dependencies.
 
+The module also owns the documented journey action contract: canonical `JOURNEY_ACTIONS` (`navigate`, `click`, `fill`, `wait`, `capture`), surface aliases in `JOURNEY_ACTION_ALIASES` (`goto` -> `navigate`, `scrape` -> `capture`), `validate_journey_action()`, `JourneyStep.to_dict()` / `JourneyStep.from_dict()`, and `journey_wait_seconds()`.
+
 The models describe:
 
 - Planned journey actions, such as navigation, clicks, fills, waits, and scraping.
@@ -69,8 +71,16 @@ Fields:
 
 Methods:
 
-- No custom methods are defined.
+- `to_dict() -> dict[str, Any]`: serializes every field, including `prefer_link` and `timeout_ms`.
+- `from_dict(data, *, canonicalize_action=True) -> JourneyStep`: validates the action through `validate_journey_action()` and preserves all fields; UI and CLI saves use the canonical action name, while internal discovery payloads can preserve their legacy `scrape` label.
 - Standard dataclass methods such as `__init__`, `__repr__`, and equality comparison are generated automatically.
+
+Action contract constants:
+
+- `JOURNEY_ACTIONS = ("navigate", "click", "fill", "wait", "capture")`
+- `JOURNEY_ACTION_ALIASES = {"goto": "navigate", "scrape": "capture"}`
+- `validate_journey_action(action)` returns the canonical action or raises `ValueError` naming the allowed actions and aliases.
+- `journey_wait_seconds(step)` reads a wait duration from `text` first, then `description`, defaulting to 1.0 second.
 
 ### `ScrapedStep`
 

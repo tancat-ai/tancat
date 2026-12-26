@@ -16,6 +16,10 @@ if TYPE_CHECKING:
 _CredentialProfileDict = dict[str, str]  # {"label": str, "username": str, "password": str}
 _JourneyStepDict = dict[str, str]  # {"action": str, "url"?: str, "selector"?: str, ...}
 
+#: Presentation labels offered by the UI. Every value is part of the shared
+#: journey action contract in ``src/journey_models.py`` (goto maps to navigate).
+UI_JOURNEY_ACTION_OPTIONS: tuple[str, ...] = ("goto", "click", "fill", "capture", "wait")
+
 # ---------------------------------------------------------------------------
 # Credential Profiles section
 # ---------------------------------------------------------------------------
@@ -191,14 +195,19 @@ def render_journey_builder(additional_urls: list[str]) -> list[JourneyStep] | No
 
 def _render_single_step(idx: int, step: _JourneyStepDict) -> _JourneyStepDict:
     """Render a single journey step row and return the updated dict."""
-    action_options = ["goto", "click", "fill", "capture", "wait"]
+    action_options = list(UI_JOURNEY_ACTION_OPTIONS)
     action_col, fields_col, remove_col = st.columns([1, 4, 1])
 
     with action_col:
+        current_action = step.get("action", "goto")
+        if current_action not in action_options:
+            raise ValueError(
+                f"Unknown journey action {current_action!r}. Supported UI actions: {', '.join(action_options)}."
+            )
         step["action"] = st.selectbox(
             f"Step {idx + 1}",
             options=action_options,
-            index=action_options.index(step.get("action", "goto")),
+            index=action_options.index(current_action),
             key=f"journey_action_{idx}",
         )
 
@@ -316,26 +325,20 @@ def _urls_to_journey_step_dicts(urls: list[str]) -> list[_JourneyStepDict]:
 
 
 def _dict_to_journey_step(d: _JourneyStepDict) -> JourneyStep:
-    """Convert a dict from session state into a JourneyStep dataclass."""
-    from src.journey_scraper import JourneyStep
+    """Convert a saved UI step dict into a validated JourneyStep.
 
-    # Map UI action names to JourneyStep action names
-    action_map = {
-        "goto": "navigate",
-        "click": "click",
-        "fill": "fill",
-        "capture": "capture",
-        "wait": "wait",
-    }
-    action = action_map.get(d.get("action", "goto"), d.get("action", ""))
+    Uses the shared journey action contract: ``goto`` saves as ``navigate``
+    and an unknown action is rejected with a clear error.
+    """
+    from src.journey_models import JourneyStep
 
-    return JourneyStep(
-        action=action,
-        url=d.get("url"),
-        selector=d.get("selector"),
-        text=d.get("text"),
-        description=d.get("description", ""),
-    )
+    payload: dict[str, object] = dict(d)
+    payload.setdefault("action", "goto")
+    payload.setdefault("description", "")
+    try:
+        return JourneyStep.from_dict(payload)
+    except ValueError as exc:
+        raise ValueError(f"Invalid UI journey step: {exc}") from exc
 
 
 # ---------------------------------------------------------------------------
