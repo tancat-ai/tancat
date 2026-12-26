@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 
 from src.browser_utils import CONSENT_MODES
+from src.journey_models import validate_journey_action
 from src.provider_config import (
     LOCAL_MODEL_LIST_TIMEOUT,
     PROVIDER_LABELS,
@@ -790,6 +791,8 @@ def collect_authentication() -> dict[str, str] | int | None:
     return {"label": label, "username": username, "password": password}
 
 
+#: Presentation labels offered by the CLI. ``scrape`` is an alias of the
+#: canonical ``capture`` action in the shared contract in ``src/journey_models.py``.
 JOURNEY_STEP_ACTIONS = ["navigate", "click", "fill", "wait", "scrape"]
 
 
@@ -873,6 +876,7 @@ def collect_journey_steps() -> list[dict[str, str]] | int:
         if action_idx < 0:
             return action_idx
         action = JOURNEY_STEP_ACTIONS[action_idx]
+        validate_journey_action(action)
 
         new_step: dict[str, str] = {"action": action}
         desc = read_optional(f"  Description for this {action} step:")

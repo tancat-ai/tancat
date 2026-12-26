@@ -45,21 +45,14 @@ def run_journey_subprocess_entry() -> int:
             password=str(cred_data.get("password", "")),
         )
 
-    # Reconstruct JourneyStep objects from JSON
+    # Reconstruct JourneyStep objects from JSON through the shared serializer.
+    # Keep the legacy action label (e.g. internal discovery "scrape") so the
+    # observed trail keeps the label the placeholder mapper expects.
     steps: list[JourneyStep] = []
     for s in steps_data:
         if not isinstance(s, dict):
             continue
-        steps.append(
-            JourneyStep(
-                action=str(s.get("action", "")),
-                url=str(s["url"]) if s.get("url") else None,
-                selector=str(s["selector"]) if s.get("selector") else None,
-                text=str(s["text"]) if s.get("text") else None,
-                description=str(s.get("description", "")),
-                timeout_ms=int(s.get("timeout_ms", 30_000)),
-            )
-        )
+        steps.append(JourneyStep.from_dict(s, canonicalize_action=False))
 
     scraper = JourneyScraper(
         starting_url=starting_url,

@@ -101,7 +101,7 @@ Interactive credential profile builder. Returns `{"label", "username", "password
 
 ### `collect_journey_steps() -> list[dict[str, str]]`
 
-Interactive journey step builder. Supports actions: `navigate`, `click`, `fill`, `wait`, `scrape`. Each step has `action`, `description`, `selector`, `text`, `url` fields.
+Interactive journey step builder. Offers the presentation labels `navigate`, `click`, `fill`, `wait`, `scrape`; `scrape` maps to the canonical `capture` action when the CLI saves the journey through `JourneyStep.from_dict()` and the shared contract in `src/journey_models.py`. Each step has `action`, `description`, `selector`, `text`, `url` fields.
 
 ## Saved Package Management (AI-026)
 
