@@ -424,7 +424,6 @@ def _render_pages_to_scrape() -> None:
         st.session_state.additional_urls = st.session_state.get("Additional URLs")
     with st.container(border=True):
         st.subheader("Pages To Scrape", icon=":material/language:", anchor=False)
-        st.caption("The starting page and any extra pages this test should visit.")
         start_col, consent_col = st.columns([2, 1])
         with start_col:
             base_url = st.text_input(

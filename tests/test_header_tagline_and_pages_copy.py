@@ -45,7 +45,7 @@ class _CapturePagesSt:
         return ""
 
 
-def test_pages_to_scrape_subheader_has_no_self_link_and_plain_caption(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_pages_to_scrape_has_no_self_link_and_no_caption(monkeypatch: pytest.MonkeyPatch) -> None:
     fake = _CapturePagesSt()
     monkeypatch.setattr(streamlit_app, "st", fake)
     monkeypatch.setattr(streamlit_app, "load_setting", lambda *args, **kwargs: "auto-dismiss")
@@ -59,7 +59,6 @@ def test_pages_to_scrape_subheader_has_no_self_link_and_plain_caption(monkeypatc
     assert kwargs["icon"] == ":material/language:"
     assert kwargs["anchor"] is False, "Streamlit's automatic heading self-link must be hidden"
 
-    captions = [call for call in fake.calls if call[0] == "caption"]
-    assert len(captions) == 1
-    assert captions[0][1] == ("The starting page and any extra pages this test should visit.",)
-    assert "These belong to the Test Generator" not in captions[0][1][0]
+    # The field labels Starting URL / Additional URLs and their placeholders carry the meaning;
+    # no descriptive caption or placement note is needed on this card.
+    assert [call for call in fake.calls if call[0] == "caption"] == []
