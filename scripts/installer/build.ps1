@@ -59,7 +59,7 @@ function Get-ProjectVersion {
         $match = Select-String -LiteralPath $pyproject -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1
         if ($match) { return $match.Matches[0].Groups[1].Value }
     }
-    return '0.1.2'
+    return '1.0.0'
 }
 
 if (-not $Version) { $Version = Get-ProjectVersion }

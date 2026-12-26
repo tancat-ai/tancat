@@ -216,6 +216,37 @@ def test_from_release_keeps_the_recorded_build_and_only_moves_the_release(
     assert after["release"]["uploaded_at"] == "2026-12-15T18:02:04Z"
 
 
+def test_a_version_bump_without_a_build_drops_the_old_version_from_the_page(
+    sandbox: tuple[Any, Path, Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Release prep: 1.0.0 has no setup file yet, so the old uploaded 0.1.3 cannot stay on the page."""
+    module, page, record, fixture = sandbox
+    old = {
+        "state": "uploaded",
+        "tag": "v0.1.3",
+        "asset": module.ASSET_NAME,
+        "url": module.DOWNLOAD_URL,
+        "uploaded_at": "2026-12-15T18:02:04Z",
+        "bytes": len(fixture.read_bytes()),
+        "sha256": _digest(fixture),
+        "version": "0.1.3",
+    }
+    record.write_text(
+        json.dumps({"build": {"state": "not-built", "version": "0.1.3"}, "release": old}), encoding="utf-8"
+    )
+    monkeypatch.setattr(module, "DEFAULT_SETUP", record.parent / "no-local-dist.exe")
+
+    assert module.main([]) == 0
+
+    saved = json.loads(record.read_text(encoding="utf-8"))
+    assert saved["build"] == {"state": "not-built", "version": "9.9.9"}
+    assert saved["release"] == {"state": "not-uploaded", "version": "9.9.9"}
+    block = page.read_text(encoding="utf-8")
+    assert "not published yet" in block and "version 9.9.9" in block
+    assert "0.1.3" not in block and _digest(fixture) not in block
+    assert module.check() == []
+
+
 def test_check_cli_fails_a_wrong_committed_page_without_a_local_build(
     sandbox: tuple[Any, Path, Path, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:

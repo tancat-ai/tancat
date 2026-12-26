@@ -42,14 +42,15 @@ A **GitHub Release asset**, never the repository and never a pull-request attach
 
 | | |
 |---|---|
-| release | the version's tag, `v<version>` (the recorded upload is `v0.1.3`) |
+| release | the version's tag, `v<version>` |
 | asset | **`TanCat-Setup.exe`** - no version in the name, and that is load-bearing |
 | download URL | **`https://github.com/tancat-ai/tancat/releases/latest/download/TanCat-Setup.exe`** |
 
-The current upload is recorded in `scripts/installer/artifact.json`: release `v0.1.3`, uploaded
-2026-12-15. It is **amended into that release's installer asset**; the wheel and the sdist are
-untouched. Publishing is the owner's step and needs his approval; nothing in this repository
-uploads anything.
+The recorded build/upload state is in `scripts/installer/artifact.json`. No installer build or
+upload is recorded for 1.0.0 yet (`build` not-built, `release` not-uploaded), so the pages say
+version 1.0.0 is not published yet. A built installer is **amended into that version's release
+asset**; the wheel and the sdist are untouched. Publishing is the owner's step and needs his
+approval; nothing in this repository uploads anything.
 
 **The asset name must stay `TanCat-Setup.exe`.** The page links the `latest` release, not a versioned
 address, so the name is what makes that link keep resolving across releases. The version belongs in

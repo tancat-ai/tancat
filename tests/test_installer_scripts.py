@@ -227,6 +227,9 @@ def test_the_block_carries_the_version_and_the_build_date() -> None:
         text = _read(page)
         block = text[text.index("<!-- fingerprint:start -->") : text.index("<!-- fingerprint:end -->")]
         assert re.search(r"version \d+\.\d+\.\d+", block), f"{page.name}: no version in the block"
+        if "not published yet" in block:
+            assert not re.search(r"\b[0-9A-Fa-f]{64}\b", block), f"{page.name}: unpublished build prints a hash"
+            continue
         # t-1712: once the asset is on a release the block dates the upload; before that, the build.
         dated = re.search(r"(built \d{1,2} [A-Z][a-z]+ \d{4}|published \d{4}-\d{2}-\d{2})", block)
         assert dated, f"{page.name}: no build or upload date in the block"

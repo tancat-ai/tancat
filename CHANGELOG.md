@@ -7,7 +7,7 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ---
 
-## [Unreleased]
+## [1.0.0] - 2026-12-26
 
 ### Added
 - **The app keeps its local state in one folder and generated work in a visible project folder.** State (licence, settings, run history, RAG and flow memory) lives in `%LOCALAPPDATA%\TanCat` on Windows (`~/.local/share/TanCat` elsewhere) and generated tests, runs, evidence and reports default to `Documents\TanCat` (`~/TanCat` elsewhere). `TANCAT_ARTEFACTS_ROOT` moves the generated-work folder; `TANCAT_WORKSPACE` selects a project workspace; `TANCAT_STORAGE_ROOT` (or `AITEST_STORAGE_ROOT`) keeps both under one root; `TANCAT_LICENCE_FILE` points at another licence file. `tancat doctor` and the Test Generator use the same artefact root, and the docs and uninstaller describe the split. Existing flat packages are left where they are. (2026-12-21, t-2142, t-2144, j-0411)
@@ -163,7 +163,7 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ---
 
-[Unreleased]: https://github.com/lacattano/tancat-ai/tancat/compare/v0.3.0...HEAD
+[1.0.0]: https://github.com/tancat-ai/tancat/compare/v0.3.0...v1.0.0
 [0.3.0]: https://github.com/lacattano/tancat-ai/tancat/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/lacattano/tancat-ai/tancat/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/lacattano/tancat-ai/tancat/releases/tag/v0.1.0
