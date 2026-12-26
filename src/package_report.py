@@ -24,6 +24,8 @@ from __future__ import annotations
 
 import json
 import re
+import socket
+import xml.etree.ElementTree as ET
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -277,6 +279,113 @@ def _existing_jira_project_key(report_path: Path) -> str:
     return ""
 
 
+def _junit_xml_safe(value: object) -> str:
+    text = "" if value is None else str(value)
+    return "".join(
+        ch
+        if ch in "\t\n\r" or 0x20 <= ord(ch) <= 0xD7FF or 0xE000 <= ord(ch) <= 0xFFFD or 0x10000 <= ord(ch) <= 0x10FFFF
+        else " "
+        for ch in text
+    )
+
+
+def _junit_classname(file_path: str) -> str:
+    name = Path(str(file_path or "").replace("\\", "/")).stem
+    return _junit_xml_safe(name) or "pytest"
+
+
+def build_run_junit_xml(run_result: RunResult) -> str:
+    """Render a pytest-shaped JUnit XML document from one RunResult."""
+    results = list(run_result.results)
+    errors = sum(1 for result in results if result.status == "error")
+    failures = sum(1 for result in results if result.status in ("failed", "partial_pass"))
+    skipped = sum(1 for result in results if result.status == "skipped")
+    testsuites = ET.Element("testsuites", {"name": "pytest tests"})
+    suite = ET.SubElement(
+        testsuites,
+        "testsuite",
+        {
+            "name": "pytest",
+            "errors": str(errors),
+            "failures": str(failures),
+            "skipped": str(skipped),
+            "tests": str(len(results)),
+            "time": f"{float(run_result.duration or 0.0):.3f}",
+            "timestamp": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S"),
+            "hostname": _junit_xml_safe(socket.gethostname().strip() or "localhost"),
+        },
+    )
+    for result in results:
+        testcase = ET.SubElement(
+            suite,
+            "testcase",
+            {
+                "classname": _junit_classname(result.file_path),
+                "name": _junit_xml_safe(result.name),
+                "time": f"{float(result.duration or 0.0):.3f}",
+            },
+        )
+        message = _junit_xml_safe(result.error_message or "")
+        if result.status in ("failed", "partial_pass"):
+            failure = ET.SubElement(
+                testcase,
+                "failure",
+                {
+                    "message": message[:2000] or ("partial pass" if result.status == "partial_pass" else "test failed"),
+                    "type": "partial_pass" if result.status == "partial_pass" else "AssertionError",
+                },
+            )
+            failure.text = message
+        elif result.status == "error":
+            error = ET.SubElement(
+                testcase,
+                "error",
+                {"message": message[:2000] or "error", "type": "error"},
+            )
+            error.text = message
+        elif result.status == "skipped":
+            ET.SubElement(testcase, "skipped", {"message": message[:2000]})
+    ET.indent(testsuites, space="  ")
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(testsuites, encoding="unicode") + "\n"
+
+
+def write_package_junit(
+    package_dir: str | Path,
+    run_result: RunResult,
+    *,
+    extra_path: str | Path | None = None,
+) -> list[str]:
+    """Refresh the run package's ``report/junit.xml`` from *run_result*.
+
+    Also writes an explicit external ``--junitxml`` destination when one was
+    passed, so the package copy and the CI result-dir copy cannot disagree.
+    Returns the paths written.
+    """
+    from src.paths import run_paths_for_package
+
+    package = Path(package_dir).resolve()
+    targets: list[Path] = []
+    run_paths = run_paths_for_package(package)
+    if run_paths is not None:
+        targets.append(run_paths.junit_path)
+    if extra_path is not None:
+        extra = Path(extra_path)
+        if all(extra.resolve() != target.resolve() for target in targets):
+            targets.append(extra)
+    if not targets:
+        return []
+    text = build_run_junit_xml(run_result)
+    written: list[str] = []
+    for target in targets:
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8")
+            written.append(str(target))
+        except OSError:
+            continue
+    return written
+
+
 def refresh_package_after_run(
     package_dir: str | Path,
     results: Sequence[dict[str, Any]],
@@ -518,7 +627,15 @@ def refresh_package_after_run(
     relative_evidence = [_relative_posix(path, package) for path in sidecars]
     manifest.evidence_paths = relative_evidence
     if count_run:
-        update_last_run_at(manifest)
+        from src.pipeline_artifact_manager import db_run_stats_for_package
+
+        db_count, db_last = db_run_stats_for_package(package)
+        if db_count > 0:
+            manifest.run_results_count = db_count
+            if db_last and (not manifest.last_run_at or db_last > manifest.last_run_at):
+                manifest.last_run_at = db_last
+        else:
+            update_last_run_at(manifest)
     elif not manifest.last_run_at:
         manifest.last_run_at = datetime.now(UTC).isoformat()
     manifest.total = run_result.total

@@ -472,6 +472,14 @@ class SelfHealingRunner:
                 report.fixed = min(report.fixed, report.total_failures)
                 report.remaining = 0
                 report.iterations = iteration
+                if iteration == 1 and not attempts and not report.patches and report.total_failures == 0:
+                    # D2: a genuine no-op self-heal (no failures, no patch
+                    # attempts) changes nothing on disk and records no run or
+                    # meter use. The baseline pytest already ran with the
+                    # package refresh suppressed.
+                    report.final_results = run_result.results
+                    report.attempt_history = {}
+                    return report
                 report.final_results = _finalize_package(run_result).results
                 report.attempt_history = dict(per_test_attempts)
                 _write_receipt()

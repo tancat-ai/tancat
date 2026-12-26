@@ -369,6 +369,40 @@ def _db_run_stats_for_package(package_root: Path) -> tuple[int, str]:
     return (total, last_run)
 
 
+def db_run_stats_for_package(package_root: str | Path) -> tuple[int, str]:
+    """Public form of the package's SQLite execution-ledger stats."""
+    return _db_run_stats_for_package(Path(package_root))
+
+
+def sync_manifest_run_stats(package_dir: str | Path) -> int:
+    """Make a package manifest's run count/last run match the SQLite ledger.
+
+    Called after a run is persisted, so a subset / failed-only / self-heal
+    execution cannot leave ``package_manifest.json`` one behind the execution
+    ledger. Leaves packages with no DB rows untouched (direct pytest fallback).
+    Returns the synced count, or 0 when there was nothing to sync.
+    """
+    package_root = Path(package_dir).resolve()
+    if not (package_root / "package_manifest.json").is_file():
+        return 0
+    db_count, db_last = _db_run_stats_for_package(package_root)
+    if db_count <= 0:
+        return 0
+    manifest = load_package_manifest(package_root)
+    if manifest is None:
+        return 0
+    changed = False
+    if manifest.run_results_count != db_count:
+        manifest.run_results_count = db_count
+        changed = True
+    if db_last and (not manifest.last_run_at or db_last > manifest.last_run_at):
+        manifest.last_run_at = db_last
+        changed = True
+    if changed:
+        save_package_manifest(package_root, manifest)
+    return db_count
+
+
 def _count_run_results(package_root: Path) -> int:
     """Count run results. Prefers SQLite DB, falls back to JSON file count.
 

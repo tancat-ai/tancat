@@ -316,6 +316,13 @@ def _cmd_export(args: argparse.Namespace) -> int:
         # and a non-zero exit so a script can tell a refusal from a success.
         print(str(exc), file=sys.stderr)
         sys.exit(1)
+    except OSError as exc:
+        # D4: a failed write (for example a missing parent folder) is one plain
+        # sentence, not a traceback; export_evidence charges only after a write
+        # succeeds, so the ledger stays untouched.
+        detail = exc.strerror or str(exc)
+        print(f"ERROR: could not write the evidence export to {output}: {detail}", file=sys.stderr)
+        sys.exit(1)
 
     size_kb = output.stat().st_size / 1024 if output.exists() else 0
 

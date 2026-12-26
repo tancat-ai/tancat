@@ -119,7 +119,6 @@ def test_subset_then_full_keeps_full_snapshot(
     package = _make_package(root, _two_passing())
     assert run(Namespace(package=str(package), test="", json=True)) == 0
     _runs, _names, _execs = _db_state(root)
-    manifest_before = (package / "package_manifest.json").read_bytes()
     report_before = (package / "report.html").read_bytes()
     run_json_before = (package.parent / "run.json").read_bytes()
 
@@ -129,10 +128,12 @@ def test_subset_then_full_keeps_full_snapshot(
     assert runs == [("20261221-133939-generate", 2, 2, 0, 0, 0)]
     assert sorted(names) == ["test_one", "test_two"]
     assert executions == 2
-    assert (package / "package_manifest.json").read_bytes() == manifest_before
     assert (package / "report.html").read_bytes() == report_before
     assert (package.parent / "run.json").read_bytes() == run_json_before
     assert _manifest(package)["passed"] == 2
+    # D1: the manifest's run count follows the SQLite execution ledger, even
+    # though the rest of the package snapshot stays byte-identical.
+    assert _manifest(package)["run_results_count"] == 2
     assert UsageMeter().count_runs_this_month() == 2
 
     # A full run afterwards is recorded normally and updates the full snapshot.
@@ -141,7 +142,7 @@ def test_subset_then_full_keeps_full_snapshot(
     assert runs == [("20261221-133939-generate", 2, 2, 0, 0, 0)]
     assert sorted(names) == ["test_one", "test_two"]
     assert executions == 3
-    assert _manifest(package)["run_results_count"] == 2
+    assert _manifest(package)["run_results_count"] == 3
 
 
 def test_no_match_leaves_db_manifest_report_unchanged(
