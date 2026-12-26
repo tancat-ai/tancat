@@ -46,7 +46,7 @@ __all__ = [
 #: ``scripts/maintenance/write_release_date.py --tag vX.Y.Z``, which the release
 #: workflow runs before ``uv build``; ``tests/test_release_date_record.py`` fails when
 #: it does not match the tag for the installed version. Do not edit it by hand.
-RELEASE_DATE: date = date(2026, 12, 15)
+RELEASE_DATE: date = date(2026, 12, 26)
 
 #: A release job may stamp the real build date here (``YYYY-MM-DD``). None does yet:
 #: CI stamps ``AITEST_COMMIT`` and no date, which is why the git tag is the next

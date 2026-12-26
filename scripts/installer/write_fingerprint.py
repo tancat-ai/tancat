@@ -50,7 +50,8 @@ RELEASES_API = "https://api.github.com/repos/tancat-ai/tancat/releases/latest"
 START = "<!-- fingerprint:start -->"
 END = "<!-- fingerprint:end -->"
 NOT_PUBLISHED = (
-    "Build not published yet. The SHA-256 of the setup program appears here, with the file, the moment it exists."
+    "Build not published yet for version {version}. "
+    "The SHA-256 of the setup program appears here, with the file, the moment it exists."
 )
 HASH_RE = re.compile(r"\b[0-9A-Fa-f]{64}\b")
 VERSION_RE = re.compile(r'^version\s*=\s*"([^"]+)"', re.MULTILINE)
@@ -163,7 +164,8 @@ def block(page: Page, facts: dict[str, Any]) -> str:
             f"<code{fingerprint}>{build['sha256']}</code>. It is not published yet: this page will "
             "carry the download link and the served file's hash once the release has the file.</p>\n"
         )
-    return f"\n<p{paragraph}>{NOT_PUBLISHED}</p>\n"
+    version = str(build.get("version") or release.get("version") or project_version())
+    return f"\n<p{paragraph}>{NOT_PUBLISHED.format(version=version)}</p>\n"
 
 
 def rewrite(page: Page, content: str) -> bool:
@@ -254,6 +256,8 @@ def check(setup: Path | None = None) -> list[str]:
                 problems.append(f"{page.path.name} links the download but no release carries the file")
         elif not HASH_RE.search(found) and "not published yet" not in found:
             problems.append(f"{page.path.name} neither prints a fingerprint nor says the build is unpublished")
+        elif expected_version and expected_version not in found:
+            problems.append(f"{page.path.name} does not carry the unpublished version ({expected_version})")
     return problems
 
 
@@ -296,13 +300,19 @@ def main(argv: list[str] | None = None) -> int:
         setup = args.setup if args.setup.is_file() else None
         build = build_facts(setup)
     record: dict[str, Any] = {"build": build}
+    current_version = project_version()
     try:
         record["release"] = release_facts() if args.from_release else load_artifact().get("release")
     except (urllib.error.URLError, TimeoutError) as exc:
         print(f"note: could not read the release ({exc}); keeping the recorded release facts")
         record["release"] = load_artifact().get("release")
-    if not isinstance(record.get("release"), dict):
-        record["release"] = {"state": "not-uploaded", "version": project_version()}
+    release_record = record.get("release")
+    if not isinstance(release_record, dict) or (
+        release_record.get("state") == "uploaded" and str(release_record.get("version") or "") != current_version
+    ):
+        # A release record belongs to the version it uploaded; a version bump with no
+        # matching upload is not published yet, so the old version must not stay on the page.
+        record["release"] = {"state": "not-uploaded", "version": current_version}
 
     for page in PAGES:
         changed = rewrite(page, block(page, record))

@@ -525,26 +525,36 @@
     },
     {
       "id": "c41",
-      "claim": "TanCat-Setup.exe - version 0.1.3, published 2026-12-15, 2.0 MB",
+      "claim": "Build not published yet for version 1.0.0",
       "pages": [
         "install.html"
       ],
       "kind": "number",
-      "source": "pyproject.toml:7 = 0.1.3; no installer binary in the repo",
-      "status": "external",
-      "verified": "2026-12-15",
-      "priority": 6
+      "source": "pyproject.toml:7 = 1.0.0; scripts/installer/artifact.json build not-built and release not-uploaded",
+      "status": "verified",
+      "verified": "2026-12-26",
+      "priority": 6,
+      "match": [
+        {
+          "file": "scripts/installer/artifact.json",
+          "contains": "\"state\": \"not-uploaded\""
+        },
+        {
+          "file": "pyproject.toml",
+          "contains": "version = \"1.0.0\""
+        }
+      ]
     },
     {
       "id": "c42",
-      "claim": "Its SHA-256 is aaf3e3ae...afbd",
+      "claim": "The SHA-256 of the setup program appears here, with the file, the moment it exists.",
       "pages": [
         "install.html"
       ],
       "kind": "number",
-      "source": "no binary in the repo to hash",
-      "status": "external",
-      "verified": "2026-12-15"
+      "source": "scripts/installer/write_fingerprint.py",
+      "status": "verified",
+      "verified": "2026-12-26"
     },
     {
       "id": "c43",
