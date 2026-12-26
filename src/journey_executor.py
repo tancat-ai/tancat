@@ -19,6 +19,7 @@ from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
 
 from src.accessibility_enricher import AccessibilityEnricher
+from src.browser_utils import CONSENT_MODE_AUTO_DISMISS, normalize_consent_mode
 from src.journey_auth_detector import (
     detect_auth_redirect,
     detect_captcha,
@@ -46,6 +47,7 @@ def _execute_journey_sync(
     credential_profile: CredentialProfile | None = None,
     timeout_ms: int = 30_000,
     starting_url: str | None = None,
+    consent_mode: str = "auto-dismiss",
 ) -> JourneyResult:
     """Execute journey steps in a single Playwright browser session.
 
@@ -63,7 +65,8 @@ def _execute_journey_sync(
     if starting_url:
         base_domain = urlparse(starting_url).netloc
 
-    html_scraper = PageScraper(timeout_ms=timeout_ms)
+    mode = normalize_consent_mode(consent_mode)
+    html_scraper = PageScraper(timeout_ms=timeout_ms, consent_mode=mode)
 
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True)
@@ -75,7 +78,8 @@ def _execute_journey_sync(
             # Navigate to starting URL if provided
             if starting_url:
                 page.goto(starting_url, wait_until="networkidle", timeout=timeout_ms)
-                _dismiss_consent_overlays(page)
+                if mode == CONSENT_MODE_AUTO_DISMISS:
+                    _dismiss_consent_overlays(page)
                 base_domain = urlparse(page.url).netloc
 
             current_url: str = page.url
@@ -106,7 +110,8 @@ def _execute_journey_sync(
                             continue
 
                         page.goto(target_url, wait_until="networkidle", timeout=step.timeout_ms)
-                        _dismiss_consent_overlays(page)
+                        if mode == CONSENT_MODE_AUTO_DISMISS:
+                            _dismiss_consent_overlays(page)
 
                         current_url = page.url
 
@@ -262,6 +267,7 @@ def execute_journey(
     credential_profile: CredentialProfile | None = None,
     timeout_ms: int = 30_000,
     starting_url: str | None = None,
+    consent_mode: str = "auto-dismiss",
 ) -> JourneyResult:
     """Execute a journey in a subprocess (avoids ProactorEventLoop on Windows).
 
@@ -275,6 +281,7 @@ def execute_journey(
         "credential_profile": credential_data,
         "timeout_ms": timeout_ms,
         "starting_url": starting_url,
+        "consent_mode": normalize_consent_mode(consent_mode),
     }
 
     subprocess_path = str(Path(__file__).resolve().with_name("journey_executor.py"))
@@ -430,12 +437,14 @@ def _run_execute_journey_entry() -> int:
 
     timeout_ms = int(payload.get("timeout_ms", 30_000))
     starting_url = payload.get("starting_url")
+    consent_mode = str(payload.get("consent_mode", "auto-dismiss") or "auto-dismiss")
 
     result = _execute_journey_sync(
         journey_steps=steps,
         credential_profile=credential_profile,
         timeout_ms=timeout_ms,
         starting_url=starting_url,
+        consent_mode=consent_mode,
     )
     print(json.dumps(result.to_dict()))
     return 0

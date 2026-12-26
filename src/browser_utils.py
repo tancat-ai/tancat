@@ -7,6 +7,23 @@ from typing import Any
 
 from playwright.sync_api import Page
 
+#: Consent handling modes offered by the UI and CLI. Two real behaviours:
+#: ``auto-dismiss`` closes consent banners automatically; ``leave-as-is``
+#: never dismisses them. Anything else falls back to the default so a stale
+#: saved setting cannot leak through as a dead option.
+CONSENT_MODE_AUTO_DISMISS = "auto-dismiss"
+CONSENT_MODE_LEAVE_AS_IS = "leave-as-is"
+CONSENT_MODES: tuple[str, ...] = (CONSENT_MODE_AUTO_DISMISS, CONSENT_MODE_LEAVE_AS_IS)
+DEFAULT_CONSENT_MODE = CONSENT_MODE_AUTO_DISMISS
+
+
+def normalize_consent_mode(mode: str | None) -> str:
+    """Return a supported consent mode, falling back to auto-dismiss."""
+    if mode in CONSENT_MODES:
+        return str(mode)
+    return DEFAULT_CONSENT_MODE
+
+
 #: Containers that can cover the page and intercept pointer events.
 #: Kept as a TUPLE on purpose. The t-0881 cart-link hang came from joining
 #: these with a dismiss control into one string: ``f"{CONTAINERS} button:..."``
@@ -164,6 +181,7 @@ def click_with_overlay_retry(
     timeout_ms: int,
     *,
     log: Callable[[str], None] | None = None,
+    consent_mode: str = DEFAULT_CONSENT_MODE,
 ) -> None:
     """Click ``locator``, dismissing a blocking overlay once if intercepted.
 
@@ -172,12 +190,18 @@ def click_with_overlay_retry(
     same actionability rules as the first (no ``force=True``). A click that
     still does not land re-raises, so a genuine failure always stays loud
     (t-0881: never turn an unlanded click into a pass).
+
+    Under ``leave-as-is`` no overlay is dismissed and the original interception
+    error is raised unchanged: leaving consent banners alone means not clearing
+    them as a side effect of a retry.
     """
     try:
         locator.click(timeout=timeout_ms)
         return
     except Exception as exc:
         if "intercepts pointer events" not in str(exc):
+            raise
+        if normalize_consent_mode(consent_mode) != CONSENT_MODE_AUTO_DISMISS:
             raise
         if log:
             log("Click intercepted by an overlay - dismissing it and retrying once")

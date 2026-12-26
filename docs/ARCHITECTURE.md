@@ -123,7 +123,7 @@ The system is designed as an **Intelligence Pipeline** that transforms unstructu
 | `src/page_object_builder.py` (`PageObjectBuilder`) | Generates Page Object Model classes from scraped page data for test maintainability. |
 | `src/skeleton_parser.py` (`SkeletonParser`) | Parses LLM-generated skeleton code → extracts `TestJourney[]`, `PlaceholderUse[]`, `PageRequirement[]`. Normalizes placeholder actions. |
 | `src/skeleton_validator.py` (`SkeletonValidator`) | Validates skeleton uses ONLY placeholders, not real CSS selectors (prevents hallucination). Extracted from `skeleton_parser.py`. |
-| `src/code_postprocessor.py` (`normalise_generated_code()`) | Final code normalization: consent mode handling, newline fixes (`normalise_code_newlines()`), import ordering. Delegates to `code_normalizer.py` and `llm_reasoning_filter.py`. Also provides `strip_evidence_from_test_code()` and `strip_evidence_from_pom()` for export. |
+| `src/code_postprocessor.py` (`normalise_generated_code()`) | Final code normalization: consent mode handling (`auto-dismiss` injects the dismiss helper; `leave-as-is` writes `CONSENT_MODE = "leave-as-is"` for the generated conftest), newline fixes (`normalise_code_newlines()`), import ordering. Delegates to `code_normalizer.py` and `llm_reasoning_filter.py`. Also provides `strip_evidence_from_test_code()` and `strip_evidence_from_pom()` for export. |
 | `src/code_normalizer.py` | Deterministic code normalization transforms. Extracted from `code_postprocessor.py`. |
 | `src/code_validator.py` (`CodeValidator`) | Validates generated Python for syntax errors, sync test functions and Playwright locator/regex quality; runs before generated code is written. |
 | `src/export_service.py` (`ExportService`) | Exports clean test suites from generated packages. Supports POM mode (with page objects) and FLAT mode (tests only). Strips EvidenceTracker artifacts for production-ready output. |
@@ -336,7 +336,7 @@ Detects dependency chains in resolved code (e.g., "add to cart" requires login) 
 ### Phase 6: Post-Processing
 `orchestrator.py` → `code_postprocessor.py` → `code_validator.py`
 
-Final code normalization via `CodeNormalizer`: consent mode injection, newline fixes, import ordering, LLM reasoning text stripping (`llm_reasoning_filter.py`), and syntax validation.
+Final code normalization via `CodeNormalizer`: consent mode injection, newline fixes, import ordering, LLM reasoning text stripping (`llm_reasoning_filter.py`), and syntax validation. Consent handling supports only two values: `auto-dismiss` (default; closes consent/overlay banners before steps and during generation scrapes) and `leave-as-is` (never dismisses consent banners anywhere; the generated test module records `CONSENT_MODE = "leave-as-is"` so the generated conftest sets the tracker mode).
 
 ### Phase 7: Output & Reporting
 `pipeline_writer.py` → `pipeline_run_service.py` → `pipeline_report_service.py` → `report_builder.py` → `report_formatters.py`
@@ -360,7 +360,7 @@ The RAG pipeline augments placeholder resolution with retrieval from a vector st
 
 **`src/settings_store.py`** persists app settings on the `secure_config` pattern — Fernet-encrypted, machine-keyed `%LOCALAPPDATA%\TanCat/settings.enc` (separate file from `config.enc` so API-key storage and settings storage never clobber each other). API: `SettingsStore` class + module-level `load_setting/save_setting/save_settings/get_all_settings/reset_settings`; corruption-tolerant (missing/undecryptable file ⇒ defaults, never crashes).
 
-- **Migrated sidebar state** (consumers set these): `pom_mode`, `consent_mode`, `provider`/`model_name`, `workspace` — Streamlit sidebar (`SidebarConfig.render()`, `render_settings()`) and CLI `Session` (`create_session()` seeds from the store; settings win over env, env is the fallback).
+- **Migrated sidebar state** (consumers set these): `pom_mode`, `consent_mode`, `provider`/`model_name`, `workspace` - Streamlit sidebar (`SidebarConfig.render()`, `render_settings()`) and CLI `Session` (`create_session()` seeds from the store; settings win over env, env is the fallback). `consent_mode` allows only `auto-dismiss` (default) and `leave-as-is`; any legacy or unknown stored value falls back to `auto-dismiss`.
 - **`JIRA_PROJECT_KEY`**: env read removed from `src/config.py` (constant default `TEST`) — export-time field in the Streamlit export panel + CLI menu (`Session.jira_project_key`), shown as the `Project:` header line in the Jira-ready Markdown report (`PipelineReportService.build_reports(jira_project_key=...)`).
 - **`OCR_BACKEND`**: persisted setting (default `pymupdf`); the env read in `get_ocr_backend()` is now a fallback only.
 - **`LANGGRAPH_ENABLED`**: removed outright (dead flag) — `--use-graph` is the supported path; `TestGenerator.generate_skeleton(use_graph=...)` replaces the env read.

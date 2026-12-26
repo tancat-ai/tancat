@@ -11,20 +11,21 @@ Runtime evidence tracker — records each test step (navigate, click, fill, asse
 
 ## Class: `EvidenceTracker`
 
-### `__init__(page, test_name, condition_ref="unknown", story_ref="unknown", evidence_root=None, test_package_dir=None)`
+### `__init__(page, test_name, condition_ref="unknown", story_ref="unknown", *, evidence_root=None, test_package_dir=None, criterion="", criterion_expected="", consent_mode="auto-dismiss")`
 - `test_package_dir` takes precedence over `evidence_root` for evidence directory
 - Evidence written to `<test_package_dir>/evidence/`
 - Sidecar: `{test_name}.evidence.json`
 - Loads previous run history and step data for incremental run counts
+- `consent_mode` is `"auto-dismiss"` (default) or `"leave-as-is"`; the generated conftest reads it from the test module's `CONSENT_MODE`, an evidence marker, or `TANCAT_CONSENT_MODE`
 
 ### `_clean_label(label) -> str`
 Converts `{{ACTION:description}}` tokens to human-readable `"Action: description"`.
 
 ### `_dismiss_consent_overlays()` / `_dismiss_ad_overlays()`
-Delegates to `src.browser_utils.dismiss_consent_overlays`.
+Delegates to `src.browser_utils.dismiss_consent_overlays` when `consent_mode == "auto-dismiss"`; a no-op under `"leave-as-is"`.
 
 ### `_dismiss_confirmation_modals()`
-Dismisses added-to-cart confirmation modals before clicks. **B-015 lesson (2026-08-03):** text-based dismissal (`Continue Shopping`, `.close`, …) is scoped to modal/dialog containers (`#cartModal, .modal, [role='dialog'], …`) — a visible "Continue Shopping" button on the cart page itself (saucedemo) must never be clicked here.
+Dismisses added-to-cart confirmation modals before clicks (auto-dismiss only). **B-015 lesson (2026-08-03):** text-based dismissal (`Continue Shopping`, `.close`, ...) is scoped to modal/dialog containers (`#cartModal, .modal, [role='dialog'], ...`) - a visible "Continue Shopping" button on the cart page itself (saucedemo) must never be clicked here.
 
 ### `_is_modal_close_target(locator) -> bool`
 True when a locator is a confirmation-modal close control (close-modal, Continue Shopping, btn-success).

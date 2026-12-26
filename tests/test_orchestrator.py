@@ -561,6 +561,9 @@ def test_01_example(page: Page):
     )
     # NOTE: :visible suffix removed — Playwright auto-waits for elements before clicking
     assert "evidence_tracker.click('#buy'" in final_code
+    # leave-as-is is written into the generated module for the conftest tracker.
+    assert 'CONSENT_MODE = "leave-as-is"' in final_code
+    assert "dismiss_consent_overlays(page)" not in final_code
 
 
 def test_run_pipeline_uses_first_for_duplicate_click_selectors() -> None:

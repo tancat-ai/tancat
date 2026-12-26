@@ -34,6 +34,7 @@ from urllib.parse import urljoin
 from playwright.sync_api import sync_playwright
 
 from src.accessibility_enricher import AccessibilityEnricher
+from src.browser_utils import CONSENT_MODE_AUTO_DISMISS, normalize_consent_mode
 from src.form_login_utils import attempt_login
 from src.journey_enrichment import (
     capture_a11y_snapshot_sync,
@@ -110,6 +111,7 @@ class JourneyScraper:
         base_backoff_ms: int = 1000,
         headless: bool = True,
         credential_profile: CredentialProfile | None = None,
+        consent_mode: str = "auto-dismiss",
     ) -> None:
         self.starting_url = starting_url.strip()
         self.timeout_ms = timeout_ms
@@ -117,7 +119,8 @@ class JourneyScraper:
         self.base_backoff_ms = base_backoff_ms
         self.headless = headless
         self._credential_profile = credential_profile
-        self._html_scraper = PageScraper(timeout_ms=timeout_ms)
+        self._consent_mode = normalize_consent_mode(consent_mode)
+        self._html_scraper = PageScraper(timeout_ms=timeout_ms, consent_mode=self._consent_mode)
         self._resolver = PlaceholderResolver()
         # Stores URL → elements mapping after scraping completes.
         # Populated by _scrape_journey_via_subprocess and _scrape_journey_sync.
@@ -197,6 +200,7 @@ class JourneyScraper:
             "headless": self.headless,
             "steps": steps_data,
             "credential_profile": asdict(credential_profile) if credential_profile else None,
+            "consent_mode": self._consent_mode,
         }
         subprocess_path = str(Path(__file__).resolve())
         # Run the subprocess against THIS checkout. A script under src/ puts
@@ -326,7 +330,8 @@ class JourneyScraper:
                     self._debug(f"Navigating to starting URL: {self.starting_url}")
                     page.goto(self.starting_url, wait_until="networkidle", timeout=self.timeout_ms)
                     self._dismiss_consent_overlays(page)
-                    self._dismiss_modals(page)
+                    if self._consent_mode == CONSENT_MODE_AUTO_DISMISS:
+                        self._dismiss_modals(page)
                     # Auth-gated sites (saucedemo) redirect to a login page; log in
                     # with the profile so the journey can reach products/cart pages.
                     if self._credential_profile:
@@ -359,7 +364,8 @@ class JourneyScraper:
 
                             elif step.action == "click":
                                 self._dismiss_consent_overlays(page)
-                                self._dismiss_modals(page)
+                                if self._consent_mode == CONSENT_MODE_AUTO_DISMISS:
+                                    self._dismiss_modals(page)
 
                                 selector = step.selector
                                 if not selector and step.description and step.prefer_link:
@@ -1406,7 +1412,8 @@ class JourneyScraper:
                 pass
             page.wait_for_timeout(1000)
             self._dismiss_consent_overlays(page)
-            self._dismiss_modals(page)
+            if self._consent_mode == CONSENT_MODE_AUTO_DISMISS:
+                self._dismiss_modals(page)
             return page.url
         return full_url
 
@@ -1452,6 +1459,9 @@ class JourneyScraper:
             # that still does not land raises as before.
             from src.browser_utils import click_with_overlay_retry
 
+            if self._consent_mode != CONSENT_MODE_AUTO_DISMISS:
+                self._debug(f"Click exception: {sys.exc_info()[1]}")
+                raise
             try:
                 click_with_overlay_retry(page, locator, min(5000, timeout_ms), log=self._debug)
                 self._debug(f"Clicked successfully: {selector}")
@@ -1464,7 +1474,8 @@ class JourneyScraper:
         if capture_landing and page.url == before_url:
             landing = self._scrape_current_page(page, page.url, landing_context)
         self._dismiss_consent_overlays(page)
-        self._dismiss_modals(page)
+        if self._consent_mode == CONSENT_MODE_AUTO_DISMISS:
+            self._dismiss_modals(page)
         return landing
 
     def _fill_selector(self, page: Any, selector: str, text: str, timeout_ms: int) -> None:
@@ -1547,9 +1558,10 @@ class JourneyScraper:
 
         return elements
 
-    @staticmethod
-    def _dismiss_consent_overlays(page: Any) -> None:
-        """Delegate to central consent dismissal utility."""
+    def _dismiss_consent_overlays(self, page: Any) -> None:
+        """Delegate to central consent dismissal utility when auto-dismiss is active."""
+        if self._consent_mode != CONSENT_MODE_AUTO_DISMISS:
+            return
         from src.browser_utils import dismiss_consent_overlays
 
         dismiss_consent_overlays(page)  # type: ignore[arg-type]

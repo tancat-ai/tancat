@@ -91,7 +91,7 @@ Merges base URL and additional URLs into a deduplicated list.
 
 ### `collect_consent_mode() -> str`
 
-Returns one of: `"auto-dismiss"`, `"leave-as-is"`, `"test-consent-flow"`.
+Returns one of the two implemented modes: `"auto-dismiss"` (default; closes consent banners automatically) or `"leave-as-is"` (never dismisses consent banners). Returns an empty string when backed out.
 
 ## Authentication / Journey
 

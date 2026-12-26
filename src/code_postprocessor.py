@@ -174,7 +174,16 @@ def _rewrite_raw_gotos(code: str) -> str:
 
 
 def normalise_generated_code(code: str, consent_mode: str = "auto-dismiss", target_url: str = "") -> str:
-    """Apply small deterministic fixes to common skeleton-generation mistakes."""
+    """Apply small deterministic fixes to common skeleton-generation mistakes.
+
+    ``consent_mode`` is ``"auto-dismiss"`` (default) or ``"leave-as-is"``.
+    Auto-dismiss injects consent dismissal after unrewritten bare page.goto
+    calls; leave-as-is records the mode in the test module for the conftest's
+    EvidenceTracker so navigation and clicks leave consent banners alone.
+    """
+    from src.browser_utils import CONSENT_MODE_AUTO_DISMISS, normalize_consent_mode
+
+    mode = normalize_consent_mode(consent_mode)
     fixed_code = code
 
     # Sanitise test function names: replace dots and other invalid characters with underscores.
@@ -254,8 +263,10 @@ def normalise_generated_code(code: str, consent_mode: str = "auto-dismiss", targ
     fixed_code = re.sub(r"(?<=:\s)(?:Plan|Payable|Note)\b", "Page", fixed_code)
     fixed_code = re.sub(r"(?<=->\s)(?:Plan|Payable|Note)\b", "Page", fixed_code)
 
-    if consent_mode == "auto-dismiss":
+    if mode == CONSENT_MODE_AUTO_DISMISS:
         fixed_code = _inject_consent_helper(fixed_code)
+    else:
+        fixed_code = _inject_consent_mode_constant(fixed_code, mode)
 
     fixed_code = rewrite_page_references_in_class_methods(fixed_code)
 
@@ -2139,6 +2150,37 @@ def rewrite_page_references_in_class_methods(code: str) -> str:
         rewritten_lines.append(line)
 
     return "\n".join(rewritten_lines)
+
+
+def _inject_consent_mode_constant(code: str, consent_mode: str) -> str:
+    """Write ``CONSENT_MODE = "<mode>"`` into the module header before tests.
+
+    The generated conftest reads this module constant and passes it to
+    EvidenceTracker, so leave-as-is travels with the generated test file.
+    """
+    line = f'CONSENT_MODE = "{consent_mode}"'
+    lines = [existing for existing in code.splitlines() if not re.match(r"^\s*CONSENT_MODE\s*=", existing)]
+    insert_at: int | None = None
+    for index, existing in enumerate(lines):
+        if re.match(r"^\s*def\s+test_", existing):
+            start = index
+            while start > 0 and lines[start - 1].strip().startswith("@"):
+                start -= 1
+            insert_at = start
+            break
+    if insert_at is None:
+        insert_at = 0
+        for index, existing in enumerate(lines):
+            if existing.startswith(("import ", "from ")):
+                insert_at = index + 1
+    before = lines[:insert_at]
+    after = lines[insert_at:]
+    while before and not before[-1].strip():
+        before.pop()
+    while after and not after[0].strip():
+        after.pop(0)
+    output = before + ([""] if before else []) + [line, ""] + after
+    return "\n".join(output) + ("\n" if code.endswith("\n") else "")
 
 
 def _inject_consent_helper(code: str) -> str:

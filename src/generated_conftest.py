@@ -31,6 +31,7 @@ from typing import Any
 import pytest
 from playwright.sync_api import Page
 
+from src.browser_utils import normalize_consent_mode
 from src.evidence_tracker import JOURNEY_PROTOCOL, EvidenceTracker
 
 # t-1063: the tracker carries on after a failed step and the conftest fails the
@@ -89,6 +90,28 @@ class _EvidenceRefs:
     story_ref: str
     criterion: str = ""
     expected: str = ""
+
+
+def _get_consent_mode(request: pytest.FixtureRequest) -> str:
+    """Return the consent mode for this test: marker, module constant, env, default.
+
+    ``normalise_generated_code`` writes ``CONSENT_MODE = "leave-as-is"`` into a
+    generated test when the user chose leave-as-is. A test may also carry
+    ``@pytest.mark.evidence(..., consent_mode="leave-as-is")`` or the runner may
+    set ``TANCAT_CONSENT_MODE``. Anything missing or unknown falls back to
+    auto-dismiss, the historical default.
+    """
+    mode: Any = None
+    get_marker = getattr(getattr(request, "node", None), "get_closest_marker", None)
+    if callable(get_marker):
+        marker = get_marker("evidence")
+        if marker is not None:
+            mode = marker.kwargs.get("consent_mode")
+    if not mode:
+        mode = getattr(getattr(request, "module", None), "CONSENT_MODE", None)
+    if not mode:
+        mode = os.environ.get("TANCAT_CONSENT_MODE")
+    return normalize_consent_mode(str(mode) if mode else None)
 
 
 def _get_evidence_refs(request: pytest.FixtureRequest) -> _EvidenceRefs:
@@ -190,6 +213,7 @@ def evidence_tracker(page: Page, request: pytest.FixtureRequest) -> Iterator[Evi
     _check_journey_protocol()
     _bound_every_action(page)
     refs = _get_evidence_refs(request)
+    consent_mode = _get_consent_mode(request)
 
     # Determine the test file's directory (not this conftest's directory).
     # request.fspath is the path to the test file being run.
@@ -207,6 +231,7 @@ def evidence_tracker(page: Page, request: pytest.FixtureRequest) -> Iterator[Evi
         test_package_dir=test_package_dir,
         criterion=refs.criterion,
         criterion_expected=refs.expected,
+        consent_mode=consent_mode,
     )
     # t-1057: the report hook needs the tracker to fail the test once, at the end,
     # with what failed and what the later steps did.

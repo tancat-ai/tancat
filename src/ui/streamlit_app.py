@@ -24,6 +24,7 @@ try:
 except ImportError:
     pass
 
+from src.browser_utils import CONSENT_MODES, normalize_consent_mode
 from src.llm_client import LLMClient
 from src.model_probe import ProbeResult, keep_previous_models, probe_models
 from src.project import apply_rag_scope, project_workspace
@@ -434,19 +435,16 @@ def _render_pages_to_scrape() -> None:
                 key="starting_url",
             )
         with consent_col:
-            _stored_consent = load_setting(SETTING_CONSENT_MODE, "auto-dismiss")
+            _stored_consent = normalize_consent_mode(str(load_setting(SETTING_CONSENT_MODE, "") or ""))
+            consent_options = list(CONSENT_MODES)
             consent_mode = st.selectbox(
                 "Consent Handling",
-                ["auto-dismiss", "leave-as-is", "test-consent-flow"],
-                index=["auto-dismiss", "leave-as-is", "test-consent-flow"].index(
-                    _stored_consent
-                    if _stored_consent in ["auto-dismiss", "leave-as-is", "test-consent-flow"]
-                    else "auto-dismiss"
-                ),
+                consent_options,
+                index=consent_options.index(_stored_consent),
                 key="consent_mode",
                 help=(
-                    "Auto-dismiss is best for normal local app testing. "
-                    "Use the other modes when consent behavior is part of what you want to test."
+                    "Auto-dismiss closes cookie and consent banners automatically before steps. "
+                    "Leave-as-is keeps consent banners on screen so your test can see or handle them."
                 ),
             )
             if consent_mode != _stored_consent:

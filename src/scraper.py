@@ -16,6 +16,7 @@ from playwright.sync_api import Page, sync_playwright
 
 from src.accessibility_enricher import AccessibilityEnricher
 from src.aria_parser import parse_aria_snapshot
+from src.browser_utils import CONSENT_MODE_AUTO_DISMISS, normalize_consent_mode
 from src.element_enricher import ElementEnricher
 from src.locator_builder import build_dot_classes
 from src.url_guard import UrlGuard, UrlGuardError
@@ -351,8 +352,9 @@ def _merge_aria_into_bs4(bs4: dict[str, Any], aria: dict[str, Any]) -> None:
 class PageScraper:
     """Scrape pages using a real browser to ensure JavaScript rendering and correct redirects."""
 
-    def __init__(self, timeout_ms: int = 30000) -> None:
+    def __init__(self, timeout_ms: int = 30000, *, consent_mode: str = "auto-dismiss") -> None:
         self.timeout_ms = timeout_ms
+        self.consent_mode = normalize_consent_mode(consent_mode)
         self.last_scrape_results: dict[str, ScrapeResult] = {}
 
     def _debug(self, message: str) -> None:
@@ -381,6 +383,7 @@ class PageScraper:
         payload = {
             "url": url,
             "timeout_ms": self.timeout_ms,
+            "consent_mode": self.consent_mode,
         }
         subprocess_path = str(Path(__file__).resolve())
         try:
@@ -480,10 +483,11 @@ class PageScraper:
 
                 final_url = page.url
 
-                # Dismiss consent overlays before scraping
-                from src.browser_utils import dismiss_consent_overlays
+                # Dismiss consent overlays before scraping (auto-dismiss only)
+                if self.consent_mode == CONSENT_MODE_AUTO_DISMISS:
+                    from src.browser_utils import dismiss_consent_overlays
 
-                dismiss_consent_overlays(page)
+                    dismiss_consent_overlays(page)
 
                 title = page.title()
                 html_content = page.content()
@@ -861,8 +865,10 @@ class PageScraper:
         """
         from bs4 import BeautifulSoup
 
-        # Remove consent overlays before extracting elements
-        clean_html = self._remove_consent_overlays(html)
+        # Remove consent overlays before extracting elements in auto-dismiss mode.
+        # Leave-as-is keeps the banner in the scraped element list so a test can
+        # still see and act on it.
+        clean_html = self._remove_consent_overlays(html) if self.consent_mode == CONSENT_MODE_AUTO_DISMISS else html
         soup = BeautifulSoup(clean_html, "html.parser")
         elements: list[dict[str, Any]] = []
         interactive_tags = ["button", "a", "input", "select", "textarea"]
@@ -1098,8 +1104,9 @@ def _subprocess_entrypoint() -> None:
     payload = json.loads(sys.stdin.read())
     url = payload["url"]
     timeout_ms = payload.get("timeout_ms", 30000)
+    consent_mode = str(payload.get("consent_mode", "auto-dismiss") or "auto-dismiss")
 
-    scraper = PageScraper(timeout_ms=timeout_ms)
+    scraper = PageScraper(timeout_ms=timeout_ms, consent_mode=consent_mode)
     scrape_result = scraper._scrape_url_sync_result(url)
 
     result = {

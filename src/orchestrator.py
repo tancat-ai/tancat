@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from src.agents.pipeline_state import PipelineState
+from src.browser_utils import normalize_consent_mode
 from src.code_postprocessor import normalise_generated_code
 from src.journey_models import ObservedTrail
 from src.journey_scraper import (
@@ -137,6 +138,7 @@ class TestOrchestrator:
         self._credential_profile = credential_profile
         self._journey_steps: list[JourneyStep] | None = journey_steps
         self._pom_mode = pom_mode
+        self._consent_mode = "auto-dismiss"
         self._provider = provider
         self._model = model
         # AI-042: cross-site flow memory — always-on in the product (empty store
@@ -191,6 +193,7 @@ class TestOrchestrator:
             flow_store=flow_store,
             resolution_timeout=resolution_timeout,
             enable_thinking=enable_thinking,
+            consent_mode=self._consent_mode,
         )
         # Delegate placeholder resolution to PlaceholderOrchestrator
         self.last_result: PipelineRunResult | None = None
@@ -334,7 +337,9 @@ class TestOrchestrator:
             user_story: The raw user story text.
             conditions: Numbered acceptance criteria.
             target_urls: Starting URLs for scraping.
-            consent_mode: How to handle consent banners.
+            consent_mode: ``"auto-dismiss"`` (default) closes consent banners
+                during generation scrapes and in generated tests; ``"leave-as-is"``
+                leaves them alone everywhere.
             reviewed_conditions: Pre-reviewed test conditions (bypasses skeleton generation).
             prebuilt_skeleton: Pre-generated skeleton code (from LangGraph graph).
                 When provided, skips skeleton generation and uses this directly.
@@ -342,6 +347,10 @@ class TestOrchestrator:
         Returns:
             Final test code with resolved placeholders.
         """
+        consent_mode = normalize_consent_mode(consent_mode)
+        self._consent_mode = consent_mode
+        self._placeholder_orchestrator.set_consent_mode(consent_mode)
+
         # SSRF guard: fail fast on any target URL the guard refuses (private/
         # link-local/metadata/non-http) — never scrape what we shouldn't.
         guard = UrlGuard()
@@ -521,6 +530,7 @@ class TestOrchestrator:
                 journey_steps=self._journey_steps,
                 credential_profile=self._credential_profile,
                 starting_url=self._starting_url,
+                consent_mode=consent_mode,
             )
             journey_scraped: dict[str, list[dict[str, Any]]] = journey_result.captured_pages
             all_journey_scraped_data.update(journey_scraped)
@@ -789,6 +799,7 @@ class TestOrchestrator:
             scraper = JourneyScraper(
                 starting_url=starting_url,
                 credential_profile=credential_profile,
+                consent_mode=self._consent_mode,
             )
             steps: list[JourneyStep] = []
 

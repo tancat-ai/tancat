@@ -81,7 +81,7 @@ mypy: Success: no issues found in 1 source file
 - `TestProviderSelector` (3 tests): defaults to Ollama, has all provider options, exactly 4 options
 - `TestModelInput` (1 test): manual model text_input shown when no models available
 - `TestUrlInputs` (3 tests): sidebar text_inputs exist, additional URLs text_area exists, URL input accessible
-- `TestConsentMode` (2 tests): exactly 3 modes (auto-dismiss, leave-as-is, test-consent-flow), defaults to auto-dismiss
+- `TestConsentMode` (2 tests): exactly 2 implemented modes (auto-dismiss, leave-as-is), defaults to auto-dismiss
 - `TestRequirementsInput` (3 tests): requirements text_area accessible, radio offers Paste/Upload modes, defaults to Paste Text
 - `TestBaselineConfig` (2 tests): baseline load button exists, baseline clear button exists
 - `TestWidgetInteraction` (3 tests): sidebar widgets accessible, main content widgets accessible, no exception on initial run
@@ -98,7 +98,7 @@ assert "ollama" in str(provider_box.value).lower()
 
 # Consent mode has correct options
 consent_box = at.sidebar.selectbox[-1]
-assert {"auto-dismiss", "leave-as-is", "test-consent-flow"} == set(str(o) for o in consent_box.options)
+assert {"auto-dismiss", "leave-as-is"} == set(str(o) for o in consent_box.options)
 
 # Requirements radio offers two modes
 radio = at.radio[0]
