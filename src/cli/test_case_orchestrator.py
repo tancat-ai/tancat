@@ -44,9 +44,12 @@ class TestCaseOrchestrator:
 
     __test__ = False
 
-    def __init__(self, analysis_mode: AnalysisMode | None = None) -> None:
+    def __init__(self, analysis_mode: AnalysisMode | None = None, consent_mode: str = "auto-dismiss") -> None:
         """Initialize orchestrator."""
+        from src.browser_utils import normalize_consent_mode
+
         self.analysis_mode: AnalysisMode = analysis_mode or AnalysisMode.FAST
+        self.consent_mode: str = normalize_consent_mode(consent_mode)
         self.analyzer = KeywordAnalyzer()
         self.generated_files: list[str] = []
 
@@ -294,7 +297,7 @@ class TestCaseOrchestrator:
                         user_story=user_story,
                         conditions=conditions_text,
                         target_urls=target_urls,
-                        consent_mode="auto-dismiss",
+                        consent_mode=self.consent_mode,
                     )
                 )
 
@@ -333,7 +336,7 @@ class TestCaseOrchestrator:
                         user_story=case_user_story,
                         conditions=case_conditions,
                         target_urls=target_urls,
-                        consent_mode="auto-dismiss",
+                        consent_mode=self.consent_mode,
                     )
                 )
 

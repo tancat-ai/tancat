@@ -216,11 +216,11 @@ class TestUrlInputs:
 class TestConsentMode:
     """Verify consent mode selector options and defaults."""
 
-    def test_consent_mode_has_three_options(self, at: AppTest) -> None:
-        """Consent Handling should offer exactly three modes on Test Generator."""
+    def test_consent_mode_has_two_implemented_options(self, at: AppTest) -> None:
+        """Consent Handling should offer only the two implemented modes."""
         consent_box = next(box for box in at.selectbox if box.label == "Consent Handling")
         options = [str(o) for o in consent_box.options]
-        expected = {"auto-dismiss", "leave-as-is", "test-consent-flow"}
+        expected = {"auto-dismiss", "leave-as-is"}
         actual = set(options)
         assert expected == actual, f"Consent mode options mismatch. Expected {expected}, got {actual}"
 

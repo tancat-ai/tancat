@@ -19,6 +19,7 @@ from urllib.parse import urljoin, urlparse
 if TYPE_CHECKING:
     from src.rag_retriever import RAGRetriever
 
+from src.browser_utils import normalize_consent_mode
 from src.cart_seeding_scraper import CartSeedingScraper
 from src.code_postprocessor import (
     count_assertion_from_description,
@@ -258,6 +259,7 @@ class PlaceholderOrchestrator:
         *,
         resolution_timeout: float = DEFAULT_RESOLUTION_TIMEOUT,
         enable_thinking: bool | None = False,
+        consent_mode: str = "auto-dismiss",
     ) -> None:
         """Initialise the placeholder resolution orchestrator.
 
@@ -281,8 +283,9 @@ class PlaceholderOrchestrator:
         self._credential_profile = credential_profile
         self._pom_mode = pom_mode
         self._flow_store = flow_store
+        self._consent_mode = normalize_consent_mode(consent_mode)
         self.resolver = PlaceholderResolver()
-        self.scraper = PageScraper()
+        self.scraper = PageScraper(consent_mode=self._consent_mode)
         self.url_resolver = UrlResolver()
         self._element_matcher = ElementMatcher(
             self.resolver, generator, resolution_timeout=resolution_timeout, enable_thinking=enable_thinking
@@ -304,6 +307,12 @@ class PlaceholderOrchestrator:
         # t-1656: selectors that ended up answering more than one criterion. A
         # report only - it never changes a resolution, a skip or the outcome.
         self._selector_reuses: list[SelectorReuse] = []
+
+    def set_consent_mode(self, consent_mode: str) -> None:
+        """Apply the selected consent mode to this run's scrapers."""
+        self._consent_mode = normalize_consent_mode(consent_mode)
+        if hasattr(self.scraper, "consent_mode"):
+            self.scraper.consent_mode = self._consent_mode
 
     def _provided_urls(self) -> list[str]:
         """Return the URLs the human gave us - the story's own target URLs.
@@ -449,7 +458,11 @@ class PlaceholderOrchestrator:
         parsed = urlparse(url)
         is_stateful_target = is_stateful_cart_checkout_path(parsed.path)
         if is_stateful_target and self._starting_url:
-            stateful_scraper = StatefulPageScraper(self._starting_url, credential_profile=self._credential_profile)
+            stateful_scraper = StatefulPageScraper(
+                self._starting_url,
+                credential_profile=self._credential_profile,
+                consent_mode=self._consent_mode,
+            )
             elements = await stateful_scraper.scrape_url(url)
             scraped_data[url] = elements
             if elements:
@@ -518,6 +531,7 @@ class PlaceholderOrchestrator:
                 self._starting_url,
                 products_url=products_url,
                 credential_profile=self._credential_profile,
+                consent_mode=self._consent_mode,
             )
             cart_map = await cart_scraper.scrape_cart_pages(absolute_targets)
 
@@ -610,7 +624,11 @@ class PlaceholderOrchestrator:
                 len(stateful_targets),
             )
 
-            stateful_scraper = StatefulPageScraper(self._starting_url, credential_profile=self._credential_profile)
+            stateful_scraper = StatefulPageScraper(
+                self._starting_url,
+                credential_profile=self._credential_profile,
+                consent_mode=self._consent_mode,
+            )
             stateful_map = await stateful_scraper.scrape_urls(stateful_targets)
             for url in stateful_targets:
                 existing = scraped_data.get(url, [])

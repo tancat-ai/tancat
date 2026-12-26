@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from src.browser_utils import normalize_consent_mode
 from src.file_utils import slugify
 from src.journey_scraper import CredentialProfile, JourneyStep
 from src.pipeline_artifact_manager import PackageManifest
@@ -303,7 +304,7 @@ def create_session(provider: str | None = None) -> Session:
     """
     chosen = resolve_session_provider(provider or "")
     defaults = _session_defaults(chosen)
-    consent_mode = str(load_setting("consent_mode", "") or "auto-dismiss")
+    consent_mode = normalize_consent_mode(str(load_setting("consent_mode", "") or ""))
     return Session(
         provider=chosen,
         provider_base_url=str(load_setting("provider_base_url", "") or defaults["provider_base_url"]),

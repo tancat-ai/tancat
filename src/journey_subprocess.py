@@ -31,6 +31,7 @@ def run_journey_subprocess_entry() -> int:
     max_retries = int(payload.get("max_retries", 2))
     base_backoff_ms = int(payload.get("base_backoff_ms", 1000))
     headless = payload.get("headless", True)
+    consent_mode = str(payload.get("consent_mode", "auto-dismiss") or "auto-dismiss")
     steps_data = payload.get("steps", [])
 
     # Reconstruct the credential profile — it is serialized in the payload but
@@ -67,6 +68,7 @@ def run_journey_subprocess_entry() -> int:
         base_backoff_ms=base_backoff_ms,
         headless=bool(headless),
         credential_profile=credential_profile,
+        consent_mode=consent_mode,
     )
     # AI-052: capture the typed observed trail in-process and embed it in the
     # stdout payload so the parent process receives it (see _scrape_journey_via_subprocess).

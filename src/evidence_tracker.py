@@ -12,6 +12,7 @@ from urllib.parse import urljoin, urlparse
 
 from playwright.sync_api import Page
 
+from src.browser_utils import CONSENT_MODE_AUTO_DISMISS, normalize_consent_mode
 from src.config import evidence_image_extension
 from src.credential_redaction import (
     is_sensitive_field,
@@ -361,6 +362,7 @@ class EvidenceTracker:
         test_package_dir: Path | None = None,
         criterion: str = "",
         criterion_expected: str = "",
+        consent_mode: str = "auto-dismiss",
     ) -> None:
         """Initialize the EvidenceTracker.
 
@@ -375,6 +377,9 @@ class EvidenceTracker:
             test_package_dir: Directory containing the test file. Evidence is written
                 to <test_package_dir>/evidence/ so each test package gets its own
                 evidence folder alongside its tests.
+            consent_mode: ``"auto-dismiss"`` (default) closes consent and overlay
+                banners before steps; ``"leave-as-is"`` leaves consent banners
+                untouched.
         """
         self.page = page
         self.test_name = test_name
@@ -384,6 +389,7 @@ class EvidenceTracker:
         # expected result, carried into every step record and the sidecar.
         self.criterion = criterion
         self.criterion_expected = criterion_expected
+        self.consent_mode = normalize_consent_mode(consent_mode)
 
         self.steps: list[dict[str, Any]] = []
         # t-0929: page arrivals the test EXPECTS, recorded immediately before
@@ -478,7 +484,9 @@ class EvidenceTracker:
         return f"{action.title()}: {description}"
 
     def _dismiss_consent_overlays(self) -> None:
-        """Delegate to central consent dismissal utility."""
+        """Delegate to central consent dismissal utility when auto-dismiss is active."""
+        if self.consent_mode != CONSENT_MODE_AUTO_DISMISS:
+            return
         from src.browser_utils import dismiss_consent_overlays
 
         dismiss_consent_overlays(self.page)
@@ -508,6 +516,8 @@ class EvidenceTracker:
 
     def _dismiss_ad_overlays(self) -> None:
         """Delegate to central consent dismissal utility (includes ad overlay handling)."""
+        if self.consent_mode != CONSENT_MODE_AUTO_DISMISS:
+            return
         from src.browser_utils import dismiss_consent_overlays
 
         dismiss_consent_overlays(self.page)
@@ -619,6 +629,8 @@ class EvidenceTracker:
         if no modal is visible these selectors won't match and this is a no-op.
         Mirrors the journey scraper's ``_dismiss_modals``.
         """
+        if self.consent_mode != CONSENT_MODE_AUTO_DISMISS:
+            return
         # B-015 lesson: never match generic button text globally — saucedemo's
         # cart page has a visible "Continue Shopping" button that would get
         # clicked, navigating the generated test back to inventory. Text-based

@@ -15,6 +15,7 @@ import sys
 import time
 from pathlib import Path
 
+from src.browser_utils import CONSENT_MODES
 from src.provider_config import (
     LOCAL_MODEL_LIST_TIMEOUT,
     PROVIDER_LABELS,
@@ -742,14 +743,15 @@ def parse_target_urls(base_url: str, urls_input: str) -> list[str]:
 def collect_consent_mode() -> str:
     """Pick consent handling. Returns an empty string when backed out —
     the caller keeps the current mode in that case."""
+    choices = list(CONSENT_MODES)
     idx = print_menu(
-        ["auto-dismiss", "leave-as-is", "test-consent-flow"],
+        choices,
         "Consent handling",
         back=BACK_CONSENT,
     )
     if idx < 0:
         return ""
-    return ["auto-dismiss", "leave-as-is", "test-consent-flow"][idx]
+    return choices[idx]
 
 
 # ── Authentication / Journey (AI-009 Phase B) ────────────────────────────

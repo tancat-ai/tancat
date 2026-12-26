@@ -25,7 +25,7 @@ Applies the main post-processing pipeline to generated test code.
 Parameters:
 
 - `code: str`: Raw generated Python code.
-- `consent_mode: str`: Consent overlay behavior. When set to `"auto-dismiss"`, the function injects consent-helper imports and calls after navigation.
+- `consent_mode: str`: Consent overlay behavior. Allowed values are `"auto-dismiss"` (default: injects consent-helper imports and calls after unrewritten bare `page.goto()` calls) and `"leave-as-is"` (never injects the dismiss helper; writes `CONSENT_MODE = "leave-as-is"` into the generated module so the generated conftest sets the EvidenceTracker mode). Any unknown value falls back to `"auto-dismiss"`.
 - `target_url: str`: Optional URL used by `ensure_test_navigation()` when inserting missing test navigation.
 
 Returns:
@@ -44,7 +44,7 @@ Key behavior:
 - Rewrites direct `page.goto()` calls to `evidence_tracker.navigate()`, naming the expected page (`expected_page=`) when the first argument is a plain address or name, so a redirect elsewhere fails honestly (t-1049).
 - Repairs hallucinated marker syntax, constructor names, page-object constructor arguments, and invalid decorator assignment lines.
 - Normalizes several hallucinated type annotations to `Page`.
-- Optionally injects consent-overlay dismissal support.
+- Handles the two consent modes: auto-dismiss injects consent-overlay dismissal support; leave-as-is records the mode and injects no dismissal.
 - Rewrites bare `page.` references inside non-test class instance methods to `self.page.`.
 - Removes unsupported `evidence_tracker.record_condition(...)` calls.
 - Ensures tests contain navigation, strips unresolved placeholders, fixes module/test indentation, deduplicates skips, and replaces bare ellipses.

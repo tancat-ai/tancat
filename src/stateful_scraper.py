@@ -19,6 +19,7 @@ from typing import Any
 from playwright.sync_api import sync_playwright
 
 from src.accessibility_enricher import AccessibilityEnricher
+from src.browser_utils import CONSENT_MODE_AUTO_DISMISS, normalize_consent_mode
 from src.form_login_utils import attempt_login
 from src.journey_models import CredentialProfile
 from src.scraper import PageScraper
@@ -39,13 +40,15 @@ class StatefulPageScraper:
         max_retries: int = 2,
         base_backoff_ms: int = 1000,
         credential_profile: CredentialProfile | None = None,
+        consent_mode: str = "auto-dismiss",
     ) -> None:
         self.starting_url = starting_url.strip()
         self.timeout_ms = timeout_ms
         self.max_retries = max_retries
         self.base_backoff_ms = base_backoff_ms
         self._credential_profile = credential_profile
-        self._html_scraper = PageScraper(timeout_ms=30000)
+        self._consent_mode = normalize_consent_mode(consent_mode)
+        self._html_scraper = PageScraper(timeout_ms=30000, consent_mode=self._consent_mode)
 
     async def scrape_url(self, url: str) -> list[dict[str, Any]]:
         """Async wrapper around the subprocess-backed scrape implementation."""
@@ -70,6 +73,7 @@ class StatefulPageScraper:
             "starting_url": self.starting_url,
             "timeout_ms": self.timeout_ms,
             "urls": urls,
+            "consent_mode": self._consent_mode,
         }
         if self._credential_profile is not None:
             payload["credential_profile"] = asdict(self._credential_profile)
@@ -193,7 +197,8 @@ class StatefulPageScraper:
             return
 
         page.goto(self.starting_url, wait_until="domcontentloaded")
-        self._dismiss_consent_overlays(page)
+        if self._consent_mode == CONSENT_MODE_AUTO_DISMISS:
+            self._dismiss_consent_overlays(page)
 
         # Detect and handle login forms — many demo sites (saucedemo, etc.) require
         # authentication before showing product/inventory pages.
@@ -219,21 +224,22 @@ class StatefulPageScraper:
             except Exception:
                 continue
 
-        modal_dismiss_selectors = [
-            'button:has-text("Continue Shopping")',
-            'button:has-text("Close")',
-            'button[aria-label="Close"]',
-            ".close-modal",
-            ".modal-footer button",
-        ]
-        for selector in modal_dismiss_selectors:
-            try:
-                loc = page.locator(selector).first
-                if loc.count() > 0 and loc.is_visible():
-                    loc.click(timeout=2000)
-                    break
-            except Exception:
-                continue
+        if self._consent_mode == CONSENT_MODE_AUTO_DISMISS:
+            modal_dismiss_selectors = [
+                'button:has-text("Continue Shopping")',
+                'button:has-text("Close")',
+                'button[aria-label="Close"]',
+                ".close-modal",
+                ".modal-footer button",
+            ]
+            for selector in modal_dismiss_selectors:
+                try:
+                    loc = page.locator(selector).first
+                    if loc.count() > 0 and loc.is_visible():
+                        loc.click(timeout=2000)
+                        break
+                except Exception:
+                    continue
 
     @staticmethod
     def _dismiss_consent_overlays(page: Any) -> None:
@@ -252,6 +258,7 @@ def _run_subprocess_entry() -> int:
 
     starting_url = str(payload.get("starting_url", "")).strip()
     timeout_ms = int(payload.get("timeout_ms", 30_000))
+    consent_mode = str(payload.get("consent_mode", "auto-dismiss") or "auto-dismiss")
     raw_urls = payload.get("urls", [])
     urls = [str(url).strip() for url in raw_urls if str(url).strip()] if isinstance(raw_urls, list) else []
 
@@ -269,6 +276,7 @@ def _run_subprocess_entry() -> int:
         starting_url=starting_url,
         timeout_ms=timeout_ms,
         credential_profile=credential_profile,
+        consent_mode=consent_mode,
     )
     output = scraper._scrape_urls_sync(urls)
     print(json.dumps(output))

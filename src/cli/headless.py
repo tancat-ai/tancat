@@ -244,6 +244,14 @@ def _add_run_arguments(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument("--pom", action="store_true", help="Page Object Model mode (off by default)")
     parser.add_argument(
+        "--consent-mode",
+        default="",
+        help=(
+            "Consent banner handling: auto-dismiss (closes banners automatically) or leave-as-is "
+            "(never dismisses consent banners). Empty uses the saved setting, then auto-dismiss."
+        ),
+    )
+    parser.add_argument(
         "--provider",
         default="",
         help=(
@@ -454,13 +462,23 @@ def _apply_extra_headers(flag_pairs: list[str]) -> str:
 
 def run(args: argparse.Namespace) -> int:
     """Execute a parsed ``tancat run`` invocation. Returns the exit code."""
+    from src.browser_utils import CONSENT_MODES, normalize_consent_mode
     from src.cli.session import resolve_connection
     from src.llm_providers import ProviderConfigError
+    from src.settings_store import load_setting
 
     # --- config validation -------------------------------------------------
     if not args.url:
         print("ERROR: --url is required", file=sys.stderr)
         return EXIT_CONFIG_ERROR
+    raw_consent = str(getattr(args, "consent_mode", "") or "")
+    if raw_consent and raw_consent not in CONSENT_MODES:
+        print(
+            f"ERROR: --consent-mode must be one of {', '.join(CONSENT_MODES)}; got '{raw_consent}'",
+            file=sys.stderr,
+        )
+        return EXIT_CONFIG_ERROR
+    consent_mode = raw_consent or normalize_consent_mode(str(load_setting("consent_mode", "") or ""))
     try:
         urlparse(args.url)
     except ValueError as exc:
@@ -583,7 +601,7 @@ def run(args: argparse.Namespace) -> int:
                 model_name=model_name,
                 base_url=base_url,
                 target_urls=[args.url],
-                consent_mode="auto-dismiss",
+                consent_mode=consent_mode,
                 pom_mode=args.pom,
                 credential_profile=credential_profile,
                 session=session,

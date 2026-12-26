@@ -7,6 +7,13 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ---
 
+## [Unreleased]
+
+### Fixed
+- **Consent handling now does what each option says.** Consent Handling offers only `auto-dismiss` (default, closes consent banners automatically) and `leave-as-is`; the unused `test-consent-flow` option is removed. `leave-as-is` keeps consent banners on screen during generation scrapes and generated test runs, while `auto-dismiss` continues to close them. (2026-12-26, t-2287, j-0561)
+
+---
+
 ## [1.0.0] - 2026-12-26
 
 ### Added
