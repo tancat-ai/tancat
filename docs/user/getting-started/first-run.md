@@ -121,8 +121,12 @@ form.) A real `tancat run` against a short story:
 ![The TanCat CLI: a real tancat run generates five pytest tests from a short
 story, printing each pipeline stage and the final summary.](../assets/cli-run.png)
 
+See [CLI and CI](../guides/cli-and-ci.md) for the full headless command list and
+CI setup.
+
 ## Next
 
 - [How the pipeline works](../guides/pipeline.md)
 - [Placeholders, resolution and skips](../guides/skips.md)
 - [Evidence and reports](../guides/evidence.md)
+- [CLI and CI](../guides/cli-and-ci.md)

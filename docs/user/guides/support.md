@@ -89,6 +89,7 @@ described in the [security policy](https://github.com/tancat-ai/tancat/blob/main
 
 ## Next
 
+- [CLI and CI](cli-and-ci.md)
 - [Licensing and tiers](../reference/licensing.md)
 - [Install](../getting-started/install.md)
 - [Configure your LLM](../getting-started/configure-llm.md)
