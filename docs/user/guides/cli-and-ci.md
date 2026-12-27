@@ -53,7 +53,7 @@ project environment.
 | `tancat doctor` | Checks this machine: uv, Python, browser, model endpoint, licence, workspace and UI port. Each line is `OK` or `FAIL`, and a `FAIL` prints the fix. Add `--json` for the installer and CI. |
 | `tancat check-llm` | Probes the configured LLM endpoint for reachability, key, model and response. Accepts `--provider`, `--model`, `--llm-base-url`, repeatable `--header KEY:VALUE`, and `--json`. |
 | `tancat licence activate <KEY>` | Activates your licence key once on this machine. |
-| `tancat licence status` | Shows the stored licence, its update window and where the licence file lives. |
+| `tancat licence status` | Shows the stored licence, its tier and where the licence file lives. |
 | `tancat licence release` | Releases this machine from the licence key, for example before moving to a new machine. |
 
 Other commands are listed in `tancat --help`, including `tancat config set
@@ -102,6 +102,12 @@ key in each build: activation is once per machine, and a build is a new machine.
 If the file is missing, TanCat runs on the Free tier and `tancat licence status`
 says how to activate it. For the licence rules and update window, see
 [CI and headless runs](../reference/licensing.md#ci-and-headless-runs).
+
+Updates to TanCat are released as installable Python packages. A licence key is
+activated once and checked again only when you install a new version; between
+those moments it works offline. TanCat makes a version check at most once a day
+if you leave it on, and there is no automatic upgrade - you choose when to
+install one.
 
 ### GitHub Actions
 
