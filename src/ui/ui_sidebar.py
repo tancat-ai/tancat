@@ -746,11 +746,14 @@ class SettingsPage:
         SidebarConfig._render_pdf_reader_notice(container=st)
         SidebarConfig._render_ocr_backend(container=st)
         _browsers = os.environ.get("PLAYWRIGHT_BROWSERS_PATH", "").strip()
-        st.caption(f"Browser folder: `{_browsers or 'default Playwright browser folder'}`")
-        st.caption(
-            "Advanced environment overrides (read at launch): `OCR_BACKEND=auto|cpu|power` is the fallback "
-            "when no saved choice is set; `PLAYWRIGHT_BROWSERS_PATH` points Playwright at a browser folder."
-        )
+        if _browsers:
+            st.caption(f"Browser folder: `{_browsers}`")
+        with st.expander("Advanced: environment variables (IT / air-gapped setups)", expanded=False):
+            st.markdown(
+                "These are set before launch by IT or air-gapped setups and are not needed for normal use.\n\n"
+                "- `OCR_BACKEND=auto|cpu|power` is the fallback when no saved choice is set.\n"
+                "- `PLAYWRIGHT_BROWSERS_PATH` points Playwright at a browser folder."
+            )
 
     @staticmethod
     def _data_and_storage() -> None:
