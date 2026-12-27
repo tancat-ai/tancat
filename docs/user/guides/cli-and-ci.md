@@ -106,8 +106,7 @@ says how to activate it. For the licence rules and update window, see
 Updates to TanCat are released as installable Python packages. A licence key is
 activated once and checked again only when you install a new version; between
 those moments it works offline. TanCat makes a version check at most once a day
-if you leave it on, and there is no automatic upgrade - you choose when to
-install one.
+if you leave it on. No automatic upgrade: you choose when to install one.
 
 ### GitHub Actions
 
