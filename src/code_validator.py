@@ -5,7 +5,9 @@ before it is saved or executed, catching syntax errors early.
 """
 
 import ast
+import io
 import re
+import tokenize
 
 
 def validate_python_syntax(code: str) -> str | None:
@@ -373,14 +375,249 @@ def validate_generated_locator_quality(code: str) -> str | None:
     return None
 
 
+#: Fixtures the generated package provides without defining them in the test file:
+#: ``page`` and friends from pytest-playwright, ``evidence_tracker`` from the copied
+#: package conftest. A test that uses one in its body must request it in its signature.
+_SHARED_FIXTURE_NAMES = frozenset({"page", "evidence_tracker", "browser", "context"})
+
+
+def _decorator_tail(node: ast.expr) -> str:
+    """Return the final dotted name of a decorator expression (e.g. ``fixture``)."""
+    if isinstance(node, ast.Call):
+        node = node.func
+    last = ""
+    while isinstance(node, ast.Attribute):
+        last = node.attr
+        node = node.value
+    if not last and isinstance(node, ast.Name):
+        last = node.id
+    return last
+
+
+def _is_fixture_function(node: ast.FunctionDef) -> bool:
+    """True when a module-level function carries a pytest ``fixture`` decorator."""
+    return any(_decorator_tail(decorator) == "fixture" for decorator in node.decorator_list)
+
+
+def _argument_names(arguments: ast.arguments) -> set[str]:
+    names = {arg.arg for arg in (*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs)}
+    if arguments.vararg is not None:
+        names.add(arguments.vararg.arg)
+    if arguments.kwarg is not None:
+        names.add(arguments.kwarg.arg)
+    return names
+
+
+def _bound_names(func: ast.FunctionDef) -> set[str]:
+    """Names bound inside *func* (parameters, assignments, imports, nested defs)."""
+    names = _argument_names(func.args)
+    for node in ast.walk(func):
+        if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+            names.add(node.id)
+        elif isinstance(node, ast.arg):
+            names.add(node.arg)
+        elif isinstance(node, ast.alias):
+            names.add((node.asname or node.name).split(".")[0])
+        elif isinstance(node, ast.ExceptHandler) and node.name:
+            names.add(node.name)
+        elif isinstance(node, ast.FunctionDef) and node is not func:
+            names.add(node.name)
+    return names
+
+
+def _module_test_functions(tree: ast.Module) -> list[ast.FunctionDef]:
+    return [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name.startswith("test_")]
+
+
+def _module_fixture_names(tree: ast.Module) -> set[str]:
+    return {
+        node.name
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and not node.name.startswith("test_") and _is_fixture_function(node)
+    }
+
+
+def _module_helper_names(tree: ast.Module) -> set[str]:
+    return {
+        node.name
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and not node.name.startswith("test_") and not _is_fixture_function(node)
+    }
+
+
+def _unrequested_fixture_uses(
+    tree: ast.Module,
+) -> list[tuple[ast.FunctionDef, str, int, bool, bool]]:
+    """Return ``(test_func, name, lineno, called_directly, is_fixture)`` uses.
+
+    A test body may only use a fixture through a parameter in its signature.
+    A plain module-level helper function may be called directly (``helper(page)``),
+    but using the function object itself (``helper.foo``) is a model mistake too.
+    """
+    fixtures = _module_fixture_names(tree) | _SHARED_FIXTURE_NAMES
+    helpers = _module_helper_names(tree)
+    found: list[tuple[ast.FunctionDef, str, int, bool, bool]] = []
+    for func in _module_test_functions(tree):
+        bound = _bound_names(func)
+        parent: dict[ast.AST, ast.AST] = {}
+        for node in ast.walk(func):
+            for child in ast.iter_child_nodes(node):
+                parent[child] = node
+        seen: set[tuple[str, int]] = set()
+        for node in ast.walk(func):
+            if not (isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load)):
+                continue
+            name = node.id
+            if name in bound or name not in (fixtures | helpers):
+                continue
+            par = parent.get(node)
+            called_directly = isinstance(par, ast.Call) and par.func is node
+            is_fixture = name in fixtures
+            if not is_fixture and called_directly:
+                continue  # a plain helper called with arguments is valid Python
+            key = (name, node.lineno)
+            if key in seen:
+                continue
+            seen.add(key)
+            found.append((func, name, node.lineno, called_directly, is_fixture))
+    return found
+
+
+def validate_fixture_parameters(code: str) -> str | None:
+    """Reject a test body that uses a fixture/helper without requesting it.
+
+    Catches the saved smoke failure where ``test_tc01_10_order_flow_mobile`` called
+    ``mobile_context.new_page()`` without ``mobile_context`` in its signature: pytest
+    then resolves the module-level fixture function object, not the yielded context.
+    """
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return None
+    issues = _unrequested_fixture_uses(tree)
+    if not issues:
+        return None
+    func, name, lineno, _called_directly, is_fixture = issues[0]
+    if is_fixture:
+        advice = f"Add '{name}' to the test parameters so pytest injects the fixture value"
+    else:
+        advice = f"Call the helper function '{name}' directly with its arguments"
+    return (
+        f"Error: Generated test '{func.name}' (line {lineno}) uses fixture/helper '{name}' "
+        f"without requesting it in the test signature. {advice}; do not use the fixture "
+        "function object in the test body."
+    )
+
+
+def _line_start_offsets(text: str) -> list[int]:
+    starts = [0]
+    for line in text.splitlines(keepends=True):
+        starts.append(starts[-1] + len(line))
+    return starts
+
+
+def _parameter_insertion(code: str, func: ast.FunctionDef, names: list[str]) -> tuple[int, str] | None:
+    """Return ``(offset, insertion)`` adding *names* to *func*'s parameter list."""
+    try:
+        tokens = list(tokenize.generate_tokens(io.StringIO(code).readline))
+    except IndentationError, tokenize.TokenError:
+        return None
+    open_index: int | None = None
+    for index, token in enumerate(tokens):
+        if token.type != tokenize.NAME or token.string != "def" or token.start[0] != func.lineno:
+            continue
+        for name_index in range(index + 1, min(len(tokens), index + 6)):
+            token = tokens[name_index]
+            if token.type == tokenize.NAME and token.string == func.name:
+                for paren_index in range(name_index + 1, min(len(tokens), name_index + 4)):
+                    token = tokens[paren_index]
+                    if token.type == tokenize.OP and token.string == "(":
+                        open_index = paren_index
+                        break
+                    if token.type not in (tokenize.NL, tokenize.NEWLINE, tokenize.COMMENT):
+                        break
+                break
+        if open_index is not None:
+            break
+    if open_index is None:
+        return None
+    depth = 0
+    close_index: int | None = None
+    for index in range(open_index, len(tokens)):
+        token = tokens[index]
+        if token.type == tokenize.OP:
+            if token.string in "([{":
+                depth += 1
+            elif token.string in ")]}":
+                depth -= 1
+                if depth == 0:
+                    close_index = index
+                    break
+    if close_index is None:
+        return None
+    last_index = close_index - 1
+    ignored = {tokenize.NL, tokenize.NEWLINE, tokenize.COMMENT, tokenize.INDENT, tokenize.DEDENT}
+    while last_index > open_index and tokens[last_index].type in ignored:
+        last_index -= 1
+    previous = tokens[last_index]
+    if previous.type == tokenize.OP and previous.string == "(":
+        insertion = ", ".join(names)
+    elif previous.type == tokenize.OP and previous.string == ",":
+        insertion = " " + ", ".join(names)
+    else:
+        insertion = ", " + ", ".join(names)
+    offsets = _line_start_offsets(code)
+    offset = offsets[previous.end[0] - 1] + previous.end[1]
+    return offset, insertion
+
+
+def repair_missing_fixture_parameters(code: str) -> str:
+    """Add a missing same-module/shared fixture parameter to test signatures.
+
+    Safe repair for a test body that uses a fixture as a value (the saved smoke shape
+    ``mobile_context.new_page()``): pytest injects the yielded fixture value when the
+    name is a parameter. A direct call of a fixture (``mobile_context()``) is not
+    rewritten - the validator still rejects it for a clear error. Returns *code*
+    unchanged when it does not parse or when no repair applies.
+    """
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return code
+    issues = _unrequested_fixture_uses(tree)
+    if not issues:
+        return code
+    direct_calls = {(id(func), name) for func, name, _lineno, called, is_fixture in issues if is_fixture and called}
+    grouped: dict[int, tuple[ast.FunctionDef, list[tuple[int, str]]]] = {}
+    for func, name, lineno, called, is_fixture in issues:
+        if not is_fixture or called or (id(func), name) in direct_calls:
+            continue
+        entry = grouped.setdefault(id(func), (func, []))
+        entry[1].append((lineno, name))
+    edits: list[tuple[int, str]] = []
+    for func, names in grouped.values():
+        ordered = list(dict.fromkeys(name for _line, name in sorted(names)))
+        insertion = _parameter_insertion(code, func, ordered)
+        if insertion is not None:
+            edits.append(insertion)
+    for offset, addition in sorted(edits, key=lambda item: item[0], reverse=True):
+        code = code[:offset] + addition + code[offset:]
+    return code
+
+
 def validate_generated_test_code(code: str) -> str | None:
     """Run every generated-test validator in the order a writer should apply them.
 
     Returns the first error message, or None when the code is safe to write.
     ``validate_test_function`` runs the syntax and sync-function rules;
-    ``validate_generated_locator_quality`` runs the locator and Playwright regex rules.
+    ``validate_fixture_parameters`` rejects a fixture/helper used without a test
+    parameter; ``validate_generated_locator_quality`` runs the locator and
+    Playwright regex rules.
     """
     function_error = validate_test_function(code)
     if function_error is not None:
         return function_error
+    fixture_error = validate_fixture_parameters(code)
+    if fixture_error is not None:
+        return fixture_error
     return validate_generated_locator_quality(code)

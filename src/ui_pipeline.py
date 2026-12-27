@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from src.code_validator import validate_generated_test_code, validate_python_syntax
+from src.code_normalizer import repair_stray_closing_delimiters
+from src.code_validator import (
+    repair_missing_fixture_parameters,
+    validate_generated_test_code,
+    validate_python_syntax,
+)
 from src.journey_models import CredentialProfile, JourneyStep
 from src.llm_client import LLMClient
 from src.orchestrator import TestOrchestrator
@@ -24,6 +30,8 @@ from src.test_table import ProgressCallback, TestTable, TestTableExpander, build
 
 # Backwards-compatible alias used by streamlit_app and tests.
 _get_provider_defaults = get_provider_defaults
+
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -296,6 +304,55 @@ class PipelineSessionState:
         self._state[key] = value
 
 
+async def _recover_generated_code(
+    code: str,
+    *,
+    generator: TestGenerator,
+    session: PipelineSessionState,
+) -> str:
+    """Apply safe, bounded recovery before generated code is validated.
+
+    Deterministic repairs first: add a missing same-module/shared fixture
+    parameter, and drop a stray closing-delimiter-only line when that alone makes
+    the file parse. If syntax is still invalid (and the output is not a non-code
+    provider response), one model repair pass is attempted; the candidate must be
+    valid Python and keep every test function and recorded step. Failures are
+    recorded and raised by the caller's normal validation, never hidden by a skip.
+    """
+    notes: list[str] = []
+    repaired = repair_missing_fixture_parameters(code)
+    if repaired != code:
+        notes.append("added the missing fixture parameter to the test signature")
+    code = repaired
+
+    syntax_error = validate_python_syntax(code)
+    if syntax_error is not None:
+        code, stray_note = repair_stray_closing_delimiters(code)
+        if stray_note:
+            notes.append(stray_note)
+            syntax_error = validate_python_syntax(code)
+
+    if syntax_error is not None and not _looks_like_non_code_output(code):
+        candidate, repair_note = await generator.repair_generated_code(code, syntax_error, max_attempts=1)
+        if candidate:
+            code = candidate
+            notes.append(repair_note)
+        else:
+            notes.append(f"syntax repair did not fix the file: {repair_note}")
+
+    repaired = repair_missing_fixture_parameters(code)
+    if repaired != code:
+        note = "added the missing fixture parameter to the test signature"
+        if note not in notes:
+            notes.append(note)
+    code = repaired
+
+    session.set("pipeline_code_recovery", notes)
+    if notes:
+        logger.warning("Generated-code recovery: %s", "; ".join(notes))
+    return code
+
+
 async def run_pipeline(
     *,
     user_story: str,
@@ -362,6 +419,9 @@ async def run_pipeline(
         prebuilt_skeleton=prebuilt_skeleton,
     )
     last_result = orchestrator.last_result
+    final_code = await _recover_generated_code(final_code, generator=generator, session=session)
+    if last_result is not None:
+        last_result.final_code = final_code
 
     # F2: surface scrape failures/warnings. The three keys are copied back to
     # st.session_state (see _PIPELINE_KEYS in streamlit_app.py); before this
@@ -431,7 +491,12 @@ async def run_pipeline(
         session.set("pipeline_full_code", final_code)
         session.set("pipeline_saved_path", "")
         session.set("pipeline_manifest_path", "")
-        raise ValueError(f"Generated code failed syntax validation: {syntax_error}")
+        recovery_notes = list(session.get("pipeline_code_recovery") or [])
+        recovery_detail = f" Recovery attempts: {'; '.join(recovery_notes)}." if recovery_notes else ""
+        raise ValueError(
+            f"Generated code failed syntax validation: {syntax_error}. No test package was written."
+            f"{recovery_detail} Fix the failing generated line or re-run with a different model."
+        )
 
     generated_code_error = validate_generated_test_code(final_code)
     if generated_code_error:

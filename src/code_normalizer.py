@@ -6,10 +6,12 @@ into its own independently testable module.
 
 from __future__ import annotations
 
+import ast
 import re
 
 __all__ = [
     "normalize_whitespace",
+    "repair_stray_closing_delimiters",
     "convert_standalone_placeholders",
     "replace_remaining_placeholders",
     "strip_pages_needed_block",
@@ -41,6 +43,44 @@ def normalize_whitespace(code: str) -> str:
     # Replace tabs with 4 spaces (Python standard)
     code = code.expandtabs(4)
     return code
+
+
+_CLOSERS_ONLY_LINE_RE = re.compile(r"^[ \t]*[\]\)\}]+[ \t]*$")
+
+
+def _parses_as_python(code: str) -> bool:
+    try:
+        ast.parse(code)
+        return True
+    except SyntaxError:
+        return False
+
+
+def repair_stray_closing_delimiters(code: str) -> tuple[str, str]:
+    """Drop a stray line made only of closing delimiters when that makes it parse.
+
+    The saved local-Qwen smoke failure ended with a stray ``]))`` line (Line 117:
+    unmatched ']'). Model noise can leave a line of only closing delimiters; remove
+    it only when ``ast.parse`` confirms the result is valid Python, so this never
+    hides a real syntax error or rewrites valid multiline calls. Returns ``(code,
+    note)``; *note* is empty when nothing changed.
+    """
+    if _parses_as_python(code):
+        return code, ""
+    lines = code.splitlines(keepends=True)
+    candidates = [index for index, line in enumerate(lines) if _CLOSERS_ONLY_LINE_RE.match(line.rstrip("\r\n"))]
+    if not candidates:
+        return code, ""
+    for index in candidates:
+        candidate = "".join(lines[:index] + lines[index + 1 :])
+        if _parses_as_python(candidate):
+            return candidate, f"removed stray closing-delimiter line {index + 1} ({lines[index].strip()})"
+    if len(candidates) > 1:
+        drop = set(candidates)
+        candidate = "".join(line for index, line in enumerate(lines) if index not in drop)
+        if _parses_as_python(candidate):
+            return candidate, f"removed stray closing-delimiter lines {[index + 1 for index in candidates]}"
+    return code, ""
 
 
 # Regex to match standalone placeholder lines

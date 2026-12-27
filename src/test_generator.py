@@ -4,12 +4,52 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from pathlib import Path
 
 from src.llm_client import LLMClient
 from src.prompt_builder import PromptBuilder, build_skeleton_prompt
 
 logger = logging.getLogger(__name__)
+
+_TEST_DEFINITION_RE = re.compile(r"(?m)^\s*def\s+(test_\w+)\s*\(")
+_TEST_STEP_RE = re.compile(r"\bevidence_tracker\.")
+_EXPECT_CALL_RE = re.compile(r"\bexpect\s*\(")
+_ASSERT_RE = re.compile(r"^\s*assert\b", re.MULTILINE)
+_HIDE_FAILURE_RE = re.compile(
+    r"\bpytest\.skip\s*\(|\bpytest\.mark\.skip(?:if)?\b|\bpytest\.mark\.xfail\b|\bpytest\.xfail\s*\("
+)
+
+
+def _clean_repaired_code(raw: str) -> str:
+    """Return model repair text as code, stripping an optional markdown fence."""
+    text = (raw or "").strip()
+    if not text:
+        return ""
+    fenced = re.search(r"```(?:python|py)?\s*\n?(.*?)```", text, re.DOTALL | re.IGNORECASE)
+    if fenced:
+        text = fenced.group(1).strip()
+    return text + ("\n" if text else "")
+
+
+def _repair_surface_problem(original: str, candidate: str) -> str | None:
+    """Why *candidate* cannot be accepted as a syntax repair of *original*, or None.
+
+    Failed-beats-skipped: a repair may not delete or rename tests, add a
+    skip/xfail, or drop recorded evidence/expect/assert steps to look cleaner.
+    """
+    if _TEST_DEFINITION_RE.findall(candidate) != _TEST_DEFINITION_RE.findall(original):
+        return "repair changed the test functions"
+    if len(_HIDE_FAILURE_RE.findall(candidate)) > len(_HIDE_FAILURE_RE.findall(original)):
+        return "repair added a skip or xfail"
+    for label, pattern in (
+        ("evidence_tracker calls", _TEST_STEP_RE),
+        ("expect calls", _EXPECT_CALL_RE),
+        ("assert statements", _ASSERT_RE),
+    ):
+        if len(pattern.findall(candidate)) < len(pattern.findall(original)):
+            return f"repair removed {label}"
+    return None
 
 
 class TestGenerator:
@@ -113,6 +153,62 @@ class TestGenerator:
         from src.llm_client import enable_thinking_default
 
         return await self.client.generate(prompt, enable_thinking=enable_thinking_default())
+
+    async def repair_generated_code(
+        self,
+        code: str,
+        error: str,
+        *,
+        max_attempts: int = 1,
+    ) -> tuple[str, str]:
+        """Bounded model repair of generated code that failed syntax validation.
+
+        Returns ``(repaired_code, note)``. Returns ``("", reason)`` when no attempt
+        produced valid Python that keeps every test function and its recorded steps
+        (failed-beats-skipped: a repair never adds a skip or removes a test).
+        """
+        from src.code_validator import validate_python_syntax
+
+        if max_attempts <= 0:
+            return "", "repair disabled"
+        last_reason = "no repair attempt made"
+        for attempt in range(1, max_attempts + 1):
+            prompt = (
+                "Fix the Python syntax error in this generated Playwright pytest file.\n\n"
+                f"Syntax error: {error}\n\n"
+                "Return ONLY the corrected complete Python file, no markdown fences and no explanation.\n"
+                "Keep every test function name and every recorded step. Do not delete, combine, skip, "
+                "xfail or weaken tests. Use synchronous pytest style: "
+                "def test_name(page: Page, evidence_tracker):.\n\n"
+                f"Current file:\n```python\n{code}\n```\n"
+            )
+            try:
+                raw = await self.client.generate(prompt, enable_thinking=False)
+            except TypeError:
+                try:
+                    raw = await self.client.generate(prompt)
+                except Exception as exc:
+                    last_reason = f"repair call failed: {exc}"
+                    logger.warning("Generated-code repair attempt %d failed: %s", attempt, exc)
+                    continue
+            except Exception as exc:
+                last_reason = f"repair call failed: {exc}"
+                logger.warning("Generated-code repair attempt %d failed: %s", attempt, exc)
+                continue
+            candidate = _clean_repaired_code(raw)
+            if not candidate:
+                last_reason = "repair returned empty code"
+                continue
+            syntax_error = validate_python_syntax(candidate)
+            if syntax_error is not None:
+                last_reason = f"repair candidate is still invalid Python: {syntax_error}"
+                continue
+            surface_problem = _repair_surface_problem(code, candidate)
+            if surface_problem is not None:
+                last_reason = surface_problem
+                continue
+            return candidate, f"model repair attempt {attempt} fixed the syntax error"
+        return "", last_reason
 
     async def _generate_skeleton_langgraph(
         self,
