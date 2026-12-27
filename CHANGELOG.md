@@ -9,6 +9,9 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+### Fixed
+- **Fresh Windows installs now pick Python 3.14 instead of 3.15.** `pyproject.toml` caps `requires-python` at `>=3.14,<3.15` (with `uv.lock`'s header matching) because `faiss-cpu` ships cp314 wheels only; a clean `uv tool install tancat` no longer selects Python 3.15 and fails resolving faiss-cpu. The installer now reports uv's real `No solution found` line instead of blaming a proxy or firewall, and the README, docs, landing page, install PDF and licence PDF source say Python 3.14. (2026-12-27, t-2327, j-0571)
+
 ### Added
 - **The CLI and CI are now easy to find from the browser UI and the user docs.** A new user guide, `docs/user/guides/cli-and-ci.md`, covers the interactive CLI, `tancat run`, `tancat run-tests`, `tancat doctor`, `tancat check-llm`, `tancat licence`, when to use the CLI versus the browser UI, licence-file setup with `TANCAT_LICENCE_FILE`, and a GitHub Actions example using `tancat-ai/tancat@v1` with a link to the full `docs/ci.md` reference. The install, first-run, licensing CI, support, index and landing install pages link to it, and the Streamlit sidebar footer now carries visible Documentation and CLI and CI guide links to `https://tancat.dev/docs/`. (2026-12-27, t-2315, j-0568)
 

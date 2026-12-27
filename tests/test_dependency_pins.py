@@ -183,3 +183,17 @@ def test_torch_is_held_below_2_16_for_rapidocr() -> None:
     assert "rapidocr 3.10.1's legacy PyTorch checkpoint" in contributing
     assert "OCR review q-0576" in contributing
     assert "2027-03-31" in contributing
+
+
+def test_python_is_capped_below_315_until_the_wheel_stack_supports_it() -> None:
+    """j-0571: cap below 3.15 so uv does not pick 3.15 for a fresh install.
+
+    faiss-cpu (via milvus-lite) ships cp314 wheels only; on Python 3.15 a
+    fresh `uv tool install tancat` cannot resolve it. The cap makes uv select
+    the latest 3.14 release on a clean machine.
+    """
+    pyproject = _pyproject()
+    spec = pyproject["project"]["requires-python"]
+    assert spec == ">=3.14,<3.15", f"requires-python is {spec!r}; Python 3.15 has no faiss-cpu wheel yet"
+    lock = _lock()
+    assert lock["requires-python"] == spec, "uv.lock requires-python disagrees with pyproject.toml"

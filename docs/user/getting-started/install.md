@@ -1,5 +1,5 @@
 ---
-description: Install TanCat - Python 3.14 or newer, uv tool install or uv sync, the Chromium browser, and Docker. Requirements and setup for the self-hosted test generator.
+description: Install TanCat - Python 3.14, uv tool install or uv sync, the Chromium browser, and Docker. Requirements and setup for the self-hosted test generator.
 ---
 
 # Install
@@ -8,7 +8,7 @@ description: Install TanCat - Python 3.14 or newer, uv tool install or uv sync, 
 
 | Requirement | Why |
 |---|---|
-| Python 3.14 or newer | `requires-python = ">=3.14"` in `pyproject.toml`. |
+| Python 3.14 | `requires-python = ">=3.14,<3.15"` in `pyproject.toml`. |
 | [uv](https://docs.astral.sh/uv/) | The package manager. TanCat uses `uv sync`, not `pip`. |
 | Chromium (Playwright) | The browser the generated tests run in. |
 | An LLM endpoint | llama.cpp, Ollama, LM Studio, or a cloud provider. See [Configure your LLM](configure-llm.md). |

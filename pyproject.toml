@@ -10,7 +10,10 @@ readme = "README.md"
 authors = [{ name = "Cat Tan Operations Ltd", email = "hello@tancat.dev" }]
 license = "BUSL-1.1"
 license-files = ["LICENSE"]
-requires-python = ">=3.14"
+# Cap below 3.15: faiss-cpu (via milvus-lite) has cp314 wheels only, and uv
+# installs the newest allowed Python on a fresh machine. Without this cap a new
+# user gets Python 3.15 and uv tool install fails to resolve faiss-cpu.
+requires-python = ">=3.14,<3.15"
 dependencies = [
     "playwright>=1.40.0",
     "pytest-playwright>=0.4.0",

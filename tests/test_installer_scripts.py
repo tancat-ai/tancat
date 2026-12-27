@@ -412,3 +412,39 @@ def test_a_concrete_versioned_asset_in_release_instructions_fails_the_guard(
 
     with pytest.raises(AssertionError, match="versioned installer asset"):
         test_the_artefact_has_a_home()
+
+
+def test_the_bootstrap_reports_a_uv_resolution_failure_with_uvs_own_reason() -> None:
+    """j-0571: 'No solution found' is a package/Python mismatch, not a proxy problem."""
+    text = _read(BOOTSTRAP)
+    assert "function Get-UvResolutionReason" in text
+    helper = text[text.index("function Get-UvInstallFailure") : text.index("function Find-Uv")]
+    no_solution = helper[helper.index("No solution found") : helper.index("Build failures")]
+    assert "no wheels with a matching platform tag" in no_solution
+    assert "Get-UvResolutionReason" in no_solution
+    assert "uv reported:" in no_solution
+    assert "proxy" not in no_solution.lower(), "a missing wheel must not be blamed on a proxy"
+    assert "firewall" not in no_solution.lower(), "a missing wheel must not be blamed on a firewall"
+
+    fallback = helper[helper.index("TanCat could not be installed.", helper.index("Build failures")) :]
+    assert "uv could not download the packages, which is usually a proxy, a firewall or no internet." in fallback
+    assert "Get-UvInstallFailure -Output $installOutput -Uv $uv" in text
+
+
+def test_public_python_requirement_names_python_314_without_plus() -> None:
+    """j-0571: the cap means Python 3.14, not '3.14 or newer' / '3.14+'."""
+    files = (
+        "README.md",
+        "CONTRIBUTING.md",
+        "docs/user/getting-started/install.md",
+        "docs/implementation/tancat-pro-install-and-licence.html",
+        "landing/index.html",
+        "landing/install.html",
+    )
+    for relative in files:
+        text = _read(REPO_ROOT / relative)
+        assert "Python 3.14 or newer" not in text, f"{relative} still says 3.14 or newer"
+        assert "Python 3.14+" not in text, f"{relative} still says Python 3.14+"
+        assert "Python 3.14" in text, f"{relative} does not name Python 3.14"
+    install = _read(REPO_ROOT / "docs/user/getting-started/install.md")
+    assert 'requires-python = ">=3.14,<3.15"' in install
