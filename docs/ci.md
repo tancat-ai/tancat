@@ -36,8 +36,8 @@ engine, cache-key formula, slash-command parser) behind a thin platform seam
 
 | Mode | What it does | LLM needed? | When to use |
 |---|---|---|---|
-| `generate-only` | Generates a test package from the story (no execution). The package is a build artifact. | Yes | You want tests, not a verdict. |
-| `generate-and-run` (default) | Generates (or restores from cache) → pytest (**referee** exit) → evidence JUnit → report + flaky markers → PR/MR comment → artifacts. | Yes (first run only — the cache serves repeats) | The full loop; the default. |
+| `generate-only` (default) | Generates a test package from the story (no execution). The package is a build artifact. | Yes | You want tests, not a verdict; also the action default when `mode` is omitted. |
+| `generate-and-run` | Generates (or restores from cache) -> pytest (**referee** exit) -> evidence JUnit -> report + flaky markers -> PR/MR comment -> artifacts. | Yes (first run only - the cache serves repeats) | The full loop. |
 | `run-existing` | Runs a caller-provided package (checked-in or previously generated) through pytest + evidence. | No | Regression gate on an existing suite; teams that review generated code before running it. |
 
 **Exit codes** (the referee contract): the job exits with pytest's exit code —

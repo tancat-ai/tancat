@@ -144,9 +144,10 @@ jobs:
 The `github-token` input is optional: with it, the action posts the summary
 comment on the pull request; without it, the comment payload is written to the
 run directory and nothing is posted. The action reads the runner's automatic
-`GITHUB_TOKEN`; you do not create a separate token. Modes are `generate-only`,
-`generate-and-run` (default) and `run-existing` (run a checked-in or previously
-generated package).
+`GITHUB_TOKEN`; you do not create a separate token. Modes are `generate-only` (default),
+`generate-and-run` and `run-existing` (run a checked-in or previously generated
+package). The example above sets `mode: generate-and-run` explicitly so it runs
+the tests and posts the comment.
 
 For the complete CI reference - every action input, GitLab CI, PR/MR comment
 shape, cache, verified adaptation, ignore list and slash commands - see

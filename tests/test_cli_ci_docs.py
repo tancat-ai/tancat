@@ -74,3 +74,29 @@ def test_cli_ci_guide_has_no_personal_home_paths() -> None:
     text = _text(GUIDE)
     for forbidden in ("C:\\Users\\", "C:/Users/", "/Users/", "/home/"):
         assert forbidden not in text, f"CLI and CI guide carries a personal path: {forbidden!r}"
+
+
+def test_documented_action_mode_default_matches_action_yml_and_entrypoint() -> None:
+    """The action's default mode must match what the docs say; drift broke this once."""
+    import re
+
+    action = yaml.safe_load(_text(ROOT / "action.yml"))
+    action_default = action["inputs"]["mode"]["default"]
+    assert action_default == "generate-only"
+
+    entrypoint = _text(ROOT / "action" / "entrypoint.sh")
+    fallback = re.search(r'MODE="\$\{MODE:-([a-z-]+)\}"', entrypoint)
+    assert fallback is not None, "action/entrypoint.sh no longer declares the mode fallback"
+    assert fallback.group(1) == action_default, "entrypoint mode fallback disagrees with action.yml"
+
+    guide = _text(GUIDE)
+    assert f"`{action_default}` (default)" in guide, "CLI and CI guide does not name the action default"
+    assert "`generate-and-run` (default)" not in guide, "CLI and CI guide still calls generate-and-run the default"
+    assert re.search(r"^\s+mode:\s*generate-and-run\s*$", guide, re.MULTILINE), (
+        "the guide's GitHub Actions example must set mode: generate-and-run explicitly"
+    )
+
+    ci_doc = _text(ROOT / "docs" / "ci.md")
+    table_defaults = re.findall(r"^\| `([a-z-]+)` \(default\) \|", ci_doc, re.MULTILINE)
+    assert table_defaults == [action_default], f"docs/ci.md mode default disagrees with action.yml: {table_defaults}"
+    assert "`generate-and-run` (default)" not in ci_doc, "docs/ci.md still calls generate-and-run the default"
