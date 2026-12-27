@@ -165,6 +165,8 @@ class TestSettingsPage:
             captions = [cap.value for cap in at.caption]
             assert not any("OCR_BACKEND" in text for text in captions), captions
             assert not any("PLAYWRIGHT_BROWSERS_PATH" in text for text in captions), captions
+            assert not any("TANCAT_STORAGE_ROOT" in text for text in captions), captions
+            assert not any("TANCAT_ARTEFACTS_ROOT" in text for text in captions), captions
             assert not any("Advanced environment overrides" in text for text in captions), captions
 
             expanders = [box.label for box in at.expander]
@@ -174,6 +176,8 @@ class TestSettingsPage:
             notes = " ".join(markdown.value for markdown in advanced.markdown)
             assert "OCR_BACKEND=auto|cpu|power" in notes
             assert "PLAYWRIGHT_BROWSERS_PATH" in notes
+            assert "TANCAT_STORAGE_ROOT" in notes
+            assert "TANCAT_ARTEFACTS_ROOT" in notes
             assert "These are set before launch by IT or air-gapped setups and are not needed for normal use." in notes
         finally:
             ctx.__exit__(None, None, None)
@@ -198,6 +202,35 @@ class TestSettingsPage:
             captions = [cap.value for cap in at.caption]
             assert any(f"Browser folder: `{custom_path}`" in text for text in captions), captions
             assert not any("default Playwright browser folder" in text for text in captions), captions
+        finally:
+            ctx.__exit__(None, None, None)
+
+    def test_data_storage_path_captions_stay_plain_and_env_notes_sit_in_advanced_expander(self) -> None:
+        at, _store, ctx = _app_settings()
+        try:
+            at.run(timeout=APPTEST_TIMEOUT)
+            assert not at.exception, at.exception
+            captions = [cap.value for cap in at.caption]
+            assert not any("TANCAT_STORAGE_ROOT" in text for text in captions), captions
+            assert not any("TANCAT_ARTEFACTS_ROOT" in text for text in captions), captions
+            assert "These locations are read-only here. Existing runs stay where they are." in captions
+            for prefix in (
+                "Workspace: `default`",
+                "State folder:",
+                "Artefacts folder:",
+                "Saved tests:",
+                "Runs:",
+                "Results database:",
+            ):
+                assert any(text.startswith(prefix) for text in captions), (prefix, captions)
+
+            advanced = next(
+                box for box in at.expander if box.label == "Advanced: environment variables (IT / air-gapped setups)"
+            )
+            assert advanced.proto.expanded is False
+            notes = " ".join(markdown.value for markdown in advanced.markdown)
+            assert "TANCAT_STORAGE_ROOT" in notes
+            assert "TANCAT_ARTEFACTS_ROOT" in notes
         finally:
             ctx.__exit__(None, None, None)
 

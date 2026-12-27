@@ -752,7 +752,9 @@ class SettingsPage:
             st.markdown(
                 "These are set before launch by IT or air-gapped setups and are not needed for normal use.\n\n"
                 "- `OCR_BACKEND=auto|cpu|power` is the fallback when no saved choice is set.\n"
-                "- `PLAYWRIGHT_BROWSERS_PATH` points Playwright at a browser folder."
+                "- `PLAYWRIGHT_BROWSERS_PATH` points Playwright at a browser folder.\n"
+                "- `TANCAT_STORAGE_ROOT` (or `AITEST_STORAGE_ROOT`) puts all state and work under one root.\n"
+                "- `TANCAT_ARTEFACTS_ROOT` moves only the generated-work folder."
             )
 
     @staticmethod
@@ -773,10 +775,7 @@ class SettingsPage:
         st.caption(f"Saved tests: `{storage.generated_tests_dir()}`")
         st.caption(f"Runs: `{storage.runs_dir()}`")
         st.caption(f"Results database: `{storage.db_path()}`")
-        st.caption(
-            "These locations are read-only here. Change the roots before launch with `TANCAT_STORAGE_ROOT` "
-            "or `TANCAT_ARTEFACTS_ROOT`. Existing runs stay where they are."
-        )
+        st.caption("These locations are read-only here. Existing runs stay where they are.")
 
     @staticmethod
     def _account() -> None:
