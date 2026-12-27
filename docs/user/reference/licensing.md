@@ -127,6 +127,9 @@ Activate once, then reuse the stored licence:
 
 Do not activate the same key in each build: activation is once per machine, and a build is a new machine. If the file is missing, the product runs on the Free tier, and `tancat licence status` says how to activate it.
 
+For the CI commands, licence-file setup and a GitHub Actions example, see
+[CLI and CI](../guides/cli-and-ci.md).
+
 ## When the licence is checked
 
 Two moments only:

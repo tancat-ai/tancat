@@ -24,6 +24,10 @@ SETTING_LAST_PACKAGE = "last_package"
 SETTING_OCR_BACKEND = "ocr_backend"
 SETTING_JIRA_PROJECT_KEY = "jira_project_key"
 
+#: Published user documentation, linked from the sidebar footer and settings.
+DOCS_URL = "https://tancat.dev/docs/"
+DOCS_CLI_CI_URL = "https://tancat.dev/docs/guides/cli-and-ci/"
+
 
 def _saved_index(options: tuple[str, ...], stored_value: str, default: str) -> int:
     """Return the selectbox index for *stored_value* (falling back to *default*)."""
@@ -538,6 +542,8 @@ class SidebarConfig:
         if level == "pro" and window_end:
             box.caption(f"Updates to: {window_end}")
         box.caption("Open Settings > Account for activation and update details.")
+        box.link_button("Documentation", DOCS_URL)
+        box.link_button("CLI and CI guide", DOCS_CLI_CI_URL)
 
     @staticmethod
     def render_license_usage(container: Any = None) -> None:

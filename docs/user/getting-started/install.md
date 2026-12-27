@@ -94,6 +94,9 @@ changing TanCat itself; the tool install above is enough to use it.
     macOS/Linux convenience; it no longer runs a full `uv sync` on every start.
     You should see the TanCat header and a numbered main menu.
 
+For the full interactive CLI, headless commands and CI setup, see
+[CLI and CI](../guides/cli-and-ci.md).
+
 === "Docker"
 
     ```bash
@@ -170,6 +173,8 @@ A licence is activated once, not once per build. For CI:
    ```
 
 Every run reads the stored licence with no relay call. Do not activate the same key in each build. If the file is missing, TanCat runs on the Free tier; `tancat licence status` says how to activate.
+
+See [CLI and CI](../guides/cli-and-ci.md) for the headless command list and a GitHub Actions example.
 
 ## Docker Compose
 

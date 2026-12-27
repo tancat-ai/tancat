@@ -346,6 +346,13 @@ class TestTrimmedSidebarAndMovedControls:
         assert any(text.startswith("Usage:") for text in captions), captions
         assert any("Open Settings > Account" in text for text in captions), captions
 
+    def test_sidebar_footer_links_to_docs_and_cli_ci_guide(self) -> None:
+        at = build_sidebar_app()
+        assert not at.exception, at.exception
+        links = {button.label: button.url for button in at.sidebar.link_button}
+        assert links.get("Documentation") == "https://tancat.dev/docs/"
+        assert links.get("CLI and CI guide") == "https://tancat.dev/docs/guides/cli-and-ci/"
+
     def test_moved_generator_and_settings_controls_are_not_duplicated_in_the_sidebar(self) -> None:
         at = build_sidebar_app()
         assert not at.exception, at.exception
