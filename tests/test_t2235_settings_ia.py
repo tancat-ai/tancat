@@ -8,12 +8,17 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import date
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
 
+import pytest
 from streamlit.testing.v1 import AppTest
+from streamlit.testing.v1.errors import AppTestError
 
+from src.licensing.activation import Activation
+from src.usage_meter import POM_REQUIRES_PRO_MESSAGE
 from tests.apptest_support import APPTEST_TIMEOUT
 from tests.streamlit_app_test_helpers import CHECK_LLM_BUTTON, build_sidebar_app
 
@@ -24,8 +29,26 @@ def _render_settings_page() -> None:  # pragma: no cover - executed by AppTest
     Page.render()
 
 
+def _pro_activation() -> Activation:
+    """An active Pro licence cache, so the Pro POM paths are available."""
+    created = date.today().isoformat()
+    return Activation(
+        key="00000-00000-00000-00000-00000",
+        instance_id="lki_test",
+        instance_name="test",
+        status="active",
+        created_at=f"{created}T00:00:00+00:00",
+        expires_at="",
+        activation_limit=1,
+        last_checked=f"{created}T00:00:00+00:00",
+        tier="pro",
+    )
+
+
 @contextmanager
-def _settings_store(initial: dict[str, Any] | None = None) -> Iterator[dict[str, Any]]:
+def _settings_store(
+    initial: dict[str, Any] | None = None, *, licence: Activation | None = None
+) -> Iterator[dict[str, Any]]:
     store: dict[str, Any] = dict(initial or {})
 
     def fake_load() -> dict[str, Any]:
@@ -38,7 +61,7 @@ def _settings_store(initial: dict[str, Any] | None = None) -> Iterator[dict[str,
     with (
         patch("src.settings_store._load_settings", side_effect=fake_load),
         patch("src.settings_store._save_settings", side_effect=fake_save),
-        patch("src.licensing.activation.load", return_value=(None, None, "")),
+        patch("src.licensing.activation.load", return_value=(licence, None, "")),
         patch("src.rag_bundled.store_stats", return_value={"learned": 2, "golden": 4, "doc": 3, "total": 9}),
         patch(
             "src.flow_memory.FlowMemoryStore.stats",
@@ -58,12 +81,14 @@ def _settings_store(initial: dict[str, Any] | None = None) -> Iterator[dict[str,
         yield store
 
 
-def _app_settings(initial: dict[str, Any] | None = None) -> tuple[AppTest, dict[str, Any], Any]:
+def _app_settings(
+    initial: dict[str, Any] | None = None, *, licence: Activation | None = None
+) -> tuple[AppTest, dict[str, Any], Any]:
     """Return (AppTest, live store dict, context manager still open).
 
     The caller must close the context manager after running the app.
     """
-    ctx = _settings_store(initial)
+    ctx = _settings_store(initial, licence=licence)
     store = ctx.__enter__()
     try:
         at = AppTest.from_function(_render_settings_page, default_timeout=APPTEST_TIMEOUT)
@@ -96,19 +121,42 @@ class TestSettingsPage:
         finally:
             ctx.__exit__(None, None, None)
 
-    def test_generation_pom_defaults_off_and_saves_through_the_same_setting(self) -> None:
+    def test_generation_pom_free_is_locked_labelled_pro_and_cannot_turn_on(self) -> None:
         at, store, ctx = _app_settings()
         try:
             at.run(timeout=APPTEST_TIMEOUT)
             assert not at.exception, at.exception
             toggle = at.toggle[0]
+            assert toggle.label == "Page Object Model (Pro)"
+            assert toggle.value is False
+            assert toggle.disabled is True
+            captions = [cap.value for cap in at.caption]
+            assert any("Current: Flat" in text for text in captions), captions
+            assert any("Flat keeps locators inline" in text for text in captions), captions
+            assert any("Page Object Model puts reusable page classes" in text for text in captions), captions
+            assert any(POM_REQUIRES_PRO_MESSAGE in text for text in captions), captions
+            assert not any("does not lock the switch" in text for text in captions), captions
+
+            with pytest.raises(AppTestError):
+                toggle.set_value(True)
+            assert at.toggle[0].value is False
+            assert store.get("pom_mode") is not True
+        finally:
+            ctx.__exit__(None, None, None)
+
+    def test_generation_pom_defaults_off_and_saves_through_the_same_setting(self) -> None:
+        at, store, ctx = _app_settings(licence=_pro_activation())
+        try:
+            at.run(timeout=APPTEST_TIMEOUT)
+            assert not at.exception, at.exception
+            toggle = at.toggle[0]
             assert toggle.label == "Page Object Model"
+            assert toggle.disabled is False
             assert toggle.value is False
             captions = [cap.value for cap in at.caption]
             assert any("Current: Flat" in text for text in captions), captions
             assert any("Flat keeps locators inline" in text for text in captions), captions
             assert any("Page Object Model puts reusable page classes" in text for text in captions), captions
-            assert any("Pro plan" in text for text in captions), captions
 
             toggle.set_value(True)
             at.run(timeout=APPTEST_TIMEOUT)
@@ -117,6 +165,14 @@ class TestSettingsPage:
             assert store.get("pom_mode") is True
             captions = [cap.value for cap in at.caption]
             assert any("Current: Page Object Model" in text for text in captions), captions
+
+            at.toggle[0].set_value(False)
+            at.run(timeout=APPTEST_TIMEOUT)
+            assert not at.exception, at.exception
+            assert at.toggle[0].value is False
+            assert store.get("pom_mode") is False
+            captions = [cap.value for cap in at.caption]
+            assert any("Current: Flat" in text for text in captions), captions
         finally:
             ctx.__exit__(None, None, None)
 
