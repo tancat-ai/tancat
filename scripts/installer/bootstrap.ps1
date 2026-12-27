@@ -117,6 +117,48 @@ function Invoke-Logged {
     return $output
 }
 
+function Get-UvResolutionReason {
+    <# The real uv explanation for a resolution failure, never a network guess. #>
+    param([string[]]$Output)
+    $interesting = @(
+        $Output | ForEach-Object { "$_" } | Where-Object {
+            $_ -match 'No solution found|cause:|Because |has no wheels|no wheels with|we can conclude|hint:'
+        }
+    )
+    if ($interesting.Count -eq 0) {
+        $interesting = @($Output | ForEach-Object { "$_" } | Where-Object { $_.Trim() } | Select-Object -First 4)
+    }
+    return (($interesting | Select-Object -First 4) -join ' ')
+}
+
+function Get-UvInstallFailure {
+    <# Classify a failed uv tool install so the buyer gets the real cause. #>
+    param(
+        [string[]]$Output,
+        [string]$Uv
+    )
+    $joined = ($Output -join "`n")
+    if ($joined -match 'No solution found|no wheels with a matching platform tag|no wheels with a matching|has no wheels') {
+        return [pscustomobject]@{
+            What = 'TanCat could not be installed for this Python version.'
+            Why = "uv reported: $(Get-UvResolutionReason -Output $Output)"
+            Fix = "Install Python 3.14 and run setup again, or send this log to hello@tancat.dev. Run this by hand to see the full reason: $Uv tool install $script:InstallSpec"
+        }
+    }
+    if ($joined -match 'Build failures|running build_ext|swig\.exe|Microsoft Visual C\+\+') {
+        return [pscustomobject]@{
+            What = 'TanCat could not be installed: one of its dependencies had to be compiled here.'
+            Why = 'A package had no ready-made build for this Python, so uv tried to compile it and this machine has no C++ build tools.'
+            Fix = 'Install Microsoft C++ Build Tools (the "Desktop development with C++" workload), then run setup again. If that is not something you can do, write to hello@tancat.dev and we will send a build that needs no compiler.'
+        }
+    }
+    return [pscustomobject]@{
+        What = 'TanCat could not be installed.'
+        Why = 'uv could not download the packages, which is usually a proxy, a firewall or no internet.'
+        Fix = "Run this by hand to see the reason: $Uv tool install $script:InstallSpec"
+    }
+}
+
 function Find-Uv {
     $command = Get-Command uv -ErrorAction SilentlyContinue
     if ($command) { return $command.Source }
@@ -317,15 +359,8 @@ if ($installedVersion) {
     }
     foreach ($line in $installOutput) { Write-Log "  | $line" }
     if ($installCode -ne 0) {
-        $joined = ($installOutput -join "`n")
-        if ($joined -match "Build failures|running build_ext|swig\.exe|Microsoft Visual C\+\+") {
-            Stop-WithHelp -What 'TanCat could not be installed: one of its dependencies had to be compiled here.' `
-                -Why 'A package had no ready-made build for this Python, so uv tried to compile it and this machine has no C++ build tools.' `
-                -Fix 'Install Microsoft C++ Build Tools (the "Desktop development with C++" workload), then run setup again. If that is not something you can do, write to hello@tancat.dev and we will send a build that needs no compiler.'
-        }
-        Stop-WithHelp -What 'TanCat could not be installed.' `
-            -Why 'uv could not download the packages, which is usually a proxy, a firewall or no internet.' `
-            -Fix "Run this by hand to see the reason: $uv tool install $script:InstallSpec"
+        $failure = Get-UvInstallFailure -Output $installOutput -Uv $uv
+        Stop-WithHelp -What $failure.What -Why $failure.Why -Fix $failure.Fix
     }
     $installedVersion = Get-ToolState -Uv $uv
     if (-not $installedVersion) {

@@ -102,7 +102,7 @@ historical findings the CI guard is there to surface.
 
 ## Development Setup
 
-**Requirements:** Python 3.14+, [uv](https://github.com/astral-sh/uv), Git, Ollama
+**Requirements:** Python 3.14, [uv](https://github.com/astral-sh/uv), Git, Ollama
 
 ```bash
 # 1. Fork and clone

@@ -11,7 +11,7 @@ own OpenAI, Azure OpenAI or OpenAI-compatible gateway if you prefer one.
 | Metric | Status |
 |--------|--------|
 | CI/CD Pipeline | [![CI](https://github.com/tancat-ai/tancat/actions/workflows/ci.yml/badge.svg)](https://github.com/tancat-ai/tancat/actions) |
-| Python Version | ![Python 3.14+](https://img.shields.io/badge/python-3.14+-blue.svg) |
+| Python Version | ![Python 3.14](https://img.shields.io/badge/python-3.14-blue.svg) |
 | License | ![License](https://img.shields.io/badge/license-BSL_1.1-blue.svg) |
 | Code Quality | [![Ruff](https://img.shields.io/badge/linter-ruff-261230.svg)](https://github.com/astral-sh/ruff) |
 
@@ -55,7 +55,7 @@ Executable pytest file (sync format, ready to run)
 
 ### Prerequisites
 
-- Python 3.14+
+- Python 3.14
 - [uv](https://github.com/astral-sh/uv) (package manager)
 - A model to point it at: a local server (llama.cpp on `:8080` by default, Ollama, or LM Studio), or a cloud endpoint you have configured
 
