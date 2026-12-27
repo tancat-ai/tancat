@@ -181,8 +181,25 @@ class TestOcrBackendIntegration:
 class TestSessionSeeding:
     """CLI ``create_session`` seeds from the settings store (B-036 Phase 4)."""
 
-    def test_create_session_uses_persisted_values(self) -> None:
+    def test_create_session_uses_persisted_values(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from datetime import date
+
         from src.cli.session import create_session
+        from src.licensing.activation import Activation
+
+        created = date.today().isoformat()
+        pro = Activation(
+            key="00000-00000-00000-00000-00000",
+            instance_id="lki_test",
+            instance_name="test",
+            status="active",
+            created_at=f"{created}T00:00:00+00:00",
+            expires_at="",
+            activation_limit=1,
+            last_checked=f"{created}T00:00:00+00:00",
+            tier="pro",
+        )
+        monkeypatch.setattr("src.licensing.activation.load", lambda *args, **kwargs: (pro, None, ""))
 
         save_settings(
             {
