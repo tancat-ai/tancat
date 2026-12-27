@@ -177,6 +177,12 @@ async def interactive_session() -> int:
     """Run the full interactive CLI session. Returns the process exit code."""
     _apply_project_storage()
     session = create_session()  # type: ignore[call-arg]
+    if not session.pom_mode and bool(load_setting("pom_mode", False)):
+        from src.usage_meter import pom_refusal
+
+        _pom_notice = pom_refusal()
+        if _pom_notice:
+            print(yellow(f"  {_pom_notice} Running flat."))
     _apply_session_llm_config(session)
     _offer_found_endpoint(session)
     _reset_menu_stack()
@@ -310,12 +316,19 @@ async def interactive_session() -> int:
                 elif menu_items[idx] == "Consent Mode":
                     _collect_consent_inline(session)
                 elif menu_items[idx] == "POM Mode":
-                    session.pom_mode = not session.pom_mode
-                    save_setting("pom_mode", session.pom_mode)  # B-036 Phase 4: persist
-                    if session.pom_mode:
-                        print(green("  POM Mode: ON — generated tests will include Page Object Model artifacts"))
+                    from src.usage_meter import pom_refusal
+
+                    refusal = pom_refusal()
+                    if refusal:
+                        session.pom_mode = False
+                        print(yellow(f"  {refusal}"))
                     else:
-                        print(yellow("  POM Mode: OFF — generated tests will use inline locators only"))
+                        session.pom_mode = not session.pom_mode
+                        save_setting("pom_mode", session.pom_mode)  # B-036 Phase 4: persist
+                        if session.pom_mode:
+                            print(green("  POM Mode: ON - generated tests will include Page Object Model artifacts"))
+                        else:
+                            print(yellow("  POM Mode: OFF - generated tests will use inline locators only"))
                     pause_nav()
                 elif menu_items[idx] == "Jira Project Key":
                     render_nav()

@@ -247,9 +247,9 @@ def _add_run_arguments(parser: argparse.ArgumentParser) -> None:
         "--pom",
         action="store_true",
         help=(
-            "Page Object Model mode. Precedence: --pom/--no-pom, then the saved pom_mode "
-            "setting (Settings page or CLI menu); off by default when no saved setting is on "
-            "(flat inline locators)."
+            "Page Object Model mode (requires a Pro licence). Precedence: --pom/--no-pom, "
+            "then the saved pom_mode setting (Settings page or CLI menu); off by default when "
+            "no saved setting is on (flat inline locators)."
         ),
     )
     pom_group.add_argument(
@@ -494,12 +494,26 @@ def run(args: argparse.Namespace) -> int:
         )
         return EXIT_CONFIG_ERROR
     consent_mode = raw_consent or normalize_consent_mode(str(load_setting("consent_mode", "") or ""))
+    from src.usage_meter import POM_REQUIRES_PRO_MESSAGE, pom_allowed
+
+    pom_claim = pom_allowed()
     if bool(getattr(args, "pom", False)):
+        if not pom_claim:
+            if args.json:
+                print(json.dumps({"ok": False, "exit_code": EXIT_CONFIG_ERROR, "error": POM_REQUIRES_PRO_MESSAGE}))
+            else:
+                print(f"ERROR: {POM_REQUIRES_PRO_MESSAGE}", file=sys.stderr)
+            return EXIT_CONFIG_ERROR
         pom_mode = True
     elif bool(getattr(args, "no_pom", False)):
         pom_mode = False
     else:
-        pom_mode = bool(load_setting("pom_mode", False))
+        saved_pom = bool(load_setting("pom_mode", False))
+        if saved_pom and not pom_claim:
+            print(f"NOTE: {POM_REQUIRES_PRO_MESSAGE} Running flat.", file=sys.stderr)
+            pom_mode = False
+        else:
+            pom_mode = saved_pom
     try:
         urlparse(args.url)
     except ValueError as exc:

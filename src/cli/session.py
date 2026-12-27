@@ -302,14 +302,19 @@ def create_session(provider: str | None = None) -> Session:
     here - at the session boundary - and never as a traceback from a later
     menu or probe call.
     """
+    from src.usage_meter import pom_allowed
+
     chosen = resolve_session_provider(provider or "")
     defaults = _session_defaults(chosen)
     consent_mode = normalize_consent_mode(str(load_setting("consent_mode", "") or ""))
+    # A saved POM choice from a former Pro licence is dropped when the licence no
+    # longer grants ``pom``, so a Free run cannot silently generate POM.
+    pom_mode = bool(load_setting("pom_mode", False)) and pom_allowed()
     return Session(
         provider=chosen,
         provider_base_url=str(load_setting("provider_base_url", "") or defaults["provider_base_url"]),
         model_name=str(load_setting("model_name", "") or defaults["model_name"]),
         consent_mode=consent_mode,
-        pom_mode=bool(load_setting("pom_mode", False)),
+        pom_mode=pom_mode,
         jira_project_key=resolve_jira_project_key(),
     )

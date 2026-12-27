@@ -88,6 +88,11 @@ class CliDriver:
         env["MSYSTEM"] = "MINGW64"  # force line-based (Git Bash) input path
         env["PYTHONIOENCODING"] = "utf-8"
         env["PYTHONUNBUFFERED"] = "1"
+        # The walkthrough drives the Free contract. Point the licence cache at a
+        # path that does not exist so a developer's Pro key cannot unlock POM.
+        env["TANCAT_LICENCE_FILE"] = str(self.log_path) + ".no-licence"
+        env.pop("AITEST_LICENSE_KEY", None)
+        env.pop("AITEST_LICENSE_FILE", None)
         self.log_path.write_text("", encoding="utf-8")
         self.proc = subprocess.Popen(
             CLI_CMD,
@@ -226,8 +231,8 @@ NAV_STEPS: list[dict[str, Any]] = [
     dict(prompt="Enter selection:", choice="Consent Mode", expect="Enter selection:", timeout=30),
     dict(send="1", expect="Consent mode set", timeout=30),
     dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
-    # 9. POM Mode -> ON
-    dict(prompt="Enter selection:", choice="POM Mode", expect="POM Mode: ON", timeout=30),
+    # 9. POM Mode -> refused on Free (Pro feature, locked off)
+    dict(prompt="Enter selection:", choice="POM Mode", expect="POM mode is a Pro feature.", timeout=30),
     dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
     # 10. Configure Authentication (credentials)
     dict(prompt="Enter selection:", choice="Authentication", expect="Authentication (optional)", timeout=30),
@@ -251,10 +256,7 @@ NAV_STEPS: list[dict[str, Any]] = [
     dict(prompt="Enter selection:", choice="scrape", expect="Description for this scrape step", timeout=30),
     dict(prompt="Description for this scrape step", send="Capture products", expect="✓ Added scrape step", timeout=30),
     dict(prompt="Enter selection:", choice="Done building", expect="✓ Journey configured with 2 step(s)", timeout=30),
-    # 12. POM Mode -> OFF (toggle back)
-    dict(prompt="Enter selection:", choice="POM Mode", expect="POM Mode: OFF", timeout=30),
-    dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
-    # 13. Quit
+    # 12. Quit
     dict(
         prompt="Enter selection:",
         send="Q",
@@ -285,7 +287,7 @@ FULL_STEPS: list[dict[str, Any]] = [
     dict(prompt="Enter selection:", choice="Consent Mode", expect="Enter selection:", timeout=30),
     dict(send="1", expect="Consent mode set", timeout=30),
     dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
-    dict(prompt="Enter selection:", choice="POM Mode", expect="POM Mode: ON", timeout=30),
+    dict(prompt="Enter selection:", choice="POM Mode", expect="POM mode is a Pro feature.", timeout=30),
     dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
     # Auth skip / Journey skip
     dict(prompt="Enter selection:", choice="Authentication", expect="Authentication (optional)", timeout=30),
