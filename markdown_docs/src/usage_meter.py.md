@@ -58,6 +58,11 @@ self-hoster env hint.
 
 ### Module helpers
 - `monthly_window(now=None) -> (start_iso, end_iso)` — the current 30-day UTC window.
+- `POM_REQUIRES_PRO_MESSAGE` - the one refusal sentence for POM mode on a licence without the
+  Pro `pom` claim.
+- `pom_allowed() -> bool` - true when the licence grants the Pro `pom` claim (read through
+  `feature_enabled("pom")`); `AITEST_ENFORCE_FREE_TIER=0` is the self-hoster override.
+- `pom_refusal() -> str` - the refusal sentence, or `""` when POM is allowed.
 
 ## How It Works (internals)
 

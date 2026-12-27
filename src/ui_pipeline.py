@@ -321,6 +321,12 @@ async def run_pipeline(
     if session is None:
         session = PipelineSessionState()
 
+    # Last line of defence: a licence without the Pro ``pom`` claim never runs POM,
+    # even when a stale saved setting reached this call.
+    from src.usage_meter import pom_allowed
+
+    pom_mode = bool(pom_mode) and pom_allowed()
+
     client = LLMClient(provider=provider, model=model_name, base_url=provider_base_url)
 
     conditions = list(reviewed_conditions or [])

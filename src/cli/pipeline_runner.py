@@ -580,6 +580,13 @@ async def run_pipeline(session: Any, *, prebuilt_skeleton: str | None = None) ->
             print(red(f"  ✗ {session.pipeline_error}"))
             return
 
+    from src.usage_meter import pom_allowed, pom_refusal
+
+    pom_mode = bool(session.pom_mode) and pom_allowed()
+    if session.pom_mode and not pom_mode:
+        session.pom_mode = False
+        print(yellow(f"  {pom_refusal()} Running flat."))
+
     print(cyan("  Running pipeline — this may take a few minutes…"))
 
     conditions = _select_conditions_for_generation(session)
@@ -598,7 +605,7 @@ async def run_pipeline(session: Any, *, prebuilt_skeleton: str | None = None) ->
             session=ui_session,
             credential_profile=session.credential_profile,
             journey_steps=session.journey_steps if session.journey_steps else None,
-            pom_mode=session.pom_mode,
+            pom_mode=pom_mode,
             prebuilt_skeleton=prebuilt_skeleton,
         )
     except Exception as exc:

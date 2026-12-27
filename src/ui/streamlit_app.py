@@ -389,7 +389,10 @@ def main() -> None:
     SidebarConfig.render_account_summary(container=st.sidebar)
 
     # Generation stays flat by default; Settings owns the persisted POM switch.
-    pom_mode = bool(load_setting(SETTING_POM_MODE, False))
+    # A licence without the Pro claim always runs flat, even with a stale saved True.
+    from src.usage_meter import pom_allowed
+
+    pom_mode = bool(load_setting(SETTING_POM_MODE, False)) and pom_allowed()
 
     # ---------------------------------------------------------------------------
     # Navigation

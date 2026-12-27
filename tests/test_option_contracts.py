@@ -27,6 +27,34 @@ from src.test_table import ACTION_HINT_COLUMN_HELP, ACTION_HINT_COLUMN_LABEL, Te
 from tests.apptest_support import APPTEST_TIMEOUT
 
 
+def _pro_licence(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """An active Pro licence cache on a test path, so the POM paths are allowed."""
+    import json
+    from datetime import date
+
+    path = tmp_path / "licence.json"
+    created = date.today().isoformat()
+    path.write_text(
+        json.dumps(
+            {
+                "key": "00000-00000-00000-00000-00000",
+                "instance_id": "lki_test",
+                "instance_name": "test",
+                "status": "active",
+                "created_at": f"{created}T00:00:00+00:00",
+                "expires_at": "",
+                "activation_limit": 1,
+                "last_checked": f"{created}T00:00:00+00:00",
+                "tier": "pro",
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(path))
+    for legacy in ("AITEST_LICENSE_KEY", "AITEST_LICENSE_FILE"):
+        monkeypatch.delenv(legacy, raising=False)
+
+
 def _run_headless(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -100,6 +128,7 @@ def _run_headless(
 def test_headless_uses_saved_pom_and_consent_without_flags(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
+    _pro_licence(monkeypatch, tmp_path)
     captured, _reports, payload = _run_headless(
         monkeypatch,
         capsys,
@@ -129,6 +158,7 @@ def test_headless_flags_override_saved_pom_and_consent(
 def test_headless_positive_pom_criteria_and_jira_project_key(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
+    _pro_licence(monkeypatch, tmp_path)
     captured, reports, payload = _run_headless(
         monkeypatch,
         capsys,
@@ -145,6 +175,7 @@ def test_headless_positive_pom_criteria_and_jira_project_key(
 def test_saved_pom_and_consent_round_trip_to_cli_session_and_headless(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
+    _pro_licence(monkeypatch, tmp_path)
     monkeypatch.setattr("src.settings_store._settings_path", lambda: tmp_path / "settings.enc")
     save_setting("pom_mode", True)
     save_setting("consent_mode", "leave-as-is")

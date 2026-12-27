@@ -156,15 +156,36 @@ class SidebarConfig:
 
     @staticmethod
     def render_test_structure(container: Any = None, *, show_heading: bool = True) -> bool:
-        """Render the POM selector in *container* (sidebar by default); return the value."""
+        """Render the POM selector in *container* (sidebar by default); return the value.
+
+        Page Object Model is a Pro feature. On a licence without the ``pom`` claim the
+        switch is locked off with the Pro notice, and a stale saved ``pom_mode=True``
+        is dropped so generation runs flat.
+        """
+        from src.usage_meter import POM_REQUIRES_PRO_MESSAGE, pom_allowed
+
         # AI-010 Phase 4: POM mode toggle. Default stays off.
         box = container if container is not None else st.sidebar
+        allowed = pom_allowed()
         if "pom_mode" not in st.session_state:
-            st.session_state["pom_mode"] = bool(load_setting(SETTING_POM_MODE, False))
+            st.session_state["pom_mode"] = bool(load_setting(SETTING_POM_MODE, False)) if allowed else False
 
         if show_heading:
             box.divider()
             box.subheader("Test Structure")
+        if not allowed:
+            st.session_state.pom_mode = False
+            st.session_state["pom_mode_toggle"] = False
+            box.toggle(
+                "Page Object Model (Pro)",
+                value=False,
+                help=POM_REQUIRES_PRO_MESSAGE,
+                key="pom_mode_toggle",
+                disabled=True,
+            )
+            box.caption(POM_REQUIRES_PRO_MESSAGE)
+            return False
+
         pom_mode = box.toggle(
             "Page Object Model",
             value=bool(st.session_state.pom_mode),
@@ -720,10 +741,8 @@ class SettingsPage:
             "Flat keeps locators inline in one test file (the default). "
             "Page Object Model puts reusable page classes in pages/."
         )
-        SidebarConfig.render_test_structure(container=st, show_heading=False)
-        _current = bool(st.session_state.get("pom_mode", load_setting(SETTING_POM_MODE, False)))
-        st.caption(f"Current: {'Page Object Model' if _current else 'Flat - one test file per story'}")
-        st.caption("Page Object Model is listed on the Pro plan. This build does not lock the switch.")
+        _pom_on = SidebarConfig.render_test_structure(container=st, show_heading=False)
+        st.caption(f"Current: {'Page Object Model' if _pom_on else 'Flat - one test file per story'}")
 
     @staticmethod
     def _learning_and_memory() -> None:

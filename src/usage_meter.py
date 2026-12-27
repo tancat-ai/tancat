@@ -19,6 +19,9 @@ line). Configuration, all local, no network:
 - ``AITEST_GRACE_DAYS`` is handled by the license layer.
 
 The gate never fires for paid tiers (a valid license's tier has no caps).
+
+The same entitlement helper also gates POM mode (the Pro ``pom`` claim) through
+:func:`pom_allowed` / :func:`pom_refusal`, so every surface reads one answer.
 """
 
 from __future__ import annotations
@@ -38,12 +41,15 @@ from src.licensing.tiers import is_paid_tier, limit_for
 logger = logging.getLogger(__name__)
 
 __all__ = [
+    "POM_REQUIRES_PRO_MESSAGE",
     "FreeTierLimitError",
     "UsageMeter",
     "UsageSummary",
     "free_tier_limit_line",
     "free_tier_line",
     "monthly_window",
+    "pom_allowed",
+    "pom_refusal",
 ]
 
 
@@ -71,6 +77,31 @@ def _parse_iso(value: str | None) -> datetime | None:
 _UPGRADE_PROMPT = (
     "Pro removes the cap and adds the Jira-ready Markdown report, POM and CI runs; request a licence at tancat.dev."
 )
+
+#: The one sentence every surface shows when POM mode is asked for on a licence
+#: without the Pro ``pom`` claim.
+POM_REQUIRES_PRO_MESSAGE = (
+    "POM mode is a Pro feature. A Pro licence key activates Page Object Model; request one at tancat.dev."
+)
+
+
+def pom_allowed() -> bool:
+    """True when POM mode may run under this deployment's licence.
+
+    Page Object Model is the Pro ``pom`` claim, read through the one entitlement
+    helper (``feature_enabled``) - not a second tier check. ``AITEST_ENFORCE_FREE_TIER=0``
+    is the self-hoster override the Jira gate already honours.
+    """
+    if os.environ.get("AITEST_ENFORCE_FREE_TIER", "1") == "0":
+        return True
+    from src.licensing.license import feature_enabled
+
+    return feature_enabled("pom")
+
+
+def pom_refusal() -> str:
+    """The sentence that refuses POM on a licence without the claim, or "" when allowed."""
+    return "" if pom_allowed() else POM_REQUIRES_PRO_MESSAGE
 
 
 class FreeTierLimitError(RuntimeError):
