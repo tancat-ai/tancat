@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
 
+import pytest
 from streamlit.testing.v1 import AppTest
 
 from tests.apptest_support import APPTEST_TIMEOUT
@@ -91,8 +92,10 @@ class TestSettingsPage:
             ], subheaders
             what_changes = [cap.value for cap in at.caption if cap.value.startswith("What this changes:")]
             assert len(what_changes) == 5, what_changes
-            # Every setting is on the page itself, not behind an expander.
-            assert [box.label for box in at.expander] == []
+            # Settings stay on the page itself; only the IT environment-variable
+            # notes sit behind a collapsed expander.
+            assert [box.label for box in at.expander] == ["Advanced: environment variables (IT / air-gapped setups)"]
+            assert at.expander[0].proto.expanded is False
         finally:
             ctx.__exit__(None, None, None)
 
@@ -145,11 +148,89 @@ class TestSettingsPage:
             assert [label.split(" - ")[0] for label in box.options] == ["Automatic", "CPU", "Power"], box.options
             captions = [cap.value for cap in at.caption]
             assert any("Engine in use:" in text for text in captions), captions
-            assert any("OCR_BACKEND=auto|cpu|power" in text for text in captions), captions
+            assert not any("OCR_BACKEND" in text for text in captions), captions
+            assert not any("PLAYWRIGHT_BROWSERS_PATH" in text for text in captions), captions
             box.select_index(2)
             at.run(timeout=APPTEST_TIMEOUT)
             assert not at.exception, at.exception
             assert store.get("ocr_backend") == "power"
+        finally:
+            ctx.__exit__(None, None, None)
+
+    def test_environment_variables_are_in_a_collapsed_it_expander(self) -> None:
+        at, _store, ctx = _app_settings()
+        try:
+            at.run(timeout=APPTEST_TIMEOUT)
+            assert not at.exception, at.exception
+            captions = [cap.value for cap in at.caption]
+            assert not any("OCR_BACKEND" in text for text in captions), captions
+            assert not any("PLAYWRIGHT_BROWSERS_PATH" in text for text in captions), captions
+            assert not any("TANCAT_STORAGE_ROOT" in text for text in captions), captions
+            assert not any("TANCAT_ARTEFACTS_ROOT" in text for text in captions), captions
+            assert not any("Advanced environment overrides" in text for text in captions), captions
+
+            expanders = [box.label for box in at.expander]
+            assert expanders == ["Advanced: environment variables (IT / air-gapped setups)"], expanders
+            advanced = at.expander[0]
+            assert advanced.proto.expanded is False
+            notes = " ".join(markdown.value for markdown in advanced.markdown)
+            assert "OCR_BACKEND=auto|cpu|power" in notes
+            assert "PLAYWRIGHT_BROWSERS_PATH" in notes
+            assert "TANCAT_STORAGE_ROOT" in notes
+            assert "TANCAT_ARTEFACTS_ROOT" in notes
+            assert "These are set before launch by IT or air-gapped setups and are not needed for normal use." in notes
+        finally:
+            ctx.__exit__(None, None, None)
+
+    def test_browser_folder_line_only_when_playwright_path_is_set(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv("PLAYWRIGHT_BROWSERS_PATH", raising=False)
+        at, _store, ctx = _app_settings()
+        try:
+            at.run(timeout=APPTEST_TIMEOUT)
+            assert not at.exception, at.exception
+            assert not any("Browser folder:" in cap.value for cap in at.caption)
+            assert not any("default Playwright browser folder" in cap.value for cap in at.caption)
+        finally:
+            ctx.__exit__(None, None, None)
+
+        custom_path = "C:/custom/playwright-browsers"
+        monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", custom_path)
+        at, _store, ctx = _app_settings()
+        try:
+            at.run(timeout=APPTEST_TIMEOUT)
+            assert not at.exception, at.exception
+            captions = [cap.value for cap in at.caption]
+            assert any(f"Browser folder: `{custom_path}`" in text for text in captions), captions
+            assert not any("default Playwright browser folder" in text for text in captions), captions
+        finally:
+            ctx.__exit__(None, None, None)
+
+    def test_data_storage_path_captions_stay_plain_and_env_notes_sit_in_advanced_expander(self) -> None:
+        at, _store, ctx = _app_settings()
+        try:
+            at.run(timeout=APPTEST_TIMEOUT)
+            assert not at.exception, at.exception
+            captions = [cap.value for cap in at.caption]
+            assert not any("TANCAT_STORAGE_ROOT" in text for text in captions), captions
+            assert not any("TANCAT_ARTEFACTS_ROOT" in text for text in captions), captions
+            assert "These locations are read-only here. Existing runs stay where they are." in captions
+            for prefix in (
+                "Workspace: `default`",
+                "State folder:",
+                "Artefacts folder:",
+                "Saved tests:",
+                "Runs:",
+                "Results database:",
+            ):
+                assert any(text.startswith(prefix) for text in captions), (prefix, captions)
+
+            advanced = next(
+                box for box in at.expander if box.label == "Advanced: environment variables (IT / air-gapped setups)"
+            )
+            assert advanced.proto.expanded is False
+            notes = " ".join(markdown.value for markdown in advanced.markdown)
+            assert "TANCAT_STORAGE_ROOT" in notes
+            assert "TANCAT_ARTEFACTS_ROOT" in notes
         finally:
             ctx.__exit__(None, None, None)
 
