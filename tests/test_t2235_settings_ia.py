@@ -160,6 +160,8 @@ class TestSettingsPage:
             assert any("Flat keeps locators inline" in text for text in captions), captions
             assert any("Page Object Model puts reusable page classes" in text for text in captions), captions
             assert any(POM_REQUIRES_PRO_MESSAGE in text for text in captions), captions
+            assert ". " not in POM_REQUIRES_PRO_MESSAGE, POM_REQUIRES_PRO_MESSAGE
+            assert "Pro feature" in POM_REQUIRES_PRO_MESSAGE and "activate it in Account" in POM_REQUIRES_PRO_MESSAGE
             assert not any("does not lock the switch" in text for text in captions), captions
 
             with pytest.raises(AppTestError):
@@ -355,11 +357,20 @@ class TestSettingsPage:
         try:
             at.run(timeout=APPTEST_TIMEOUT)
             assert not at.exception, at.exception
-            captions = " ".join(cap.value for cap in at.caption)
-            assert "Current: free tier - no licence key" in captions
-            assert "Licence file:" in captions
-            assert "Activate it once" in captions
-            assert "Free tier:" in captions
+            captions = [cap.value for cap in at.caption]
+            joined = " ".join(captions)
+            # j-0579: the state is stated once; no separate "Current:" echo in Account.
+            assert not any("Current: free tier" in text for text in captions), captions
+            assert not any("Current: licence" in text for text in captions), captions
+            state_sentences = [text for text in captions + [row.value for row in at.info] if "No licence key" in text]
+            assert len(state_sentences) == 1, state_sentences
+            assert "No licence key - running on the free tier." in state_sentences[0]
+            assert (
+                "What this changes: your licence, and how many free runs and exports are left this month." in captions
+            )
+            assert "Licence file:" in joined
+            assert "Activate it once" in joined
+            assert "Free tier:" in joined
             assert [box.label for box in at.text_input if box.label == "Licence key"]
             assert [button.label for button in at.button if button.label == "Activate"]
         finally:
