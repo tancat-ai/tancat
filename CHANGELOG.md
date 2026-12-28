@@ -10,6 +10,7 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 ## [Unreleased]
 
 ### Fixed
+- **CI action runs with quiet pytest arguments keep their real test results.** The default `pytest-args` value (`-q --tb=short`) hides per-test console lines, so the run service now reads pytest's own JUnit XML when the console result is missing or incomplete; the product JUnit and CI report keep every test and outcome instead of reporting 0 tests. An empty result can no longer overwrite a real pytest JUnit. (`tests/test_ci_quiet_junit_truth.py`) (2026-12-28, t-2330, j-0572)
 - **Fresh Windows installs now pick Python 3.14 instead of 3.15.** `pyproject.toml` caps `requires-python` at `>=3.14,<3.15` (with `uv.lock`'s header matching) because `faiss-cpu` ships cp314 wheels only; a clean `uv tool install tancat` no longer selects Python 3.15 and fails resolving faiss-cpu. The installer now reports uv's real `No solution found` line instead of blaming a proxy or firewall, and the README, docs, landing page, install PDF and licence PDF source say Python 3.14. (2026-12-27, t-2327, j-0571)
 
 ### Added

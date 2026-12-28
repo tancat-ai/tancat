@@ -374,6 +374,11 @@ def write_package_junit(
             targets.append(extra)
     if not targets:
         return []
+    if not run_result.results:
+        # An empty RunResult must never replace a real pytest JUnit (for example
+        # a quiet -q run whose console lines were not parsed). Only create an empty
+        # document where no result file exists yet.
+        targets = [target for target in targets if not target.exists()]
     text = build_run_junit_xml(run_result)
     written: list[str] = []
     for target in targets:
