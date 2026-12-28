@@ -70,6 +70,189 @@ def single_condition_warning(spec_text: str, conditions: list[TestCondition]) ->
     )
 
 
+# Action steps: the criterion tells the user what to do. Expected must state a
+# clean, visible result after the step - never garbage and never an invented
+# page navigation for a button click. When no reliable outcome can be derived,
+# return None and keep the criterion text.
+_ACTION_VERB_PATTERN = (
+    r"click|tap|press|select|choose|open|navigate(?:\s+to)?|go\s+to|visit|"
+    r"enter|type|fill(?:\s+in)?|submit|save|search(?:\s+for)?|upload|toggle|expand|"
+    r"collapse|add|remove|log\s*in|login|sign\s*in|hover"
+)
+_ACTION_CLAUSE_RE = re.compile(
+    rf"(?:^|[,;]\s*|\b(?:and|then)\s+)(?P<verb>{_ACTION_VERB_PATTERN})\b",
+    re.IGNORECASE,
+)
+_ACTION_VERB_RE = re.compile(rf"\b({_ACTION_VERB_PATTERN})\b", re.IGNORECASE)
+_OUTCOME_CLAUSE_RE = re.compile(
+    r"\b(?:verify|check|ensure|confirm)\s+(?:that\s+)?(.+)$",
+    re.IGNORECASE,
+)
+_JOINED_ACTION_RE = re.compile(
+    rf"\b(?:and|then)\s+(?:{_ACTION_VERB_PATTERN})\b",
+    re.IGNORECASE,
+)
+_LOCATION_SPLIT_RE = re.compile(
+    r"\s+(?:in|on|at|under|inside|from|for|with)\s+the\s+",
+    re.IGNORECASE,
+)
+_ARTICLE_RE = re.compile(r"^(?:the|a|an|your)\s+", re.IGNORECASE)
+_PREPOSITION_RE = re.compile(
+    r"^(?:over|on|onto|into|to|at|in|from|for|with|up|down)\s+",
+    re.IGNORECASE,
+)
+_FIELD_TARGET_RE = re.compile(r"\b(?:in|into|on)\s+(?:the\s+)?(.+)$", re.IGNORECASE)
+_CLAUSE_BREAK_RE = re.compile(r"\s+(?:and|then)\s+|\s*[,;]\s*", re.IGNORECASE)
+_KIND_WORDS = (
+    "menu item",
+    "link",
+    "button",
+    "tab",
+    "option",
+    "checkbox",
+    "field",
+    "input",
+    "box",
+    "item",
+    "page",
+    "section",
+)
+_NAVIGATION_ACTION_VERBS = {"navigate", "navigate to", "go to", "visit", "open"}
+_PRESS_ACTION_VERBS = {"click", "tap", "press"}
+_INPUT_ACTION_VERBS = {"enter", "type", "fill", "fill in", "search", "search for", "upload"}
+_SAVE_ACTION_VERBS = {"submit"}
+_SELECT_ACTION_VERBS = {"select", "choose"}
+_LOGIN_ACTION_VERBS = {"log in", "login", "sign in"}
+
+
+def _normalise_verb(raw: str) -> str:
+    return " ".join(raw.lower().split())
+
+
+def _strip_kind(phrase: str) -> tuple[str, str]:
+    """Split a trailing widget/kind word off an object phrase."""
+    cleaned = phrase.strip()
+    for kind in _KIND_WORDS:
+        suffix = " " + kind
+        if cleaned.casefold().endswith(suffix) and len(cleaned) > len(suffix) + 1:
+            return cleaned[: -len(suffix)].strip(), kind
+    return cleaned, ""
+
+
+def _clean_object(phrase: str, *, keep_location: bool = False) -> tuple[str, str]:
+    """Return (object noun phrase, kind word) with articles/prepositions removed."""
+    text = _CLAUSE_BREAK_RE.split(phrase.strip(), maxsplit=1)[0]
+    text = text.strip().strip(",;:!?").rstrip(".").strip()
+    if not keep_location:
+        text = _LOCATION_SPLIT_RE.split(text, maxsplit=1)[0].strip()
+    while True:
+        updated = _ARTICLE_RE.sub("", text, count=1).strip()
+        updated = _PREPOSITION_RE.sub("", updated, count=1).strip()
+        if updated == text:
+            break
+        text = updated
+    obj, kind = _strip_kind(text)
+    return obj.strip(), kind
+
+
+def _action_clauses(text: str) -> list[tuple[str, str]]:
+    """Return (verb, trailing phrase) for every clause-leading action verb.
+
+    Only verbs at the start of the text or after a comma/semicolon/and/then
+    count, so words inside a noun ("search box") or a URL ("login") are not
+    mistaken for actions.
+    """
+    matches = list(_ACTION_CLAUSE_RE.finditer(text))
+    clauses: list[tuple[str, str]] = []
+    for index, match in enumerate(matches):
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+        rest = text[match.end() : end]
+        rest = re.split(r"\s*[;!?]\s*|\.(?=\s|$)", rest, maxsplit=1)[0]
+        clauses.append((_normalise_verb(match.group("verb")), rest))
+    return clauses
+
+
+def _verify_clause_outcome(text: str) -> str | None:
+    """Return the outcome stated by a verify/check/ensure/confirm clause, else None."""
+    match = _OUTCOME_CLAUSE_RE.search(text)
+    if not match:
+        return None
+    outcome = match.group(1).strip().rstrip(".").strip()
+    if not outcome:
+        return None
+    # "check the cart page and click checkout" is still an action list, not an outcome.
+    if _JOINED_ACTION_RE.search(outcome):
+        return None
+    return outcome
+
+
+def _action_outcome(text: str) -> str | None:
+    """Derive a clean observable outcome for an action-step criterion, else None."""
+    verify_outcome = _verify_clause_outcome(text)
+    if verify_outcome:
+        return verify_outcome
+    clauses = _action_clauses(text)
+    if len(clauses) != 1:
+        # Zero or several actions: no single reliable outcome; keep the text.
+        return None
+    verb, rest = clauses[0]
+    if verb in _LOGIN_ACTION_VERBS:
+        return "The user is signed in and the account content is visible"
+
+    if verb in _INPUT_ACTION_VERBS:
+        field_match = _FIELD_TARGET_RE.search(rest)
+        raw_target = field_match.group(1) if field_match else rest
+        obj, kind = _clean_object(raw_target, keep_location=field_match is not None)
+        if not obj or kind not in {"field", "input", "box"}:
+            return None
+        return f"The {obj} {kind} accepts the input and shows the entered value"
+
+    obj, kind = _clean_object(rest)
+    if not obj:
+        return None
+    if obj.casefold().startswith(("http://", "https://")):
+        # Keep URL-navigation criteria as written rather than baking a URL into copy.
+        return None
+
+    if verb in _NAVIGATION_ACTION_VERBS:
+        if kind == "page":
+            return f"The {obj} page opens and its content is visible"
+        if verb == "open":
+            return f"The {obj} opens and its content is visible"
+        return f"The {obj} page opens and its content is visible"
+
+    if verb in _PRESS_ACTION_VERBS:
+        if kind in {"link", "tab", "menu item"}:
+            return f"The {obj} page opens and its content is visible"
+        if kind == "button":
+            # Do not invent a page for a button; say only that it responds.
+            return f"The {obj} button responds"
+        return None
+
+    if verb in _SELECT_ACTION_VERBS:
+        if kind == "checkbox":
+            return f"The {obj} checkbox is selected and its value is shown"
+        return f"The {obj} option is selected and its value is shown"
+
+    if verb in _SAVE_ACTION_VERBS:
+        return f"The {obj} is submitted"
+
+    if verb == "expand":
+        if kind == "section":
+            return f"The {obj} section opens and its content is visible"
+        return f"The {obj} opens and its content is visible"
+
+    if verb == "collapse":
+        if kind == "section":
+            return f"The {obj} section closes"
+        return f"The {obj} closes"
+
+    if verb == "hover":
+        return f"The {obj} responds to hover"
+
+    return None
+
+
 def expected_from_criterion(text: str) -> str:
     """Return the criterion's expected result, never the generic placeholder."""
     raw = re.sub(r"^\d+[.)]\s*", "", str(text or "")).strip()
@@ -78,10 +261,28 @@ def expected_from_criterion(text: str) -> str:
     match = re.search(r"(?:->\s*)?expected\s*[:\-]\s*(.+)$", raw, re.IGNORECASE)
     if match:
         return match.group(1).strip().rstrip(".")
-    match = re.match(r"^(?:verify|check|ensure|confirm)\s+(.+)$", raw, re.IGNORECASE)
-    if match:
-        return match.group(1).strip().rstrip(".")
+    outcome = _action_outcome(raw)
+    if outcome:
+        return outcome
     return raw.rstrip(".")
+
+
+def observable_expected(text: str, expected: str) -> str:
+    """Return an Expected value that does not merely repeat the Condition text.
+
+    When an action-step criterion carries a copied Expected, derive the visible
+    outcome after the action instead. A literal Expected that already differs
+    from the Condition is always preserved.
+    """
+    txt = str(text or "").strip()
+    exp = str(expected or "").strip().rstrip(".")
+    if not txt:
+        return exp
+    if not exp:
+        return _action_outcome(txt) or ""
+    if exp.casefold() == txt.rstrip(".").casefold():
+        return expected_from_criterion(txt)
+    return exp
 
 
 @dataclass
@@ -148,8 +349,8 @@ Output ONLY valid JSON matching this schema:
   {
     "id": "A unique ID string like 'TC01.01'",
     "type": "happy_path|boundary|negative|exploratory|regression|ambiguity",
-    "text": "Plain English description of the test condition",
-    "expected": "Plain English expected result",
+    "text": "Plain English description of the test condition (the action or check)",
+    "expected": "Plain English observable outcome/state you can see AFTER the action (for example 'Menu page opens with items visible') - NEVER repeat the text value",
     "source": "The specific spec clause that drove this condition",
     "flagged": boolean (true if type is ambiguity, false otherwise),
     "src": "ai",
@@ -157,6 +358,7 @@ Output ONLY valid JSON matching this schema:
   }
 ]
 No markdown fences around the JSON. No conversational text.
+- "text" states the action or check; "expected" states the visible result after it (e.g. "Menu page opens with items visible"). NEVER copy "text" into "expected".
 - "source" must be a SHORT plain label (e.g. "User Story", "AC 1"). NEVER quote the spec text verbatim.
 - Do NOT use double-quote characters inside any string value — paraphrase instead of quoting.
 CRITICAL: Do NOT output trailing commas. The JSON must be strictly valid."""
@@ -390,12 +592,13 @@ CRITICAL: Do NOT output trailing commas. The JSON must be strictly valid."""
                 if ctype not in ["happy_path", "boundary", "negative", "exploratory", "regression", "ambiguity"]:
                     ctype = "happy_path"
 
+                raw_text = str(item_dict.get("text", "Unknown condition"))
                 conditions.append(
                     TestCondition(
                         id=str(item_dict.get("id", f"COND.{i + 1:02d}")),
                         type=ctype,  # type: ignore
-                        text=str(item_dict.get("text", "Unknown condition")),
-                        expected=str(item_dict.get("expected", "Pass")),
+                        text=raw_text,
+                        expected=observable_expected(raw_text, str(item_dict.get("expected", "Pass"))),
                         source=str(item_dict.get("source", "Implicit")),
                         flagged=bool(item_dict.get("flagged", ctype in ("ambiguity", "exploratory"))),
                         src=str(item_dict.get("src", "ai")),  # type: ignore[arg-type]
@@ -543,12 +746,13 @@ CRITICAL: Do NOT output trailing commas. The JSON must be strictly valid."""
             ctype = item_dict.get("type", "happy_path")
             if ctype not in ["happy_path", "boundary", "negative", "exploratory", "regression", "ambiguity"]:
                 ctype = "happy_path"
+            raw_text = str(item_dict.get("text", "Unknown condition"))
             conditions.append(
                 TestCondition(
                     id=str(item_dict.get("id", f"COND.{i + 1:02d}")),
                     type=ctype,  # type: ignore
-                    text=str(item_dict.get("text", "Unknown condition")),
-                    expected=str(item_dict.get("expected", "Pass")),
+                    text=raw_text,
+                    expected=observable_expected(raw_text, str(item_dict.get("expected", "Pass"))),
                     source=str(item_dict.get("source", "Implicit")),
                     flagged=bool(item_dict.get("flagged", ctype == "ambiguity")),
                     src=str(item_dict.get("src", "ai")),  # type: ignore[arg-type]
