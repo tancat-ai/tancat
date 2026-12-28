@@ -23,7 +23,7 @@ from src.pipeline_writer import PipelineArtifactWriter
 from src.provider_config import get_provider_defaults
 from src.pytest_output_parser import RunResult
 from src.selector_reuse import report_lines
-from src.spec_analyzer import SpecAnalyzer, TestCondition
+from src.spec_analyzer import SpecAnalyzer, TestCondition, observable_expected
 from src.test_generator import TestGenerator
 from src.test_plan import TestPlan, build_story_ref
 from src.test_table import ProgressCallback, TestTable, TestTableExpander, build_table
@@ -141,6 +141,30 @@ def build_test_table(
     return build_table(plan.conditions, expander=expander, on_condition=on_condition)
 
 
+def plan_column_order(*, show_resolved_target: bool = False) -> list[str]:
+    """Return the plan editor column order.
+
+    Reviewed sits immediately after ID so it is visible without horizontal
+    scrolling; the deletion checkboxes stay in the far-left row header.
+    Flagged and the metadata columns stay to the right as secondary columns.
+    Resolved target is only shown once a generation has filled it.
+    """
+    order = ["id", "reviewed", "text", "expected", "tests", "flagged"]
+    if show_resolved_target:
+        order.append("resolved_target")
+    order.extend(["type", "intent", "source"])
+    return order
+
+
+def test_table_column_order(*, show_basis: bool = False) -> list[str]:
+    """Return the test-table editor column order; Basis only when it has values."""
+    order = ["reviewed"]
+    if show_basis:
+        order.append("basis")
+    order.extend(["id", "condition_ref", "intent", "expected_action", "expected_target"])
+    return order
+
+
 def plan_rows_from_plan(
     plan: TestPlan,
     test_table: TestTable | None = None,
@@ -164,7 +188,7 @@ def plan_rows_from_plan(
             "type": condition.type,
             "intent": condition.intent,
             "text": condition.text,
-            "expected": condition.expected,
+            "expected": observable_expected(condition.text, condition.expected),
             "resolved_target": targets.get(condition.id, ""),
             "source": condition.source,
             "flagged": condition.flagged,

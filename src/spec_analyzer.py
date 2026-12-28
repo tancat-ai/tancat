@@ -70,6 +70,73 @@ def single_condition_warning(spec_text: str, conditions: list[TestCondition]) ->
     )
 
 
+# Action steps: the criterion tells the user what to do. Expected must state the
+# visible result after the step, never repeat the instruction.
+_ACTION_STEP_RE = re.compile(
+    r"\b(?P<verb>click|tap|press|select|choose|open|navigate(?:\s+to)?|go\s+to|visit|"
+    r"enter|type|fill(?:\s+in)?|submit|save|search(?:\s+for)?|upload|toggle|expand|"
+    r"collapse|add|remove|log\s*in|login|sign\s*in|hover)\b(?P<rest>[^.;!?]*)",
+    re.IGNORECASE,
+)
+_NAVIGATION_ACTION_VERBS = {
+    "click",
+    "tap",
+    "press",
+    "open",
+    "navigate",
+    "navigate to",
+    "go to",
+    "visit",
+}
+_INPUT_ACTION_VERBS = {"enter", "type", "fill", "fill in", "search", "search for", "upload"}
+_SUBMIT_ACTION_VERBS = {"submit", "save", "add", "remove", "toggle"}
+_SELECT_ACTION_VERBS = {"select", "choose"}
+_LOGIN_ACTION_VERBS = {"log in", "login", "sign in"}
+
+
+def _action_object(rest: str) -> str:
+    """Return the short object phrase of an action step (the noun the user acts on)."""
+    obj = rest.strip().strip(",;:!")
+    # Drop a trailing location clause such as "... in the header navigation".
+    obj = re.split(r"\s+(?:in|on|at|under|inside|from)\s+the\s+", obj, maxsplit=1, flags=re.IGNORECASE)[0]
+    obj = re.sub(r"^(?:the|a|an|your)\s+", "", obj.strip(), flags=re.IGNORECASE)
+    obj = re.sub(
+        r"\s+(?:link|button|tab|menu\s+item|option|icon|checkbox|field|input|box|item)$",
+        "",
+        obj,
+        flags=re.IGNORECASE,
+    )
+    return obj.strip()
+
+
+def _action_outcome(text: str) -> str | None:
+    """Derive an observable outcome sentence for an action-step criterion, else None."""
+    matches = list(_ACTION_STEP_RE.finditer(text))
+    if not matches:
+        return None
+    match = matches[-1]
+    verb = " ".join(match.group("verb").lower().split())
+    obj = _action_object(match.group("rest"))
+    if verb in _LOGIN_ACTION_VERBS:
+        return "The user is signed in and the account content is visible"
+    if not obj:
+        return None
+    if verb in _INPUT_ACTION_VERBS:
+        return f"The {obj} field accepts the input and shows the entered value"
+    if verb in _SUBMIT_ACTION_VERBS:
+        return f"The {obj} action completes and a confirmation is visible"
+    if verb in _SELECT_ACTION_VERBS:
+        return f"The {obj} option is selected and its value is shown"
+    if verb == "expand":
+        return f"The {obj} section opens and its content is visible"
+    if verb == "collapse":
+        return f"The {obj} section closes"
+    if verb == "hover":
+        return f"The {obj} details appear"
+    # click / tap / press / open / navigate / go to / visit and other step verbs
+    return f"The {obj} page opens and its content is visible"
+
+
 def expected_from_criterion(text: str) -> str:
     """Return the criterion's expected result, never the generic placeholder."""
     raw = re.sub(r"^\d+[.)]\s*", "", str(text or "")).strip()
@@ -81,7 +148,27 @@ def expected_from_criterion(text: str) -> str:
     match = re.match(r"^(?:verify|check|ensure|confirm)\s+(.+)$", raw, re.IGNORECASE)
     if match:
         return match.group(1).strip().rstrip(".")
+    outcome = _action_outcome(raw)
+    if outcome:
+        return outcome
     return raw.rstrip(".")
+
+
+def observable_expected(text: str, expected: str) -> str:
+    """Return an Expected value that does not merely repeat the Condition text.
+
+    When an action-step criterion carries a copied Expected, derive the visible
+    outcome after the action instead. Other values pass through unchanged.
+    """
+    txt = str(text or "").strip()
+    exp = str(expected or "").strip().rstrip(".")
+    if not txt:
+        return exp
+    if not exp:
+        return _action_outcome(txt) or ""
+    if exp.casefold() == txt.rstrip(".").casefold():
+        return expected_from_criterion(txt)
+    return exp
 
 
 @dataclass
@@ -148,8 +235,8 @@ Output ONLY valid JSON matching this schema:
   {
     "id": "A unique ID string like 'TC01.01'",
     "type": "happy_path|boundary|negative|exploratory|regression|ambiguity",
-    "text": "Plain English description of the test condition",
-    "expected": "Plain English expected result",
+    "text": "Plain English description of the test condition (the action or check)",
+    "expected": "Plain English observable outcome/state you can see AFTER the action (for example 'Menu page opens with items visible') - NEVER repeat the text value",
     "source": "The specific spec clause that drove this condition",
     "flagged": boolean (true if type is ambiguity, false otherwise),
     "src": "ai",
@@ -157,6 +244,7 @@ Output ONLY valid JSON matching this schema:
   }
 ]
 No markdown fences around the JSON. No conversational text.
+- "text" states the action or check; "expected" states the visible result after it (e.g. "Menu page opens with items visible"). NEVER copy "text" into "expected".
 - "source" must be a SHORT plain label (e.g. "User Story", "AC 1"). NEVER quote the spec text verbatim.
 - Do NOT use double-quote characters inside any string value — paraphrase instead of quoting.
 CRITICAL: Do NOT output trailing commas. The JSON must be strictly valid."""
@@ -390,12 +478,13 @@ CRITICAL: Do NOT output trailing commas. The JSON must be strictly valid."""
                 if ctype not in ["happy_path", "boundary", "negative", "exploratory", "regression", "ambiguity"]:
                     ctype = "happy_path"
 
+                raw_text = str(item_dict.get("text", "Unknown condition"))
                 conditions.append(
                     TestCondition(
                         id=str(item_dict.get("id", f"COND.{i + 1:02d}")),
                         type=ctype,  # type: ignore
-                        text=str(item_dict.get("text", "Unknown condition")),
-                        expected=str(item_dict.get("expected", "Pass")),
+                        text=raw_text,
+                        expected=observable_expected(raw_text, str(item_dict.get("expected", "Pass"))),
                         source=str(item_dict.get("source", "Implicit")),
                         flagged=bool(item_dict.get("flagged", ctype in ("ambiguity", "exploratory"))),
                         src=str(item_dict.get("src", "ai")),  # type: ignore[arg-type]
@@ -543,12 +632,13 @@ CRITICAL: Do NOT output trailing commas. The JSON must be strictly valid."""
             ctype = item_dict.get("type", "happy_path")
             if ctype not in ["happy_path", "boundary", "negative", "exploratory", "regression", "ambiguity"]:
                 ctype = "happy_path"
+            raw_text = str(item_dict.get("text", "Unknown condition"))
             conditions.append(
                 TestCondition(
                     id=str(item_dict.get("id", f"COND.{i + 1:02d}")),
                     type=ctype,  # type: ignore
-                    text=str(item_dict.get("text", "Unknown condition")),
-                    expected=str(item_dict.get("expected", "Pass")),
+                    text=raw_text,
+                    expected=observable_expected(raw_text, str(item_dict.get("expected", "Pass"))),
                     source=str(item_dict.get("source", "Implicit")),
                     flagged=bool(item_dict.get("flagged", ctype == "ambiguity")),
                     src=str(item_dict.get("src", "ai")),  # type: ignore[arg-type]

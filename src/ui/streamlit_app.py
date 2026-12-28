@@ -83,9 +83,11 @@ from src.ui_pipeline import (
     build_test_table,
     parse_requirements_text,
     parse_target_urls,
+    plan_column_order,
     plan_rows_from_plan,
     resolved_targets_from_verdicts,
     run_pipeline,
+    test_table_column_order,
     test_table_rows,
 )
 
@@ -144,6 +146,7 @@ def _init_session_state() -> None:
         "pipeline_html_report_path": "",
         "test_plan": None,
         "plan_confirmed": False,
+        "plan_signoff_advanced": False,
         "test_table": None,
         "openai_api_key": os.environ.get("OPENAI_API_KEY", ""),
     }
@@ -591,7 +594,11 @@ def generator_page() -> None:
                             help=PLAN_INTENT_COLUMN_HELP,
                         ),
                         "text": st.column_config.TextColumn("Condition"),
-                        "expected": st.column_config.TextColumn("Expected"),
+                        "expected": st.column_config.TextColumn(
+                            "Expected outcome",
+                            help="The observable result you should see after the action. "
+                            "Edit it if the suggested outcome is wrong.",
+                        ),
                         "resolved_target": st.column_config.TextColumn(
                             "Resolved target",
                             disabled=True,
@@ -609,30 +616,25 @@ def generator_page() -> None:
                             help=PLAN_SRC_COLUMN_HELP,
                         ),
                     },
-                    # Reviewed sits last so the row-header delete checkboxes
-                    # (far left, headerless) never abut another checkbox column.
-                    column_order=[
-                        "id",
-                        "tests",
-                        "type",
-                        "intent",
-                        "text",
-                        "expected",
-                        "resolved_target",
-                        "source",
-                        "flagged",
-                        "reviewed",
-                    ],
+                    # Reviewed sits right after ID so it is visible without
+                    # scrolling; deletion checkboxes stay in the far-left row
+                    # header. Flagged/metadata columns are secondary; Resolved
+                    # target only appears once a generation has filled it.
+                    column_order=plan_column_order(show_resolved_target=bool(resolved_targets)),
                 )
                 if hasattr(edited_rows_raw, "to_dict"):  # type: ignore[attr-defined]
                     edited_rows = edited_rows_raw.to_dict("records")  # type: ignore[attr-defined]
                 else:
                     edited_rows = list(edited_rows_raw)
 
-                st.caption(
+                layout_note = (
                     "Checkboxes on the far left select rows for deletion "
-                    "(or use the 'Delete row(s)' button) — the **Reviewed** tick (far right) approves a condition."
+                    "(or use the 'Delete row(s)' button) - tick **Reviewed** (the column after ID) "
+                    "to approve a condition."
                 )
+                if resolved_targets:
+                    layout_note += " Resolved target shows what the last generation selected for each condition."
+                st.caption(layout_note)
 
                 plan_action_col, signoff_col = st.columns([3, 2])
                 with plan_action_col:
@@ -641,6 +643,7 @@ def generator_page() -> None:
                         st.session_state.test_plan = apply_editor_rows(current_plan, edited_rows)
                         st.session_state.test_table = None
                         st.session_state.plan_confirmed = st.session_state.test_plan.is_ready_for_generation
+                        st.session_state.plan_signoff_advanced = False
 
                 with signoff_col:
                     tester_name = st.text_input(
@@ -662,6 +665,7 @@ def generator_page() -> None:
                         st.session_state.test_plan = signed_plan
                         st.session_state.test_table = None
                         st.session_state.plan_confirmed = signed_plan.is_ready_for_generation
+                        st.session_state.plan_signoff_advanced = bool(signed_plan.is_ready_for_generation)
 
                 if current_plan.unreviewed_ids:
                     pending_ids = ", ".join(sorted(current_plan.unreviewed_ids))
@@ -672,35 +676,54 @@ def generator_page() -> None:
                     st.success("The living test plan is signed off and generation is unlocked.")
 
     # ------------------------------------------------------------------
-    # Test Table (AI-034 Phase 2) — expand conditions into concrete rows
+    # Test Table (AI-034 Phase 2) - expand conditions into concrete rows
     # ------------------------------------------------------------------
+    # Rendered as an always-visible bordered section (not an expander) so the
+    # next step is on screen straight after sign-off and expanded rows appear
+    # on the rerun, instead of hiding behind a stale collapsed expander.
     if isinstance(st.session_state.get("test_plan"), TestPlan) and st.session_state.plan_confirmed:
-        with st.expander(
-            "Test Table",
-            icon=":material/table:",
-            expanded=st.session_state.test_table is None,
-        ):
-            st.caption(
-                "Expand each condition into concrete test rows. One skeleton will be generated "
-                "per confirmed row — edit or split rows before generation."
-            )
+        current_table = st.session_state.test_table
+        table_expanded = isinstance(current_table, TestTable)
+        with st.container(border=True):
+            st.subheader("Test Table")
+            if isinstance(current_table, TestTable):
+                total_rows = len(current_table.rows)
+                expanded_conditions = len({row.condition_ref for row in current_table.rows})
+                st.success(
+                    f"Expanded {expanded_conditions} condition(s) into {total_rows} test row(s) - "
+                    "review and confirm the rows below.",
+                    icon=":material/check_circle:",
+                )
+            else:
+                if st.session_state.get("plan_signoff_advanced"):
+                    st.info(
+                        "Plan signed off. Next step: expand the conditions into test rows.",
+                        icon=":material/arrow_forward:",
+                    )
+                st.caption(
+                    "Expand each condition into concrete test rows. One skeleton will be generated "
+                    "per confirmed row - edit or split rows before generation."
+                )
 
             build_table_col, table_state_col = st.columns([1, 2])
             with build_table_col:
-                if st.button("Expand Conditions into Test Rows", type="secondary"):
+                if st.button(
+                    "Expand Conditions into Test Rows",
+                    type="primary" if not table_expanded else "secondary",
+                ):
                     # AI-034 Phase 2: expansion makes ONE LLM call per condition.
-                    # On a local model that is ~10s each, all on this thread — so
+                    # On a local model that is ~10s each, all on this thread - so
                     # without visible progress the button looks dead for minutes.
                     # st.status streams each condition to the user as it runs.
                     conditions = list(getattr(st.session_state.test_plan, "conditions", []) or [])
                     try:
                         with st.status(
-                            f"Expanding {len(conditions)} condition(s) into test rows…",
+                            f"Expanding {len(conditions)} condition(s) into test rows...",
                             expanded=False,
                         ) as status:
 
                             def _on_condition(index: int, total: int) -> None:
-                                status.update(label=f"Expanding condition {index} of {total}…")
+                                status.update(label=f"Expanding condition {index} of {total}...")
 
                             table = build_test_table(
                                 plan=st.session_state.test_plan,
@@ -714,6 +737,7 @@ def generator_page() -> None:
                                 state="complete",
                             )
                         st.session_state.test_table = table
+                        st.session_state.plan_signoff_advanced = False
                         st.session_state.test_table_editor_version = (
                             int(st.session_state.get("test_table_editor_version", 0)) + 1
                         )
@@ -724,25 +748,26 @@ def generator_page() -> None:
                         st.rerun()
 
             with table_state_col:
-                current_table = st.session_state.test_table
                 if isinstance(current_table, TestTable):
-                    total_rows = len(current_table.rows)
-                    expanded_conditions = len({row.condition_ref for row in current_table.rows})
                     st.write(review_count_label(current_table))
-                    st.write(f"Conditions expanded: `{expanded_conditions}` → `{total_rows}` rows")
                 else:
                     st.write("Expand the plan to preview the concrete test rows that will be generated.")
 
-            current_table = st.session_state.test_table
             if isinstance(current_table, TestTable):
+                table_rows = test_table_rows(current_table)
+                show_basis = any(str(row.get("basis", "")).strip() for row in table_rows)
                 table_rows_raw = st.data_editor(
-                    test_table_rows(current_table),
+                    table_rows,
                     width="stretch",
                     num_rows="dynamic",
                     key=f"test_table_editor_{st.session_state.get('test_table_editor_version', 0)}",
                     column_config={
                         "reviewed": st.column_config.CheckboxColumn("Reviewed"),
-                        "basis": st.column_config.TextColumn("Basis", disabled=True),
+                        "basis": st.column_config.TextColumn(
+                            "Basis",
+                            disabled=True,
+                            help="How the row was confirmed: read individually, or bulk via Confirm all remaining.",
+                        ),
                         "id": st.column_config.TextColumn("ID", disabled=True),
                         "condition_ref": st.column_config.TextColumn("Condition", disabled=True),
                         "intent": st.column_config.TextColumn("Intent"),
@@ -753,6 +778,7 @@ def generator_page() -> None:
                         ),
                         "expected_target": st.column_config.TextColumn("Target"),
                     },
+                    column_order=test_table_column_order(show_basis=show_basis),
                 )
                 if hasattr(table_rows_raw, "to_dict"):  # type: ignore[attr-defined]
                     table_edited_rows = table_rows_raw.to_dict("records")  # type: ignore[attr-defined]
@@ -944,22 +970,22 @@ def generator_page() -> None:
         for error in st.session_state.pipeline_scraper_errors:
             st.error(f"Scraper: {error}", icon=":material/error:")
 
-    if st.session_state.get("pipeline_journey_captured_count"):
-        st.success(
-            f"Captured context from {st.session_state.pipeline_journey_captured_count} pages",
-            icon=":material/check_circle:",
-        )
-
     # ------------------------------------------------------------------
-    # Handoff to Run & Fix
+    # Handoff to Run & Fix (one completion box, one primary action)
     # ------------------------------------------------------------------
+    captured_pages_count = int(st.session_state.get("pipeline_journey_captured_count") or 0)
     if st.session_state.get("pipeline_results"):
-        st.success(
-            "Suite generated - move to Run & Fix to execute it, repair locators, and review evidence.",
-            icon=":material/check_circle:",
-        )
-        if st.button("Go to Run & Fix", type="primary", icon=":material/play_arrow:"):
-            st.switch_page(_PAGE_RUN_FIX)
+        with st.container(border=True):
+            st.success(
+                "Suite generated - open Run & Fix to execute it, repair locators, and review evidence.",
+                icon=":material/check_circle:",
+            )
+            if captured_pages_count:
+                st.caption(f"Captured context from {captured_pages_count} pages during generation.")
+            if st.button("Go to Run & Fix", type="primary", icon=":material/play_arrow:"):
+                st.switch_page(_PAGE_RUN_FIX)
+    elif captured_pages_count:
+        st.caption(f"Captured context from {captured_pages_count} pages during generation.")
 
 
 def _render_run_evidence(package_root: str) -> None:
