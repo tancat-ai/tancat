@@ -7,7 +7,7 @@
     path anyone can run from a PowerShell window:
 
         1. find uv, and install it from its official script if it is missing
-        2. uv tool install tancat (or upgrade it when it is already there)
+        2. uv tool install --python 3.14 tancat (or upgrade it when it is already there)
         3. tancat install-browser   (Chromium, once)
         4. tancat ui --port N       and open the browser at that port
 
@@ -48,6 +48,13 @@ if ($PackageSpec -match '\.(whl|tar\.gz)$') {
 } else {
     $script:InstallSpec = $PackageSpec
 }
+# The tool environment is pinned to Python 3.14: faiss-cpu has no cp315 Windows
+# wheel, and uv can otherwise reuse an existing uv-managed Python 3.15 on a
+# machine where an earlier setup attempt downloaded it. One value is used by
+# install, upgrade and every by-hand Fix string. By-hand forms:
+#   uv tool install --python 3.14 tancat
+#   uv tool upgrade --python 3.14 tancat
+$script:ToolPython = '3.14'
 
 $script:MaxPortTries = 20
 $script:StartupSeconds = 90
@@ -142,7 +149,7 @@ function Get-UvInstallFailure {
         return [pscustomobject]@{
             What = 'TanCat could not be installed for this Python version.'
             Why = "uv reported: $(Get-UvResolutionReason -Output $Output)"
-            Fix = "Install Python 3.14 and run setup again, or send this log to hello@tancat.dev. Run this by hand to see the full reason: $Uv tool install $script:InstallSpec"
+            Fix = "Install Python 3.14 and run setup again, or send this log to hello@tancat.dev. Run this by hand to see the full reason: $Uv tool install --python $script:ToolPython $script:InstallSpec"
         }
     }
     if ($joined -match 'Build failures|running build_ext|swig\.exe|Microsoft Visual C\+\+') {
@@ -155,7 +162,7 @@ function Get-UvInstallFailure {
     return [pscustomobject]@{
         What = 'TanCat could not be installed.'
         Why = 'uv could not download the packages, which is usually a proxy, a firewall or no internet.'
-        Fix = "Run this by hand to see the reason: $Uv tool install $script:InstallSpec"
+        Fix = "Run this by hand to see the reason: $Uv tool install --python $script:ToolPython $script:InstallSpec"
     }
 }
 
@@ -323,7 +330,7 @@ if ($installedVersion) {
     $previousUpgrade = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
-        $upgrade = & $uv tool upgrade $script:InstallSpec 2>&1
+        $upgrade = & $uv tool upgrade --python $script:ToolPython $script:InstallSpec 2>&1
         $upgradeCode = $LASTEXITCODE
     } finally {
         $ErrorActionPreference = $previousUpgrade
@@ -352,7 +359,7 @@ if ($installedVersion) {
     $previousInstall = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
-        $installOutput = & $uv tool install $script:InstallSpec 2>&1
+        $installOutput = & $uv tool install --python $script:ToolPython $script:InstallSpec 2>&1
         $installCode = $LASTEXITCODE
     } finally {
         $ErrorActionPreference = $previousInstall
@@ -406,7 +413,7 @@ Write-Log "tancat --help:`n$helpText"
 if (($helpText -notmatch 'install-browser') -or ($helpText -notmatch '\bui\b')) {
     Stop-WithHelp -What 'This TanCat build cannot start the app or fetch the browser.' `
         -Why "The installed version ($installedVersion) does not offer them yet; the app and browser commands arrive in the next release of TanCat." `
-        -Fix 'Write to hello@tancat.dev for the newer build, or run setup again after: uv tool upgrade tancat'
+        -Fix "Write to hello@tancat.dev for the newer build, or run setup again after: uv tool upgrade --python $script:ToolPython tancat"
 }
 
 # 3. the browser it drives (Chromium only, by design)

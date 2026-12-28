@@ -448,3 +448,26 @@ def test_public_python_requirement_names_python_314_without_plus() -> None:
         assert "Python 3.14" in text, f"{relative} does not name Python 3.14"
     install = _read(REPO_ROOT / "docs/user/getting-started/install.md")
     assert 'requires-python = ">=3.14,<3.15"' in install
+
+
+def test_the_bootstrap_pins_the_tool_environment_to_python_314() -> None:
+    """j-0574: a stale uv-managed 3.15 must not be reused by install or upgrade."""
+    text = _read(BOOTSTRAP)
+    match = re.search(r"\$script:ToolPython\s*=\s*'([^']+)'", text)
+    assert match is not None, "bootstrap.ps1 has no shared $script:ToolPython value"
+    assert match.group(1) == "3.14", f"the shared tool Python is {match.group(1)!r}, not 3.14"
+
+    install_line = next(line for line in text.splitlines() if "& $uv tool install" in line)
+    upgrade_line = next(line for line in text.splitlines() if "& $uv tool upgrade" in line)
+    for label, line in (("install", install_line), ("upgrade", upgrade_line)):
+        assert "--python $script:ToolPython" in line, f"uv tool {label} does not pin --python 3.14: {line!r}"
+    assert "--reinstall" not in upgrade_line and "--force" not in upgrade_line, (
+        "upgrade forces a reinstall instead of reusing a working 3.14 environment"
+    )
+
+    helper = text[text.index("function Get-UvInstallFailure") : text.index("function Find-Uv")]
+    assert helper.count("--python $script:ToolPython") >= 2, "the by-hand Fix strings lost the Python 3.14 pin"
+    assert "uv tool upgrade --python $script:ToolPython tancat" in text, "the upgrade Fix text lost the Python 3.14 pin"
+    # Literal by-hand command forms are documented for a reader.
+    assert "uv tool install --python 3.14 tancat" in text
+    assert "uv tool upgrade --python 3.14 tancat" in text
