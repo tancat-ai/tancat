@@ -130,7 +130,8 @@ database file already sits in the evidence folder.
 ## Reports
 
 The same data can be rendered as a standalone HTML report, local Markdown, or
-Jira-ready Markdown to paste or attach into a Jira issue. The HTML report embeds
+Jira-ready Markdown to paste or attach into a Jira issue. Jira-ready Markdown
+requires a Pro licence. The HTML report embeds
 the screenshots and the step table, so it can be
 attached to a ticket and read without the tool.
 

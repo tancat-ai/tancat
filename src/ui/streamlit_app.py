@@ -1130,23 +1130,32 @@ def run_fix_page() -> None:
 
             # B-036 Phase 4: Jira project key is an export-time field —
             # persisted, default "TEST". It is shown in the Jira-ready
-            # Markdown report header (``PipelineReportService``).
+            # Markdown report header (``PipelineReportService``). Jira-ready
+            # Markdown is Pro-only, so the field is hidden on a free licence.
+            from src.licensing.license import feature_enabled
             from src.report_formats import DEFAULT_JIRA_PROJECT_KEY, normalise_jira_project_key
+            from src.usage_meter import UsageMeter
 
-            _stored_jira_key = (
-                normalise_jira_project_key(str(load_setting(SETTING_JIRA_PROJECT_KEY, DEFAULT_JIRA_PROJECT_KEY) or ""))
-                or DEFAULT_JIRA_PROJECT_KEY
-            )
-            jira_project_key = st.text_input(
-                "Jira Project Key",
-                value=_stored_jira_key,
-                max_chars=10,
-                help="Prefix shown in the Jira-ready Markdown report header (default TEST).",
-                key="jira_project_key",
-            )
-            _edited_jira_key = normalise_jira_project_key(jira_project_key) or DEFAULT_JIRA_PROJECT_KEY
-            if _edited_jira_key != _stored_jira_key:
-                save_setting(SETTING_JIRA_PROJECT_KEY, _edited_jira_key)
+            _jira_available = feature_enabled("jira_export") or not UsageMeter().enforcement_on
+            if _jira_available:
+                _stored_jira_key = (
+                    normalise_jira_project_key(
+                        str(load_setting(SETTING_JIRA_PROJECT_KEY, DEFAULT_JIRA_PROJECT_KEY) or "")
+                    )
+                    or DEFAULT_JIRA_PROJECT_KEY
+                )
+                jira_project_key = st.text_input(
+                    "Jira Project Key",
+                    value=_stored_jira_key,
+                    max_chars=10,
+                    help="Prefix shown in the Jira-ready Markdown report header (default TEST).",
+                    key="jira_project_key",
+                )
+                _edited_jira_key = normalise_jira_project_key(jira_project_key) or DEFAULT_JIRA_PROJECT_KEY
+                if _edited_jira_key != _stored_jira_key:
+                    save_setting(SETTING_JIRA_PROJECT_KEY, _edited_jira_key)
+            else:
+                st.caption("Jira Project Key is a Pro feature. Activate a Pro licence key to use it.")
 
             if st.button(
                 "Export Clean Package",
@@ -1154,14 +1163,14 @@ def run_fix_page() -> None:
                 key="export_button",
                 icon=":material/inventory_2:",
             ):
-                from src.export_service import export_clean_suite
+                from src.export_service import export_clean_suite, resolve_source_package_dir
                 from src.pipeline_models import ExportMode
 
-                source_path = Path(st.session_state.pipeline_saved_path)
                 export_mode = ExportMode.FLAT if "Flat" in export_mode_choice else ExportMode.POM
 
                 try:
                     with st.status("Exporting clean test package...", expanded=True) as status:
+                        source_path = resolve_source_package_dir(st.session_state.pipeline_saved_path)
                         st.write(f"Source: {source_path}")
                         st.write(f"Mode: {'POM' if export_mode == ExportMode.POM else 'Flat'}")
 
