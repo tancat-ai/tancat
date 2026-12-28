@@ -58,9 +58,9 @@ is the published record of that claim.
 - **Docker** - the image runs the Streamlit UI on port 8080 inside the
   container.
 
-![The TanCat Test Generator screen in the Streamlit UI: a sidebar with LLM
-provider, base URL and model, and the main area with the Requirements box and
-Run Intelligent Pipeline button.](../assets/streamlit-test-generator.png)
+![The TanCat Test Generator screen in the Streamlit UI: navigation and a Model
+sidebar with LLM provider, base URL and model, and the main area with Pages To
+Scrape, the Requirements box and the Run Intelligent Pipeline button.](../assets/streamlit-test-generator.png)
 
 *The Test Generator screen. Configure the LLM in the sidebar, paste a story, and
 run the pipeline.*

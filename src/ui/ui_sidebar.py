@@ -740,10 +740,10 @@ class SettingsPage:
     def _generation() -> None:
         st.subheader("Generation", icon=":material/science:")
         st.caption(
-            "What this changes: whether generated tests are one flat test file or reusable Page Object Model classes."
+            "What this changes: whether generated tests stay in one file or use reusable Page Object Model classes."
         )
         st.caption(
-            "Flat keeps locators inline in one test file (the default). "
+            "Flat keeps locators inline in the test file (default); "
             "Page Object Model puts reusable page classes in pages/."
         )
         _pom_on = SidebarConfig.render_test_structure(container=st, show_heading=False)
@@ -803,20 +803,6 @@ class SettingsPage:
 
     @staticmethod
     def _account() -> None:
-        from src.licensing.license import license_status
-
         st.subheader("Account", icon=":material/badge:")
-        st.caption(
-            "What this changes: which licence this machine holds and how much of the free monthly allowance is left."
-        )
-        status = license_status()
-        level = SidebarConfig.licence_level(status)
-        labels = {
-            "pro": "Pro licence active",
-            "invalid": "licence file invalid - free tier",
-            "inactive": "licence inactive - free tier",
-            "window_closed": "updates window closed - this build cannot run",
-            "none": "free tier - no licence key",
-        }
-        st.caption(f"Current: {labels.get(level, 'free tier')}")
+        st.caption("What this changes: your licence, and how many free runs and exports are left this month.")
         SidebarConfig.render_license_usage(container=st)

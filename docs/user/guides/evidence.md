@@ -85,19 +85,25 @@ moved.
 
 ## The Evidence & Reports screen
 
-![The Evidence & Reports screen: a Test Pack Overview with total runs, average
-pass rate and pass/fail counts, a suite health trend chart, a coverage donut,
-and a search box with filters and export.](../assets/streamlit-evidence.png)
+![The Evidence & Reports screen: tabs for per-test results and overview, suite
+heatmap, coverage heatmap and test durations; Search tests with filters and
+export; and the Test pack overview with total runs, average pass rate,
+pass/fail counts, a health trend chart and a coverage donut.](../assets/streamlit-evidence.png)
 
-*The dashboard: run history at the top, search and export below.*
+*The Evidence & Reports screen: search, export and per-test results first, then
+the test pack overview with its health trend chart and coverage donut.*
 
-Three tabs cover three different questions:
+Four tabs cover the different questions:
 
-- **Dashboard & Search** - what ran, what passed, and a search box over every
-  step.
-- **Coverage Heatmap** - story confidence at a glance: confirmed, unverified,
+- **Per-test results & overview** - the searchable, filterable table of every
+  test result, export in several formats, and the test pack overview totals and
+  charts.
+- **Suite heatmap** - what passed, failed or was skipped on each page of the
+  suite.
+- **Coverage heatmap** - story confidence at a glance: confirmed, unverified,
   and gaps.
-- **Gantt Timeline** - how a test journey unfolded over time.
+- **Test durations** - how long each test took, and how a test journey unfolded
+  over time.
 
 ## Search and export from the command line
 
