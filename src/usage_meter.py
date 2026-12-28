@@ -80,9 +80,7 @@ _UPGRADE_PROMPT = (
 
 #: The one sentence every surface shows when POM mode is asked for on a licence
 #: without the Pro ``pom`` claim.
-POM_REQUIRES_PRO_MESSAGE = (
-    "Page Object Model is a Pro feature - request a licence key at tancat.dev and activate it in Account."
-)
+POM_REQUIRES_PRO_MESSAGE = "Page Object Model is a Pro feature - request a licence key at tancat.dev and activate it."
 
 
 def pom_allowed() -> bool:

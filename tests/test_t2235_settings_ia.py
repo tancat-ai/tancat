@@ -160,8 +160,10 @@ class TestSettingsPage:
             assert any("Flat keeps locators inline" in text for text in captions), captions
             assert any("Page Object Model puts reusable page classes" in text for text in captions), captions
             assert any(POM_REQUIRES_PRO_MESSAGE in text for text in captions), captions
+            assert not any("activate it in Account" in text for text in captions), captions
+            assert "Account" not in POM_REQUIRES_PRO_MESSAGE, POM_REQUIRES_PRO_MESSAGE
             assert ". " not in POM_REQUIRES_PRO_MESSAGE, POM_REQUIRES_PRO_MESSAGE
-            assert "Pro feature" in POM_REQUIRES_PRO_MESSAGE and "activate it in Account" in POM_REQUIRES_PRO_MESSAGE
+            assert "Pro feature" in POM_REQUIRES_PRO_MESSAGE and "activate it" in POM_REQUIRES_PRO_MESSAGE
             assert not any("does not lock the switch" in text for text in captions), captions
 
             with pytest.raises(AppTestError):

@@ -149,6 +149,15 @@ def test_pro_ui_toggle_keeps_saved_true_and_saves_changes(monkeypatch: pytest.Mo
 # ---------------------------------------------------------------------------
 
 
+def test_pom_pro_message_is_neutral_on_every_surface() -> None:
+    """The shared POM refusal must not name a UI-only place (j-0579, review t-2349)."""
+    assert POM_REQUIRES_PRO_MESSAGE == (
+        "Page Object Model is a Pro feature - request a licence key at tancat.dev and activate it."
+    )
+    assert "Account" not in POM_REQUIRES_PRO_MESSAGE
+    assert ". " not in POM_REQUIRES_PRO_MESSAGE
+
+
 def test_free_create_session_drops_stale_saved_pom(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _free_licence(monkeypatch, tmp_path)
     monkeypatch.setattr("src.cli.session.load_setting", lambda key, default=None: {"pom_mode": True}.get(key, default))
@@ -193,6 +202,7 @@ def test_free_cli_menu_refuses_pom_and_does_not_enable_it(
     assert session.pom_mode is False
     assert "pom_mode" not in saved
     assert POM_REQUIRES_PRO_MESSAGE in out
+    assert "Account" not in out
 
 
 def test_free_cli_stale_saved_pom_says_it_runs_flat(
@@ -214,6 +224,7 @@ def test_free_cli_stale_saved_pom_says_it_runs_flat(
     assert POM_REQUIRES_PRO_MESSAGE in out
     assert "Running flat" in out
     assert "POM Mode : OFF" in out
+    assert "Account" not in out
 
 
 def test_pro_cli_menu_toggles_and_saves(
@@ -309,6 +320,7 @@ def test_free_headless_pom_flag_is_refused_with_a_sentence(
     assert payload is not None
     assert payload["ok"] is False
     assert POM_REQUIRES_PRO_MESSAGE in payload["error"]
+    assert "Account" not in payload["error"]
     assert captured == {}
 
 
@@ -321,6 +333,7 @@ def test_free_headless_pom_flag_refusal_is_plain_on_the_error_stream(
     )
     assert rc == headless.EXIT_CONFIG_ERROR
     assert POM_REQUIRES_PRO_MESSAGE in err
+    assert "Account" not in err
     assert captured == {}
 
 
@@ -335,6 +348,7 @@ def test_free_headless_stale_saved_pom_runs_flat_with_notice(
     assert payload["pom_mode"] is False
     assert POM_REQUIRES_PRO_MESSAGE in err
     assert "Running flat" in err
+    assert "Account" not in err
 
 
 def test_free_headless_no_pom_is_allowed(
