@@ -407,7 +407,7 @@ class RunComparison:
         )
         if not runs:
             st.info(
-                f"No runs found under {root}. A run is created by Test Generator or `tancat run-tests`.",
+                f"No runs found under {root}. Run the suite from Run & Fix to create one.",
                 icon=":material/info:",
             )
             return
@@ -460,7 +460,7 @@ class RunComparison:
         if len(filtered) < 2:
             st.info(
                 f"Need at least two matching runs to compare (found {len(filtered)}). "
-                "A run is created by Test Generator or `tancat run-tests`.",
+                "Run the suite from Run & Fix to create another run.",
                 icon=":material/info:",
             )
             return
@@ -493,7 +493,7 @@ class RunComparison:
             st.info(
                 "No per-test result is recorded for "
                 + ", ".join(missing)
-                + ". Run the suite from Run & Fix or `tancat run-tests`, then compare.",
+                + ". Run the suite from Run & Fix to record per-test results, then compare.",
                 icon=":material/info:",
             )
             return

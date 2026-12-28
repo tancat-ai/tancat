@@ -26,7 +26,28 @@ def _plural(n: int, word: str) -> str:
     return f"{n} {word}" if n == 1 else f"{n} {word}s"
 
 
-def _format_package_label(pkg: PackageManifest) -> str:
+_TEST_FUNCTION_RE = re.compile(r"^\s*(?:async\s+)?def\s+test_[A-Za-z0-9_]*\s*\(", re.MULTILINE)
+
+
+def _count_package_tests(pkg: PackageManifest, package_root: Path | None) -> int:
+    """Count test functions in the package (falling back to declared test files)."""
+    if package_root is not None:
+        declared = [Path(str(name)).name for name in pkg.generated_test_files if str(name).strip()]
+        files = [package_root / name for name in declared] if declared else sorted(package_root.glob("test_*.py"))
+        found = 0
+        for path in files:
+            try:
+                found += len(_TEST_FUNCTION_RE.findall(path.read_text(encoding="utf-8")))
+            except OSError:
+                continue
+        if found:
+            return found
+    if pkg.total:
+        return int(pkg.total)
+    return len(pkg.generated_test_files)
+
+
+def _format_package_label(pkg: PackageManifest, package_root: Path | None = None) -> str:
     """Build a human-readable dropdown label from a package manifest.
 
     The bare package name (``test_YYYYMMDD_HHMMSS_<story-slug>``) is
@@ -75,9 +96,9 @@ def _format_package_label(pkg: PackageManifest) -> str:
     if site:
         header += f" | {site}"
     line2 = f"   {story}" if story else ""
-    tests = len(pkg.generated_test_files)
+    tests = _count_package_tests(pkg, package_root)
     runs = pkg.run_results_count
-    line3 = f"   ({_plural(tests, 'test')} · {_plural(runs, 'run')}){last_run}"
+    line3 = f"   (1 package, {_plural(tests, 'test')} · {_plural(runs, 'run')}){last_run}"
     return "\n".join(part for part in (header, line2, line3) if part)
 
 
@@ -106,7 +127,8 @@ class SavedPackagePanel:
         return found
 
     def render_sidebar(self) -> None:
-        from src.run_result_persistence import compute_run_history, get_flaky_tests, load_all_executions
+        from src.run_result_persistence import compute_run_history, get_flaky_tests
+        from src.ui.shared import runs_for_package
 
         st.sidebar.divider()
         packages = self._discover_packages()
@@ -137,13 +159,13 @@ class SavedPackagePanel:
             project_summary = st.session_state.get("project_run_summary")
             if project_summary:
                 box.caption(
-                    f"Project run: {project_summary['packages']} package(s) | "
+                    f"Project run: {_plural(int(project_summary['packages']), 'package')} | "
                     f"{project_summary['passed']} passed | {project_summary['failed']} failed | "
                     f"{project_summary['skipped']} skipped"
                     + (f" | {project_summary['partial_pass']} partial" if project_summary.get("partial_pass") else "")
                 )
 
-            labels = [_format_package_label(pkg) for pkg, _root in packages]
+            labels = [_format_package_label(pkg, root) for pkg, root in packages]
 
             selected_index = box.selectbox(
                 "Choose a saved package",
@@ -162,7 +184,7 @@ class SavedPackagePanel:
 
                 save_setting(SETTING_LAST_PACKAGE, chosen.run_id or chosen.package_name)
 
-                all_runs = load_all_executions(package_root)
+                all_runs = runs_for_package(package_root)
                 st.session_state.loaded_package_runs = [asdict(run_item) for run_item in all_runs]
 
                 if all_runs:
@@ -182,7 +204,8 @@ class SavedPackagePanel:
 
     def render_loader(self, container: Any = None, *, key_prefix: str = "run_fix_packages") -> None:
         """Render the package loader on Run & Fix (moved out of the sidebar)."""
-        from src.run_result_persistence import compute_run_history, get_flaky_tests, load_all_executions
+        from src.run_result_persistence import compute_run_history, get_flaky_tests
+        from src.ui.shared import runs_for_package
 
         box = container if container is not None else st
         packages = self._discover_packages()
@@ -205,13 +228,13 @@ class SavedPackagePanel:
         project_summary = st.session_state.get("project_run_summary")
         if project_summary:
             box.caption(
-                f"Project run: {project_summary['packages']} package(s) | "
+                f"Project run: {_plural(int(project_summary['packages']), 'package')} | "
                 f"{project_summary['passed']} passed | {project_summary['failed']} failed | "
                 f"{project_summary['skipped']} skipped"
                 + (f" | {project_summary['partial_pass']} partial" if project_summary.get("partial_pass") else "")
             )
 
-        labels = [_format_package_label(pkg) for pkg, _root in packages]
+        labels = [_format_package_label(pkg, root) for pkg, root in packages]
         selected_index = box.selectbox(
             "Choose a saved package",
             options=range(len(labels)),
@@ -231,7 +254,7 @@ class SavedPackagePanel:
 
             save_setting(SETTING_LAST_PACKAGE, chosen.run_id or chosen.package_name)
 
-            all_runs = load_all_executions(package_root)
+            all_runs = runs_for_package(package_root)
             st.session_state.loaded_package_runs = [asdict(run_item) for run_item in all_runs]
             if all_runs:
                 history = compute_run_history(all_runs)
@@ -255,7 +278,7 @@ class SavedPackagePanel:
         if not package_dirs:
             box.warning("No packages to run in this project.")
             return
-        with box.spinner(f"Running {len(package_dirs)} package(s)..."):
+        with box.spinner(f"Running {_plural(len(package_dirs), 'package')}..."):
             outcome = run_project_packages(package_dirs)
         aggregate = outcome.run_result
         st.session_state.project_run_summary = {
@@ -268,7 +291,9 @@ class SavedPackagePanel:
             "partial_pass": aggregate.partial_pass,
             "duration": aggregate.duration,
         }
-        box.success(f"Ran {outcome.package_count} package(s): {aggregate.passed} passed, {aggregate.failed} failed.")
+        box.success(
+            f"Ran {_plural(outcome.package_count, 'package')}: {aggregate.passed} passed, {aggregate.failed} failed."
+        )
 
     def _render_loaded_summary(self, container: Any = None) -> None:
         box = container if container is not None else st.sidebar
@@ -290,8 +315,9 @@ class SavedPackagePanel:
         history = st.session_state.get("loaded_package_history")
         if history:
             box.caption(
-                f"Past runs: {history.get('total_runs', 0)} | "
-                f"{history.get('total_passed', 0)} passed | {history.get('total_failed', 0)} failed"
+                f"Run history: {_plural(int(history.get('total_runs', 0)), 'run')} | "
+                f"{history.get('total_passed', 0)} passed | {history.get('total_failed', 0)} failed. "
+                "Open Evidence & Reports to review past runs."
             )
 
         flaky = st.session_state.get("loaded_package_flaky", [])
@@ -468,18 +494,21 @@ class SavedPackagePanel:
             st.rerun()
 
     def _load_previous_run(self, package_root: str) -> Any | None:
-        from src.run_result_persistence import load_all_executions
+        from src.ui.shared import runs_for_package
 
-        runs = load_all_executions(Path(package_root))
+        runs = runs_for_package(Path(package_root))
         return runs[-1] if runs else None
 
     def _store_run_report(self) -> None:
+        from src.ui.shared import refresh_run_history_state
+
         store_run_report(
             criteria_text=st.session_state.get("pipeline_criteria", ""),
             generated_code=st.session_state.get("pipeline_results", ""),
             run_result=st.session_state.get("pipeline_run_result") or RunResult(),
             saved_path=st.session_state.get("pipeline_saved_path", ""),
         )
+        refresh_run_history_state(st.session_state.get("pipeline_saved_path", ""))
 
 
 def _rerun_loaded_package(package_root: Path) -> None:

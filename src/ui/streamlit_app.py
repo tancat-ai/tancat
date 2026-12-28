@@ -157,6 +157,52 @@ def _init_session_state() -> None:
 # ---------------------------------------------------------------------------
 # App entry point
 # ---------------------------------------------------------------------------
+def _llm_status_key(provider: str, base_url: str, model: str) -> tuple[str, str, str]:
+    """The provider/base-url/model an LLM health check applies to."""
+    return (str(provider or ""), str(base_url or ""), str(model or ""))
+
+
+def render_llm_status_sidebar(
+    *,
+    provider: str,
+    base_url: str,
+    model: str,
+    probe_result: ProbeResult,
+    available_models: list[str],
+) -> None:
+    """Render one truthful LLM status block in the sidebar.
+
+    A completed "Check My LLM" result replaces the model-probe message while it
+    still matches the current provider/base URL/model; a stale result is cleared.
+    Without a current health check the probe shows its single interim or failed
+    sentence, and a known model list needs no warning.
+    """
+    current_key = _llm_status_key(provider, base_url, model)
+    report = st.session_state.get("llm_health_report")
+    if report is not None and st.session_state.get("llm_health_key") != current_key:
+        st.session_state.pop("llm_health_report", None)
+        st.session_state.pop("llm_health_ok", None)
+        st.session_state.pop("llm_health_key", None)
+        report = None
+    if report is not None:
+        if st.session_state.get("llm_health_ok"):
+            st.sidebar.success("LLM connected.")
+        else:
+            st.sidebar.error("LLM check failed - see details.")
+        st.sidebar.code(str(report), language=None)
+        return
+    if available_models:
+        return
+    message = probe_result.message(base_url or "the default endpoint")
+    if not message:
+        return
+    if probe_result.finished:
+        st.sidebar.warning(message)
+    else:
+        # An unfinished probe is an interim note, not a verdict (t-1514).
+        st.sidebar.caption(message)
+
+
 def main() -> None:
     """Render the TanCat Streamlit app."""
     global _PAGE_GENERATOR, _PAGE_RUN_FIX, _PAGE_EVIDENCE, _PAGE_SETTINGS
@@ -358,23 +404,23 @@ def main() -> None:
             _hc_result = check_llm(_hc_client, requested_model=model_name)
         st.session_state["llm_health_report"] = render_report(_hc_result)
         st.session_state["llm_health_ok"] = _hc_result.ok
+        st.session_state["llm_health_key"] = _llm_status_key(provider, provider_base_url, model_name)
+        # The health check just finished: replace the stale probe note with its
+        # verdict and keep any known model list available.
+        _checked_models = list(_hc_result.available_models) or list(probe["result"].models)
+        st.session_state["_model_probe"] = {
+            "key": _probe_key,
+            "at": _probe_now,
+            "result": ProbeResult(models=_checked_models, finished=True, elapsed=_hc_result.elapsed_s),
+        }
 
-    if not available_models:
-        _probe_message = probe["result"].message(provider_base_url or "the default endpoint")
-        if not probe["result"].finished:
-            # An unfinished probe is an interim note, not a verdict (t-1514):
-            # keep it visible without a warning block crowding the first screen.
-            st.sidebar.caption(_probe_message)
-        else:
-            st.sidebar.warning(_probe_message)
-
-    if st.session_state.get("llm_health_report") is not None:
-        _hc_report = st.session_state["llm_health_report"]
-        if st.session_state.get("llm_health_ok"):
-            st.sidebar.success("LLM connected.")
-        else:
-            st.sidebar.error("LLM check failed — see details.")
-        st.sidebar.code(_hc_report, language=None)
+    render_llm_status_sidebar(
+        provider=provider,
+        base_url=provider_base_url,
+        model=model_name,
+        probe_result=probe["result"],
+        available_models=available_models,
+    )
 
     st.sidebar.divider()
     st.sidebar.subheader("Project & Workspace")
