@@ -920,9 +920,17 @@ class EvidenceViewer:
         m4.metric("Passed, not reviewed", counts["unreviewed"], border=True)
         m5.metric("Skipped, not covered", counts["skipped"], border=True)
 
+        test_total = sum(len(story.tests) for story in stories)
+        test_word = "test" if test_total == 1 else "tests"
+        if total == 1:
+            st.caption(
+                f"Small run: {test_total} {test_word} in one story, so the map shows one block. "
+                "The list under it names each test and its result."
+            )
         st.caption(
-            "Each block below is one story. It turns red (a gap) when at least one of its tests failed. "
-            "The test list under the block names the tests in that story."
+            "Colour key: dark green = tester confirmed; pale green = passed, not reviewed; "
+            "red = has failures; grey = only skipped. Each block is one story; "
+            "the list under it names its tests."
         )
         fig = build_confidence_heatmap(stories)
         st.plotly_chart(fig, use_container_width=True)

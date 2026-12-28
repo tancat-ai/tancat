@@ -134,9 +134,11 @@ def test_render_shows_one_readable_line_and_a_collapsed_details_expander(tmp_pat
     assert "generated_tests" in line
     assert str(package.resolve()) not in line, "the long path belongs in the expander"
 
-    assert [box.label for box in at.expander] == ["Suite details and how to change it"]
+    assert [box.label for box in at.expander] == ["Suite details"]
     assert at.expander[0].proto.expanded is False
     assert [code.value for code in at.code] == [str(package.resolve())]
     copy = " ".join([c.value for c in at.caption] + [m.value for m in at.markdown] + [t.value for t in at.text])
     assert "Saved Packages" in copy
     assert "Test Generator" in copy
+    assert "on **Run & Fix**" not in copy
+    assert "above" in copy

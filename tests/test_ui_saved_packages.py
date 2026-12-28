@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from src.pipeline_artifact_manager import PackageManifest
 from src.ui.ui_saved_packages import _format_package_label
 
@@ -55,3 +57,21 @@ def test_label_omits_last_run_when_never_run() -> None:
 def test_label_with_no_metadata_is_safe() -> None:
     label = _format_package_label(PackageManifest(package_name="bare_name"))
     assert label  # no crash, non-empty
+
+
+def test_label_counts_test_functions_not_test_files(tmp_path: Path) -> None:
+    package = tmp_path / "package"
+    package.mkdir()
+    (package / "test_flow.py").write_text(
+        "def test_one():\n    pass\n\ndef test_two():\n    pass\n\ndef test_three():\n    pass\n",
+        encoding="utf-8",
+    )
+    pkg = PackageManifest(
+        package_name="package",
+        created_at="2026-12-28T10:00:00",
+        generated_test_files=["test_flow.py"],
+        run_results_count=0,
+    )
+    label = _format_package_label(pkg, package)
+    assert "1 package, 3 tests" in label
+    assert "0 runs" in label
