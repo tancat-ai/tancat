@@ -10,7 +10,9 @@ No Streamlit imports — fully unit testable in isolation.
 from __future__ import annotations
 
 import re
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TypeGuard
 
 # ---------------------------------------------------------------------------
@@ -314,6 +316,79 @@ def parse_pytest_output(raw: str) -> RunResult:
     run.total = run.passed + run.failed + run.skipped
 
     return run
+
+
+def parse_pytest_junit_xml(path: str | Path) -> RunResult | None:
+    """Parse pytest's own JUnit XML into the same RunResult shape.
+
+    The structured file is the authoritative per-test source when console output
+    was quiet (``-q``, as the CI action's default ``pytest-args`` is) or otherwise
+    has no verbose result lines. Parameter suffixes such as ``[chromium]`` are
+    stripped from names to match ``parse_pytest_output``. Returns ``None`` when
+    the file is missing, unreadable or not valid JUnit XML.
+    """
+    target = Path(path)
+    try:
+        root = ET.parse(target).getroot()
+    except OSError, ET.ParseError:
+        return None
+    suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
+    if root.tag != "testsuite" and not suites:
+        return None
+    cases = [case for suite in suites for case in suite.findall("testcase")]
+    results: list[TestResult] = []
+    duration = 0.0
+    for suite in suites:
+        try:
+            duration += float(suite.get("time", 0.0) or 0.0)
+        except ValueError:
+            pass
+    for case in cases:
+        raw_name = (case.get("name") or "unknown").strip()
+        name = re.sub(r"\[[^\]]*\]$", "", raw_name).strip() or raw_name
+        classname = (case.get("classname") or "").strip()
+        file_path = classname.replace(".", "/") + ".py" if classname else ""
+        try:
+            case_duration = float(case.get("time", 0.0) or 0.0)
+        except ValueError:
+            case_duration = 0.0
+        failure = case.find("failure")
+        error = case.find("error")
+        skipped = case.find("skipped")
+        if failure is not None:
+            status = "failed"
+            message = (failure.get("message") or (failure.text or "").strip())[:2000]
+        elif error is not None:
+            status = "error"
+            message = (error.get("message") or (error.text or "").strip())[:2000]
+        elif skipped is not None:
+            status = "skipped"
+            message = (skipped.get("message") or (skipped.text or "").strip())[:2000]
+        else:
+            status = "passed"
+            message = ""
+        results.append(
+            TestResult(
+                name=name,
+                status=status,
+                duration=case_duration,
+                error_message=message,
+                file_path=file_path,
+            )
+        )
+    if duration == 0.0 and cases:
+        duration = sum(result.duration for result in results)
+    return RunResult(
+        results=results,
+        total=len(results),
+        passed=sum(1 for result in results if result.status == "passed"),
+        failed=sum(1 for result in results if result.status == "failed"),
+        skipped=sum(1 for result in results if result.status == "skipped"),
+        errors=sum(1 for result in results if result.status == "error"),
+        duration=duration,
+        raw_output="",
+        partial_pass=0,
+    )
 
 
 def format_pytest_output_for_display(raw: str, max_lines: int = 80) -> str:

@@ -10,7 +10,13 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from src.pytest_output_parser import RunResult, TestResult, format_pytest_output_for_display, parse_pytest_output
+from src.pytest_output_parser import (
+    RunResult,
+    TestResult,
+    format_pytest_output_for_display,
+    parse_pytest_junit_xml,
+    parse_pytest_output,
+)
 from src.run_result_persistence import persist_run_result, record_execution
 from src.run_utils import build_pytest_run_command, get_failed_nodeids
 
@@ -403,12 +409,31 @@ class PipelineRunService:
         )
 
         raw_output = "\n".join(part for part in [completed.stdout, completed.stderr] if part).strip()
-        run_result = parse_pytest_output(raw_output)
+        output_result = parse_pytest_output(raw_output)
 
         # One guide for every run artefact: the run's logs/ folder gets the pytest output.
         from src.paths import run_paths_for_package
 
         run_paths = run_paths_for_package(package_path)
+        junit_source: Path | None = None
+        if junit_path is not None:
+            junit_source = Path(junit_path)
+        elif run_paths is not None:
+            junit_source = run_paths.junit_path
+        run_result = output_result
+        if junit_source is not None and junit_source.is_file():
+            junit_result = parse_pytest_junit_xml(junit_source)
+            # Quiet pytest args (-q, the CI action default) suppress the verbose
+            # per-test lines the console parser needs. Pytest's own JUnit XML is
+            # structured and independent of verbosity, so prefer it whenever the
+            # console result is missing or incomplete.
+            if (
+                junit_result is not None
+                and junit_result.results
+                and (not output_result.results or len(output_result.results) < len(junit_result.results))
+            ):
+                junit_result.raw_output = raw_output
+                run_result = junit_result
         if run_paths is not None:
             try:
                 run_paths.logs_dir.mkdir(parents=True, exist_ok=True)
