@@ -232,7 +232,7 @@ NAV_STEPS: list[dict[str, Any]] = [
     dict(send="1", expect="Consent mode set", timeout=30),
     dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
     # 9. POM Mode -> refused on Free (Pro feature, locked off)
-    dict(prompt="Enter selection:", choice="POM Mode", expect="POM mode is a Pro feature.", timeout=30),
+    dict(prompt="Enter selection:", choice="POM Mode", expect="Page Object Model is a Pro feature", timeout=30),
     dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
     # 10. Configure Authentication (credentials)
     dict(prompt="Enter selection:", choice="Authentication", expect="Authentication (optional)", timeout=30),
@@ -287,7 +287,7 @@ FULL_STEPS: list[dict[str, Any]] = [
     dict(prompt="Enter selection:", choice="Consent Mode", expect="Enter selection:", timeout=30),
     dict(send="1", expect="Consent mode set", timeout=30),
     dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
-    dict(prompt="Enter selection:", choice="POM Mode", expect="POM mode is a Pro feature.", timeout=30),
+    dict(prompt="Enter selection:", choice="POM Mode", expect="Page Object Model is a Pro feature", timeout=30),
     dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
     # Auth skip / Journey skip
     dict(prompt="Enter selection:", choice="Authentication", expect="Authentication (optional)", timeout=30),
