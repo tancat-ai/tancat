@@ -173,16 +173,101 @@ def test_expected_from_action_step_is_an_observable_outcome() -> None:
     assert outcome.casefold() != text.casefold()
 
 
-def test_expected_from_click_button_names_the_target() -> None:
-    outcome = expected_from_criterion("On the menu page, click the Order a loaf button.")
+def test_expected_from_button_click_does_not_invent_a_page_open() -> None:
+    for text in (
+        "Click the Order a loaf button on the menu page.",
+        "On the menu page, click the Order a loaf button.",
+    ):
+        outcome = expected_from_criterion(text)
+        assert outcome == "The Order a loaf button responds"
+        assert "page opens" not in outcome.lower()
 
-    assert outcome == "The Order a loaf page opens and its content is visible"
+
+def test_expected_from_smoke_navigate_and_verify_uses_the_verify_clause() -> None:
+    text = "Navigate to the Riverstone Bakery home page and verify the Menu link is present in the header navigation."
+
+    assert expected_from_criterion(text) == "the Menu link is present in the header navigation"
+
+
+def test_expected_from_navigate_to_page_does_not_duplicate_page_word() -> None:
+    outcome = expected_from_criterion("Navigate to the cart page.")
+
+    assert outcome == "The cart page opens and its content is visible"
+    assert "page page" not in outcome.lower()
+
+
+def test_expected_from_hover_strips_the_preposition() -> None:
+    outcome = expected_from_criterion("Hover over the product card.")
+
+    assert outcome == "The product card responds to hover"
+    assert not outcome.lower().startswith("the over")
+
+
+def test_expected_from_multi_action_keeps_original_instead_of_garbage() -> None:
+    text = "Select a size and click Add to cart."
+
+    assert expected_from_criterion(text) == text.rstrip(".")
+
+
+def test_derived_outcomes_never_emit_broken_shapes() -> None:
+    shapes = [
+        "Navigate to the Riverstone Bakery home page and verify the Menu link is present in the header navigation.",
+        "Click the Order a loaf button on the menu page.",
+        "Navigate to the cart page.",
+        "Hover over the product card.",
+        "Select a size and click Add to cart.",
+        "On the Riverstone Bakery home page, click the Menu link in the header navigation.",
+        "Verify the order confirmation message is shown.",
+        "Select the Size option from the drop-down.",
+        "Enter valid credentials in the username field.",
+        "Expand the Filters section.",
+        "Go to checkout.",
+        "Submit the form.",
+        "Log in with valid credentials.",
+        "Check the cart page and click checkout.",
+        "Click the logo.",
+        "Type hello in the search box.",
+        "Navigate to https://example.com/login.",
+    ]
+
+    for text in shapes:
+        outcome = expected_from_criterion(text).casefold()
+        if outcome == text.rstrip(".").casefold():
+            # Unreliable shapes keep the original criterion rather than emit garbage.
+            continue
+        assert "page page" not in outcome, text
+        assert " over the " not in outcome, text
+        assert " and click " not in outcome, text
+        assert "details appear" not in outcome, text
+
+
+def test_expected_from_normal_happy_path_actions() -> None:
+    assert expected_from_criterion("Select the Size option from the drop-down.") == (
+        "The Size option is selected and its value is shown"
+    )
+    assert expected_from_criterion("Enter valid credentials in the username field.") == (
+        "The username field accepts the input and shows the entered value"
+    )
+    assert expected_from_criterion("Expand the Filters section.") == (
+        "The Filters section opens and its content is visible"
+    )
+    assert expected_from_criterion("Collapse the Filters section.") == "The Filters section closes"
+    assert expected_from_criterion("Open the settings menu.") == ("The settings menu opens and its content is visible")
+    assert expected_from_criterion("Go to checkout.") == "The checkout page opens and its content is visible"
+    assert expected_from_criterion("Submit the form.") == "The form is submitted"
+    assert expected_from_criterion("Log in with valid credentials.") == (
+        "The user is signed in and the account content is visible"
+    )
 
 
 def test_expected_from_verify_criterion_still_strips_the_verb() -> None:
     assert expected_from_criterion("Verify the order confirmation message is shown.") == (
         "the order confirmation message is shown"
     )
+    assert expected_from_criterion("Verify that the order confirmation message is shown.") == (
+        "the order confirmation message is shown"
+    )
+    assert expected_from_criterion("Check that the cart badge shows 2.") == "the cart badge shows 2"
 
 
 def test_expected_from_explicit_expected_clause_is_kept() -> None:
@@ -198,6 +283,19 @@ def test_observable_expected_replaces_copied_action_text() -> None:
     assert observable_expected(text, "A custom outcome") == "A custom outcome"
 
 
+def test_observable_expected_preserves_a_distinct_literal_expected() -> None:
+    text = "Click the Order a loaf button on the menu page."
+
+    assert observable_expected(text, "The cart count becomes 1") == "The cart count becomes 1"
+    assert observable_expected(text, text) == "The Order a loaf button responds"
+
+
+def test_observable_expected_keeps_original_when_no_reliable_outcome() -> None:
+    text = "Select a size and click Add to cart."
+
+    assert observable_expected(text, text) == text.rstrip(".")
+
+
 def test_plan_rows_display_derived_outcome_instead_of_duplicate() -> None:
     text = "On the home page, click the Menu link in the header navigation."
     plan = _plan(_condition(text=text, expected=text))
@@ -206,6 +304,15 @@ def test_plan_rows_display_derived_outcome_instead_of_duplicate() -> None:
 
     assert rows[0]["expected"] == "The Menu page opens and its content is visible"
     assert rows[0]["expected"] != rows[0]["text"]
+
+
+def test_plan_rows_preserve_a_good_expected_that_differs_from_the_action() -> None:
+    text = "Click the Order a loaf button on the menu page."
+    plan = _plan(_condition(text=text, expected="The cart shows one loaf"))
+
+    rows = plan_rows_from_plan(plan)
+
+    assert rows[0]["expected"] == "The cart shows one loaf"
 
 
 def test_llm_parser_does_not_keep_a_copied_expected() -> None:
