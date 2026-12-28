@@ -278,7 +278,7 @@ class SavedPackagePanel:
         if not package_dirs:
             box.warning("No packages to run in this project.")
             return
-        with box.spinner(f"Running {len(package_dirs)} package(s)..."):
+        with box.spinner(f"Running {_plural(len(package_dirs), 'package')}..."):
             outcome = run_project_packages(package_dirs)
         aggregate = outcome.run_result
         st.session_state.project_run_summary = {

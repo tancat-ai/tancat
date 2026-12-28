@@ -493,7 +493,7 @@ class RunComparison:
             st.info(
                 "No per-test result is recorded for "
                 + ", ".join(missing)
-                + ". Run the suite from Run & Fix or `tancat run-tests`, then compare.",
+                + ". Run the suite from Run & Fix to record per-test results, then compare.",
                 icon=":material/info:",
             )
             return

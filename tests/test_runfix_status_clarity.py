@@ -166,6 +166,35 @@ def test_compare_runs_one_run_copy_keeps_browser_instruction(tmp_path: Path, mon
     assert "tancat run-tests" not in info
 
 
+def test_compare_runs_missing_execution_state_uses_browser_copy_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    records = [
+        RunRecord(
+            run_id=f"r{index}",
+            workspace="default",
+            date_text=f"{index + 1} Dec 2026",
+            story="Order a loaf",
+            site="example.test",
+            result="Not run yet",
+            result_kind="not_run",
+            package_dir=tmp_path / f"package-{index}",
+            run_json_path=tmp_path / f"run-{index}.json",
+            execution=None,
+            sort_key=float(index),
+        )
+        for index in (1, 2)
+    ]
+    monkeypatch.setattr("src.ui.ui_run_comparison.list_active_runs", lambda storage=None: (records, tmp_path))
+    at = AppTest.from_function(_render_compare, default_timeout=20)
+    at.run(timeout=20)
+    assert not at.exception, at.exception
+    info = " ".join(str(item.value) for item in at.info)
+    assert "No per-test result is recorded for" in info
+    assert "Run the suite from Run & Fix" in info
+    assert "tancat run-tests" not in info
+
+
 # ---------------------------------------------------------------------------
 # 5. Sidebar LLM status: one truthful message, stale probe text cleared
 # ---------------------------------------------------------------------------
