@@ -92,6 +92,22 @@ def _guard_stub_source(source: Path) -> None:
         )
 
 
+def resolve_source_package_dir(source_package_dir: str | Path) -> Path:
+    """Return the package directory for a package directory or a test-file path.
+
+    The UI stores the generated test file path in ``pipeline_saved_path``; export
+    works on the package directory that contains it. Accepting either path here
+    keeps every caller (UI, CLI, scripts) from repeating the conversion and from
+    accidentally globbing ``test_*.py`` inside one file.
+    """
+    source = Path(source_package_dir)
+    if not source.exists():
+        raise FileNotFoundError(f"Source package directory does not exist: {source}")
+    if source.is_file():
+        source = source.parent
+    return source
+
+
 def export_clean_suite(
     *,
     source_package_dir: str | Path,
@@ -102,7 +118,8 @@ def export_clean_suite(
     """Export a clean test suite from a generated package.
 
     Args:
-        source_package_dir: Path to the generated_tests package directory.
+        source_package_dir: Path to the generated_tests package directory or a
+            test file inside it.
         export_mode: Either ExportMode.POM or ExportMode.FLAT.
         output_base_dir: Base directory for exported suites.
         story_slug: Slug for the output directory name.
@@ -110,9 +127,7 @@ def export_clean_suite(
     Returns:
         ExportResult with paths to exported artifacts.
     """
-    source = Path(source_package_dir)
-    if not source.exists():
-        raise FileNotFoundError(f"Source package directory does not exist: {source}")
+    source = resolve_source_package_dir(source_package_dir)
 
     # B-031: refuse to export stub/empty source packages.
     _guard_stub_source(source)
