@@ -28,7 +28,7 @@ REQUIRED_COLUMNS = (
     "revisit trigger",
     "review-by date",
 )
-REQUIRED_ROWS = {"torch", "grpcio", "pymilvus"}
+REQUIRED_ROWS = {"torch", "grpcio", "pymilvus", "python"}
 
 
 def _text(path: Path) -> str:
@@ -101,7 +101,10 @@ def test_every_hold_row_is_ignored_or_a_documented_exact_pin() -> None:
         if dependency in ignored:
             continue
         documented_pin = row["held range"].startswith("==") or "exact pin" in row["reason"].lower()
-        assert documented_pin, (
+        documented_python_cap = (
+            dependency == "python" and "requires-python" in row["held range"] and ">=3.14,<3.15" in row["held range"]
+        )
+        assert documented_pin or documented_python_cap, (
             f"{dependency} is in the holds table but neither in dependabot.yml ignore nor a documented exact pin"
         )
 
@@ -121,6 +124,20 @@ def test_owner_required_holds_name_their_reasons_and_dates() -> None:
     pymilvus = rows["pymilvus"]
     assert "3.0.0" in pymilvus["held range"]
     assert "RAG" in pymilvus["reason"]
+
+    python_hold = rows["python"]
+    assert "requires-python >=3.14,<3.15" in python_hold["held range"]
+    assert "faiss-cpu" in python_hold["held range"].lower()
+    assert "faiss-cpu 1.16.1" in python_hold["reason"]
+    assert "cp314" in python_hold["reason"] and "cp315" in python_hold["reason"]
+    assert "pyclipper" in python_hold["reason"] and "1.4.0" in python_hold["reason"]
+    assert "[ocr]" in python_hold["reason"]
+    assert "16 locked packages" in python_hold["reason"]
+    assert "uv lock --upgrade" in python_hold["reason"]
+    assert "q-0491" in python_hold["revisit trigger"]
+    assert "faiss-cpu AND pyclipper" in python_hold["revisit trigger"]
+    assert python_hold["since"] == "2026-12-27"
+    assert python_hold["review-by date"] == "2027-03-31"
 
 
 def test_rapidocr_exact_pin_is_documented_as_checked_by_the_review_date() -> None:
