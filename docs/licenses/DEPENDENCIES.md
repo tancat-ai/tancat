@@ -94,7 +94,7 @@ Every package declared in `pyproject.toml`, with the licence it resolved to.
 | pytest-xdist | 3.9.0 | MIT |  |
 | pre-commit | 4.7.0 | MIT |  |
 | pandas-stubs | 3.1.2.261202 | BSD-3-Clause |  |
-| types-PyYAML | 6.0.12.20261220 | Apache-2.0 |  |
+| types-PyYAML | 6.0.12.20261223 | Apache-2.0 |  |
 | jupyter | 1.1.1 | BSD; BSD License |  |
 | ipykernel | 7.4.0 | BSD-3-Clause |  |
 | nest-asyncio | 1.6.0 | BSD; BSD License |  |
@@ -199,7 +199,7 @@ against the build machine.
 therefore cannot carry a hand-written note), so this originality record lives
 here instead.
 
-## Appendix: full locked set (229 entries)
+## Appendix: full locked set (228 entries)
 
 The complete resolved environment, including transitive dependencies, for
 completeness. TanCat itself is described at the top of this file. Sorted by name.
@@ -225,7 +225,6 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | cachetools | 7.1.6 | MIT | https://github.com/tkem/cachetools/ |
 | certifi | 2026.10.18 | MPL-2.0; Mozilla Public License 2.0 (MPL 2.0) | https://github.com/certifi/python-certifi |
 | cffi | 2.1.0 | MIT-0 | https://cffi.readthedocs.io/en/latest/whatsnew.html |
-| cffi | 2.1.1 | MIT-0 | https://cffi.readthedocs.io/en/latest/whatsnew.html |
 | cfgv | 3.5.0 | MIT | https://github.com/asottile/cfgv |
 | charset-normalizer | 3.4.9 | MIT | https://github.com/jawah/charset_normalizer/blob/master/CHANGELOG.md |
 | click | 8.4.2 | BSD-3-Clause | https://github.com/pallets/click/ |
@@ -417,7 +416,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | transformers | 5.25.0 | Apache 2.0 License | https://github.com/huggingface/transformers |
 | truststore | 0.10.5 | MIT | https://github.com/sethmlarson/truststore |
 | typer | 0.27.2 | MIT | https://github.com/fastapi/typer |
-| types-pyyaml | 6.0.12.20261220 | Apache-2.0 | https://github.com/python/typeshed |
+| types-pyyaml | 6.0.12.20261223 | Apache-2.0 | https://github.com/python/typeshed |
 | typing-extensions | 4.16.0 | PSF-2.0 | https://github.com/python/typing_extensions |
 | typing-inspection | 0.4.2 | MIT | https://github.com/pydantic/typing-inspection |
 | tzdata | 2026.3 | Apache-2.0 | https://github.com/python/tzdata |
