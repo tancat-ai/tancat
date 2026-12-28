@@ -64,11 +64,14 @@ Executable pytest file (sync format, ready to run)
 The short path:
 
 ```bash
-uv tool install tancat
+uv tool install "tancat[pdf,ocr]"
 tancat install-browser
 tancat ui
 # → http://localhost:8501
 ```
+
+The `[pdf,ocr]` extras install the PDF reader and CPU OCR that document mode uses. On Windows,
+`TanCat-Setup.exe` installs those extras for you.
 
 `tancat install-browser` downloads the Chromium build the generated tests drive.
 Run plain `tancat` for the interactive CLI menu. Set `TANCAT_UI_PORT` to use a
@@ -77,13 +80,13 @@ port other than 8501.
 ### Work on the code
 
 ```bash
-uv sync
+uv sync --extra pdf --extra ocr
 uv run playwright install chromium
 bash launch_ui.sh
 # → http://localhost:8501
 ```
 
-Or use the CLI. After `uv sync`, the `tancat` console script opens the interactive menu.
+Or use the CLI. After `uv sync --extra pdf --extra ocr`, the `tancat` console script opens the interactive menu.
 
 Windows (PowerShell or Command Prompt):
 

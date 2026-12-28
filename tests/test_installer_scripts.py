@@ -467,7 +467,55 @@ def test_the_bootstrap_pins_the_tool_environment_to_python_314() -> None:
 
     helper = text[text.index("function Get-UvInstallFailure") : text.index("function Find-Uv")]
     assert helper.count("--python $script:ToolPython") >= 2, "the by-hand Fix strings lost the Python 3.14 pin"
-    assert "uv tool upgrade --python $script:ToolPython tancat" in text, "the upgrade Fix text lost the Python 3.14 pin"
+    assert "uv tool upgrade --python $script:ToolPython 'tancat[pdf,ocr]'" in text, (
+        "the upgrade Fix text lost the Python 3.14 pin or the PDF/OCR extras"
+    )
     # Literal by-hand command forms are documented for a reader.
-    assert "uv tool install --python 3.14 tancat" in text
-    assert "uv tool upgrade --python 3.14 tancat" in text
+    assert 'uv tool install --python 3.14 "tancat[pdf,ocr]"' in text
+    assert 'uv tool upgrade --python 3.14 "tancat[pdf,ocr]"' in text
+
+
+def test_the_bootstrap_installs_the_pdf_and_ocr_extras_for_wheel_and_published_package() -> None:
+    """j-0575: the Windows setup must install the extras that document mode needs."""
+    text = _read(BOOTSTRAP)
+    assert '$script:InstallSpec = "tancat[pdf,ocr] @ $PackageSpec"' in text, (
+        "a local wheel is installed without the [pdf,ocr] extras"
+    )
+    assert '$script:InstallSpec = "tancat[pdf,ocr]"' in text, (
+        "the published package is installed without the [pdf,ocr] extras"
+    )
+    assert "$script:InstallSpec = $PackageSpec" not in text
+    assert '"tancat @ $PackageSpec"' not in text
+    for command in ("& $uv tool install", "& $uv tool upgrade"):
+        line = next(line for line in text.splitlines() if command in line)
+        assert "--python $script:ToolPython $script:InstallSpec" in line, line
+
+
+def test_the_install_docs_install_the_pdf_and_ocr_extras() -> None:
+    """j-0575: every buyer install path names the extras and the extra-aware sync."""
+    for relative in (
+        "README.md",
+        "docs/user/getting-started/install.md",
+        "docs/user/guides/cli-and-ci.md",
+        "docs/user/guides/support.md",
+        "landing/install.html",
+        "docs/implementation/tancat-pro-install-and-licence.html",
+    ):
+        text = _read(REPO_ROOT / relative)
+        assert "tancat[pdf,ocr]" in text, f"{relative} does not install the PDF and OCR extras"
+        assert "uv tool install tancat\n" not in text, f"{relative} still shows a plain tool install"
+        assert "uv tool install tancat</code>" not in text, f"{relative} still shows a plain tool install"
+    for relative in (
+        "README.md",
+        "docs/user/getting-started/install.md",
+        "landing/install.html",
+        "landing/index.html",
+        "docs/implementation/tancat-pro-install-and-licence.html",
+    ):
+        text = _read(REPO_ROOT / relative)
+        assert "uv sync --extra pdf --extra ocr" in text, f"{relative} still shows a plain uv sync"
+    pyproject = _read(REPO_ROOT / "pyproject.toml")
+    assert "air-gapped customer who doesn't need OCR" not in pyproject, (
+        "the pyproject comment still says OCR is left out for air-gapped installs"
+    )
+    assert "Windows Setup program installs" in pyproject

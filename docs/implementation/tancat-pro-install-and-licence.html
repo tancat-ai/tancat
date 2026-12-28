@@ -45,8 +45,8 @@
 </ul>
 
 <h2>3. Install</h2>
-<pre># 1. install the tool
-uv tool install tancat
+<pre># 1. install the tool with the PDF and OCR extras
+uv tool install "tancat[pdf,ocr]"
 
 # 2. install the browser TanCat drives
 tancat install-browser
@@ -54,14 +54,14 @@ tancat install-browser
 # 3. start the CLI, or the UI
 tancat
 tancat ui</pre>
-<p><code>uv tool install</code> puts <code>tancat</code> on your PATH. <code>tancat install-browser</code>
+<p><code>uv tool install</code> puts <code>tancat</code> on your PATH; the <code>[pdf,ocr]</code> extras add the PDF reader and CPU OCR that document mode uses. <code>tancat install-browser</code>
 downloads the Chromium build that matches the installed Playwright version, so the generated tests can drive it.
 <code>tancat ui</code> serves the app at <code>http://localhost:8501</code> (set <code>TANCAT_UI_PORT</code> for another port);
 plain <code>tancat</code> opens the interactive CLI.</p>
 <p><strong>Working on the code.</strong> Clone it and use the project environment instead:</p>
 <pre>git clone https://github.com/tancat-ai/tancat
 cd tancat
-uv sync
+uv sync --extra pdf --extra ocr
 uv run playwright install chromium
 uv run tancat
 uv run streamlit run streamlit_app.py</pre>
@@ -124,7 +124,7 @@ tier; it never locks you out of the free core, and it never asks you to pay agai
 <p>Updates are installable Python packages, released on the releases page (github.com/tancat-ai/tancat/releases). You choose when to upgrade. From the clone you made in step 1:</p>
 <pre>cd tancat
 git pull
-uv sync</pre>
+uv sync --extra pdf --extra ocr</pre>
 <p>If the new version brings a new Playwright, run <code>uv run playwright install chromium</code> once after the <code>uv sync</code>, then start it as before. Installing one is the moment your licence key is checked again.</p>
 
 <h2>7. Support</h2>

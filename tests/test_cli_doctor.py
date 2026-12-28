@@ -87,7 +87,7 @@ def test_python_from_a_checkout_fails_and_names_the_install_command(tmp_path: Pa
     result = doctor.check_python(facts)
     assert result.ok is False
     assert str(prefix) in result.detail
-    assert result.fix == "uv tool install tancat"
+    assert result.fix == 'uv tool install "tancat[pdf,ocr]"'
 
 
 def test_browser_present_reports_the_build(tmp_path: Path) -> None:

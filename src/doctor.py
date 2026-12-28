@@ -151,7 +151,7 @@ def check_python(facts: PythonFacts) -> CheckResult:
         "python",
         False,
         f"Python {facts.version} is running TanCat from {facts.prefix}, which is not {where}.",
-        "uv tool install tancat",
+        'uv tool install "tancat[pdf,ocr]"',
     )
 
 

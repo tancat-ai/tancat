@@ -6,8 +6,8 @@
 ;
 ; What this installer does NOT do: it does not bundle Python, it does not touch the
 ; licence, and it never deletes generated tests, evidence or model files. The install
-; itself is done by bootstrap.ps1, which runs `uv tool install tancat` the same way a
-; person would, so the update path stays uv's.
+; itself is done by bootstrap.ps1, which runs `uv tool install --python 3.14 "tancat[pdf,ocr]"`
+; the same way a person would, so the update path stays uv's.
 ;
 ; Build with scripts/installer/build.ps1 (it passes AppVersion and the output path).
 

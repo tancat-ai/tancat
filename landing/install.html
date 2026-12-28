@@ -70,10 +70,10 @@
 
     <div class="mt-3 border border-emerald-500/30 bg-cardbg rounded-2xl p-5">
       <div class="text-xs font-mono uppercase tracking-wider text-emerald-400">Fast path: install the tool</div>
-      <pre class="mt-3 bg-midnight border border-slate-800 rounded-lg p-3 font-mono text-xs text-emerald-300 overflow-x-auto"><code>uv tool install tancat
+      <pre class="mt-3 bg-midnight border border-slate-800 rounded-lg p-3 font-mono text-xs text-emerald-300 overflow-x-auto"><code>uv tool install "tancat[pdf,ocr]"
 tancat install-browser
 tancat ui</code></pre>
-      <p class="text-slate-300 text-xs mt-2"><code class="text-amber-300 font-mono">uv tool install</code> puts <code class="text-amber-300 font-mono">tancat</code> on your PATH. <code class="text-amber-300 font-mono">tancat install-browser</code> downloads the Chromium build the generated tests drive. <code class="text-amber-300 font-mono">tancat ui</code> serves the app at <code class="text-amber-300 font-mono">http://localhost:8501</code> (set <code class="text-amber-300 font-mono">TANCAT_UI_PORT</code> for another port). Run plain <code class="text-amber-300 font-mono">tancat</code> for the CLI menu.</p>
+      <p class="text-slate-300 text-xs mt-2"><code class="text-amber-300 font-mono">uv tool install</code> puts <code class="text-amber-300 font-mono">tancat</code> on your PATH; the <code class="text-amber-300 font-mono">[pdf,ocr]</code> extras add the PDF reader and CPU OCR that document mode uses. <code class="text-amber-300 font-mono">tancat install-browser</code> downloads the Chromium build the generated tests drive. <code class="text-amber-300 font-mono">tancat ui</code> serves the app at <code class="text-amber-300 font-mono">http://localhost:8501</code> (set <code class="text-amber-300 font-mono">TANCAT_UI_PORT</code> for another port). Run plain <code class="text-amber-300 font-mono">tancat</code> for the CLI menu.</p>
     </div>
 
     <p class="text-slate-300 text-xs mt-6"><strong class="text-slate-200">Working on the code.</strong> Clone it and use the project environment instead.</p>
@@ -86,7 +86,7 @@ cd tancat</code></pre>
       </li>
       <li>
         <p class="font-semibold text-slate-200">2. Install the dependencies</p>
-        <pre class="mt-2 bg-midnight border border-slate-800 rounded-lg p-3 font-mono text-xs text-emerald-300 overflow-x-auto"><code>uv sync</code></pre>
+        <pre class="mt-2 bg-midnight border border-slate-800 rounded-lg p-3 font-mono text-xs text-emerald-300 overflow-x-auto"><code>uv sync --extra pdf --extra ocr</code></pre>
         <p class="mt-2">You should see <code class="text-amber-300 font-mono">Resolved N packages</code>, then <code class="text-amber-300 font-mono">Installed N packages</code>, or <code class="text-amber-300 font-mono">Checked N packages</code> when nothing has changed, and no error lines.</p>
       </li>
       <li>
@@ -104,7 +104,7 @@ uv run streamlit run streamlit_app.py</code></pre>
 
   <section class="mt-10">
     <h2 class="text-lg font-bold text-white">Windows: the setup program</h2>
-    <p class="text-slate-400 text-xs mt-1">On Windows, TanCat comes as one setup program. It installs for your user only, under <code class="text-amber-300 font-mono">%LOCALAPPDATA%\Programs\TanCat</code>, adds a Start-menu shortcut and an entry in Add or Remove Programs, then does the four steps above for you: uv, TanCat, the Chromium browser and the app. Nothing is asked of you and nothing is sent anywhere.</p>
+    <p class="text-slate-400 text-xs mt-1">On Windows, TanCat comes as one setup program. It installs for your user only, under <code class="text-amber-300 font-mono">%LOCALAPPDATA%\Programs\TanCat</code>, adds a Start-menu shortcut and an entry in Add or Remove Programs, then does the four steps above for you: uv, TanCat with the PDF reader and CPU OCR extras, the Chromium browser and the app. Nothing is asked of you and nothing is sent anywhere.</p>
     <!-- fingerprint:start -->
 <p class="text-slate-400 text-xs mt-2">Build not published yet for version 1.0.0. The SHA-256 of the setup program appears here, with the file, the moment it exists.</p>
 <!-- fingerprint:end -->
@@ -182,7 +182,7 @@ Updates to:   2027-11-26</code></pre>
     <p class="text-slate-400 text-xs mt-2">Updates are released as installable Python packages on the <a class="text-amber-300 hover:underline" href="https://github.com/tancat-ai/tancat/releases" rel="noopener noreferrer" target="_blank">releases page</a>, and you choose when to install one. From the clone you made in step 1, that is:</p>
     <pre class="mt-2 bg-midnight border border-slate-800 rounded-lg p-3 font-mono text-xs text-emerald-300"><code>cd tancat
 git pull
-uv sync</code></pre>
+uv sync --extra pdf --extra ocr</code></pre>
     <p class="text-slate-400 text-xs mt-2">If the new version brings a new Playwright, run <code class="text-amber-300 font-mono">uv run playwright install chromium</code> once after the <code class="text-amber-300 font-mono">uv sync</code>, then start it as before. The product makes <strong class="text-slate-200">exactly one automatic call</strong> - a version check at most once a day if you leave it on. Licensing is offline: your licence file is verified locally. It has <strong class="text-slate-200">no automatic upgrade</strong> - you choose when to install one.</p>
   </section>
 

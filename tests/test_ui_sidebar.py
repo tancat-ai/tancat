@@ -327,8 +327,8 @@ def test_ocr_choices_expose_gpu_when_the_build_has_one(monkeypatch: Any) -> None
     assert notes == []
 
 
-def test_ocr_choices_name_what_to_install_when_missing(monkeypatch: Any) -> None:
-    """The shipped build has no PyMuPDF, no CPU OCR, no GPU - it offers nothing and says why."""
+def test_ocr_choices_are_plain_when_extras_are_missing(monkeypatch: Any) -> None:
+    """Missing extras produce plain OCR notes, no developer install commands, and no PDF note."""
     from src.ui.ui_sidebar import _ocr_backend_choices
 
     monkeypatch.setattr("src.ocr_backends.PyMuPDFBackend.available", False)
@@ -338,8 +338,12 @@ def test_ocr_choices_name_what_to_install_when_missing(monkeypatch: Any) -> None
     choices, notes = _ocr_backend_choices()
 
     assert choices == []
-    assert any("uv sync --extra pdf" in n for n in notes)
-    assert any("uv sync --extra ocr" in n for n in notes)
+    assert any("CPU OCR engine is not installed" in n for n in notes), notes
+    assert any("GPU OCR option is hidden" in n for n in notes), notes
+    assert not any("cannot read PDFs" in n for n in notes), "the PDF reader warning is repeated in the OCR notes"
+    for note in notes:
+        for developer_phrase in ("uv sync", "pip install", "--extra"):
+            assert developer_phrase not in note, f"UI note shows a developer command: {note!r}"
 
 
 def test_render_ocr_backend_migrates_an_unavailable_saved_choice(monkeypatch: Any) -> None:
@@ -405,10 +409,11 @@ def test_gpu_note_names_transformers_when_that_is_the_cause(monkeypatch: Any) ->
     assert reason is not None
     assert "transformers" in reason
     assert "no CUDA/ROCm GPU" not in reason
+    assert "pip install" not in reason and "uv sync" not in reason
 
 
 def test_gpu_note_names_torch_when_it_is_missing(monkeypatch: Any) -> None:
-    """A build without PyTorch is told to install it."""
+    """A build without PyTorch is told the cause without a developer command."""
     from src.ui.ui_sidebar import _gpu_unavailable_reason
 
     monkeypatch.setattr("src.ui.ui_sidebar._module_available", lambda _name: False)
@@ -417,6 +422,7 @@ def test_gpu_note_names_torch_when_it_is_missing(monkeypatch: Any) -> None:
 
     assert reason is not None
     assert "PyTorch" in reason
+    assert "pip install" not in reason and "uv sync" not in reason
 
 
 def test_ocr_choices_gpu_note_names_the_true_cause(monkeypatch: Any) -> None:
@@ -436,7 +442,7 @@ def test_ocr_choices_gpu_note_names_the_true_cause(monkeypatch: Any) -> None:
 
 
 def test_ocr_choices_hide_everything_when_the_backend_cannot_run(monkeypatch: Any) -> None:
-    """When the backend reports the PDF library missing, the picker offers no PDF tier."""
+    """When the backend reports the PDF library missing, no tier is offered and no PDF note repeats."""
     from src.ui.ui_sidebar import _ocr_backend_choices
 
     monkeypatch.setattr("src.ocr_backends.PyMuPDFBackend.available", False)
@@ -446,7 +452,9 @@ def test_ocr_choices_hide_everything_when_the_backend_cannot_run(monkeypatch: An
     choices, notes = _ocr_backend_choices()
 
     assert choices == []
-    assert any("--extra pdf" in n for n in notes)
+    assert not any("cannot read PDFs" in n for n in notes), notes
+    assert not any("--extra pdf" in n for n in notes), notes
+    assert any("until the PDF reader is installed" in n for n in notes), notes
 
 
 def test_ocr_choices_offer_all_tiers_when_the_backend_reports_them(monkeypatch: Any) -> None:
@@ -513,7 +521,10 @@ def test_settings_warn_when_the_pdf_reader_is_missing(monkeypatch: Any) -> None:
     SidebarConfig._render_pdf_reader_notice()
 
     warnings = [t for kind, t in fake.sidebar.calls if kind == "warning"]
-    assert any("--extra pdf" in w for w in warnings)
+    assert len(warnings) == 1, warnings
+    assert "cannot read PDFs" in warnings[0]
+    for developer_phrase in ("uv sync", "pip install", "--extra"):
+        assert developer_phrase not in warnings[0]
 
 
 def test_settings_are_quiet_when_the_pdf_reader_is_present(monkeypatch: Any) -> None:

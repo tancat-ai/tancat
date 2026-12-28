@@ -799,7 +799,7 @@ def _unavailable_line(name: str, source: str) -> str | None:
             return (
                 f"OCR backend '{name}' requested {where} cannot run on this build: "
                 f"the PDF library (PyMuPDF) is not installed (every page is rendered with it). "
-                f"Install it with `uv sync --extra pdf`, or choose Automatic in Settings. "
+                f"Choose Automatic in Settings, or reinstall TanCat with PDF support. "
                 f"Refusing instead of silently using a different engine."
             )
         if RapidOCRBackend().engine_available:
@@ -808,13 +808,13 @@ def _unavailable_line(name: str, source: str) -> str | None:
             return (
                 f"OCR backend '{name}' requested {where} cannot run on this build: "
                 f"the vendored OCR models are missing from {_OCR_MODEL_DIR}. "
-                f"Re-run `python scripts/maintenance/vendor_ocr_models.py`, or choose Automatic in Settings. "
+                f"Reinstall TanCat to restore them, or choose Automatic in Settings. "
                 f"Refusing instead of silently downloading them."
             )
         return (
             f"OCR backend '{name}' requested {where} cannot run on this build: "
             f"the CPU OCR engine (rapidocr, PyTorch) is not installed. "
-            f"Install it with `uv sync --extra ocr`, or choose Automatic in Settings. "
+            f"Choose Automatic in Settings, or reinstall TanCat with OCR support. "
             f"Refusing instead of silently using a different engine."
         )
     if tier == "power":
@@ -822,7 +822,7 @@ def _unavailable_line(name: str, source: str) -> str | None:
             return (
                 f"OCR backend '{name}' requested {where} cannot run on this build: "
                 f"the PDF library (PyMuPDF) is not installed (it rasterises each page). "
-                f"Install it with `uv sync --extra pdf`, or choose Automatic in Settings. "
+                f"Choose Automatic in Settings, or reinstall TanCat with PDF support. "
                 f"Refusing instead of silently using a different engine."
             )
         if UnlimitedOCRBackend().engine_available:
@@ -830,7 +830,7 @@ def _unavailable_line(name: str, source: str) -> str | None:
         return (
             f"OCR backend '{name}' requested {where} cannot run on this build: "
             f"The GPU OCR backend (tier-3) needs a CUDA/ROCm GPU and the `transformers` package. "
-            f"Set OCR_BACKEND=cpu for CPU OCR, or choose Automatic in Settings. "
+            f"Choose CPU or Automatic in Settings. "
             f"Refusing instead of silently using a different engine."
         )
     return None  # pragma: no cover - every tier is handled above

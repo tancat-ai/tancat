@@ -65,7 +65,8 @@ The rapidocr wheel carries the same upstream notice in its own
 `MODEL_LICENSES.md`.
 
 Both extras are installed in the product image (`Dockerfile`, `uv sync --extra
-pdf --extra ocr`).
+pdf --extra ocr`) and in the Windows setup program (`scripts/installer/bootstrap.ps1`,
+`uv tool install --python 3.14 "tancat[pdf,ocr]"`).
 
 ### OpenCV: headless, not the GUI build (2026-10-01)
 

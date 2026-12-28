@@ -64,11 +64,12 @@ def _gpu_unavailable_reason() -> str | None:
     """Why the GPU OCR tier is hidden, or None when it can run.
 
     Mirrors ``UnlimitedOCRBackend.engine_available``: PyTorch -> CUDA/ROCm ->
-    transformers. It names the true cause and how to install it, so a machine
-    that has a GPU but is missing a package is not told it has no GPU.
+    transformers. It names the true cause without developer setup commands, so
+    a machine that has a GPU but is missing a package is not told it has no GPU.
     """
     torch_missing = (
-        "The GPU OCR option is hidden: PyTorch is not installed. Install it with `uv sync` (or `pip install torch`)."
+        "The GPU OCR option is hidden: PyTorch is not installed in this TanCat installation. "
+        "Reinstall TanCat to restore it."
     )
     if not _module_available("torch"):
         return torch_missing
@@ -80,8 +81,8 @@ def _gpu_unavailable_reason() -> str | None:
         return "The GPU OCR option is hidden: no CUDA/ROCm GPU is available on this machine."
     if not _module_available("transformers"):
         return (
-            "The GPU OCR option is hidden: the `transformers` package is not installed. "
-            'Install it with `pip install "transformers>=4.57"`.'
+            "The GPU OCR option is hidden: the `transformers` package is not installed in this "
+            "TanCat installation. Reinstall TanCat to restore it."
         )
     return None
 
@@ -96,12 +97,12 @@ def _ocr_backend_choices() -> tuple[list[str], list[str]]:
 
     Only backends that can actually run are offered, so the panel never
     advertises a choice that would silently fall back to a weaker tier. Each
-    missing piece gets a note naming how to install it. The GPU tier needs both
-    the PDF reader (to rasterise the page) and a CUDA/ROCm GPU, so it is hidden
-    when either is absent.
+    missing OCR tier gets a plain note; the PDF reader has its own warning
+    from ``_render_pdf_reader_notice`` and is not repeated here. The GPU tier
+    needs both the PDF reader (to rasterise the page) and a CUDA/ROCm GPU, so
+    it is hidden when either is absent.
     """
     from src.ocr_backends import PyMuPDFBackend, RapidOCRBackend, UnlimitedOCRBackend
-    from src.pdf_ingest import pdf_reader_missing_message
 
     # The backend answers the same question the PDF-reader notice does; the
     # engine-only flags let each missing piece get its own note.
@@ -118,12 +119,10 @@ def _ocr_backend_choices() -> tuple[list[str], list[str]]:
         choices.append("power")
 
     notes: list[str] = []
-    if not has_pdf_text:
-        notes.append(pdf_reader_missing_message())
     if not has_cpu_engine:
         notes.append(
-            "Scanned (image-only) pages cannot be read: the CPU OCR engine is not installed. "
-            "Install it with `uv sync --extra ocr` (or `pip install rapidocr`)."
+            "Scanned (image-only) pages cannot be read: the CPU OCR engine is not installed in this "
+            "TanCat installation. Reinstall TanCat with the Setup program to add it."
         )
     if not has_gpu_engine:
         notes.append(_gpu_unavailable_reason() or "The GPU OCR option is hidden.")

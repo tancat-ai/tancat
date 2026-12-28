@@ -32,9 +32,10 @@ from src.rag_store import DocChunk
 logger = logging.getLogger(__name__)
 
 
-#: How to install the PDF reader.  One string, so the UI, the CLI and the
-#: pipeline cannot drift on what to tell a user who needs it.
-PDF_READER_INSTALL_HINT = "uv sync --extra pdf (or pip install pypdfium2 pdfplumber)"
+#: How to restore the PDF reader in a TanCat install.  One plain sentence, so
+#: the UI, the CLI and the pipeline cannot drift on what to tell a buyer who
+#: needs it.  Developer setup commands never belong in this string.
+PDF_READER_INSTALL_HINT = "Reinstall TanCat with the Setup program to add PDF support."
 
 #: The libraries the ``[pdf]`` extra provides.  Both must be importable.
 PDF_READER_PACKAGES: tuple[str, ...] = ("pypdfium2", "pdfplumber")
@@ -45,7 +46,7 @@ def _require_pdfplumber() -> Any:
     try:
         import pdfplumber
     except ImportError:
-        raise ImportError(f"pdfplumber is required to read PDFs. Install with: {PDF_READER_INSTALL_HINT}") from None
+        raise ImportError(f"pdfplumber is required to read PDFs. {PDF_READER_INSTALL_HINT}") from None
     return pdfplumber
 
 
@@ -54,7 +55,7 @@ def _require_pdfium() -> Any:
     try:
         import pypdfium2
     except ImportError:
-        raise ImportError(f"pypdfium2 is required to read PDFs. Install with: {PDF_READER_INSTALL_HINT}") from None
+        raise ImportError(f"pypdfium2 is required to read PDFs. {PDF_READER_INSTALL_HINT}") from None
     return pypdfium2
 
 
@@ -131,15 +132,8 @@ def pdf_reader_available() -> bool:
 
 
 def pdf_reader_missing_message() -> str:
-    """Plain sentence for the UI: what is missing and how to install it."""
-    import importlib.util
-
-    missing = [pkg for pkg in PDF_READER_PACKAGES if importlib.util.find_spec(pkg) is None]
-    names = ", ".join(missing) if missing else ", ".join(PDF_READER_PACKAGES)
-    return (
-        "This build cannot read PDFs - document mode has no PDF reader: "
-        f"missing {names}. Install with `{PDF_READER_INSTALL_HINT}`."
-    )
+    """Plain sentence for the UI: what is missing and how to restore it."""
+    return f"This TanCat installation cannot read PDFs. {PDF_READER_INSTALL_HINT}"
 
 
 # ---------------------------------------------------------------------------

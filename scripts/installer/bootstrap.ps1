@@ -7,7 +7,7 @@
     path anyone can run from a PowerShell window:
 
         1. find uv, and install it from its official script if it is missing
-        2. uv tool install --python 3.14 tancat (or upgrade it when it is already there)
+        2. uv tool install --python 3.14 "tancat[pdf,ocr]" (or upgrade it when it is already there)
         3. tancat install-browser   (Chromium, once)
         4. tancat ui --port N       and open the browser at that port
 
@@ -32,7 +32,7 @@ param(
     [int]$Port = 8501,
     [switch]$NoBrowser,
     # What uv installs. The published package by default; a local wheel when testing a
-    # build that is not on the index yet.
+    # build that is not on the index yet. The extras add the PDF reader and CPU OCR.
     [string]$PackageSpec = 'tancat'
 )
 
@@ -41,19 +41,21 @@ $ProgressPreference = 'SilentlyContinue'
 
 $script:LogDir = Join-Path $env:LOCALAPPDATA 'TanCat\logs'
 $script:LogFile = Join-Path $script:LogDir ('setup-{0:yyyyMMdd-HHmmss}.log' -f (Get-Date))
-# A local wheel or sdist needs the package name in front of the path ("tancat @ path");
-# the published package does not. One rule, used by install and upgrade.
+# A local wheel or sdist needs the package name in front of the path
+# ("tancat[pdf,ocr] @ path"); the published package does not. Both forms carry
+# the [pdf,ocr] extras so PDF upload and scanned-page OCR work after setup. One
+# rule, used by install and upgrade.
 if ($PackageSpec -match '\.(whl|tar\.gz)$') {
-    $script:InstallSpec = "tancat @ $PackageSpec"
+    $script:InstallSpec = "tancat[pdf,ocr] @ $PackageSpec"
 } else {
-    $script:InstallSpec = $PackageSpec
+    $script:InstallSpec = "tancat[pdf,ocr]"
 }
 # The tool environment is pinned to Python 3.14: faiss-cpu has no cp315 Windows
 # wheel, and uv can otherwise reuse an existing uv-managed Python 3.15 on a
 # machine where an earlier setup attempt downloaded it. One value is used by
 # install, upgrade and every by-hand Fix string. By-hand forms:
-#   uv tool install --python 3.14 tancat
-#   uv tool upgrade --python 3.14 tancat
+#   uv tool install --python 3.14 "tancat[pdf,ocr]"
+#   uv tool upgrade --python 3.14 "tancat[pdf,ocr]"
 $script:ToolPython = '3.14'
 
 $script:MaxPortTries = 20
@@ -413,7 +415,7 @@ Write-Log "tancat --help:`n$helpText"
 if (($helpText -notmatch 'install-browser') -or ($helpText -notmatch '\bui\b')) {
     Stop-WithHelp -What 'This TanCat build cannot start the app or fetch the browser.' `
         -Why "The installed version ($installedVersion) does not offer them yet; the app and browser commands arrive in the next release of TanCat." `
-        -Fix "Write to hello@tancat.dev for the newer build, or run setup again after: uv tool upgrade --python $script:ToolPython tancat"
+        -Fix "Write to hello@tancat.dev for the newer build, or run setup again after: uv tool upgrade --python $script:ToolPython 'tancat[pdf,ocr]'"
 }
 
 # 3. the browser it drives (Chromium only, by design)

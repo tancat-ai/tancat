@@ -23,11 +23,12 @@ for scripted runs, machines without a desktop, or CI.
 Install the tool once, or use a source checkout:
 
 ```bash
-uv tool install tancat
+uv tool install "tancat[pdf,ocr]"
 tancat install-browser
 tancat
 ```
 
+The `[pdf,ocr]` extras install the PDF reader and CPU OCR used by document mode.
 Plain `tancat` opens the numbered menu. On a clone you can run the same menu
 with `python -m cli.main` (Windows: `.venv\Scripts\python -m cli.main`;
 macOS/Linux: `.venv/bin/python -m cli.main`). On macOS/Linux, `bash

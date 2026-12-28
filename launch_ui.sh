@@ -28,7 +28,7 @@ echo "✅  uv: $(uv --version)"
 
 # Sync dependencies (installs streamlit if missing)
 echo "📦  Syncing dependencies…"
-uv sync
+uv sync --extra pdf --extra ocr
 
 # Activate venv if not already active
 if [[ "$VIRTUAL_ENV" == "" ]]; then
