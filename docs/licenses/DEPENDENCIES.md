@@ -50,7 +50,7 @@ Every package declared in `pyproject.toml`, with the licence it resolved to.
 | streamlit | 1.69.0 | Apache-2.0 |  |
 | httpx | 0.29.0 | BSD-3-Clause |  |
 | beautifulsoup4 | 4.15.0 | MIT License |  |
-| plotly | 7.2.0 | MIT |  |
+| plotly | 7.3.0 | MIT |  |
 | pandas | 3.1.2 | BSD-3-Clause |  |
 | pillow | 13.0.0 | MIT-CMU | Note |
 | pyyaml | 6.0.5 | MIT; MIT License |  |
@@ -60,7 +60,7 @@ Every package declared in `pyproject.toml`, with the licence it resolved to.
 | sentence-transformers | 6.3.0 | Apache-2.0 |  |
 | milvus-lite | 3.2.2 | Apache Software License; Apache-2.0 |  |
 | faiss-cpu | 1.16.1 | MIT |  |
-| langgraph | 1.3.5 | MIT |  |
+| langgraph | 1.3.6 | MIT |  |
 | torch | 2.15.0+cpu | Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND ISC AND MIT AND Zlib |  |
 
 ### PDF extra (`[project.optional-dependencies].pdf`)
@@ -199,7 +199,7 @@ against the build machine.
 therefore cannot carry a hand-written note), so this originality record lives
 here instead.
 
-## Appendix: full locked set (229 entries)
+## Appendix: full locked set (228 entries)
 
 The complete resolved environment, including transitive dependencies, for
 completeness. TanCat itself is described at the top of this file. Sorted by name.
@@ -225,7 +225,6 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | cachetools | 7.1.6 | MIT | https://github.com/tkem/cachetools/ |
 | certifi | 2026.10.18 | MPL-2.0; Mozilla Public License 2.0 (MPL 2.0) | https://github.com/certifi/python-certifi |
 | cffi | 2.1.0 | MIT-0 | https://cffi.readthedocs.io/en/latest/whatsnew.html |
-| cffi | 2.1.1 | MIT-0 | https://cffi.readthedocs.io/en/latest/whatsnew.html |
 | cfgv | 3.5.0 | MIT | https://github.com/asottile/cfgv |
 | charset-normalizer | 3.4.9 | MIT | https://github.com/jawah/charset_normalizer/blob/master/CHANGELOG.md |
 | click | 8.4.2 | BSD-3-Clause | https://github.com/pallets/click/ |
@@ -290,7 +289,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | kernels | 0.19.3 | Apache-2.0 | https://github.com/huggingface/kernels |
 | langchain-core | 1.5.2 | MIT; MIT License | https://docs.langchain.com/ |
 | langchain-protocol | 0.0.18 | MIT; MIT License | https://github.com/langchain-ai/agent-protocol/tree/main/streaming |
-| langgraph | 1.3.5 | MIT | https://docs.langchain.com/oss/python/langgraph/overview |
+| langgraph | 1.3.6 | MIT | https://docs.langchain.com/oss/python/langgraph/overview |
 | langgraph-checkpoint | 4.4.2 | MIT | https://github.com/langchain-ai/langgraph/tree/main/libs/checkpoint |
 | langgraph-prebuilt | 1.2.0 | MIT | https://github.com/langchain-ai/langgraph/tree/main/libs/prebuilt |
 | langgraph-sdk | 0.4.17 | MIT | https://github.com/langchain-ai/langgraph/tree/main/libs/sdk-py |
@@ -341,7 +340,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | pillow | 13.0.0 | MIT-CMU | https://python-pillow.org |
 | platformdirs | 4.11.0 | MIT | https://github.com/tox-dev/platformdirs |
 | playwright | 1.66.1 | Apache-2.0 | https://github.com/Microsoft/playwright-python |
-| plotly | 7.2.0 | MIT | https://plotly.com/python/ |
+| plotly | 7.3.0 | MIT | https://plotly.com/python/ |
 | pluggy | 1.6.0 | MIT; MIT License | UNKNOWN |
 | pre-commit | 4.7.0 | MIT | https://github.com/pre-commit/pre-commit |
 | prometheus-client | 0.26.0 | Apache-2.0 AND BSD-2-Clause | https://github.com/prometheus/client_python |
