@@ -343,7 +343,8 @@ def test_empty_picker_names_the_active_folder(_isolated_storage_root: Path) -> N
     assert not at.exception, at.exception
     infos = " ".join(str(item.value) for item in at.info)
     assert str(_isolated_storage_root) in infos, infos
-    assert "Test Generator" in infos and "run-tests" in infos
+    assert "Run the suite from Run & Fix" in infos
+    assert "tancat run-tests" not in infos
 
 
 def test_picker_lists_custom_root_runs_and_compares_two(_isolated_storage_root: Path) -> None:

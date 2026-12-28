@@ -160,13 +160,10 @@ def render_suite_identity(saved_path: str) -> None:
         f"Current suite: **{identity.package_name}** | {run_part} | {identity.test_count} {test_word} "
         f"| Path: `{identity.short_path}`"
     )
-    with st.expander("Suite details and how to change it", icon=":material/info:", expanded=False):
+    with st.expander("Suite details", icon=":material/info:", expanded=False):
         st.caption("Full path")
         st.code(identity.full_path, language=None)
-        st.markdown(
-            "To change the current suite, open **Saved Packages** on **Run & Fix** and load another package, "
-            "or generate a new suite on **Test Generator**."
-        )
+        st.caption("Change the suite in **Saved Packages** above, or generate a new suite on **Test Generator**.")
 
 
 class ResultsPanel:
@@ -260,6 +257,16 @@ class ResultsPanel:
         run_tests_error = st.session_state.get("run_tests_error", "")
         if run_tests_error:
             st.error(run_tests_error, icon=":material/error:")
+
+        if saved_path:
+            from src.ui.shared import runs_for_package
+
+            run_count = len(runs_for_package(saved_path))
+            run_word = "run" if run_count == 1 else "runs"
+            st.caption(
+                f"Run history: {run_count} {run_word} recorded for this suite. "
+                "Open **Evidence & Reports** to review past runs."
+            )
 
 
 def _handle_generate_bug_report() -> None:
@@ -355,6 +362,7 @@ def _handle_rerun_failed() -> None:
 
 def _store_run_report() -> None:
     """Build and store the report bundle after a test run."""
+    from src.ui.shared import refresh_run_history_state
     from src.ui.shared import store_run_report as _shared_store
 
     _shared_store(
@@ -363,3 +371,4 @@ def _store_run_report() -> None:
         run_result=st.session_state.pipeline_run_result,
         saved_path=st.session_state.pipeline_saved_path,
     )
+    refresh_run_history_state(st.session_state.pipeline_saved_path)
