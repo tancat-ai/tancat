@@ -109,8 +109,8 @@ historical findings the CI guard is there to surface.
 git clone https://github.com/<your-username>/tancat-ai/tancat
 cd tancat-ai/tancat
 
-# 2. Install dependencies (do NOT use pip)
-uv sync
+# 2. Install dependencies with the PDF reader and CPU OCR (do NOT use pip)
+uv sync --extra pdf --extra ocr
 
 # 3. Activate virtual environment
 source .venv/Scripts/activate   # Windows (Git Bash)
@@ -132,7 +132,7 @@ cp .env.example .env
 ## Dependency Management
 
 Dependencies are managed with [uv](https://github.com/astral-sh/uv) and pinned in `uv.lock`. Use
-`uv sync` to install and `uv add <package>` to add or change a dependency; never use `pip install`.
+`uv sync --extra pdf --extra ocr` to install the full product environment and `uv add <package>` to add or change a dependency; never use `pip install`.
 To check for known vulnerabilities in current dependencies:
 
 ```bash

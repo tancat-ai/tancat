@@ -2,7 +2,7 @@
 
 The installer is `TanCat-Setup.exe`, built by `build.ps1` from `tancat.iss` around
 `bootstrap.ps1` and `TanCat.cmd`. It installs per user, adds a Start-menu shortcut and a user
-PATH entry, and runs the same `uv tool install --python 3.14` a person would.
+PATH entry, and runs the same `uv tool install --python 3.14 "tancat[pdf,ocr]"` a person would, so PDF upload and scanned-page OCR work without extra commands.
 
 ## Build
 

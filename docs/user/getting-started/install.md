@@ -19,10 +19,13 @@ description: Install TanCat - Python 3.14, uv tool install or uv sync, the Chrom
 The short path for a manual tester:
 
 ```bash
-uv tool install tancat
+uv tool install "tancat[pdf,ocr]"
 tancat install-browser
 tancat ui
 ```
+
+The `[pdf,ocr]` extras install the PDF reader and CPU OCR that document mode uses.
+On Windows, `TanCat-Setup.exe` installs them for you.
 
 `uv tool install` puts `tancat` on your PATH. `tancat install-browser` downloads
 the Chromium build that matches the installed Playwright version.
@@ -35,11 +38,11 @@ interactive CLI menu.
 ```bash
 git clone https://github.com/tancat-ai/tancat.git
 cd tancat
-uv sync
+uv sync --extra pdf --extra ocr
 uv run playwright install chromium
 ```
 
-`uv sync` creates `.venv/` and installs the pinned dependency set from
+`uv sync --extra pdf --extra ocr` creates `.venv/` and installs the pinned dependency set from
 `uv.lock`. `uv run playwright install chromium` downloads the browser build that
 matches the Playwright version in the lockfile. Use this path when you are
 changing TanCat itself; the tool install above is enough to use it.
@@ -220,8 +223,8 @@ terminal or any commands.
 
 ### Installed with uv, or from a source checkout
 
-If you installed with `uv tool install tancat`, upgrade with `uv tool upgrade
-tancat` (or use the exact command `tancat update` prints for your install).
+If you installed with `uv tool install "tancat[pdf,ocr]"`, upgrade with `uv tool upgrade
+"tancat[pdf,ocr]"` (or use the exact command `tancat update` prints for your install).
 `tancat update --check` is the manual version check and says when a newer
 version exists.
 
@@ -229,7 +232,7 @@ From a source checkout:
 
 ```bash
 git pull
-uv sync
+uv sync --extra pdf --extra ocr
 ```
 
 Re-run `uv run playwright install chromium` after a Playwright version bump - a

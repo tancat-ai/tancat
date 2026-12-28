@@ -448,14 +448,25 @@
     },
     {
       "id": "c34",
-      "claim": "uv tool install tancat\" / \"tancat install-browser\" / \"tancat ui",
+      "claim": "uv tool install \"tancat[pdf,ocr]\" / \"tancat install-browser\" / \"tancat ui\"",
       "pages": [
         "install.html"
       ],
       "kind": "feature",
-      "source": "cli/main.py; pyproject.toml entry point",
+      "source": "cli/main.py; pyproject.toml entry point and optional dependencies",
       "status": "verified",
-      "verified": "2026-12-14"
+      "verified": "2026-12-28"
+    },
+    {
+      "id": "c86",
+      "claim": "The Windows setup program installs TanCat with the PDF reader and CPU OCR extras",
+      "pages": [
+        "install.html"
+      ],
+      "kind": "feature",
+      "source": "scripts/installer/bootstrap.ps1; pyproject.toml [project.optional-dependencies] pdf, ocr",
+      "status": "verified",
+      "verified": "2026-12-28"
     },
     {
       "id": "c35",

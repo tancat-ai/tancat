@@ -107,9 +107,11 @@ pdf = [
     "pypdfium2>=5.13.0",
     "pdfplumber>=0.11.10",
 ]
-# Tier-1 CPU OCR for scanned / image-only PDF pages (AI-055).  The
-# ``[ocr]`` extra is optional so the default install stays light and an
-# air-gapped customer who doesn't need OCR doesn't pull it.  rapidocr v3 is
+# Tier-1 CPU OCR for scanned / image-only PDF pages (AI-055).  The extras stay
+# declared as optional dependencies so a custom tool install can choose what it
+# pulls; the Windows Setup program installs ``tancat[pdf,ocr]`` and the source
+# setup commands install both via ``--extra pdf --extra ocr``, so the shipped
+# app can read PDFs and scanned pages without extra commands.  rapidocr v3 is
 # used with its **PyTorch** engine (torch is a base dependency; only the
 # PyTorch engine has Python 3.15 wheels).  ``rapidocr_onnxruntime`` stopped at
 # 1.4.4 (2025-01) and caps below Python 3.13, so it is retired.  The PP-OCRv6

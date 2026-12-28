@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, PropertyMock, patch
 
 import pytest
 from streamlit.testing.v1 import AppTest
@@ -47,7 +47,10 @@ def _pro_activation() -> Activation:
 
 @contextmanager
 def _settings_store(
-    initial: dict[str, Any] | None = None, *, licence: Activation | None = None
+    initial: dict[str, Any] | None = None,
+    *,
+    licence: Activation | None = None,
+    missing_pdf_ocr: bool = False,
 ) -> Iterator[dict[str, Any]]:
     store: dict[str, Any] = dict(initial or {})
 
@@ -75,20 +78,40 @@ def _settings_store(
                 "path": "memory",
             },
         ),
-        patch("src.ui.ui_sidebar._ocr_backend_choices", return_value=(["auto", "cpu", "power"], [])),
-        patch("src.pdf_ingest.pdf_reader_available", return_value=True),
     ):
-        yield store
+        if missing_pdf_ocr:
+            with (
+                patch("src.ocr_backends.PyMuPDFBackend.available", new_callable=PropertyMock, return_value=False),
+                patch(
+                    "src.ocr_backends.RapidOCRBackend.engine_available", new_callable=PropertyMock, return_value=False
+                ),
+                patch(
+                    "src.ocr_backends.UnlimitedOCRBackend.engine_available",
+                    new_callable=PropertyMock,
+                    return_value=False,
+                ),
+                patch("src.pdf_ingest.pdf_reader_available", return_value=False),
+            ):
+                yield store
+        else:
+            with (
+                patch("src.ui.ui_sidebar._ocr_backend_choices", return_value=(["auto", "cpu", "power"], [])),
+                patch("src.pdf_ingest.pdf_reader_available", return_value=True),
+            ):
+                yield store
 
 
 def _app_settings(
-    initial: dict[str, Any] | None = None, *, licence: Activation | None = None
+    initial: dict[str, Any] | None = None,
+    *,
+    licence: Activation | None = None,
+    missing_pdf_ocr: bool = False,
 ) -> tuple[AppTest, dict[str, Any], Any]:
     """Return (AppTest, live store dict, context manager still open).
 
     The caller must close the context manager after running the app.
     """
-    ctx = _settings_store(initial, licence=licence)
+    ctx = _settings_store(initial, licence=licence, missing_pdf_ocr=missing_pdf_ocr)
     store = ctx.__enter__()
     try:
         at = AppTest.from_function(_render_settings_page, default_timeout=APPTEST_TIMEOUT)
@@ -209,6 +232,23 @@ class TestSettingsPage:
             at.run(timeout=APPTEST_TIMEOUT)
             assert not at.exception, at.exception
             assert store.get("ocr_backend") == "power"
+        finally:
+            ctx.__exit__(None, None, None)
+
+    def test_missing_pdf_and_ocr_warn_once_with_no_developer_commands(self) -> None:
+        """j-0575: missing extras show one plain warning per missing feature, not install commands."""
+        at, _store, ctx = _app_settings(missing_pdf_ocr=True)
+        try:
+            at.run(timeout=APPTEST_TIMEOUT)
+            assert not at.exception, at.exception
+            warnings = [row.value for row in at.warning]
+            pdf_warnings = [text for text in warnings if "cannot read PDFs" in text]
+            assert len(pdf_warnings) == 1, warnings
+            assert len([text for text in warnings if "CPU OCR engine is not installed" in text]) == 1, warnings
+            shown = " ".join(warnings + [row.value for row in at.caption] + [row.value for row in at.error])
+            for developer_phrase in ("uv sync", "pip install", "--extra", "pypdfium2", "pdfplumber", "rapidocr"):
+                assert developer_phrase not in shown, f"Settings shows developer detail: {developer_phrase!r}"
+            assert "How PDFs are read" not in [box.label for box in at.selectbox]
         finally:
             ctx.__exit__(None, None, None)
 
