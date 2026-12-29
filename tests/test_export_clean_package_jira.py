@@ -17,6 +17,7 @@ from streamlit.testing.v1 import AppTest
 
 from src.export_service import ExportResult, export_clean_suite, resolve_source_package_dir
 from src.pipeline_models import ExportMode
+from src.usage_meter import JIRA_REQUIRES_PRO_MESSAGE
 from tests.apptest_support import APPTEST_TIMEOUT
 
 TEST_CODE = """\
@@ -186,7 +187,7 @@ def test_run_fix_ui_hides_jira_key_on_free_with_one_short_pro_line(
     labels = [field.label for field in at.text_input]
     assert "Jira Project Key" not in labels, labels
     captions = [caption.value for caption in at.caption]
-    assert any("Jira Project Key is a Pro feature" in text for text in captions), captions
+    assert any(JIRA_REQUIRES_PRO_MESSAGE in text for text in captions), captions
 
 
 def test_run_fix_ui_keeps_jira_key_on_pro(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

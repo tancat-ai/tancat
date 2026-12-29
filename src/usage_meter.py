@@ -41,12 +41,14 @@ from src.licensing.tiers import is_paid_tier, limit_for
 logger = logging.getLogger(__name__)
 
 __all__ = [
+    "JIRA_REQUIRES_PRO_MESSAGE",
     "POM_REQUIRES_PRO_MESSAGE",
     "FreeTierLimitError",
     "UsageMeter",
     "UsageSummary",
     "free_tier_limit_line",
     "free_tier_line",
+    "jira_key_allowed",
     "monthly_window",
     "pom_allowed",
     "pom_refusal",
@@ -81,6 +83,25 @@ _UPGRADE_PROMPT = (
 #: The one sentence every surface shows when POM mode is asked for on a licence
 #: without the Pro ``pom`` claim.
 POM_REQUIRES_PRO_MESSAGE = "Page Object Model is a Pro feature - request a licence key at tancat.dev and activate it."
+
+#: The one sentence every surface shows for the Pro-only Jira project key.
+#: Neutral wording: the CLI menu and the UI show the same sentence, and it names
+#: no screen that only the browser UI has.
+JIRA_REQUIRES_PRO_MESSAGE = "Jira Project Key is a Pro feature - request a licence key at tancat.dev and activate it."
+
+
+def jira_key_allowed() -> bool:
+    """True when the Jira project key may be shown, edited or used.
+
+    Same gate as the UI field and the Jira-ready Markdown export: the Pro
+    ``jira_export`` claim, or the self-hoster ``AITEST_ENFORCE_FREE_TIER=0``
+    override. A stale saved key never unlocks the menu item on Free.
+    """
+    if os.environ.get("AITEST_ENFORCE_FREE_TIER", "1") == "0":
+        return True
+    from src.licensing.license import feature_enabled
+
+    return feature_enabled("jira_export")
 
 
 def pom_allowed() -> bool:
