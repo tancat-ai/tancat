@@ -6,7 +6,7 @@ description: Use TanCat from the interactive CLI, run headless commands such as 
 
 TanCat works in the browser UI and from a terminal. Both run the same pipeline
 and share the same saved model settings, project name and learning store. Use
-the browser when you want to review the plan and evidence visually; use the CLI
+the browser when you want to review the requirements, test cases and evidence visually; use the CLI
 for scripted runs, machines without a desktop, or CI.
 
 ## Which interface to use
@@ -36,7 +36,7 @@ launch_cli.sh` is a convenience wrapper.
 
 The menu walks through the same work as the UI: choose and check the LLM,
 enter the story and target URLs, set consent handling and authentication, build
-and sign off the plan, run the pipeline, run the generated tests, and view or
+and sign off the requirements to test, build and confirm the test cases, run the pipeline, run the generated tests, and view or
 export reports. Your saved choices and learned locators are shared with the UI
 for the same project - see
 [Share a project between the UI and the CLI](../getting-started/install.md#share-a-project-between-the-ui-and-the-cli).

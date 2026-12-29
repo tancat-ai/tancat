@@ -393,13 +393,20 @@ def test_save_and_sign_off_once_saves_and_builds_test_cases() -> None:
     assert isinstance(at.session_state["test_table"], TestTable)
     page_text = " ".join([str(cap.value) for cap in at.caption] + [str(md.value) for md in at.markdown])
     assert "Requirements reviewed: `1/1`" in page_text, page_text
-    assert any("Requirements signed off. Generation is unlocked." in str(box.value) for box in at.success)
+    assert "Status: `Requirements signed off`" in page_text, page_text
+    assert "Ready for generation" not in page_text
+    assert any(
+        "Requirements signed off. Review and confirm the test cases below." in str(box.value) for box in at.success
+    )
     assert any("Built 2 test cases from 1 requirement. Confirm each row below." in str(box.value) for box in at.success)
+    assert not any("Generation is unlocked" in str(box.value) for box in at.success)
     assert not any("Add tester sign-off" in str(box.value) for box in at.info)
     assert not any("Pending: TC01.01" in str(box.value) for box in at.warning)
     assert not any("Generation is locked" in str(box.value) for box in at.warning)
     assert any("Confirm all remaining (2)" in str(button.label) for button in at.button)
     assert not any(box.label == "Test Table" for box in at.expander)
+    run_button = next(button for button in at.button if button.label == "Run Intelligent Pipeline")
+    assert run_button.disabled, "Run must stay disabled until the test cases are confirmed"
 
 
 def test_save_then_sign_off_once_each_leads_straight_to_test_cases() -> None:
@@ -428,12 +435,49 @@ def test_save_then_sign_off_once_each_leads_straight_to_test_cases() -> None:
     assert at.session_state["test_plan"].tester_name == "Lee"
     assert at.session_state["plan_confirmed"] is True
     assert isinstance(at.session_state["test_table"], TestTable)
-    assert any("Requirements signed off. Generation is unlocked." in str(box.value) for box in at.success)
+    assert any(
+        "Requirements signed off. Review and confirm the test cases below." in str(box.value) for box in at.success
+    )
+    assert not any("Generation is unlocked" in str(box.value) for box in at.success)
     assert any("Built 2 test cases from 1 requirement. Confirm each row below." in str(box.value) for box in at.success)
     assert not any("Add tester sign-off" in str(box.value) for box in at.info)
     assert not any("Generation is locked" in str(box.value) for box in at.warning)
     assert not any("Expand Conditions into Test Rows" == button.label for button in at.button)
     assert any("Confirm all remaining (2)" in str(button.label) for button in at.button)
+    run_button = next(button for button in at.button if button.label == "Run Intelligent Pipeline")
+    assert run_button.disabled, "Run must stay disabled until the test cases are confirmed"
+
+
+def test_signed_off_without_test_cases_does_not_claim_generation_is_unlocked() -> None:
+    at = _app(
+        test_plan=_plan(confirmed={"TC01.01"}).sign_off(tester_name="Lee"),
+        plan_confirmed=True,
+        test_table=None,
+    )
+
+    assert not at.exception
+    page_text = " ".join(str(md.value) for md in at.markdown)
+    assert "Status: `Requirements signed off`" in page_text, page_text
+    assert any("Requirements signed off." == str(box.value) for box in at.success)
+    assert not any("Review and confirm the test cases below" in str(box.value) for box in at.success)
+    assert not any("Generation is unlocked" in str(box.value) for box in at.success)
+
+
+def test_run_unlocks_only_after_the_test_cases_are_confirmed() -> None:
+    at = _app(
+        test_plan=_plan(confirmed={"TC01.01"}).sign_off(tester_name="Lee"),
+        plan_confirmed=True,
+        test_table=_table(),
+    )
+    run_button = next(button for button in at.button if button.label == "Run Intelligent Pipeline")
+    assert run_button.disabled, "Run must stay disabled while the test cases are pending"
+
+    at.session_state["test_table"] = _table(confirmed={"T01", "T02"})
+    at.run(timeout=APPTEST_TIMEOUT)
+
+    assert not at.exception
+    run_button = next(button for button in at.button if button.label == "Run Intelligent Pipeline")
+    assert not run_button.disabled, "Run should unlock once every test case is confirmed"
 
 
 def test_requirements_and_test_cases_names_intros_and_columns_are_plain() -> None:

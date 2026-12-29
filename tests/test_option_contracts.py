@@ -262,7 +262,7 @@ def test_plan_and_test_table_labels_are_truthful(capsys: pytest.CaptureFixture[s
         conditions=[],
     )
     pipeline_runner._display_conditions_table(plan)
-    assert "No conditions in plan" in capsys.readouterr().out
+    assert "No requirements to show" in capsys.readouterr().out
 
     table = TestTable(rows=[TestRow(id="T01", condition_ref="TC01", intent="Filter A-Z", expected_action="SELECT")])
     pipeline_runner._display_test_rows_table(table)

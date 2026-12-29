@@ -121,10 +121,10 @@ except ImportError:
 
 
 _LEAVE_MESSAGE_FREE = (
-    "Your story, URL and plan are not saved between runs; your LLM settings, consent mode and POM mode are."
+    "Your story, URL and requirements are not saved between runs; your LLM settings, consent mode and POM mode are."
 )
 _LEAVE_MESSAGE_PRO = (
-    "Your story, URL and plan are not saved between runs; your LLM settings, "
+    "Your story, URL and requirements are not saved between runs; your LLM settings, "
     "consent mode, POM mode and the Jira key are."
 )
 
@@ -236,13 +236,13 @@ async def interactive_session() -> int:
                     menu_items.append(journey_label)
 
                     if not session.plan_confirmed:
-                        menu_items.append("Build Living Test Plan")
+                        menu_items.append("Build Requirements")
                     else:
-                        menu_items.append("Review Test Plan")
+                        menu_items.append("Review Requirements")
                         if session.test_table is None or not session.test_table_confirmed:
-                            menu_items.append("Expand into Test Rows")
+                            menu_items.append("Build Test Cases")
                         else:
-                            menu_items.append("Review Test Rows")
+                            menu_items.append("Review Test Cases")
 
                     menu_items.append("Run Intelligent Pipeline")
 
@@ -299,7 +299,7 @@ async def interactive_session() -> int:
                     if jira_available:
                         state.append(f"  Jira : {session.jira_project_key or 'TEST'}")
                 if session.plan_confirmed:
-                    state.append("  Plan : Signed off")
+                    state.append("  Requirements: Signed off")
                 if session.pipeline_saved_path:
                     state.append(f"  Out   : {session.pipeline_saved_path}")
                 render_state(state)
@@ -372,9 +372,9 @@ async def interactive_session() -> int:
                     _collect_authentication_inline(session)
                 elif "Journey" in menu_items[idx]:
                     _collect_journey_inline(session)
-                elif menu_items[idx] in ("Build Living Test Plan", "Review Test Plan"):
+                elif menu_items[idx] in ("Build Requirements", "Review Requirements"):
                     await build_test_plan(session)
-                elif menu_items[idx] in ("Expand into Test Rows", "Review Test Rows"):
+                elif menu_items[idx] in ("Build Test Cases", "Review Test Cases"):
                     build_test_table_interactive(session)
                 elif menu_items[idx] == "Run Intelligent Pipeline":
                     # Clear the flag first so the exit code reflects THIS run, not a
@@ -697,7 +697,7 @@ The interactive session walks through:
   3. Enter User Story   paste a story or upload a file
   4. Enter Target URLs  name the site(s) the generated tests will drive
 Then, all optional: Consent Mode, POM Mode (off by default), authentication,
-journey, the test plan - and finally 'Run Intelligent Pipeline' writes
+journey, Requirements to Test, Test Cases - and finally 'Run Intelligent Pipeline' writes
 Playwright pytest tests, runs them, and reads the evidence.
 
 Evidence search and export (AI-028):

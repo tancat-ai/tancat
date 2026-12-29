@@ -621,7 +621,9 @@ def generator_page() -> None:
                 if isinstance(current_plan, TestPlan):
                     reviewed_count = len(current_plan.reviewed_ids)
                     total_count = len(current_plan.conditions)
-                    status_text = "Ready for generation" if current_plan.is_ready_for_generation else "Review pending"
+                    status_text = (
+                        "Requirements signed off" if current_plan.is_ready_for_generation else "Review pending"
+                    )
                     st.write(f"Story Ref: `{current_plan.story_ref}`")
                     st.write(f"Requirements reviewed: `{reviewed_count}/{total_count}`")
                     st.write(f"Status: `{status_text}`")
@@ -780,8 +782,10 @@ def generator_page() -> None:
                     st.warning(f"Generation is locked until every requirement is reviewed. Pending: {pending_ids}")
                 elif not current_plan.is_ready_for_generation:
                     st.info("All requirements are reviewed. Add tester sign-off to unlock generation.")
+                elif isinstance(st.session_state.get("test_table"), TestTable):
+                    st.success("Requirements signed off. Review and confirm the test cases below.")
                 else:
-                    st.success("Requirements signed off. Generation is unlocked.")
+                    st.success("Requirements signed off.")
 
     # ------------------------------------------------------------------
     # Test Cases (AI-034 Phase 2) - one row per scenario built from the requirements

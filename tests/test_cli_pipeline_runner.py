@@ -70,7 +70,12 @@ def test_plan_gate_cancel_leaves_generation_locked(capsys: pytest.CaptureFixture
     assert session.plan_confirmed is False
     assert "Cancel" in seen
     assert "Skip sign-off" not in seen
-    assert "Plan not signed off" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "Requirements to Test" in out
+    assert "Built 1 requirement." in out
+    assert "Living Test Plan" not in out
+    assert "Plan built" not in out
+    assert "Requirements not signed off" in out
 
 
 # ── parse_target_urls ───────────────────────────────────────────────────
@@ -389,6 +394,9 @@ class TestTestTableInteractive:
         assert session.test_table.bulk_confirmed_row_ids == {"T01", "T02"}  # type: ignore[union-attr]
         captured = capsys.readouterr()
         assert "bulk" in captured.out
+        assert "Test Cases" in captured.out
+        assert "All test cases confirmed in bulk" in captured.out
+        assert "Test Table" not in captured.out
 
     def test_use_plan_as_it_is_leaves_table_unconfirmed(self, capsys: pytest.CaptureFixture) -> None:
         session = self._session()
@@ -406,11 +414,11 @@ class TestTestTableInteractive:
 
         assert session.test_table is not None
         assert session.test_table_confirmed is False
-        assert "Use the plan as it is" in seen
+        assert "Use the requirements as they are" in seen
         assert "Skip" not in seen
         captured = capsys.readouterr()
-        assert "Using the plan as it is" in captured.out
-        assert "without row confirmation" in captured.out
+        assert "Using the requirements as they are" in captured.out
+        assert "without confirming test cases" in captured.out
 
     def test_requires_signed_off_plan(self, capsys: pytest.CaptureFixture) -> None:
         session = self._session()
@@ -428,7 +436,7 @@ class TestTestTableInteractive:
         build_test_table_interactive(session)
         assert session.test_table is None
         captured = capsys.readouterr()
-        assert "No plan" in captured.out
+        assert "No requirements" in captured.out
 
     def test_llm_failure_falls_back_to_conditions(self, capsys: pytest.CaptureFixture) -> None:
         """Expansion failure must not crash the CLI — proceed without a table."""
@@ -437,7 +445,7 @@ class TestTestTableInteractive:
             build_test_table_interactive(session)
         assert session.test_table is None
         captured = capsys.readouterr()
-        assert "Could not expand" in captured.out
+        assert "Could not build" in captured.out
 
     def test_display_rows_table_prints_rows(self, capsys: pytest.CaptureFixture) -> None:
         _display_test_rows_table(self._expanded_table())
