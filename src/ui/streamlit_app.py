@@ -1239,6 +1239,7 @@ def run_fix_page() -> None:
                 from src.pipeline_models import ExportMode
 
                 export_mode = ExportMode.FLAT if "Flat" in export_mode_choice else ExportMode.POM
+                st.session_state.pop("export_result", None)
 
                 try:
                     with st.status("Exporting clean test package...", expanded=True) as status:
@@ -1246,14 +1247,16 @@ def run_fix_page() -> None:
                         st.write(f"Source: {source_path}")
                         st.write(f"Mode: {'POM' if export_mode == ExportMode.POM else 'Flat'}")
 
+                        # j-0589: keep exports in the visible workspace folder,
+                        # not relative to wherever the installed app was started.
+                        export_base = get_storage().workspace_dir() / "exported_tests"
                         result = export_clean_suite(
                             source_package_dir=source_path,
                             export_mode=export_mode,
-                            output_base_dir="exported_tests",
+                            output_base_dir=str(export_base),
                             story_slug=st.session_state.get("story_slug", ""),
                         )
 
-                        st.success(f"Exported to: `{result.export_dir}`", icon=":material/check_circle:")
                         st.write(f"- Test files: {len(result.test_files)}")
                         st.write(f"- Page objects: {len(result.page_objects)}")
                         st.write("- Conftest: 1")
@@ -1267,11 +1270,13 @@ def run_fix_page() -> None:
                     st.error(f"Export failed: {exc}", icon=":material/error:")
 
             export_result = st.session_state.get("export_result")
-            if export_result and not st.session_state.get("export_button_pressed"):
-                st.info(
-                    f"Last export: `{export_result.export_dir}` — {len(export_result.test_files)} test(s)",
-                    icon=":material/info:",
+            if export_result:
+                export_path = Path(str(export_result.export_dir)).resolve()
+                st.success(
+                    f"Test package exported to: `{export_path}`",
+                    icon=":material/check_circle:",
                 )
+                st.caption("Open this folder to see the package.")
 
     if st.session_state.get("pipeline_bug_report"):
         st.subheader("Bug report", icon=":material/bug_report:")

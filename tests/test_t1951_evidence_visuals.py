@@ -152,12 +152,12 @@ class TestSuiteHeatmap:
         assert re.search(r"After failure: (\d+)", html).group(1) == "2"  # type: ignore[union-attr]
         assert re.search(r"Failed: (\d+)", html).group(1) == "1"  # type: ignore[union-attr]
         assert re.search(r"Skipped: (\d+)", html).group(1) == "1"  # type: ignore[union-attr]
-        assert "Tests on this page:</strong> 4 (passed 1, failed 2, skipped 1)" in html
-        assert "<strong>Checks recorded:</strong> 9 (7 shown as circles, 2 with no element position)" in html
-        assert "Opened this page: 4 times" in html
+        assert "Tests that reached this page:</strong> 4 (passed 1, failed 2, skipped 1)" in html
+        assert "<strong>Click, fill and check steps:</strong> 9 (7 shown as circles, 2 with no circle)" in html
+        assert "Direct page opens:</strong> 4" in html
         assert "Screenshot 1 of 2" in html and "Screenshot 2 of 2" in html
         assert "evidence points" not in html
-        assert "Checks with no element position (2)" in html
+        assert "Steps with no position on the screenshot (2)" in html
         assert "p.text-center" in html
         assert "product list" in html
 
@@ -184,9 +184,9 @@ class TestSuiteHeatmap:
         assert re.search(r"Passed: (\d+)", html).group(1) == "1"  # type: ignore[union-attr]
         assert re.search(r"After failure: (\d+)", html).group(1) == "1"  # type: ignore[union-attr]
         assert re.search(r"Failed: (\d+)", html).group(1) == "1"  # type: ignore[union-attr]
-        assert "Checks with no element position (1)" in html
+        assert "Steps with no position on the screenshot (1)" in html
         assert "Blue Top price" in html
-        assert "Tests on this page:</strong> 1 (passed 0, failed 1, skipped 0)" in html
+        assert "Tests that reached this page:</strong> 1 (passed 0, failed 1, skipped 0)" in html
 
     def test_the_validator_certifies_the_fixture_heatmap(self, evidence_dir: Path) -> None:
         for url in (PRODUCTS, CART):

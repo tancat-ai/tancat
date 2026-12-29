@@ -152,7 +152,7 @@ def test_generate_suite_heatmap_includes_status_colors(tmp_path: Path) -> None:
 
     html = generate_suite_heatmap(evidence_dir=evidence_dir, page_url="https://example.com/page1")
     assert "Suite Heatmap" in html
-    assert "Per-URL Element Coverage" in html
+    assert "Steps on This Page" in html
     # Should include status color references
     assert "#1D9E75" in html  # passed green
     assert "#FAC775" in html  # partial_pass yellow

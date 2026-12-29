@@ -113,7 +113,7 @@ def test_mixed_steps_produce_after_failure_bucket_not_passed(tmp_path: Path) -> 
     assert re.search(r"Passed: (\d+)", html).group(1) == "1"  # type: ignore[union-attr]
     assert re.search(r"Failed: (\d+)", html).group(1) == "1"  # type: ignore[union-attr]
     assert re.search(r"After failure: (\d+)", html).group(1) == "2"  # type: ignore[union-attr]
-    assert "Checks recorded:</strong> 4 (4 shown as circles, 0 with no element position)" in html
+    assert "Click, fill and check steps:</strong> 4 (4 shown as circles, 0 with no circle)" in html
     assert 'data-filter="after_failure"' in html
     assert ">After failure</button>" in html
     assert "● After failure" in html
@@ -159,7 +159,7 @@ def test_after_failure_step_without_position_is_listed_not_passed(tmp_path: Path
     (evidence / "test_test_unlocated_later.evidence.json").write_text(json.dumps(sidecar), encoding="utf-8")
     html = generate_suite_heatmap(evidence_dir=evidence, page_url="https://example.com/page")
     assert "After failure: 1" in html
-    assert "Checks with no element position (1)" in html
+    assert "Steps with no position on the screenshot (1)" in html
     assert "After failure</span>" in html and "Later unseen" in html
     assert "Passed: 0" in html
     assert [i for i in validate_suite_heatmap(evidence, "https://example.com/page") if i.severity == "error"] == []
@@ -169,14 +169,14 @@ def test_fixture_counts_products_and_cart_keep_test_outcomes() -> None:
     products = generate_suite_heatmap(evidence_dir=FIXTURE_EVIDENCE, page_url=PRODUCTS)
     assert "Passed: 5" in products and "After failure: 2" in products
     assert "Failed: 1" in products and "Skipped: 1" in products
-    assert "<strong>Checks recorded:</strong> 9 (7 shown as circles, 2 with no element position)" in products
-    assert "Tests on this page:</strong> 4 (passed 1, failed 2, skipped 1)" in products
+    assert "<strong>Click, fill and check steps:</strong> 9 (7 shown as circles, 2 with no circle)" in products
+    assert "Tests that reached this page:</strong> 4 (passed 1, failed 2, skipped 1)" in products
     assert validate_suite_heatmap(FIXTURE_EVIDENCE, PRODUCTS) == []
 
     cart = generate_suite_heatmap(evidence_dir=FIXTURE_EVIDENCE, page_url=CART)
     assert "Passed: 1" in cart and "After failure: 1" in cart and "Failed: 1" in cart
-    assert "<strong>Checks recorded:</strong> 3 (2 shown as circles, 1 with no element position)" in cart
-    assert "Tests on this page:</strong> 1 (passed 0, failed 1, skipped 0)" in cart
+    assert "<strong>Click, fill and check steps:</strong> 3 (2 shown as circles, 1 with no circle)" in cart
+    assert "Tests that reached this page:</strong> 1 (passed 0, failed 1, skipped 0)" in cart
     assert validate_suite_heatmap(FIXTURE_EVIDENCE, CART) == []
 
 

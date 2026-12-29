@@ -149,11 +149,13 @@ def _suite_heatmap_lines(
     if evidence_dir is None or not evidence_dir.is_dir() or not urls:
         return []
     lines = [
-        "        <h2>Suite Heatmap - Per-URL Element Coverage</h2>",
-        "        <p class='timestamp'>Which elements each page of the product was exercised on, across the whole suite. "
-        "A circle's number is how many times that element was hit; its colour is the outcome. "
-        "Steps that ran after an earlier failure are marked After failure in amber and are not counted as passed. "
-        "Every marker sits on the frame the step was measured on.</p>",
+        "        <h2>Suite Heatmap - Steps on Each Page</h2>",
+        "        <p class='timestamp'>This section shows where test steps ran on each page. "
+        "It is not a page coverage map. A circle marks an element that a test clicked, filled, or checked. "
+        "The number in a circle is how many different tests used that element; its colour is the result. "
+        "A page can be reached without a circle. The page block gives the counts of tests that reached it "
+        "and direct page opens. Steps that ran after an earlier failure are marked After failure in amber "
+        "and are not counted as passed. Every marker sits on the screenshot it was measured on.</p>",
     ]
     for idx, url in enumerate(urls):
         try:

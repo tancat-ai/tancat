@@ -30,7 +30,7 @@ from src.heatmap_utils import (
     build_story_confidence,
     generate_suite_heatmap,
 )
-from src.report_builder import EVIDENCE_FONT_FAMILY
+from src.report_builder import EVIDENCE_FONT_FAMILY, PAGE_FONT_FAMILY
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURE_EVIDENCE = ROOT / "fixtures" / "evidence_visuals_fresh_run" / "runs" / "20261216-133759-generate" / "evidence"
@@ -165,25 +165,25 @@ def test_relevant_suggestion_shows_stability_not_false_relevance(tmp_path: Path)
 
 def test_suite_heatmap_summary_explains_checks_tests_and_screenshots() -> None:
     html = generate_suite_heatmap(evidence_dir=FIXTURE_EVIDENCE, page_url=PRODUCTS)
-    assert "<strong>Checks recorded:</strong> 9 (7 shown as circles, 2 with no element position)" in html
+    assert "<strong>Click, fill and check steps:</strong> 9 (7 shown as circles, 2 with no circle)" in html
     assert "Passed: 5" in html and "Failed: 1" in html and "Skipped: 1" in html and "After failure: 2" in html
-    assert "Opened this page: 4 times (once per test that navigated here)" in html
-    assert "<strong>Tests on this page:</strong> 4 (passed 1, failed 2, skipped 1)" in html
+    assert "Direct page opens:</strong> 4" in html
+    assert "<strong>Tests that reached this page:</strong> 4 (passed 1, failed 2, skipped 1)" in html
     assert "evidence points" not in html
     assert "Points:" not in html
     assert "Screenshot 1 of 2" in html and "Screenshot 2 of 2" in html
     assert "page height 8729 px" in html and "page height 7813 px" in html
-    assert "checks recorded, " in html and "circles shown" in html
+    assert "click, fill and check steps, " in html and "circles shown" in html
 
 
 def test_suite_heatmap_table_names_what_was_checked_and_links_circles() -> None:
     html = generate_suite_heatmap(evidence_dir=FIXTURE_EVIDENCE, page_url=PRODUCTS)
     assert "Elements on this screenshot" in html
     assert "click a circle to highlight its row" in html
-    assert "What was checked" in html
-    assert "A check is one step in one test." in html
-    assert "These checks failed or were skipped before an element could be located" in html
-    assert "Checks with no element position (2)" in html
+    assert "Step label" in html
+    assert "A step is one action or check in one test." in html
+    assert "These steps failed or were skipped before an element could be found" in html
+    assert "Steps with no position on the screenshot (2)" in html
     # clicking / hovering a circle now reaches the table row
     assert "highlightRow" in html
     assert "data-element-idx" in html
@@ -202,10 +202,11 @@ def test_all_evidence_views_use_the_page_font_family() -> None:
         title="TC01.01",
     )
     heatmap = generate_suite_heatmap(evidence_dir=FIXTURE_EVIDENCE, page_url=PRODUCTS)
-    for html in (journey, overlay, heatmap):
+    for html in (journey, overlay):
         assert EVIDENCE_FONT_FAMILY in html
+    assert PAGE_FONT_FAMILY in heatmap
     stories = build_story_confidence(FIXTURE_EVIDENCE)
-    assert build_confidence_heatmap(stories).layout.font.family == EVIDENCE_FONT_FAMILY
+    assert build_confidence_heatmap(stories).layout.font.family == PAGE_FONT_FAMILY
     entries = load_gantt_entries(FIXTURE_EVIDENCE)
     assert build_gantt_chart(entries).layout.font.family == EVIDENCE_FONT_FAMILY
 

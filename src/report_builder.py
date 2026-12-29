@@ -27,9 +27,14 @@ from src.evidence_loader import (
 )
 from src.pytest_output_parser import RunResult, TestResult, is_run_result
 
-#: The font family the Evidence page uses (Streamlit theme font = monospace).
-#: Generated evidence HTML and Plotly charts use the same family so the page
-#: does not switch fonts between panels (d-0340).
+#: The font stack the Evidence page and the HTML report use. Streamlit loads
+#: "Source Sans"; the standalone HTML report asks for the system sans faces.
+#: Reader-facing evidence panels and charts use this stack so their text matches
+#: the page around them (j-0589).
+PAGE_FONT_FAMILY = "'Source Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+
+#: Legacy monospace family still used by the code-like evidence panels and
+#: charts that have not moved to the page font (d-0340).
 EVIDENCE_FONT_FAMILY = "'Source Code Pro', monospace"
 
 

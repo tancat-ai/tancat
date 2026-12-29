@@ -98,10 +98,11 @@ Four tabs cover the different questions:
 - **Per-test results & overview** - the searchable, filterable table of every
   test result, export in several formats, and the test pack overview totals and
   charts.
-- **Suite heatmap** - what passed, failed or was skipped on each page of the
-  suite.
-- **Coverage heatmap** - story confidence at a glance: confirmed, unverified,
-  and gaps.
+- **Suite heatmap** - where the tests clicked, filled, or checked on each page.
+  Each circle is one element, with its result and the number of tests that used
+  it. It is not a page coverage map.
+- **Coverage heatmap** - the story coverage overview: one block per story,
+  showing its tests passed, failed, or were skipped.
 - **Test durations** - how long each test took, and how a test journey unfolded
   over time.
 

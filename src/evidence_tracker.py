@@ -710,6 +710,7 @@ class EvidenceTracker:
 
         bbox = None
         viewport_pct = None
+        text_pct = None
         doc_width: int | None = None
         doc_height: int | None = None
 
@@ -769,10 +770,46 @@ class EvidenceTracker:
                     "x": min(100.0, max(0.0, (doc_center_x / dw) * 100)),
                     "y": min(100.0, max(0.0, (doc_center_y / dh) * 100)),
                 }
+
+                # j-0589: a wide text block (h1, paragraph) has a box centre
+                # in blank space. Record the actual text rectangle so the suite
+                # heatmap can draw its check marker on the words. Best effort:
+                # old mocks and detached nodes simply leave this absent.
+                try:
+                    raw_text_rect = loc.evaluate(
+                        """el => {
+                            const range = document.createRange();
+                            range.selectNodeContents(el);
+                            const rect = range.getBoundingClientRect();
+                            if (!rect || rect.width <= 0 || rect.height <= 0) return null;
+                            return {
+                                x: rect.left + window.scrollX,
+                                y: rect.top + window.scrollY,
+                                width: rect.width,
+                                height: rect.height,
+                            };
+                        }""",
+                        timeout=PROBE_TIMEOUT_MS,
+                    )
+                except Exception:
+                    raw_text_rect = None
+                if isinstance(raw_text_rect, dict):
+                    try:
+                        rect_w = float(raw_text_rect.get("width") or 0.0)
+                        rect_h = float(raw_text_rect.get("height") or 0.0)
+                        if rect_w > 0 and rect_h > 0:
+                            text_cx = float(raw_text_rect.get("x") or 0.0) + rect_w / 2.0
+                            text_cy = float(raw_text_rect.get("y") or 0.0) + rect_h / 2.0
+                            text_pct = {
+                                "x": min(100.0, max(0.0, (text_cx / dw) * 100)),
+                                "y": min(100.0, max(0.0, (text_cy / dh) * 100)),
+                            }
+                    except TypeError, ValueError:
+                        text_pct = None
         except Exception:
             pass
 
-        return {
+        metadata: dict[str, Any] = {
             "tag": tag,
             "element_id": element_id if element_id else None,
             "test_id": test_id if test_id else None,
@@ -784,6 +821,9 @@ class EvidenceTracker:
             "doc_height": doc_height,
             "measured_url": measured_url,
         }
+        if text_pct is not None:
+            metadata["text_pct"] = text_pct
+        return metadata
 
     def _record_step(
         self,

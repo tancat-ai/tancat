@@ -96,8 +96,10 @@ def _write_free_licence(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None
 def _render_run_fix(saved_path: str) -> None:  # pragma: no cover - executed by AppTest
     import streamlit as st
 
+    from src.storage import reset_storage
     from src.ui.streamlit_app import _init_session_state, run_fix_page
 
+    reset_storage()
     _init_session_state()
     st.session_state["pipeline_saved_path"] = saved_path
     st.session_state["pipeline_results"] = "def test_demo(page):\n    pass\n"
@@ -154,7 +156,7 @@ def test_export_clean_suite_exports_real_generated_package_from_either_path(
 def test_run_fix_ui_exports_from_a_saved_test_file_path(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _write_free_licence(monkeypatch, tmp_path)
     _package, test_file = _make_generated_package(tmp_path)
-    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("TANCAT_ARTEFACTS_ROOT", str(tmp_path / "artefacts"))
     at = _ui_app(monkeypatch, test_file)
     assert not at.exception, at.exception
 
@@ -164,8 +166,8 @@ def test_run_fix_ui_exports_from_a_saved_test_file_path(monkeypatch: pytest.Monk
     assert not at.exception, at.exception
     assert not at.error, [error.value for error in at.error]
 
-    exported_files = list((tmp_path / "exported_tests").glob("*/test_flow.py"))
-    assert len(exported_files) == 1, list((tmp_path / "exported_tests").glob("*"))
+    exported_files = list((tmp_path / "artefacts" / "exported_tests").glob("*/test_flow.py"))
+    assert len(exported_files) == 1, list((tmp_path / "artefacts" / "exported_tests").glob("*"))
     text = exported_files[0].read_text(encoding="utf-8")
     assert "def test_tc01_01_home" in text
     assert "evidence_tracker" not in text

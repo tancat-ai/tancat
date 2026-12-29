@@ -335,9 +335,12 @@ def test_coverage_heatmap_explains_small_run_and_colour_key(tmp_path: Path, monk
     at.run(timeout=20)
     assert not at.exception, at.exception
     captions = " ".join(str(caption.value) for caption in at.caption)
-    assert "Small run: 3 tests in one story" in captions
+    markdown = " ".join(str(item.value) for item in at.markdown)
+    assert "This run has one story, so the chart has one block." in captions
     assert "Colour key:" in captions
     assert "dark green = tester confirmed" in captions
+    assert "Story S01 has 3 tests: 3 passed, 0 failed, 0 skipped." in markdown
+    assert "pale green" in markdown
 
 
 def test_coverage_heatmap_empty_state_keeps_plain_info(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
