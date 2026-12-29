@@ -1206,7 +1206,7 @@ def run_fix_page() -> None:
             # Markdown is Pro-only, so the field is hidden on a free licence.
             from src.licensing.license import feature_enabled
             from src.report_formats import DEFAULT_JIRA_PROJECT_KEY, normalise_jira_project_key
-            from src.usage_meter import UsageMeter
+            from src.usage_meter import JIRA_REQUIRES_PRO_MESSAGE, UsageMeter
 
             _jira_available = feature_enabled("jira_export") or not UsageMeter().enforcement_on
             if _jira_available:
@@ -1227,7 +1227,7 @@ def run_fix_page() -> None:
                 if _edited_jira_key != _stored_jira_key:
                     save_setting(SETTING_JIRA_PROJECT_KEY, _edited_jira_key)
             else:
-                st.caption("Jira Project Key is a Pro feature. Activate a Pro licence key to use it.")
+                st.caption(JIRA_REQUIRES_PRO_MESSAGE)
 
             if st.button(
                 "Export Clean Package",
