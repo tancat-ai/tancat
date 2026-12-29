@@ -25,6 +25,7 @@ import re
 import time
 from collections import Counter
 from collections.abc import Sequence
+from functools import lru_cache
 from pathlib import Path
 
 from src.pdf_ingest import doc_chunk_key
@@ -34,6 +35,7 @@ from src.rag_store import (
     MilvusLiteBackend,
     RAGStore,
     SentenceTransformerEmbedder,
+    golden_dedup_key,
 )
 from src.storage import StorageBackend, get_storage
 
@@ -51,7 +53,13 @@ _MARKER_FILENAME = ".rag_bundled_seeded.json"
 
 
 def _repo_root() -> Path:
-    """Repo root (``pyproject.toml`` lives there)."""
+    """Root that holds the shipped pack, in a checkout and in an installed wheel.
+
+    In a source tree this is the repository root (next to ``pyproject.toml``).
+    In an installed wheel it is ``site-packages``; the wheel carries the same
+    repo-relative paths there via the hatchling force-include mapping, so the
+    loaders resolve both without using the current working directory.
+    """
     return Path(__file__).resolve().parent.parent
 
 
@@ -436,6 +444,18 @@ def ensure_bundled_seeded(
 # ---------------------------------------------------------------------------
 # Store diagnostics (AI-035 store management carry-over)
 # ---------------------------------------------------------------------------
+
+
+@lru_cache(maxsize=1)
+def bundled_example_count() -> int:
+    """Number of bundled golden examples shipped with TanCat.
+
+    Matches the golden count a full ``ensure_bundled_seeded`` writes: repeated
+    examples inside the dataset collapse to one entry through
+    :func:`golden_dedup_key`, so a fresh Settings page can show the real
+    shipped count before the store has been seeded (no misleading 0).
+    """
+    return len({golden_dedup_key(pattern) for pattern in build_bundled_patterns()})
 
 
 def store_stats(store: RAGStore | None = None) -> dict[str, int]:
