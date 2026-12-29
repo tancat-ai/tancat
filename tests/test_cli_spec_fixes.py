@@ -72,7 +72,7 @@ def test_the_leave_message_names_what_persists(
 
     assert code == 0
     assert (
-        "Your story, URL and plan are not saved between runs; your LLM settings, consent mode and POM mode are."
+        "Your story, URL and requirements are not saved between runs; your LLM settings, consent mode and POM mode are."
     ) in out
     assert "Jira key" not in out
     assert "Quitting without saving" not in out

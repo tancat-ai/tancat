@@ -261,7 +261,7 @@ NAV_STEPS: list[dict[str, Any]] = [
         prompt="Enter selection:",
         send="Q",
         expect=(
-            "Your story, URL and plan are not saved between runs; your LLM settings, consent mode and POM mode are."
+            "Your story, URL and requirements are not saved between runs; your LLM settings, consent mode and POM mode are."
         ),
         timeout=30,
     ),
@@ -306,14 +306,14 @@ FULL_STEPS: list[dict[str, Any]] = [
         expect="Skipping journey builder",
         timeout=30,
     ),
-    # Build Living Test Plan -> sign off
-    dict(prompt="Enter selection:", choice="Build Living Test Plan", expect="Plan built:", timeout=900),
+    # Build Requirements -> sign off
+    dict(prompt="Enter selection:", choice="Build Requirements", expect="Requirements to Test", timeout=900),
     dict(prompt="Enter selection:", choice="Sign off and confirm", expect="Tester name:", timeout=30),
     dict(prompt="Tester name:", send="", expect="Sign-off notes", timeout=30),
-    dict(prompt="Sign-off notes", send="", expect="Plan signed off.", timeout=30),
-    # Expand into Test Rows -> confirm
-    dict(prompt="Enter selection:", choice="Expand into Test Rows", expect="Confirm all rows", timeout=900),
-    dict(prompt="Enter selection:", choice="Confirm all rows", expect="All test rows confirmed.", timeout=30),
+    dict(prompt="Sign-off notes", send="", expect="Requirements signed off.", timeout=30),
+    # Build Test Cases -> confirm
+    dict(prompt="Enter selection:", choice="Build Test Cases", expect="Confirm all test cases", timeout=900),
+    dict(prompt="Enter selection:", choice="Confirm all test cases", expect="All test cases confirmed.", timeout=30),
     # Run Intelligent Pipeline (LLM + scrape + generation)
     dict(
         prompt="Enter selection:",
@@ -422,7 +422,7 @@ FULL_STEPS: list[dict[str, Any]] = [
         prompt="Enter selection:",
         send="q",
         expect=(
-            "Your story, URL and plan are not saved between runs; your LLM settings, consent mode and POM mode are."
+            "Your story, URL and requirements are not saved between runs; your LLM settings, consent mode and POM mode are."
         ),
         timeout=30,
     ),

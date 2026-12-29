@@ -64,9 +64,9 @@ def single_condition_warning(spec_text: str, conditions: list[TestCondition]) ->
     if len((spec_text or "").strip()) <= MULTI_CONCERN_MIN_CHARS:
         return None
     return (
-        "Only 1 condition was derived from this story. If it describes several distinct "
+        "Only 1 requirement was derived from this story. If it describes several distinct "
         "checks, list them as numbered acceptance criteria (1. ..., 2. ..., plus a "
-        "(Total: N criteria) line) so each one becomes its own test."
+        "(Total: N criteria) line) so each one becomes its own requirement."
     )
 
 

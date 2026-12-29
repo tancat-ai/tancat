@@ -58,7 +58,7 @@ async def main() -> int:
     failures = 0
 
     # ── 1. Plan (deterministic numbered ACs) ──────────────────────────────
-    print("\n[1] Build Living Test Plan (SpecAnalyzer)")
+    print("\n[1] Build Requirements (SpecAnalyzer)")
     analyzer = SpecAnalyzer()
     conditions = analyzer.analyze(STORY)
     plan = TestPlan.from_conditions(story_ref="story_test_table_uat", sprint="Backlog", conditions=conditions)
@@ -68,7 +68,7 @@ async def main() -> int:
     if len(plan.conditions) < 2:
         failures += 1
 
-    # ── 2. Expand into Test Rows (LLM) ────────────────────────────────────
+    # -- 2. Build Test Cases (LLM) -----------------------------------------
     print("\n[2] Expand conditions into Test Rows (TestTableExpander)")
     expander = TestTableExpander()
     table = expander.expand_conditions(plan.conditions)

@@ -7,16 +7,18 @@ description: How the TanCat pipeline works - story analysis, live DOM scraping, 
 The pipeline turns a story into a runnable test file in six stages. Two of them
 use the LLM; the middle ones work on the real page.
 
-## 1. Story analysis and the living test plan
+## 1. Story analysis: requirements and test cases
 
-The story is split into acceptance criteria. TanCat builds a plan - one row per
-criterion - and asks you to review and sign it off before any test is written.
-This is the last cheap place to fix an ambiguous story.
+The story is split into acceptance criteria. TanCat builds the requirements to
+test - one row per criterion - and asks you to review each row and sign off.
+This is the last cheap place to fix an ambiguous story. TanCat then builds the
+test cases, one row per scenario, for you to review and confirm before any test
+is written.
 
 ## 2. Skeleton generation (LLM)
 
-For each criterion the LLM writes a pytest function with a typed placeholder
-where a locator belongs:
+For each confirmed test case the LLM writes a pytest function with a typed
+placeholder where a locator belongs:
 
 ```python
 @pytest.mark.evidence(condition_ref="TC-04", story_ref="S01")

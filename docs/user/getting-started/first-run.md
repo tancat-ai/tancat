@@ -27,7 +27,7 @@ actually produces.
     1. Launch the UI with `bash launch_ui.sh`.
     2. Press **Check My LLM** and show the green report.
     3. Paste the story below into **Requirements**.
-    4. Build the living test plan, review it, and sign it off.
+    4. Build the requirements, review each one, and sign off. TanCat then builds the test cases.
     5. Press **Run Intelligent Pipeline**.
     6. Open **Run & Fix**, run the suite, and show the result line.
     7. Open **Evidence & Reports** and show one per-step screenshot.
@@ -54,10 +54,12 @@ Set the target URL to `https://automationexercise.com` when the UI asks for it.
 
 ## What happens
 
-1. **Plan.** TanCat analyses the story and builds a living test plan - one row
-   per acceptance criterion. Review it and sign it off.
-2. **Generate.** The LLM writes one pytest function per criterion, with a
-   placeholder where each locator belongs.
+1. **Requirements and test cases.** TanCat analyses the story and builds the
+   requirements to test - one row per acceptance criterion. Review each row and
+   sign off. TanCat then builds the test cases - one row per scenario - for you
+   to confirm before generation.
+2. **Generate.** The LLM writes one pytest function per confirmed test case,
+   with a placeholder where each locator belongs.
 3. **Scrape.** TanCat opens the page and captures the real DOM.
 4. **Resolve.** Each placeholder is scored against the scraped elements and
    replaced with the best selector.

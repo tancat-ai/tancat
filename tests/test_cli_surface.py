@@ -312,6 +312,51 @@ def test_interactive_exit_code_reflects_the_latest_run(
     assert rc == 0, "a successful latest run must exit 0 despite the earlier failure"
 
 
+def test_interactive_menu_uses_requirements_and_test_cases_names(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The interactive menu names the same two steps as the browser UI."""
+    import asyncio
+
+    from src.cli.session import Session
+    from src.test_table import TestRow, TestTable
+
+    for table_state, expected_item in ((None, "Build Test Cases"), ("confirmed", "Review Test Cases")):
+        session = Session(
+            raw_requirements="As a user I want to log in so that I can access my account.",
+            starting_url="https://example.com/",
+            plan_confirmed=True,
+        )
+        if table_state:
+            session.test_table = TestTable(
+                rows=[TestRow(id="T01", condition_ref="TC01.01", intent="Open page", expected_action="ASSERT")],
+                confirmed_ids={"T01"},
+            )
+            session.test_table_confirmed = True
+        monkeypatch.setattr(cli_main, "create_session", lambda current=session: current)
+        monkeypatch.setattr(cli_main, "_apply_session_llm_config", lambda _session: None)
+        monkeypatch.setattr(cli_main, "_apply_project_storage", lambda: None)
+        monkeypatch.setattr(cli_main, "_offer_found_endpoint", lambda _session: None)
+        seen: list[list[str]] = []
+
+        def fake_print_menu(
+            options: list[str],
+            *args: object,
+            _seen: list[list[str]] = seen,
+            **kwargs: object,
+        ) -> int:
+            _seen.append(list(options))
+            return -1
+
+        monkeypatch.setattr(cli_main, "print_menu", fake_print_menu)
+        assert asyncio.run(cli_main.interactive_session()) == 0
+        labels = seen[-1]
+        assert "Review Requirements" in labels
+        assert expected_item in labels
+        for old_name in ("Build Living Test Plan", "Review Test Plan", "Expand into Test Rows", "Review Test Rows"):
+            assert old_name not in labels
+
+
 @pytest.mark.slow
 @pytest.mark.integration
 def test_run_e2e_through_product_cli_matches_action_path(
