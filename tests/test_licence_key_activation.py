@@ -121,6 +121,18 @@ def test_a_triggered_limit_says_the_key_is_on_its_maximum_machines(
     assert not cache.exists(), "a refused activation must not write a licence"
 
 
+def test_a_blank_key_asks_for_the_key_without_calling_the_relay(monkeypatch: pytest.MonkeyPatch, cache: Path) -> None:
+    sent = _relay(monkeypatch, 200, _activation_body())
+
+    result = keys.activate("   ", path=cache)
+
+    assert not result.ok
+    assert result.code == keys.EMPTY_KEY
+    assert result.message == "Enter your licence key before activating."
+    assert sent == []
+    assert not cache.exists()
+
+
 def test_an_unknown_key_is_not_recognised(monkeypatch: pytest.MonkeyPatch, cache: Path) -> None:
     _relay(monkeypatch, 404, {})
 

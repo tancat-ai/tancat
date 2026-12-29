@@ -44,7 +44,7 @@ def _saved_index(options: tuple[str, ...], stored_value: str, default: str) -> i
 _OCR_LABELS: dict[str, str] = {
     "auto": "Automatic - PDF text, then OCR for scanned pages",
     "cpu": "CPU - OCR for scanned pages on the CPU",
-    "power": "Power - OCR for scanned pages on a CUDA/ROCm GPU",
+    "power": "Power - OCR for scanned pages on a compatible graphics card",
 }
 _OCR_LEGACY_NAMES: dict[str, str] = {
     "pymupdf": "auto",
@@ -78,7 +78,7 @@ def _gpu_unavailable_reason() -> str | None:
     except ImportError:
         return torch_missing
     if not torch.cuda.is_available():
-        return "The GPU OCR option is hidden: no CUDA/ROCm GPU is available on this machine."
+        return "The GPU OCR option is hidden: this machine has no compatible graphics card."
     if not _module_available("transformers"):
         return (
             "The GPU OCR option is hidden: the `transformers` package is not installed in this "
@@ -191,7 +191,7 @@ class SidebarConfig:
         pom_mode = box.toggle(
             "Page Object Model",
             value=bool(st.session_state.pom_mode),
-            help="Generate tests using Page Object Model classes with evidence-aware locators",
+            help="Generate tests using Page Object Model classes: reusable page classes instead of one test file.",
             key="pom_mode_toggle",
         )
         st.session_state.pom_mode = pom_mode
@@ -402,14 +402,15 @@ class SidebarConfig:
             store = FlowMemoryStore()
             stats = store.stats()
         except Exception:
-            box.caption("Page Flows: unavailable right now.")
+            box.caption("Page flows: unavailable right now.")
             return
 
         if int(stats.get("patterns", 0)) == 0:
-            box.caption("Page Flows: no flows learned yet - run a passing suite to learn them.")
+            box.caption("Page flows (navigation steps learned from passing runs): none learned yet.")
             return
 
         box.subheader("Learned Page Flows")
+        box.caption("Page flows are navigation steps learned from passing runs.")
         box.caption(format_flow_stats_summary(stats))
 
         prune_key = "prune_flows_confirm"
@@ -660,9 +661,8 @@ class SidebarConfig:
         """Activate a key, or show what this machine holds (owner, 2026-11-26).
 
         The key is activated **once** here; after that every screen reads the stored
-        licence. The panel says where the licence lives (and which variable points at
-        it), and when it is checked, because that is the only moment a disabled key
-        would be noticed (t-1524).
+        licence. The panel says where the licence lives and when it is checked,
+        because that is the only moment a disabled key would be noticed (t-1524).
         """
         import os
 
@@ -672,10 +672,7 @@ class SidebarConfig:
         box = container if container is not None else st.sidebar
         configured = os.environ.get(CACHE_ENV, "").strip()
         path = configured or str(default_licence_path())
-        label = f"Licence file: {path}"
-        if configured:
-            label += f" (set by {CACHE_ENV})"
-        box.caption(label)
+        box.caption(f"Licence file: {path}")
 
         level = SidebarConfig.licence_level(status)
         if level in ("pro", "inactive", "window_closed"):
@@ -754,7 +751,8 @@ class SettingsPage:
                 "- `OCR_BACKEND` chooses how PDFs are read when no choice is saved here: `auto`, `cpu` or `power`.\n"
                 "- `PLAYWRIGHT_BROWSERS_PATH` points TanCat at a browser folder kept somewhere else.\n"
                 "- `TANCAT_STORAGE_ROOT` (or the older `AITEST_STORAGE_ROOT`) keeps all app data and saved work under one folder.\n"
-                "- `TANCAT_ARTEFACTS_ROOT` moves only the folder for saved tests and run reports."
+                "- `TANCAT_ARTEFACTS_ROOT` moves only the folder for saved tests and run reports.\n"
+                "- `TANCAT_LICENCE_FILE` sets where TanCat looks for your licence file."
             )
 
     @staticmethod

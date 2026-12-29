@@ -91,8 +91,7 @@ class LicenseResult:
             # reason rather than a cheerful "active - pro".
             return self.reason or "Licence key active - free tier."
         if self.status == LicenseStatus.VALID:
-            window = f", updates to {self.window_end}" if self.window_end else ""
-            return f"Licence key active - {self.tier} tier (activated on this machine{window})."
+            return f"Licence key active - {self.tier.capitalize()} tier."
         if self.status == LicenseStatus.INVALID:
             return f"Stored licence could not be used - running on the free tier: {self.reason}"
         return "No licence key - running on the free tier."

@@ -283,6 +283,11 @@ class TestSettingsPage:
             assert toggle.label == "Page Object Model"
             assert toggle.disabled is False
             assert toggle.value is False
+            assert (
+                toggle.help
+                == "Generate tests using Page Object Model classes: reusable page classes instead of one test file."
+            )
+            assert "evidence-aware" not in str(toggle.help)
             captions = [cap.value for cap in at.caption]
             assert any(
                 "Flat keeps each test in one file. Page Object Model moves shared page steps into reusable classes."
@@ -390,6 +395,8 @@ class TestSettingsPage:
             assert "PLAYWRIGHT_BROWSERS_PATH" in notes
             assert "TANCAT_STORAGE_ROOT" in notes
             assert "TANCAT_ARTEFACTS_ROOT" in notes
+            assert "TANCAT_LICENCE_FILE" in notes
+            assert "`TANCAT_LICENCE_FILE` sets where TanCat looks for your licence file." in notes
             assert (
                 "For IT or whoever sets up TanCat on a shared or offline machine. Normal use needs none of these."
                 in notes
@@ -507,6 +514,8 @@ class TestSettingsPage:
             assert "No licence key - running on the free tier." in state_sentences[0]
             assert not any(text.startswith("What this changes:") for text in captions), captions
             assert "Licence file:" in joined
+            assert "TANCAT_LICENCE_FILE" not in joined
+            assert "(set by" not in joined
             assert "Activate it once" in joined
             assert "Free tier:" in joined
             assert [box.label for box in at.text_input if box.label == "Licence key"]
