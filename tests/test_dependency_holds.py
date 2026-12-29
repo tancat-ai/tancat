@@ -169,12 +169,8 @@ def test_dependabot_and_landing_links_point_at_the_right_documents() -> None:
 
 
 def test_release_checklist_names_the_hold_review() -> None:
-    docs = (
-        ROOT / "docs" / "implementation" / "pypi-first-release.md",
-        ROOT / "docs" / "launch" / "launch-checklist.html",
-    )
-    for path in docs:
-        assert "review dependency holds table" in _text(path).lower(), f"{path.name} has no holds review item"
+    path = ROOT / "docs" / "implementation" / "pypi-first-release.md"
+    assert "review dependency holds table" in _text(path).lower(), f"{path.name} has no holds review item"
 
 
 def test_touched_markdown_docs_have_working_relative_links() -> None:

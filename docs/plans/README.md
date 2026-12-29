@@ -23,4 +23,5 @@ from history is a separate step.
 
 ## Repository visibility
 
-The repository stays public until release, then goes private at release.
+The repository is public and stays public. Private notes live under the
+`docs/private/` directory, which is gitignored.

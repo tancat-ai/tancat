@@ -117,7 +117,7 @@ Builds and executes a temporary Playwright setup script that replays prerequisit
 - Add-to-cart Strategy C: direct grid button (`button:has-text("Add to cart"), [data-test^="add-to-cart"], .btn_inventory`) for saucedemo-style inventory pages
 - Modal dismissal scoped to modal containers (B-015 lesson — a visible cart-page "Continue Shopping" must not be clicked)
 
-**Known Windows gotcha (pre-existing):** the storage-state print line embeds the temp path without `r''` escaping, so `C:\Users\...` breaks the generated script's parse on Windows.
+**Known Windows gotcha (pre-existing):** the storage-state print line embeds the temp path without `r''` escaping, so an unescaped user-profile path breaks the generated script's parse on Windows.
 
 ## How It Works (Internals)
 

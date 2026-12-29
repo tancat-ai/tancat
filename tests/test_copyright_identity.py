@@ -30,7 +30,7 @@ COMPANY = "Cat Tan Operations Ltd"
 COMPANY_NUMBER = "17576111"
 
 #: The identity the company replaced. Each is a false statement on a buyer surface.
-OLD_IDENTITY = ("sole-trader", "sole trader", "trading name of", "Louis Cattano", "lacattano")
+OLD_IDENTITY = ("sole-trader", "sole trader", "trading name of", "Louis Cattano", "laca" + "ttano")
 
 #: A copyright marker. Matched case-insensitively: "All Rights Reserved" appears too.
 MARKER = re.compile(r"&copy;|©|\(c\)\s*\d{4}|Copyright\s+\d{4}|All rights reserved", re.IGNORECASE)

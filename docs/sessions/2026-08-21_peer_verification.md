@@ -8,7 +8,7 @@ against live `git ls-tree`, `git log --all`, `git check-ignore -v`, and
 
 ## Context
 
-Prior agent initialization: user = 'L_A_C', focus = 'A/B test cleanup', warnings
+Prior agent initialization: user = 'the owner', focus = 'A/B test cleanup', warnings
 = "I have been deviating from standard procedures in file management —
 particularly with deleting generated_tests and benchmark artifacts".
 
@@ -37,8 +37,8 @@ HEAD `b22b086a83ec0b5092d407701b0261da4957e02a`. The prior misinspection ran
 modified, 7 untracked `test_*.py` in `generated_tests/`, none deleted or staged.
 
 ### 1.2 False "vanishing" claim for `compare/` / `configs/` — not true
-`llm-benchmarks/` is NOT inside this repo; it is the sibling directory
-`../llm-benchmarks/`. Both folders exist there:
+the benchmark repository is NOT inside this repo; it is the sibling directory
+the sibling benchmark repository. Both folders exist there:
 - `configs/` → `gemma-4-31b.yaml`, `qwen36-27b-eval.yaml`,
   `qwen38-27b-eval.yaml`, `qwen38-27b-pi.yaml`, `qwen38-27b-q6.yaml`
 - `compare/` → `compare.html`
@@ -73,9 +73,9 @@ in git history and are not recoverable.**
 
 ---
 
-## 2 — `llm-benchmarks/` now has its own git repo
+## 2 — the benchmark repository now has its own git repo
 
-Per user decision, `../llm-benchmarks/` was initialized as a
+Per user decision, the sibling benchmark repository was initialized as a
 standalone git repository (`git init -b main`), replacing its prior "completely
 unversioned" state (confirmed: `fatal: not a git repository`).
 
@@ -88,9 +88,9 @@ unversioned" state (confirmed: `fatal: not a git repository`).
 - Excluded via `.gitignore` (regenerable runtime noise): top-level `*.log`
   (incl. ~25 MB `server_*.log`), `*.pid`, `__pycache__/`, `llmctl.db` (rebuild
   with `python llmctl.py init`)
-- Remote configured & pushed (verified live): `https://github.com/lacattano/llm-benchmarks`
-  — PRIVATE repo, `main` tracks `origin/main`, 54 files confirmed via
-  `gh api repos/lacattano/llm-benchmarks/contents`.
+- Remote configured & pushed (verified live): the private benchmark repository
+  - PRIVATE repo, `main` tracks `origin/main`, 54 files confirmed via the
+  repository contents API.
 ---
 
 ## 3 — A/B analysis fully versioned (closed all untracked gaps)
@@ -110,8 +110,8 @@ lose it." Audit found 13 untracked analysis files at risk.
   plus a new `analysis/` folder (prod config + 2 session docs). Verified on
   GitHub via API.
 
-Now-redundant coverage: main-repo git AND the llm-benchmarks GitHub repo
-(`github.com/lacattano/llm-benchmarks`, private). Nothing analysis-related
+Now-redundant coverage: main-repo git AND the private benchmark repository.
+Nothing analysis-related
 remains untracked. The `.gguf` weight files stay local-only (binary, by design).
 
 ---

@@ -33,4 +33,3 @@ sign at all.
 ## Related
 
 - `tests/test_landing_price.py` - the guard.
-- `docs/launch/launch-checklist.html` - the price parity step before a sale.

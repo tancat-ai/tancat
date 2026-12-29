@@ -28,7 +28,7 @@ By participating you agree to abide by its terms. Please be respectful and const
 ## How to Report a Bug
 
 1. **Search existing issues first** — your bug may already be reported.
-2. If not, open a [Bug Report issue](https://github.com/lacattano/tancat-ai/tancat/issues/new?template=bug_report.md).
+2. If not, open a [Bug Report issue](https://github.com/tancat-ai/tancat/issues/new?template=bug_report.md).
 3. Include:
    - A clear, descriptive title
    - Steps to reproduce the problem
@@ -40,7 +40,7 @@ By participating you agree to abide by its terms. Please be respectful and const
 
 ## How to Request a Feature
 
-1. Open a [Feature Request issue](https://github.com/lacattano/tancat-ai/tancat/issues/new?template=feature_request.md).
+1. Open a [Feature Request issue](https://github.com/tancat-ai/tancat/issues/new?template=feature_request.md).
 2. Describe the problem you are trying to solve, not just the solution you have in mind.
 3. If you plan to implement it yourself, say so — we will prioritise reviewing it.
 
@@ -54,16 +54,22 @@ If you discover a security vulnerability, please do **not** open a public issue.
 
 ## Public-repo safety
 
-This repository is public until release. A blocking CI job, **Private Content
-Guard**, runs:
+This repository is public and stays public. Private notes live under the
+gitignored `docs/private/` directory and are never committed. A blocking CI
+job, **Private Content Guard**, runs:
 
 ```bash
 python scripts/maintenance/kanban.py --check-private
 ```
 
-It reads the committed public artefacts, never `docs/private/`, and fails with
-the file, line and match when it finds:
+It reads the committed public tree, never `docs/private/`, and fails with the
+file, line and match when it finds:
 
+- local user-profile paths (Windows and macOS home paths; Linux home paths in
+  fixture or evidence files) in tracked text files, including root docs,
+  notebooks, tests and source;
+- old personal-handle repository links;
+- the removed private ops files and any reference to their paths;
 - content from `docs/private/` in `kanban.html`;
 - an absolute Windows, macOS or Linux home path in a tracked fixture, evidence
   file or committed run output (`fixtures/`, `docs/`, `exported_tests/`,
@@ -82,11 +88,11 @@ It cannot see:
 - text inside images, screenshots, PDFs or other binaries, for example a photo
   of a desktop or a terminal;
 - untracked or gitignored files - they are not published;
-- secrets in source comments, root-level notes, or files outside the scanned
-  roots - the secret-scan and gitleaks jobs cover credentials;
-- a plain user or machine name written in prose under `docs/`. The hostname is
-  also the public handle, so those words are not flagged there; a home path in
-  the same docs is still caught.
+- secrets in source comments or documentation - the secret-scan and gitleaks
+  jobs cover credentials, including a full-history scan;
+- a plain user or machine name written in prose outside run output. The
+  hostname is also the public handle, so prose mentions are not flagged; a home
+  path in the same file is still caught.
 
 Run it locally before a release-shaped change:
 
@@ -324,5 +330,5 @@ Do not use:
 
 ## Questions?
 
-Open a [Discussion](https://github.com/lacattano/tancat-ai/tancat/discussions) 
+Open a [Discussion](https://github.com/tancat-ai/tancat/discussions)
 for anything that does not fit a bug report or feature request.
