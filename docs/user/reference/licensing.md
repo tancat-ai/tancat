@@ -33,8 +33,9 @@ The sidebar shows a compact account summary. The full counters are shown under *
 
 Both counters are local. Nothing is sent anywhere. Hitting a limit pauses new runs or exports until a slot returns; it does not switch the product off or lock you out of the core.
 
-![The Account section in Settings: the licence state, the licence file path, the
-licence key field with its Activate button, and the usage counters.](../assets/streamlit-license-usage.png)
+![The Account section in Settings: the licence state, the pointer to where the
+licence file is kept, the licence key field with its Activate button, and the
+usage counters.](../assets/streamlit-license-usage.png)
 
 *The **Settings > Account** section. A 30-day window is rolling, so a free slot
 returns when the oldest use leaves it.*

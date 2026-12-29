@@ -6,6 +6,7 @@ persists through the same settings-store keys.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date
@@ -21,6 +22,21 @@ from src.licensing.activation import Activation
 from src.usage_meter import POM_REQUIRES_PRO_MESSAGE
 from tests.apptest_support import APPTEST_TIMEOUT
 from tests.streamlit_app_test_helpers import CHECK_LLM_BUTTON, build_sidebar_app
+
+_ACCOUNT_LICENCE_POINTER = (
+    "The licence file is kept in TanCat's app-data folder. "
+    "See [Where TanCat keeps your files]"
+    "(https://tancat.dev/docs/reference/administrator-setup/#where-tancat-keeps-your-files) "
+    "for the exact path."
+)
+_INVALID_LICENCE_PROBLEM = (
+    "This licence file cannot be verified, so it is not being trusted here. "
+    "Activate the key from your order email again - that replaces the file with a signed one."
+)
+_FORBIDDEN_SETTINGS_RE = re.compile(
+    r"\b(?:TANCAT_[A-Z_]+|OCR_BACKEND|PLAYWRIGHT_BROWSERS_PATH|AITEST_STORAGE_ROOT)\b"
+    r"|(?<![A-Za-z])[A-Za-z]:[\\/]"
+)
 
 
 def _render_settings_page() -> None:  # pragma: no cover - executed by AppTest
@@ -50,6 +66,8 @@ def _settings_store(
     initial: dict[str, Any] | None = None,
     *,
     licence: Activation | None = None,
+    licence_path: Path | None = None,
+    licence_problem: str = "",
     missing_pdf_ocr: bool = False,
     stats: dict[str, int] | None = None,
 ) -> Iterator[dict[str, Any]]:
@@ -65,7 +83,7 @@ def _settings_store(
     with (
         patch("src.settings_store._load_settings", side_effect=fake_load),
         patch("src.settings_store._save_settings", side_effect=fake_save),
-        patch("src.licensing.activation.load", return_value=(licence, None, "")),
+        patch("src.licensing.activation.load", return_value=(licence, licence_path, licence_problem)),
         patch(
             "src.rag_bundled.store_stats",
             return_value=stats if stats is not None else {"learned": 2, "golden": 4, "doc": 3, "total": 9},
@@ -109,6 +127,8 @@ def _app_settings(
     initial: dict[str, Any] | None = None,
     *,
     licence: Activation | None = None,
+    licence_path: Path | None = None,
+    licence_problem: str = "",
     missing_pdf_ocr: bool = False,
     stats: dict[str, int] | None = None,
 ) -> tuple[AppTest, dict[str, Any], Any]:
@@ -116,7 +136,14 @@ def _app_settings(
 
     The caller must close the context manager after running the app.
     """
-    ctx = _settings_store(initial, licence=licence, missing_pdf_ocr=missing_pdf_ocr, stats=stats)
+    ctx = _settings_store(
+        initial,
+        licence=licence,
+        licence_path=licence_path,
+        licence_problem=licence_problem,
+        missing_pdf_ocr=missing_pdf_ocr,
+        stats=stats,
+    )
     store = ctx.__enter__()
     try:
         at = AppTest.from_function(_render_settings_page, default_timeout=APPTEST_TIMEOUT)
@@ -530,13 +557,50 @@ class TestSettingsPage:
             assert len(state_sentences) == 1, state_sentences
             assert "No licence key - running on the free tier." in state_sentences[0]
             assert not any(text.startswith("What this changes:") for text in captions), captions
-            assert "Licence file:" in joined
+            assert _ACCOUNT_LICENCE_POINTER in joined
+            assert "Licence file:" not in joined
             assert "TANCAT_LICENCE_FILE" not in joined
             assert "(set by" not in joined
             assert "Activate it once" in joined
             assert "Free tier:" in joined
             assert [box.label for box in at.text_input if box.label == "Licence key"]
             assert [button.label for button in at.button if button.label == "Activate"]
+        finally:
+            ctx.__exit__(None, None, None)
+
+    @pytest.mark.parametrize("state", ["free", "pro", "invalid"])
+    def test_whole_settings_has_no_raw_path_or_env_var_in_normal_view(self, state: str) -> None:
+        pro_path = Path("C:/Temp/tancat-pass4-data-pro/pro-licence.json")
+        invalid_path = Path("C:/Temp/tancat-pass4-data-invalid/pro-licence.json")
+        kwargs: dict[str, Any] = {}
+        if state == "pro":
+            kwargs = {"licence": _pro_activation(), "licence_path": pro_path}
+        elif state == "invalid":
+            kwargs = {"licence_path": invalid_path, "licence_problem": _INVALID_LICENCE_PROBLEM}
+        at, _store, ctx = _app_settings(**kwargs)
+        try:
+            at.run(timeout=APPTEST_TIMEOUT)
+            assert not at.exception, at.exception
+            assert [box.label for box in at.expander] == []
+            captions = [cap.value for cap in at.caption]
+            parts = list(captions)
+            for attr in ("markdown", "title", "subheader", "info", "warning", "error", "success"):
+                parts.extend(str(getattr(row, "value", "")) for row in getattr(at, attr, []) if row)
+            visible = " ".join(parts)
+            assert _ACCOUNT_LICENCE_POINTER in captions, captions
+            if state == "free":
+                assert "No licence key - running on the free tier." in visible
+            elif state == "pro":
+                assert "Licence key active - Pro tier." in visible
+            else:
+                assert "Delete the stored licence file, or activate the key again below." in visible
+                assert "Delete that file" not in visible
+            assert "Licence file:" not in visible
+            for path in (pro_path, invalid_path):
+                assert str(path) not in visible
+                assert path.name not in visible
+            assert "%LOCALAPPDATA%" not in visible
+            assert _FORBIDDEN_SETTINGS_RE.search(visible) is None, visible
         finally:
             ctx.__exit__(None, None, None)
 

@@ -29,6 +29,10 @@ DOCS_URL = "https://tancat.dev/docs/"
 DOCS_CLI_CI_URL = "https://tancat.dev/docs/guides/cli-and-ci/"
 DOCS_ADMIN_SETUP_URL = "https://tancat.dev/docs/reference/administrator-setup/"
 DOCS_ADMIN_SETUP_PATHS_URL = f"{DOCS_ADMIN_SETUP_URL}#where-tancat-keeps-your-files"
+LICENCE_DOCS_CAPTION = (
+    "The licence file is kept in TanCat's app-data folder. "
+    f"See [Where TanCat keeps your files]({DOCS_ADMIN_SETUP_PATHS_URL}) for the exact path."
+)
 
 
 def _saved_index(options: tuple[str, ...], stored_value: str, default: str) -> int:
@@ -663,18 +667,12 @@ class SidebarConfig:
         """Activate a key, or show what this machine holds (owner, 2026-11-26).
 
         The key is activated **once** here; after that every screen reads the stored
-        licence. The panel says where the licence lives and when it is checked,
-        because that is the only moment a disabled key would be noticed (t-1524).
+        licence. The panel points to where the licence lives and says when it is
+        checked, because that is the only moment a disabled key would be noticed
+        (t-1524). It does not print the licence file path (pass 4, B1).
         """
-        import os
-
-        from src.licensing.activation import CACHE_ENV
-        from src.licensing.entitlement import default_licence_path
-
         box = container if container is not None else st.sidebar
-        configured = os.environ.get(CACHE_ENV, "").strip()
-        path = configured or str(default_licence_path())
-        box.caption(f"Licence file: {path}")
+        box.caption(LICENCE_DOCS_CAPTION)
 
         level = SidebarConfig.licence_level(status)
         if level in ("pro", "inactive", "window_closed"):
@@ -688,7 +686,7 @@ class SidebarConfig:
                 box.caption(f"Updates to: {status.window_end}")
             return
         if level == "invalid":
-            box.caption("Delete that file, or activate the key again below.")
+            box.caption("Delete the stored licence file, or activate the key again below.")
 
         box.caption("Have a licence key? Activate it once here; it is stored on this machine.")
         # Inside a form, widgets are created on ``st`` (the form's context); the

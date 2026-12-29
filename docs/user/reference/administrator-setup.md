@@ -21,7 +21,7 @@ own files.
 | Saved tests | `Documents\TanCat\generated_tests\` |
 | Run reports and evidence | `Documents\TanCat\runs\<run-id>\` |
 
-A named project adds `<project>\` under each folder. For example the saved tests
+A named project adds `<project>\` under the app-data and saved-files folders. For example the saved tests
 for project `shop` are in `Documents\TanCat\shop\generated_tests\`.
 
 You can move these folders with environment variables set before TanCat starts.

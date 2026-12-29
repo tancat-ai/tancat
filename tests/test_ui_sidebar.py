@@ -186,7 +186,8 @@ def test_the_licence_panel_is_quiet_when_a_licence_is_valid(monkeypatch: Any) ->
     SidebarConfig._render_license_entry(LicenseResult(LicenseStatus.VALID, tier="pro", licence_id="00000-...-00000"))
 
     captions = [t for kind, t in fake.sidebar.calls if kind == "caption"]
-    assert any("Licence file:" in c for c in captions), captions
+    assert any("Where TanCat keeps your files" in c for c in captions), captions
+    assert not any("Licence file:" in c or "TANCAT_LICENCE_FILE" in c for c in captions), captions
     assert any("Checked again when you update" in c for c in captions), captions
     assert not [c for c in fake.sidebar.calls if c[0] in ("form", "text_input", "form_submit_button")], (
         "a licence already in force must not ask for the key again"
@@ -639,7 +640,7 @@ def test_the_level_is_pro_for_a_live_key(tmp_path: Any, monkeypatch: Any) -> Non
     assert SidebarConfig.licence_level(license_status()) == "pro"
 
 
-def test_the_panel_shows_the_licence_path_without_the_environment_variable(tmp_path: Any, monkeypatch: Any) -> None:
+def test_the_panel_points_to_docs_without_showing_the_licence_path(tmp_path: Any, monkeypatch: Any) -> None:
     from src.licensing.license import LicenseResult, LicenseStatus
 
     target = _licence_cache(tmp_path, monkeypatch)
@@ -649,8 +650,25 @@ def test_the_panel_shows_the_licence_path_without_the_environment_variable(tmp_p
     SidebarConfig._render_license_entry(LicenseResult(LicenseStatus.VALID))
 
     captions = [t for kind, t in fake.sidebar.calls if kind == "caption"]
-    assert any(c == f"Licence file: {target}" for c in captions), captions
+    assert any("Where TanCat keeps your files" in c for c in captions), captions
+    assert not any("Licence file:" in c for c in captions), captions
+    assert not any(str(target) in c or target.name in c for c in captions), captions
     assert not any("TANCAT_LICENCE_FILE" in c or "(set by" in c for c in captions), captions
+
+
+def test_invalid_stored_licence_wording_does_not_need_a_visible_path(monkeypatch: Any) -> None:
+    from src.licensing.license import LicenseResult, LicenseStatus
+
+    fake = _FakeSt()
+    monkeypatch.setattr("src.ui.ui_sidebar.st", fake)
+    SidebarConfig._render_license_entry(
+        LicenseResult(LicenseStatus.INVALID, reason="This licence file cannot be verified.")
+    )
+
+    captions = [t for kind, t in fake.sidebar.calls if kind == "caption"]
+    assert "Delete the stored licence file, or activate the key again below." in captions, captions
+    assert not any("Delete that file" in c for c in captions), captions
+    assert not any("Licence file:" in c for c in captions), captions
 
 
 def test_each_bad_state_prints_its_own_sentence(tmp_path: Any, monkeypatch: Any) -> None:
