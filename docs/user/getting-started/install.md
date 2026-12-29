@@ -137,6 +137,10 @@ Overrides:
   the checkout as that one root.
 - `TANCAT_LICENCE_FILE` points at a licence file kept elsewhere, for CI.
 
+See [Administrator setup](../reference/administrator-setup.md) for the exact
+folder paths, how to move them, and the PDF OCR, browser-folder and licence-file
+variables for shared or offline machines.
+
 ## Share a project between the UI and the CLI
 
 The UI and the interactive CLI keep their learned locators in one store per

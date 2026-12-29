@@ -121,10 +121,11 @@ def test_free_settings_page_removes_the_unlocked_caption(monkeypatch: pytest.Mon
     at.run(timeout=APPTEST_TIMEOUT)
     assert not at.exception, at.exception
 
-    captions = " ".join(caption.value for caption in at.caption)
-    assert POM_REQUIRES_PRO_MESSAGE in captions
-    assert "Current: Flat - one test file per story" in captions
-    assert "does not lock the switch" not in captions
+    captions = [caption.value for caption in at.caption]
+    assert len([text for text in captions if POM_REQUIRES_PRO_MESSAGE in text]) == 1, captions
+    assert not any("Current:" in text for text in captions), captions
+    assert at.toggle[0].value is False and at.toggle[0].disabled is True
+    assert "does not lock the switch" not in " ".join(captions)
 
 
 def test_pro_ui_toggle_keeps_saved_true_and_saves_changes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

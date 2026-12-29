@@ -133,7 +133,7 @@ def test_render_flow_memory_degrades_when_empty(monkeypatch: Any, tmp_path: Path
     SidebarConfig._render_flow_memory()
 
     captions = [t for kind, t in fake.sidebar.calls if kind == "caption"]
-    assert any("no flows learned yet" in c for c in captions)
+    assert any("Page flows (navigation steps learned from passing runs): none learned yet." in c for c in captions)
     assert not any(kind == "subheader" for kind, _ in fake.sidebar.calls)
     assert not any(kind == "button" for kind, _ in fake.sidebar.calls)
 
@@ -147,7 +147,10 @@ def test_learned_locator_labels_are_plain(monkeypatch: Any) -> None:
     SidebarConfig._render_learned_patterns()
 
     captions = [text for kind, text in fake.sidebar.calls if kind == "caption"]
-    assert any("**From your runs:** 1" in text for text in captions), captions
+    assert any(
+        text.startswith("From your runs: 1. From your documents: 0. Bundled examples included with TanCat: ")
+        for text in captions
+    ), captions
     assert any(kind == "subheader" and text == "Learned Locators" for kind, text in fake.sidebar.calls)
     assert any(kind == "button" and text == "Clear learned locators" for kind, text in fake.sidebar.calls)
     assert not any("RAG Store" in text or "Golden" in text or "Prune" in text for _, text in fake.sidebar.calls)
@@ -183,7 +186,8 @@ def test_the_licence_panel_is_quiet_when_a_licence_is_valid(monkeypatch: Any) ->
     SidebarConfig._render_license_entry(LicenseResult(LicenseStatus.VALID, tier="pro", licence_id="00000-...-00000"))
 
     captions = [t for kind, t in fake.sidebar.calls if kind == "caption"]
-    assert any("Licence file:" in c for c in captions), captions
+    assert any("Where TanCat keeps your files" in c for c in captions), captions
+    assert not any("Licence file:" in c or "TANCAT_LICENCE_FILE" in c for c in captions), captions
     assert any("Checked again when you update" in c for c in captions), captions
     assert not [c for c in fake.sidebar.calls if c[0] in ("form", "text_input", "form_submit_button")], (
         "a licence already in force must not ask for the key again"
@@ -261,7 +265,16 @@ def test_sidebar_activation_valid_key_sets_pro_and_shows_dates(tmp_path: Path, m
     captions = [text for kind, text in panel.sidebar.calls if kind == "caption"]
     assert any("Activated: 2026-11-26" in c for c in captions), captions
     assert any("Updates to: 2027-11-26" in c for c in captions), captions
+    assert sum("Updates to:" in c for c in captions) == 1, captions
+    assert not any("updates to 2027-11-26" in c for c in captions), captions
     assert any("Checked again when you update" in c for c in captions), captions
+
+    rendered = _FakeSt()
+    monkeypatch.setattr("src.ui.ui_sidebar.st", rendered)
+    SidebarConfig.render_license_usage(container=rendered.sidebar)
+    successes = [text for kind, text in rendered.sidebar.calls if kind == "success"]
+    assert "Licence key active - Pro tier." in successes, successes
+    assert not any("pro tier" in text for text in successes), successes
 
 
 def test_sidebar_activation_invalid_key_stays_free_with_own_wording(tmp_path: Path, monkeypatch: Any) -> None:
@@ -276,6 +289,21 @@ def test_sidebar_activation_invalid_key_stays_free_with_own_wording(tmp_path: Pa
     errors = [text for kind, text in fake.sidebar.calls if kind == "error"]
     assert any("not recognised" in e for e in errors), errors
     assert license_status().tier == "free"
+
+
+def test_sidebar_activation_blank_key_says_enter_a_key(tmp_path: Path, monkeypatch: Any) -> None:
+    from src.licensing.license import LicenseResult, LicenseStatus
+
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(tmp_path / "licence.json"))
+    sent = _relay(monkeypatch, 200, {})
+    fake = _sidebar_with_key(monkeypatch, token="   ")
+
+    SidebarConfig._render_license_entry(LicenseResult(LicenseStatus.UNLICENSED))
+
+    errors = [text for kind, text in fake.sidebar.calls if kind == "error"]
+    assert errors == ["Enter your licence key before activating."], errors
+    assert sent == [], "a blank key must not call the licence service"
+    assert not (tmp_path / "licence.json").exists()
 
 
 def test_sidebar_activation_limit_says_maximum_machines(tmp_path: Path, monkeypatch: Any) -> None:
@@ -394,7 +422,8 @@ def test_gpu_note_names_no_gpu_when_that_is_the_cause(monkeypatch: Any) -> None:
     reason = _gpu_unavailable_reason()
 
     assert reason is not None
-    assert "no CUDA/ROCm GPU" in reason
+    assert reason == "The GPU OCR option is hidden: this machine has no compatible graphics card."
+    assert "CUDA/ROCm" not in reason
 
 
 def test_gpu_note_names_transformers_when_that_is_the_cause(monkeypatch: Any) -> None:
@@ -408,7 +437,8 @@ def test_gpu_note_names_transformers_when_that_is_the_cause(monkeypatch: Any) ->
 
     assert reason is not None
     assert "transformers" in reason
-    assert "no CUDA/ROCm GPU" not in reason
+    assert "no compatible graphics card" not in reason
+    assert "CUDA/ROCm" not in reason
     assert "pip install" not in reason and "uv sync" not in reason
 
 
@@ -438,7 +468,8 @@ def test_ocr_choices_gpu_note_names_the_true_cause(monkeypatch: Any) -> None:
     _, notes = _ocr_backend_choices()
 
     assert any("transformers" in n for n in notes)
-    assert not any("no CUDA/ROCm GPU" in n for n in notes)
+    assert not any("no compatible graphics card" in n for n in notes)
+    assert not any("CUDA/ROCm" in n for n in notes)
 
 
 def test_ocr_choices_hide_everything_when_the_backend_cannot_run(monkeypatch: Any) -> None:
@@ -609,7 +640,7 @@ def test_the_level_is_pro_for_a_live_key(tmp_path: Any, monkeypatch: Any) -> Non
     assert SidebarConfig.licence_level(license_status()) == "pro"
 
 
-def test_the_panel_names_the_environment_variable_when_it_sets_the_path(tmp_path: Any, monkeypatch: Any) -> None:
+def test_the_panel_points_to_docs_without_showing_the_licence_path(tmp_path: Any, monkeypatch: Any) -> None:
     from src.licensing.license import LicenseResult, LicenseStatus
 
     target = _licence_cache(tmp_path, monkeypatch)
@@ -619,7 +650,25 @@ def test_the_panel_names_the_environment_variable_when_it_sets_the_path(tmp_path
     SidebarConfig._render_license_entry(LicenseResult(LicenseStatus.VALID))
 
     captions = [t for kind, t in fake.sidebar.calls if kind == "caption"]
-    assert any(str(target) in c and "TANCAT_LICENCE_FILE" in c for c in captions), captions
+    assert any("Where TanCat keeps your files" in c for c in captions), captions
+    assert not any("Licence file:" in c for c in captions), captions
+    assert not any(str(target) in c or target.name in c for c in captions), captions
+    assert not any("TANCAT_LICENCE_FILE" in c or "(set by" in c for c in captions), captions
+
+
+def test_invalid_stored_licence_wording_does_not_need_a_visible_path(monkeypatch: Any) -> None:
+    from src.licensing.license import LicenseResult, LicenseStatus
+
+    fake = _FakeSt()
+    monkeypatch.setattr("src.ui.ui_sidebar.st", fake)
+    SidebarConfig._render_license_entry(
+        LicenseResult(LicenseStatus.INVALID, reason="This licence file cannot be verified.")
+    )
+
+    captions = [t for kind, t in fake.sidebar.calls if kind == "caption"]
+    assert "Delete the stored licence file, or activate the key again below." in captions, captions
+    assert not any("Delete that file" in c for c in captions), captions
+    assert not any("Licence file:" in c for c in captions), captions
 
 
 def test_each_bad_state_prints_its_own_sentence(tmp_path: Any, monkeypatch: Any) -> None:

@@ -29,4 +29,5 @@ passing test you can read and trust.
 ## Reference
 
 - [Licensing and tiers](reference/licensing.md) - free caps, installing a key, what Pro adds, and how to ask for a refund.
+- [Administrator setup](reference/administrator-setup.md) - where files are kept, and the environment variables for shared or offline machines.
 

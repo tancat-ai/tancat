@@ -110,7 +110,7 @@ class TestTheWindowClosedAndTheBuildIsInside:
 
         headline = license_status(build_date=build).headline
 
-        assert "pro tier" in headline
+        assert headline == "Licence key active - Pro tier."
         assert "free limits" not in headline
 
 
@@ -157,7 +157,8 @@ class TestTheWindowIsOpen:
         assert result.may_run is True
         assert UsageMeter().runs_limit is None
         assert UsageMeter().exports_limit is None
-        assert "updates to" in result.headline
+        assert result.headline == "Licence key active - Pro tier."
+        assert "updates to" not in result.headline.lower()
 
 
 class TestTheStoreEndedTheEntitlement:

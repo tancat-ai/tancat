@@ -86,6 +86,7 @@ TIMEOUT_SECONDS = 10.0
 #: the relay translates the store's statuses into these, so no provider status appears
 #: in the product and no provider name appears in a sentence.
 ACTIVATION_LIMIT = "activation_limit"
+EMPTY_KEY = "empty_key"
 NOT_RECOGNISED = "not_recognised"
 ALREADY_RELEASED = "already_released"
 REVOKED_OR_EXPIRED = "revoked_or_expired"
@@ -125,6 +126,7 @@ FILE_MESSAGES: dict[str, str] = {
 }
 
 ACTIVATION_MESSAGES: dict[str, str] = {
+    EMPTY_KEY: "Enter your licence key before activating.",
     ACTIVATION_LIMIT: (
         "This key has been used on its maximum number of machines. "
         "Release it on the other machine first, or email hello@tancat.dev."
@@ -562,7 +564,7 @@ def activate(key: str, instance_name: str = "", *, path: Path | None = None) -> 
     """
     cleaned = key.strip()
     if not cleaned:
-        return ActivationResult(False, code=NOT_RECOGNISED, message=ACTIVATION_MESSAGES[NOT_RECOGNISED])
+        return ActivationResult(False, code=EMPTY_KEY, message=ACTIVATION_MESSAGES[EMPTY_KEY])
 
     name = instance_name.strip() or default_instance_name()
     # The fingerprint set travels with the request: the relay digests it into the instance
