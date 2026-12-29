@@ -16,6 +16,7 @@ from src.rag_bundled import (
     build_bundled_docs,
     build_bundled_patterns,
     build_summary,
+    bundled_example_count,
     bundled_marker_path,
     check_supported_formats,
     doc_outcome_from_pages,
@@ -78,6 +79,10 @@ class TestBuildBundledPack:
             assert c.text
             assert c.source
             assert c.heading_path
+
+    def test_bundled_example_count_is_the_deduped_shipped_count(self) -> None:
+        """The count a fresh Settings page shows matches what seeding writes."""
+        assert bundled_example_count() == 99
 
 
 class TestBundledMarkerPath:

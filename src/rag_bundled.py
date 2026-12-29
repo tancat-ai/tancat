@@ -53,7 +53,13 @@ _MARKER_FILENAME = ".rag_bundled_seeded.json"
 
 
 def _repo_root() -> Path:
-    """Repo root (``pyproject.toml`` lives there)."""
+    """Root that holds the shipped pack, in a checkout and in an installed wheel.
+
+    In a source tree this is the repository root (next to ``pyproject.toml``).
+    In an installed wheel it is ``site-packages``; the wheel carries the same
+    repo-relative paths there via the hatchling force-include mapping, so the
+    loaders resolve both without using the current working directory.
+    """
     return Path(__file__).resolve().parent.parent
 
 
