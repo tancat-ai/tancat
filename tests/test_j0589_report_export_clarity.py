@@ -99,6 +99,14 @@ def test_export_success_states_absolute_folder_and_stays_visible(
 ) -> None:
     monkeypatch.setenv("TANCAT_LICENCE_FILE", str(tmp_path / "no-licence.json"))
     monkeypatch.setenv("AITEST_ENFORCE_FREE_TIER", "1")
+    for _name in (
+        "TANCAT_STORAGE_ROOT",
+        "AITEST_STORAGE_ROOT",
+        "TANCAT_DEV_STORAGE",
+        "TANCAT_WORKSPACE",
+        "WORKSPACE",
+    ):
+        monkeypatch.delenv(_name, raising=False)
     monkeypatch.setenv("TANCAT_ARTEFACTS_ROOT", str(tmp_path / "artefacts"))
     _package, test_file = _make_generated_package(tmp_path)
     monkeypatch.setattr("src.pipeline_artifact_manager.find_existing_packages", lambda *a, **k: [])

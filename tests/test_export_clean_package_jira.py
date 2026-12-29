@@ -156,6 +156,14 @@ def test_export_clean_suite_exports_real_generated_package_from_either_path(
 def test_run_fix_ui_exports_from_a_saved_test_file_path(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _write_free_licence(monkeypatch, tmp_path)
     _package, test_file = _make_generated_package(tmp_path)
+    for _name in (
+        "TANCAT_STORAGE_ROOT",
+        "AITEST_STORAGE_ROOT",
+        "TANCAT_DEV_STORAGE",
+        "TANCAT_WORKSPACE",
+        "WORKSPACE",
+    ):
+        monkeypatch.delenv(_name, raising=False)
     monkeypatch.setenv("TANCAT_ARTEFACTS_ROOT", str(tmp_path / "artefacts"))
     at = _ui_app(monkeypatch, test_file)
     assert not at.exception, at.exception
