@@ -80,6 +80,7 @@ nav:
       - Support and troubleshooting: guides/support.md
   - Reference:
       - Licensing and tiers: reference/licensing.md
+      - Administrator setup: reference/administrator-setup.md
 
 extra:
   generator: false

@@ -27,6 +27,8 @@ SETTING_JIRA_PROJECT_KEY = "jira_project_key"
 #: Published user documentation, linked from the sidebar footer and settings.
 DOCS_URL = "https://tancat.dev/docs/"
 DOCS_CLI_CI_URL = "https://tancat.dev/docs/guides/cli-and-ci/"
+DOCS_ADMIN_SETUP_URL = "https://tancat.dev/docs/reference/administrator-setup/"
+DOCS_ADMIN_SETUP_PATHS_URL = f"{DOCS_ADMIN_SETUP_URL}#where-tancat-keeps-your-files"
 
 
 def _saved_index(options: tuple[str, ...], stored_value: str, default: str) -> int:
@@ -742,42 +744,23 @@ class SettingsPage:
         SidebarConfig._render_ocr_refusal(container=st)
         SidebarConfig._render_pdf_reader_notice(container=st)
         SidebarConfig._render_ocr_backend(container=st)
-        _browsers = os.environ.get("PLAYWRIGHT_BROWSERS_PATH", "").strip()
-        if _browsers:
-            st.caption(f"Browser folder: `{_browsers}`")
-        with st.expander("Advanced: IT setup", expanded=False):
-            st.markdown(
-                "For IT or whoever sets up TanCat on a shared or offline machine. Normal use needs none of these.\n\n"
-                "- `OCR_BACKEND` chooses how PDFs are read when no choice is saved here: `auto`, `cpu` or `power`.\n"
-                "- `PLAYWRIGHT_BROWSERS_PATH` points TanCat at a browser folder kept somewhere else.\n"
-                "- `TANCAT_STORAGE_ROOT` (or the older `AITEST_STORAGE_ROOT`) keeps all app data and saved work under one folder.\n"
-                "- `TANCAT_ARTEFACTS_ROOT` moves only the folder for saved tests and run reports.\n"
-                "- `TANCAT_LICENCE_FILE` sets where TanCat looks for your licence file."
-            )
+        st.caption(
+            f"Setting up TanCat on a shared or offline machine? See [Administrator setup]({DOCS_ADMIN_SETUP_URL})."
+        )
 
     @staticmethod
     def _data_and_storage() -> None:
-        from src.storage import get_storage
-
         st.subheader("Data & storage", icon=":material/folder_open:")
-        st.caption("By default, saved tests and run reports go in the TanCat folder in Documents.")
+        st.caption(
+            "Saved tests, runs and app data stay in the standard Windows folders. "
+            f"See [Where TanCat keeps your files]({DOCS_ADMIN_SETUP_PATHS_URL}) "
+            "for the exact paths and how to move them."
+        )
         SidebarConfig.render_project_field(
             container=st,
             key="workspace_setting_page",
             sync_key="workspace_setting",
         )
-        storage = get_storage()
-        with st.expander("Where TanCat keeps your files", expanded=False):
-            st.markdown(
-                "**Your files**\n\n"
-                f"- Saved tests: `{storage.generated_tests_dir()}`\n"
-                f"- Run reports: `{storage.runs_dir()}`\n\n"
-                "**TanCat app data**\n\n"
-                "In normal use, TanCat keeps its own settings, learned locators and run history in its "
-                "app-data folder, not in Documents, so they do not mix with your own files.\n\n"
-                f"- App data: `{storage.state_workspace_dir()}`\n"
-                f"- Run history: `{storage.db_path()}`"
-            )
 
     @staticmethod
     def _account() -> None:

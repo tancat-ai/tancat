@@ -232,13 +232,8 @@ class TestSettingsPage:
                 + [markdown.value for box in at.expander for markdown in box.markdown]
             )
             assert "air-gapped" not in visible.lower()
-            # Only the two detail areas sit behind collapsed expanders: IT setup
-            # and the full file-location list.
-            assert [box.label for box in at.expander] == [
-                "Advanced: IT setup",
-                "Where TanCat keeps your files",
-            ]
-            assert all(box.proto.expanded is False for box in at.expander)
+            # Settings has no technical expanders: admin details live in the docs.
+            assert [box.label for box in at.expander] == []
         finally:
             ctx.__exit__(None, None, None)
 
@@ -368,50 +363,74 @@ class TestSettingsPage:
         finally:
             ctx.__exit__(None, None, None)
 
-    def test_environment_variables_are_in_a_collapsed_it_expander(self) -> None:
+    def test_environment_variables_live_only_in_administrator_setup_docs(self) -> None:
         at, _store, ctx = _app_settings()
         try:
             at.run(timeout=APPTEST_TIMEOUT)
             assert not at.exception, at.exception
-            captions = [cap.value for cap in at.caption]
-            assert not any("OCR_BACKEND" in text for text in captions), captions
-            assert not any("PLAYWRIGHT_BROWSERS_PATH" in text for text in captions), captions
-            assert not any("TANCAT_STORAGE_ROOT" in text for text in captions), captions
-            assert not any("TANCAT_ARTEFACTS_ROOT" in text for text in captions), captions
-            assert not any("Advanced environment overrides" in text for text in captions), captions
-            assert not any("air-gapped" in text.lower() for text in captions), captions
+            assert [box.label for box in at.expander] == []
+            visible = " ".join(
+                [cap.value for cap in at.caption]
+                + [markdown.value for markdown in at.markdown]
+                + [title.value for title in at.title]
+                + [row.value for row in at.error]
+                + [row.value for row in at.warning]
+            )
+            for raw in (
+                "OCR_BACKEND",
+                "PLAYWRIGHT_BROWSERS_PATH",
+                "TANCAT_STORAGE_ROOT",
+                "TANCAT_ARTEFACTS_ROOT",
+                "AITEST_STORAGE_ROOT",
+                "TANCAT_LICENCE_FILE",
+                "Advanced: IT setup",
+                "air-gapped",
+            ):
+                assert raw not in visible, (raw, visible)
+            assert (
+                "Setting up TanCat on a shared or offline machine? "
+                "See [Administrator setup](https://tancat.dev/docs/reference/administrator-setup/)."
+            ) in visible
 
-            expanders = [box.label for box in at.expander]
-            assert "Advanced: IT setup" in expanders, expanders
-            advanced = next(box for box in at.expander if box.label == "Advanced: IT setup")
-            assert advanced.proto.expanded is False
-            notes = " ".join(markdown.value for markdown in advanced.markdown)
-            assert "air-gapped" not in notes.lower()
-            assert "OCR_BACKEND=auto|cpu|power" not in notes
-            assert (
-                "`OCR_BACKEND` chooses how PDFs are read when no choice is saved here: `auto`, `cpu` or `power`."
-                in notes
-            )
-            assert "PLAYWRIGHT_BROWSERS_PATH" in notes
-            assert "TANCAT_STORAGE_ROOT" in notes
-            assert "TANCAT_ARTEFACTS_ROOT" in notes
-            assert "TANCAT_LICENCE_FILE" in notes
-            assert "`TANCAT_LICENCE_FILE` sets where TanCat looks for your licence file." in notes
-            assert (
-                "For IT or whoever sets up TanCat on a shared or offline machine. Normal use needs none of these."
-                in notes
-            )
+            root = Path(__file__).resolve().parents[1]
+            docs_page = root / "docs/user/reference/administrator-setup.md"
+            text = docs_page.read_text(encoding="utf-8")
+            assert text.isascii()
+            for detail in (
+                "OCR_BACKEND",
+                "`auto`",
+                "`cpu`",
+                "`power`",
+                "PLAYWRIGHT_BROWSERS_PATH",
+                "TANCAT_STORAGE_ROOT",
+                "AITEST_STORAGE_ROOT",
+                "TANCAT_ARTEFACTS_ROOT",
+                "TANCAT_LICENCE_FILE",
+                "compatible graphics card",
+                "shared or offline machine",
+                "run_results.sqlite",
+                "rag_store.db",
+                "generated_tests",
+                "Documents\\TanCat",
+                "%LOCALAPPDATA%\\TanCat",
+            ):
+                assert detail in text, detail
+            assert "reference/administrator-setup.md" in (root / "mkdocs.yml").read_text(encoding="utf-8")
+            assert "reference/administrator-setup.md" in (root / "docs/user/index.md").read_text(encoding="utf-8")
         finally:
             ctx.__exit__(None, None, None)
 
-    def test_browser_folder_line_only_when_playwright_path_is_set(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_raw_browser_folder_never_shown_in_settings_even_when_env_set(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.delenv("PLAYWRIGHT_BROWSERS_PATH", raising=False)
         at, _store, ctx = _app_settings()
         try:
             at.run(timeout=APPTEST_TIMEOUT)
             assert not at.exception, at.exception
-            assert not any("Browser folder:" in cap.value for cap in at.caption)
-            assert not any("default Playwright browser folder" in cap.value for cap in at.caption)
+            visible = " ".join([cap.value for cap in at.caption] + [markdown.value for markdown in at.markdown])
+            assert "Browser folder:" not in visible
+            assert "PLAYWRIGHT_BROWSERS_PATH" not in visible
         finally:
             ctx.__exit__(None, None, None)
 
@@ -421,70 +440,69 @@ class TestSettingsPage:
         try:
             at.run(timeout=APPTEST_TIMEOUT)
             assert not at.exception, at.exception
-            captions = [cap.value for cap in at.caption]
-            assert any(f"Browser folder: `{custom_path}`" in text for text in captions), captions
-            assert not any("default Playwright browser folder" in text for text in captions), captions
+            visible = " ".join([cap.value for cap in at.caption] + [markdown.value for markdown in at.markdown])
+            assert custom_path not in visible
+            assert "Browser folder:" not in visible
+            assert "PLAYWRIGHT_BROWSERS_PATH" not in visible
         finally:
             ctx.__exit__(None, None, None)
 
-    def test_data_storage_default_view_is_short_and_paths_sit_in_collapsed_expander(self) -> None:
+    def test_data_storage_default_view_is_short_with_docs_link_and_no_paths(self) -> None:
+        from src.storage import get_storage
+
         at, _store, ctx = _app_settings()
         try:
             at.run(timeout=APPTEST_TIMEOUT)
             assert not at.exception, at.exception
             captions = [cap.value for cap in at.caption]
-            assert "By default, saved tests and run reports go in the TanCat folder in Documents." in captions, captions
-            assert not any("TANCAT_STORAGE_ROOT" in text for text in captions), captions
-            assert not any("TANCAT_ARTEFACTS_ROOT" in text for text in captions), captions
-            assert not any("These locations are read-only here" in text for text in captions), captions
+            expected = (
+                "Saved tests, runs and app data stay in the standard Windows folders. "
+                "See [Where TanCat keeps your files]"
+                "(https://tancat.dev/docs/reference/administrator-setup/#where-tancat-keeps-your-files) "
+                "for the exact paths and how to move them."
+            )
+            assert expected in captions, captions
+            assert [box.label for box in at.expander] == []
+            visible = " ".join(captions + [markdown.value for markdown in at.markdown])
             for banned in (
+                "OCR_BACKEND",
+                "PLAYWRIGHT_BROWSERS_PATH",
+                "TANCAT_STORAGE_ROOT",
+                "TANCAT_ARTEFACTS_ROOT",
+                "TANCAT_LICENCE_FILE",
+                "State folder",
+                "Artefacts folder",
+                "Results database",
                 "Workspace:",
-                "State folder:",
-                "Artefacts folder:",
-                "Results database:",
-                "Saved tests:",
-                "Runs:",
+                "read-only",
+                "Saved tests: `",
+                "Run reports: `",
+                "App data: `",
+                "Run history: `",
             ):
-                assert not any(text.startswith(banned) for text in captions), (banned, captions)
-            # Only the one plain sentence and the project field are in the main view.
-            assert not any("read-only" in text for text in captions), captions
-
-            files = next(box for box in at.expander if box.label == "Where TanCat keeps your files")
-            assert files.proto.expanded is False
-            detail = " ".join(markdown.value for markdown in files.markdown)
-            for label in (
-                "**Your files**",
-                "**TanCat app data**",
-                "- Saved tests: `",
-                "- Run reports: `",
-                "- App data: `",
-                "- Run history: `",
+                assert banned not in visible, (banned, visible)
+            storage = get_storage()
+            for path in (
+                storage.generated_tests_dir(),
+                storage.runs_dir(),
+                storage.db_path(),
             ):
-                assert label in detail, (label, detail)
-            assert "not in Documents" in detail
-            assert "State folder" not in detail and "Artefacts folder" not in detail
-            assert "Results database" not in detail
-            assert "**TanCat app data**\n\nIn normal use, TanCat keeps its own settings" in detail
-
-            advanced = next(box for box in at.expander if box.label == "Advanced: IT setup")
-            assert advanced.proto.expanded is False
-            notes = " ".join(markdown.value for markdown in advanced.markdown)
-            assert "TANCAT_STORAGE_ROOT" in notes
-            assert "TANCAT_ARTEFACTS_ROOT" in notes
+                assert str(path) not in visible, (path, visible)
+            assert [widget for widget in at.text_input if widget.label == "Project name"]
         finally:
             ctx.__exit__(None, None, None)
 
-    def test_data_storage_shows_workspace_paths_and_persists_project_name(self) -> None:
+    def test_data_storage_persists_project_name_without_a_path_dump(self) -> None:
         at, store, ctx = _app_settings()
         try:
             at.run(timeout=APPTEST_TIMEOUT)
             assert not at.exception, at.exception
             captions = [cap.value for cap in at.caption]
             assert any(
-                "By default, saved tests and run reports go in the TanCat folder in Documents." in text
+                text.startswith("Saved tests, runs and app data stay in the standard Windows folders.")
                 for text in captions
             )
-            assert not any("Workspace: `default`" in text for text in captions), captions
+            assert [box.label for box in at.expander] == []
 
             project = next(widget for widget in at.text_input if widget.label == "Project name")
             project.set_value("alpha-project")
@@ -493,9 +511,8 @@ class TestSettingsPage:
             assert store.get("workspace") == "alpha-project"
             captions = [cap.value for cap in at.caption]
             assert not any("Workspace: `alpha-project`" in text for text in captions), captions
-            files = next(box for box in at.expander if box.label == "Where TanCat keeps your files")
-            detail = " ".join(markdown.value for markdown in files.markdown)
-            assert "alpha-project" in detail, detail
+            assert "alpha-project" not in " ".join(captions)
+            assert [box.label for box in at.expander] == []
         finally:
             ctx.__exit__(None, None, None)
 
