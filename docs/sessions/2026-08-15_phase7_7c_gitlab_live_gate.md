@@ -11,7 +11,7 @@
 ## What happened (the arc)
 
 1. **Account + token**: user created a GitLab.com account and a PAT. First attempt hit the new **granular token UI** (which requires attaching a resource and surfaced a confusing "Secrets Management API JWT" option) → switched to a **project access token** on the test project (classic scope list incl. `api`). Token goes in the local `.env` (gitignored — never for the pipeline itself, which uses a masked CI/CD variable `AITEST_GL_TOKEN`).
-2. **Token verified**: `GET /api/v4/user` → `lacattano`; project `cat-tan-operations/ai-testgen-selftest` reachable (private, shared runners on, registry on).
+2. **Token verified**: `GET /api/v4/user` returned the test account; the private test project was reachable (shared runners on, registry on).
 3. **`scripts/ci_gitlab_real_project_test.py`** — the live gate: configure (registry + masked variables + hermetic self-test config) → force-push main → wait push pipeline (assert success, exit 0, cache miss, junit.xml) → feature branch + MR via the API → wait MR pipeline (assert §6 MR note) → second commit → assert note EDITED not duplicated + cache hit.
 4. **Account blocker**: every pipeline failed instantly with zero jobs — `"Identity verification is required in order to run CI jobs"`. GitLab.com requires **phone (or card) verification** for new accounts to use shared runners; email confirmation and 2FA do **not** lift it (verified). User added a phone number (avatar → Preferences → Account → Identity verification) → pipelines created.
 5. **Template bugs found by the live run** (fixed + committed): see gotchas 2-6.
@@ -30,7 +30,7 @@
 
 ## Verification
 
-**Real GitLab.com gate — 14/14 live checks** (`cat-tan-operations/ai-testgen-selftest`, private, shared runners):
+**Real GitLab.com gate — 14/14 live checks** (the private test project, private, shared runners):
 
 | Gate | Result |
 |---|---|
@@ -47,7 +47,7 @@ Local/CI gates unchanged and green: Docker selftest **39/39**, full suite **2587
 
 - Commits (this continuation): `7cbcd48` (template gaps: `AITEST_IGNORE_FILE` empty default, `INPUT_SELF_TEST` mapping, api/trigger workflow rules) → `5085d2c` (gate script + `.gitlab-ci.yml` include + `ai-test-story.md`) → `fa67331` (`rules:artifacts` → extends split + typo `aio-testgen` → `ai-testgen`) → `93eb302` (MR-pipeline wait race + explicit branch create) → `bea1831` (docs: gate recorded, DoD closed).
 - BACKLOG/CHANGELOG/ROADMAP (`[x]` + session rows)/`docs/ci.md`/kanban updated; `scripts/ci_gitlab_real_project_test.py` documented in `scripts/README.md`.
-- **Test project kept live** (user's choice): `cat-tan-operations/ai-testgen-selftest` is a working demo of the template (branch `feature/selftest`, MR !1 with the posted note). Token remains in local `.env` (gitignored) and as a masked `AITEST_GL_TOKEN` CI/CD variable on the project. Revoke the token / delete the project when no longer wanted.
+- **Test project kept live** (user's choice): the private test project is a working demo of the template (branch `feature/selftest`, MR !1 with the posted note). Token remains in local `.env` (gitignored) and as a masked `AITEST_GL_TOKEN` CI/CD variable on the project. Revoke the token / delete the project when no longer wanted.
 - The one remaining Phase 7 tail: `learn: true` (fails fast, never silent — store-caching learning arrives after Phase 7).
 
 ## Notes for the next session
@@ -64,7 +64,7 @@ Local/CI gates unchanged and green: Docker selftest **39/39**, full suite **2587
 > **Phase 7 is DONE — all DoD closed, including the real GitLab.com gate (14/14 live checks).**
 >
 > State: `scripts/ci_gitlab_real_project_test.py` passed 14/14 against
-> `cat-tan-operations/ai-testgen-selftest` (push pipeline → junit 8/8 → cache
+> the private test project (push pipeline → junit 8/8 → cache
 > miss; MR §6 note posted; edit-check: `cache_hit=true`, note edited not
 > duplicated). GitHub CI green (Pipeline 9/9, Action Self-Test 21/21); local
 > 39/39 selftest; 2587 passed / 1 skipped. The test project + `.env`

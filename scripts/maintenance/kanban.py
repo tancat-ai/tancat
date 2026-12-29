@@ -5,9 +5,11 @@ The roadmap now lives under the ignored ``docs/private/``. A default run is
 public-only: it reads BACKLOG.md and never reads anything under ``docs/private/``,
 so the committed board carries no private content. ``--with-private`` includes
 the private roadmap for a local view - that output must not be committed.
-``--check-private`` fails when a committed board carries private content OR a
-tracked fixture/evidence path carries developer-machine content (the blocking
-CI guard); ``--check`` runs the board guard, then checks freshness.
+``--check-private`` fails when a committed board carries private content, a
+tracked fixture/evidence path carries developer-machine content, or any tracked
+file carries a local home path, an old repository-handle link, or a removed
+private ops path (the blocking CI guard); ``--check`` runs the board guard, then
+checks freshness.
 
 BACKLOG.md  -> bugs, issues found, unplanned changes
 ROADMAP.md  -> planned features and milestones (private; local view only)
@@ -78,6 +80,28 @@ _HOSTNAME_ATTRIBUTE_RE = re.compile(
     r"<\w+[^>]*\bhostname\s*=\s*['\"][^'\"]+['\"]",
     re.IGNORECASE,
 )
+
+#: Private ops files removed from the public tree in j-0587. Stored as path parts
+#: so this guard's own source does not carry the literal removed paths.
+_PUBLIC_REMOVED_PATH_PARTS: tuple[tuple[str, ...], ...] = (
+    ("docs", "security", "license-" + "key-" + "ops.md"),
+    ("docs", "launch", "launch-" + "checklist.html"),
+    ("docs", "plans", "RESEARCH_" + "contact_" + "email_" + "setup.md"),
+)
+_PUBLIC_REMOVED_PATHS: tuple[str, ...] = tuple("/".join(parts) for parts in _PUBLIC_REMOVED_PATH_PARTS)
+
+#: The old personal-handle repository URL, matched with or without a host/scheme.
+#: Built from parts so the old link does not recur literally in the guarded tree.
+_OLD_HANDLE_LINK_RE = re.compile(
+    r"(?i)(?:https?://)?(?:www\.)?(?:github\.com/)?" + "laca" + "ttano" + r"/tancat-ai/tancat\b"
+)
+
+#: User-profile paths caught across the whole public tree: Windows drive and
+#: MSYS forms, plus a case-sensitive macOS ``/Users/<name>`` form (so a URL route
+#: like ``/users/@me`` is not a match). Linux ``/home/`` paths stay with the
+#: fixture/evidence machine scan, where container home directories do not occur.
+_WINDOWS_HOME_PATH_RE = re.compile(r"(?i)(?:[a-z]:/+Users/+|/c/" + r"Users/+)[^/\s\"'<>]+")
+_MACOS_HOME_PATH_RE = re.compile(r"/Users/[^/\s\"'<>]+")
 
 _BINARY_SUFFIXES = frozenset(
     {
@@ -851,6 +875,92 @@ def developer_machine_check(
     return 1
 
 
+def _all_tracked_paths(root: Path = ROOT) -> list[Path]:
+    """Return every tracked file in the repository."""
+    command = ["git", "ls-files", "-z"]
+    try:
+        completed = subprocess.run(command, cwd=str(root), capture_output=True, check=True)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise RuntimeError(f"git ls-files failed: {exc}") from exc
+    names = completed.stdout.decode("utf-8", errors="replace").split("\0")
+    return [root / name for name in names if name]
+
+
+def public_content_findings(
+    paths: Iterable[Path],
+    *,
+    root: Path = ROOT,
+) -> list[DeveloperMachineFinding]:
+    """Return public-tree leaks: home paths, old handle links, removed private paths.
+
+    Unlike ``developer_machine_findings`` this runs over every tracked text file,
+    including root docs, notebooks, tests and source, and checks only these
+    durable shapes rather than exact private sentences.
+    """
+    findings: list[DeveloperMachineFinding] = []
+    seen: set[tuple[str, int, str, str]] = set()
+
+    def add(relative: str, line_number: int, kind: str, matched: str) -> None:
+        key = (relative, line_number, kind, matched)
+        if key in seen:
+            return
+        seen.add(key)
+        findings.append(DeveloperMachineFinding(relative, line_number, kind, matched))
+
+    for path in paths:
+        try:
+            relative_path = path.relative_to(root)
+        except ValueError:
+            relative_path = path
+        relative = relative_path.as_posix()
+        if relative == "scripts/maintenance/kanban.py":
+            # The guard's own regex literals name the shapes it detects.
+            continue
+        if relative in _PUBLIC_REMOVED_PATHS:
+            add(relative, 1, "removed private file", relative)
+            continue
+        text = _read_text(path)
+        if text is None:
+            continue
+        for line_number, raw_line in enumerate(text.splitlines(), start=1):
+            normalized = raw_line.replace("\\", "/")
+            match = _WINDOWS_HOME_PATH_RE.search(normalized) or _MACOS_HOME_PATH_RE.search(normalized)
+            if match:
+                add(relative, line_number, "home path", match.group(0))
+            match = _OLD_HANDLE_LINK_RE.search(raw_line)
+            if match:
+                add(relative, line_number, "old handle link", match.group(0))
+            for removed in _PUBLIC_REMOVED_PATHS:
+                if removed in normalized:
+                    add(relative, line_number, "removed private path", removed)
+                    break
+    return findings
+
+
+def public_content_check(
+    paths: Iterable[Path] | None = None,
+    *,
+    root: Path = ROOT,
+) -> int:
+    """Exit 0 if the tracked public tree has none of the three public-content leaks."""
+    try:
+        files = list(paths) if paths is not None else _all_tracked_paths(root)
+    except RuntimeError as exc:
+        print(f"ERROR: {exc}")
+        return 1
+    findings = public_content_findings(files, root=root)
+    if not findings:
+        print("OK: public tree carries no local home paths, old repository-handle links or removed private paths")
+        return 0
+    print("ERROR: public tree carries local home paths, old repository-handle links or removed private paths:")
+    for finding in findings[:50]:
+        print(f"  - {finding.format()}")
+    if len(findings) > 50:
+        print(f"  ... and {len(findings) - 50} more")
+    print("Remove or redact the content; keep private notes under docs/private/.")
+    return 1
+
+
 def private_content_check(include_machine: bool = True) -> int:
     """Exit 0 if public artefacts carry no private content, 1 if they do.
 
@@ -875,6 +985,8 @@ def private_content_check(include_machine: bool = True) -> int:
     print("OK: kanban.html carries no content from docs/private/")
     if not include_machine:
         return 0
+    if public_content_check() != 0:
+        return 1
     return developer_machine_check()
 
 

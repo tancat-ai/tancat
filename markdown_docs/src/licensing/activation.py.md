@@ -111,4 +111,4 @@ No refusal asks a buyer to pay again; a test asserts every message for that.
 - `services/licence-relay/` - the Worker, held to this module by
   `tests/test_licence_relay_contract.py` (a real exchange, not a string match).
 - `src/licensing/entitlement.py` - the gate built on this cache.
-- `docs/security/license-key-ops.md` - the merchant key, rotation, the accepted trade.
+- `services/licence-relay/README.md` - the relay deployment and merchant-key boundary.

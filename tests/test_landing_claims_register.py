@@ -2,7 +2,7 @@
 
 `docs/implementation/landing-claims.json` is one row per claim: the claim, the page(s) it appears on, its kind, the
 product source that backs it, and the date it was last checked. The audit behind it
-(`C:/Users/l_a_c/.clowder/reports/t-1863-landing-claims-audit.md`) found 80 claims, 24 repeated,
+(the t-1863 landing-claims audit) found 80 claims, 24 repeated,
 5 wrong or out of date.
 
 What these tests guard:

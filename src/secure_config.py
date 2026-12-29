@@ -179,7 +179,7 @@ def _restrict_to_owner(path: Path) -> None:
     to anything. The strip removes the ACE the owner inherited from the profile; the grant then
     applies to whatever account that name resolves to - under the test harness, a sandbox name,
     as reproduced in a temp folder on 2026-12-13: the ACL came out as
-    ``SYSTEM:(F) lacattano\CodexSandboxUsers:(F)``, and the owner's own ``cat`` answered
+    ``SYSTEM:(F) sandbox\CodexSandboxUsers:(F)``, and the owner's own ``cat`` answered
     "Permission denied". So the folder, and the files created in it, were left with no access for
     him; twice that day, the second time leaving his product on Free Community (d-0276, d-0285,
     j-0418). ``check=False`` and the ``OSError`` catch meant nothing was logged and the save

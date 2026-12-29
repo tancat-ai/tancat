@@ -9,6 +9,9 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+### Changed
+- **The public repository is clean for a public v1.0.0.** Internal licence-key, launch and contact-email ops notes moved to the private tree, private finance and outdated company-status notes were redacted from the backlog and specs, local paths and old handle links were removed, the README puts customer docs first with contributor links under For Contributors, and Private Content Guard now catches home paths, old handle links and removed private paths across every tracked file. (2026-12-29, t-2384, j-0587)
+
 ### Fixed
 - **The installed wheel now carries the bundled golden examples and Playwright docs.** The wheel packages `scripts/eval/dataset` and `docs/rag_corpus/playwright`, so a fresh install loads all 99 bundled examples and 35 doc chunks instead of reporting zero and seeding nothing. (2026-12-29, t-2373, j-0585)
 - **The CLI menu no longer offers Jira Project Key on Free.** Free sees no actionable key item and no stale saved key; one neutral Pro sentence explains that it requires a licence key, while Pro keeps the menu item and key editing flow unchanged. Export refusal on Free is unchanged. (2026-12-29, t-2366, j-0584)
@@ -189,6 +192,6 @@ Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 ---
 
 [1.0.0]: https://github.com/tancat-ai/tancat/compare/v0.3.0...v1.0.0
-[0.3.0]: https://github.com/lacattano/tancat-ai/tancat/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/lacattano/tancat-ai/tancat/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/lacattano/tancat-ai/tancat/releases/tag/v0.1.0
+[0.3.0]: https://github.com/tancat-ai/tancat/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/tancat-ai/tancat/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/tancat-ai/tancat/releases/tag/v0.1.0

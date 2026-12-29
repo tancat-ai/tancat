@@ -240,7 +240,7 @@ Phase 3: PERSISTENCE + REPORTING
   report_formatters → local markdown / Jira-ready markdown / html
 ```
 
-For a full module map and dependency graph, see [ARCHITECTURE.md](https://github.com/tancat-ai/tancat/blob/main/docs/ARCHITECTURE.md).
+For a full module map and dependency graph, see the contributor links below.
 - Interactive call-flow diagram: generated locally with `graphify update .` (not committed to the repo).
 
 ## Documentation
@@ -248,16 +248,24 @@ For a full module map and dependency graph, see [ARCHITECTURE.md](https://github
 | Doc | Purpose |
 |-----|---------|
 | [docs/user/](https://tancat.dev/docs/) | User documentation - install, configure your LLM, first run, guides, licensing |
-| [ARCHITECTURE.md](https://github.com/tancat-ai/tancat/blob/main/docs/ARCHITECTURE.md) | System architecture, data flows, dependency graph |
-| [PROJECT_KNOWLEDGE.md](https://github.com/tancat-ai/tancat/blob/main/docs/PROJECT_KNOWLEDGE.md) | Decisions, gotchas, recurring bugs |
-| [DEMO_GUIDE.md](https://github.com/tancat-ai/tancat/blob/main/docs/DEMO_GUIDE.md) | Step-by-step demo for stakeholders |
-| [BACKLOG.md](https://github.com/tancat-ai/tancat/blob/main/BACKLOG.md) | Feature backlog and bug tracker |
-| [AGENTS.md](https://github.com/tancat-ai/tancat/blob/main/AGENTS.md) | AI coding agent conventions |
-| [CONTEXT.md](https://github.com/tancat-ai/tancat/blob/main/CONTEXT.md) | Single-page project context |
+| [CONTRIBUTING.md](https://github.com/tancat-ai/tancat/blob/main/CONTRIBUTING.md) | How to contribute, report bugs and run the checks |
+| [CHANGELOG.md](https://github.com/tancat-ai/tancat/blob/main/CHANGELOG.md) | Release history |
+| [SECURITY.md](https://github.com/tancat-ai/tancat/blob/main/SECURITY.md) | Security policy and responsible disclosure |
+| [LICENSE](https://github.com/tancat-ai/tancat/blob/main/LICENSE) | Business Source License 1.1 |
+| [NOTICE](https://github.com/tancat-ai/tancat/blob/main/NOTICE) | Copyright and third-party notices |
 
 ## For Contributors
 
-See [CONTRIBUTING.md](https://github.com/tancat-ai/tancat/blob/main/CONTRIBUTING.md) and [AGENTS.md](https://github.com/tancat-ai/tancat/blob/main/AGENTS.md).
+See [CONTRIBUTING.md](https://github.com/tancat-ai/tancat/blob/main/CONTRIBUTING.md) first for how to build, test and send a change.
+
+Contributor and maintainer references:
+
+- [AGENTS.md](https://github.com/tancat-ai/tancat/blob/main/AGENTS.md) - AI coding agent conventions
+- [BACKLOG.md](https://github.com/tancat-ai/tancat/blob/main/BACKLOG.md) - feature backlog and bug tracker
+- [CONTEXT.md](https://github.com/tancat-ai/tancat/blob/main/CONTEXT.md) - single-page project context
+- [ARCHITECTURE.md](https://github.com/tancat-ai/tancat/blob/main/docs/ARCHITECTURE.md) - system architecture, data flows, dependency graph
+- [PROJECT_KNOWLEDGE.md](https://github.com/tancat-ai/tancat/blob/main/docs/PROJECT_KNOWLEDGE.md) - decisions, gotchas, recurring bugs
+- [DEMO_GUIDE.md](https://github.com/tancat-ai/tancat/blob/main/docs/DEMO_GUIDE.md) - step-by-step demo for stakeholders
 
 Pre-commit checklist: `smoke.py` (offline import/resolver check) → `ruff` → `mypy` → `pytest`.
 

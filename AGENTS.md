@@ -95,7 +95,7 @@ Full directory tree: see `docs/reference/agents_archive.md` §4.
 - GPU/VRAM commit: ~**48GB** of the unified pool
 - Qwen 27B (Q4_K_XL) + KV cache: ~**36GB** typical → ~12GB headroom
 - Served by `llama-server` (llama.cpp, Vulkan build) on **:8080** — OpenAI-compatible; `.env` has `LLM_PROVIDER=openai-local`
-- Launcher/builds live in `C:\Users\l_a_c\llama.ccp config\` (PowerShell launchers + rolling build updates) — **outside this repo**
+- Launcher/builds live in a local folder outside this repo (PowerShell launchers + rolling build updates)
 
 ```bash
 # Setup
@@ -278,7 +278,7 @@ python scripts/eval/eval_harness.py dataset --validate         # Validate golden
 **A run's numbers have two homes and this repo owns one of them.** Scores, gate 2, wall clock
 and the file that owns each value live in `fixtures/heldout_runs/RUNS.md`, backed by
 `evidence/run_results.sqlite` (read it with `scripts/eval/eval_harness.py runs`). The front
-door's `C:\Users\l_a_c\.clowder\RUNS.md` deliberately holds no scores - it keeps group ids,
+front door's own run log, kept outside this repo, deliberately holds no scores - it keeps group ids,
 step ids and evidence paths. Do not copy a score into it, and do not create a third list.
 
 ### Debug CLI

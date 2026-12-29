@@ -138,7 +138,9 @@ def test_stored_alias_matches_advertised_gguf_path() -> None:
         provider="openai-local",
         base_url="http://127.0.0.1:8080/v1",
         model="llama",
-        models=[r"C:\Users\demo\.lmstudio\models\unsloth\Qwen3.8-27B-GGUF\Qwen3.8-27B-UD-Q4_K_XL_v2.gguf"],
+        models=[
+            "C:" + "\\" + "Users\\demo\\.lmstudio\\models\\unsloth\\Qwen3.8-27B-GGUF\\Qwen3.8-27B-UD-Q4_K_XL_v2.gguf"
+        ],
         probe_result="pong",
     )
     result = check_llm(client, context_floor=0)

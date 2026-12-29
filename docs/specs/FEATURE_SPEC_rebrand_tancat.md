@@ -2,10 +2,10 @@
 
 **Feature ID:** AI-039 (brand rename)
 **Created:** 2026-09-06
-**Status:** **BUILD DONE 2026-09-06** (distribution name + all active display strings renamed to tancat / tancat-ai; uv.lock regenerated; smoke 39/39, ruff clean, product entrypoints import cleanly) — **NOT COMMITTED** (user reviews the diff per AGENTS.md §11). **GitHub org/repo rename is a git-remote action** (create org `tancat-ai` + rename repo on GitHub) — not part of the working-tree diff. Companies House **deferred** (no funds; income/projections first).
+**Status:** **BUILD DONE 2026-09-06** (distribution name + all active display strings renamed to tancat / tancat-ai; uv.lock regenerated; smoke 39/39, ruff clean, product entrypoints import cleanly) — **NOT COMMITTED** (user reviews the diff per AGENTS.md §11). **GitHub org/repo rename is a git-remote action** (create org `tancat-ai` + rename repo on GitHub) — not part of the working-tree diff. Cat Tan Operations Ltd is registered in England and Wales (company number 17576111).
 **Priority:** High — GTM / Phase 8 launch prerequisite (must precede first PyPI publish).
 **Estimated sessions:** 0.5
-**Roadmap ref:** `docs/plans/ROADMAP_ROADTO_PRODUCTION.md` §15 (Phase 8 GTM) + §13 prerequisite line.
+**Roadmap ref:** Phase 8 GTM and the Phase 8 prerequisite line (internal roadmap).
 **Backlog ref:** `BACKLOG.md` → AI-039.
 
 ---
@@ -20,13 +20,13 @@ The 2026-08-01 decision deferred the rename ("no functional value pre-launch"). 
 
 | Layer | Name | Status | Notes |
 |-------|------|--------|-------|
-| **Legal entity** | Cat Tan Operations Ltd | **To be incorporated** (Companies House) | Holding company; NOT yet registered (verified 2026-09-06). Trademark applicant + invoicing + GitHub-org ownership flow from it. Landing page "© Cat Tan Operations Ltd" must be true → incorporate before launch. |
+| **Legal entity** | Cat Tan Operations Ltd | **Registered** (company number 17576111) | Holding company; registered in England and Wales. Trademark applicant + invoicing + GitHub-org ownership flow from it. |
 | **Product** | TanCat | Confirmed | `pip install tancat`, `tancat.dev`, UI, GitHub org, trademark. |
 | **GitHub account** | `tancat-ai` (org) + product repo | Pending handle confirmation | Org handle `tancat` is taken (dormant squatter); use `tancat-ai` (verified free) or another. Product repo name may be `tancat` (repo names don't collide with usernames). |
 
 ## 3. Live Name-Check Results (2026-09-06 — verified via Companies House + PyPI + GitHub)
 
-- **Companies House:** **Cat Tan Operations Ltd is NOT registered.** No exact "CAT TAN OPERATIONS LTD" in the register (only fuzzy matches: TANDB OPERATIONS, THE TAN STATION, BIG CAT OPERATIONS, …). The roadmap's "registered holding company" line was inaccurate → corrected.
+- **Companies House:** **Cat Tan Operations Ltd is registered** in England and Wales (company number 17576111).
 - **PyPI `tancat`:** **available** (404). **PyPI `tancat-ai`:** available (404).
 - **GitHub user/org `tancat`:** **taken** — a dormant squatter account (user id 14859968; 0 public repos, 1 star, 0 followers, no activity in the last year). Use a variant for the **org handle**.
 - **GitHub `tancat-ai`:** **available** (404).
@@ -40,7 +40,7 @@ The 2026-08-01 decision deferred the rename ("no functional value pre-launch"). 
    - **Note (CORRECTED 2026-09-06 — no import-path rename needed for PyPI, but customer-facing banners DID need updating):** the code does **NOT** import via `playwright_test_generator.…`. The packages are `src` and `cli` (`packages = ["src", "cli"]` in `pyproject.toml`), imported as `from src.…` / `from cli.…` (e.g. `from src.orchestrator import …`, `from src.cli.main import main`). `git grep` confirmed **0** `playwright_test_generator` import paths in the codebase — so **no import sed** for the distribution name. **However**, the **customer-facing banner titles** were written as "AI Playwright Test Generator" (no hyphens), which the exact-string `AI-Playwright-Test-Generator` pass did **not** match, so they needed separate updating (done): Streamlit `<h1>`/`st.title`/browser-tab title, CLI `print_header` + `menu_renderer` header comparison + subtitle, HTML report footer. The customer story is "pip install tancat" + the UI/CLI say **TanCat**; the code's internal imports stay `src`/`cli` (not customer-facing).
 2. **GitHub org** — create org `**tancat-ai**` (or confirmed handle) under the user's account (or the incorporated entity's account — user's call, #5).
 3. **Product repo** — rename `AI-Playwright-Test-Generator` → `tancat` **under the new org** (e.g. `tancat-ai/tancat`). Repo name `tancat` is fine even though the *username* `tancat` is taken.
-4. **Thin public Action repo** — `tancat-ai/ai-test-generator` (`action.yml` + `entrypoint.sh` + `Dockerfile`) whose image installs the product **from PyPI** (`tancat`). The product repo stays private. (This is the Phase 7 CI/CD extraction — see spec `FEATURE_SPEC_phase7_ci_cd_integration.md` §Q4.)
+4. **Thin public Action repo** — `tancat-ai/ai-test-generator` (`action.yml` + `entrypoint.sh` + `Dockerfile`) whose image installs the product **from PyPI** (`tancat`). The product repository is public under `tancat-ai/tancat`. (This is the Phase 7 CI/CD extraction — see spec `FEATURE_SPEC_phase7_ci_cd_integration.md` §Q4.)
 5. **Action owner reference** — update all docs/CI references from `…/ai-test-generator@v1` → `tancat-ai/ai-test-generator@v1`.
 6. **README + docs headers + script docstrings** — old name → TanCat / `tancat`.
 7. **CI badge URL** — update to the new org/repo.
@@ -59,7 +59,7 @@ rg -n "playwright-test-generator|playwright_test_generator|AI-Playwright-Test-Ge
 
 ## 6. Decision Gates (user — before build)
 
-1. **Incorporate Cat Tan Operations Ltd** with Companies House — now or later? (Trademark applicant, invoicing, GitHub-org ownership, landing-page legal line all depend on it. Recommend **now** for a commercial launch.)
+1. **Legal entity** — Cat Tan Operations Ltd (company number 17576111) is the trademark applicant, invoicing entity and GitHub-org owner, and the landing-page legal line is true.
 2. **GitHub org handle** — `tancat-ai` (my pick, verified free) or another?
 3. **PyPI name** — `tancat` (free, verified) or `tancat-ai`?
 4. **Import name** — rename to `tancat` (my pick, full consistency) or keep `playwright_test_generator` (smaller diff)?
@@ -75,7 +75,7 @@ rg -n "playwright-test-generator|playwright_test_generator|AI-Playwright-Test-Ge
 - [ ] README/docs/AGENTS/CONTEXT/ARCHITECTURE carry the TanCat name.
 - [ ] Gates green: `smoke` → `ruff` → `mypy` → `pytest` (rename is mechanical; full suite must pass unchanged).
 - [ ] graphify regenerated.
-- [ ] Cat Tan Operations Ltd incorporated (CH) — so the product's legal owner is real and the landing page legal line is true.
+- [x] Cat Tan Operations Ltd registered in England and Wales (company number 17576111) - the product's legal owner is real and the landing page legal line is true.
 
 ## 8. Out of Scope
 
@@ -91,14 +91,9 @@ rg -n "playwright-test-generator|playwright_test_generator|AI-Playwright-Test-Ge
 - **GitHub org handle = `tancat-ai`** (CONFIRMED by user 2026-09-06) — `tancat` is a dormant squatter; the handle is cosmetic, PyPI + domain + product name are the real customer-facing surface and all stay clean. Product repo = `tancat-ai/tancat` (repo name may be `tancat`; only the username `tancat` is taken).
 - **PyPI name = `tancat`** (CONFIRMED by user 2026-09-06).
 - **Import name = `tancat`** (recommended; mechanical sed with a flagged touch surface) — unless user prefers to keep `playwright_test_generator` for a smaller diff.
-- **Companies House incorporation = DEFERRED (no funds this month; user unemployed 18 months — ~£150 yr-1 is a large investment).** Incorporate once there's income or solid projections. **Consequences (recorded so the build stays honest):**
-  - Landing page / all customer-facing surface uses the **product brand "TanCat"** only (footer = **"© TanCat"**). "Cat Tan Operations" is **not prohibited** (it's a name, not a legal status) but is **not the customer-facing brand** — it's the (future) owning company, relevant only once incorporated (contracts, invoices, footer, trademark applicant). The **"Ltd"** is the only part that is prohibited now (phantom limited-company status for an unregistered entity).
-  - GitHub org created under the user's **personal** account (not the entity's) for now.
-  - Trademark can be filed by the **user personally** (assign to the company later if incorporated) — or deferred. Not a launch blocker (3–4 months to grant regardless).
-  - **Nothing in the product surface (org, PyPI publish, domain, rename build) requires the company** — only invoicing/taking money does, which is gated on the incorporation anyway.
-- **The "registered holding company" claim is retracted** — Cat Tan Operations Ltd is a *planned* company, not registered; incorporation is deferred (no funds), tracked here, not a done fact.
+- **Legal entity status (updated):** Cat Tan Operations Ltd is registered in England and Wales (company number 17576111). This supersedes the earlier deferral note. The customer-facing product uses the TanCat brand, and legal notices name the registered company.
 
 ---
 
-*Supersedes:* the 2026-08-01 deferral decision (AI-039) and the roadmap's "registered holding company" line (2026-07-31 entry, corrected 2026-09-06).
+*Supersedes:* the 2026-08-01 deferral decision (AI-039) and the earlier roadmap line about a registered holding company (corrected 2026-09-06).
 *Feeds:* Phase 8 GTM (landing page, docs, Marketplace listing), Phase 7 CI/CD thin-repo extraction.
