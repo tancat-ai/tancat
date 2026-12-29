@@ -420,6 +420,7 @@ def test_single_condition_warning_fires_for_long_story_one_condition() -> None:
     condition = [TestCondition(id="TC01.01", type="happy_path", text="whole story", expected="ok", source="AC 1")]
     message = single_condition_warning(B062_PROSE_STORY, condition)
     assert message is not None
+    assert "Only 1 requirement" in message
     assert "numbered acceptance criteria" in message
 
 

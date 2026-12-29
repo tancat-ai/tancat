@@ -13,7 +13,7 @@ for scripted runs, machines without a desktop, or CI.
 
 | You want to ... | Use |
 |---|---|
-| Paste a story, review the living test plan and the test table, run tests and inspect evidence in one place | The browser UI (`tancat ui`) |
+| Paste a story, review the requirements to test and the test cases, run tests and inspect evidence in one place | The browser UI (`tancat ui`) |
 | Do the same steps from a terminal with numbered menus | The interactive CLI (`tancat`) |
 | Generate or run tests from a script or scheduled job | Headless commands (`tancat run`, `tancat run-tests`) |
 | Run generation and tests in a pull request and post a summary comment | The GitHub Action (`tancat-ai/tancat@v1`) |
