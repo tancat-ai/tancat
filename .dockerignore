@@ -49,10 +49,17 @@ generated_tests/debug_*
 /streamlit*.log
 /*.log
 
-# Docs, tests, dev tooling — never read by the images at runtime (verified:
-# runtime reads are src/, scripts/, streamlit_app.py, cli/, mock_sites/,
-# action/, assets/ (logo), .streamlit/ (config), generated_tests/conftest.py)
+# Docs, tests, dev tooling - not in the images at runtime, except the bundled
+# RAG corpus that hatchling force-includes into the wheel at build time.
+# Keep docs/rag_corpus/playwright in the build context: uv sync builds the
+# project and hatchling fails with "Forced include not found" without it.
+# Runtime reads are src/, scripts/, streamlit_app.py, cli/, mock_sites/,
+# action/, assets/ (logo), .streamlit/ (config), generated_tests/conftest.py.
 docs/
+!docs/rag_corpus/
+docs/rag_corpus/*
+!docs/rag_corpus/playwright/
+!docs/rag_corpus/playwright/*
 markdown_docs/
 tests/
 CONTEXT.md
