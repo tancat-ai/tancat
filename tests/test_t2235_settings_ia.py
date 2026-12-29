@@ -10,7 +10,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from unittest.mock import MagicMock, PropertyMock, patch
 
 import pytest
@@ -51,6 +51,7 @@ def _settings_store(
     *,
     licence: Activation | None = None,
     missing_pdf_ocr: bool = False,
+    stats: dict[str, int] | None = None,
 ) -> Iterator[dict[str, Any]]:
     store: dict[str, Any] = dict(initial or {})
 
@@ -65,7 +66,10 @@ def _settings_store(
         patch("src.settings_store._load_settings", side_effect=fake_load),
         patch("src.settings_store._save_settings", side_effect=fake_save),
         patch("src.licensing.activation.load", return_value=(licence, None, "")),
-        patch("src.rag_bundled.store_stats", return_value={"learned": 2, "golden": 4, "doc": 3, "total": 9}),
+        patch(
+            "src.rag_bundled.store_stats",
+            return_value=stats if stats is not None else {"learned": 2, "golden": 4, "doc": 3, "total": 9},
+        ),
         patch(
             "src.flow_memory.FlowMemoryStore.stats",
             return_value={
@@ -106,12 +110,13 @@ def _app_settings(
     *,
     licence: Activation | None = None,
     missing_pdf_ocr: bool = False,
+    stats: dict[str, int] | None = None,
 ) -> tuple[AppTest, dict[str, Any], Any]:
     """Return (AppTest, live store dict, context manager still open).
 
     The caller must close the context manager after running the app.
     """
-    ctx = _settings_store(initial, licence=licence, missing_pdf_ocr=missing_pdf_ocr)
+    ctx = _settings_store(initial, licence=licence, missing_pdf_ocr=missing_pdf_ocr, stats=stats)
     store = ctx.__enter__()
     try:
         at = AppTest.from_function(_render_settings_page, default_timeout=APPTEST_TIMEOUT)
@@ -121,8 +126,89 @@ def _app_settings(
     return at, store, ctx
 
 
+class _InMemorySeedStore:
+    """Minimal store stand-in for seeding tests; mirrors the real dedup keys."""
+
+    def __init__(self) -> None:
+        from src.rag_store import golden_dedup_key
+
+        self._dedup = golden_dedup_key
+        self.goldens: dict[str, object] = {}
+        self.docs: dict[str, object] = {}
+
+    @property
+    def is_empty(self) -> bool:
+        return not self.goldens and not self.docs
+
+    def counts_by_type(self) -> dict[str, int]:
+        return {"golden": len(self.goldens), "doc": len(self.docs)}
+
+    def add_patterns(self, patterns: list[Any]) -> int:
+        before = len(self.goldens)
+        for pattern in patterns:
+            self.goldens.setdefault(self._dedup(pattern), pattern)
+        return len(self.goldens) - before
+
+    def add_docs(self, chunks: list[Any]) -> tuple[int, int]:
+        before = len(self.docs)
+        skipped = 0
+        for chunk in chunks:
+            key = getattr(chunk, "dedup_key", "") or f"doc-{len(self.docs)}"
+            if key in self.docs:
+                skipped += 1
+            else:
+                self.docs[key] = chunk
+        return len(self.docs) - before, skipped
+
+
+def test_fresh_install_bundled_examples_count_matches_store_after_seeding(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Fresh data root: Settings shows the shipped bundled count, equal to the seeded store."""
+    from src.rag_bundled import bundled_example_count, bundled_marker_path, ensure_bundled_seeded
+    from src.storage import init_storage
+
+    monkeypatch.setattr("src.storage._storage", None)
+    init_storage(root=tmp_path / "fresh-data", workspace="default")
+    shipped = bundled_example_count()
+    assert shipped > 0
+    marker = bundled_marker_path()
+    assert marker.parent == tmp_path / "fresh-data" / "evidence"
+
+    fresh_store = _InMemorySeedStore()
+    assert fresh_store.counts_by_type()["golden"] == 0
+
+    # Before seeding: the fresh app must show the real shipped count, not 0.
+    at, _store, ctx = _app_settings(stats={"learned": 0, "golden": 0, "doc": 0, "total": 0})
+    try:
+        at.run(timeout=APPTEST_TIMEOUT)
+        assert not at.exception, at.exception
+        captions = " ".join(cap.value for cap in at.caption)
+        assert f"Bundled examples included with TanCat: {shipped}." in captions, captions
+        assert "Bundled examples included with TanCat: 0." not in captions, captions
+    finally:
+        ctx.__exit__(None, None, None)
+
+    seeded = ensure_bundled_seeded(store=cast(Any, fresh_store), marker_path=marker)
+    assert seeded["status"] == "seeded"
+    assert marker.exists()
+    counts = fresh_store.counts_by_type()
+    assert seeded["golden"] == counts["golden"] == shipped
+
+    # After seeding: the displayed count is the store's golden count.
+    stats = {"learned": 0, "golden": counts["golden"], "doc": counts["doc"], "total": counts["golden"] + counts["doc"]}
+    at2, _store2, ctx2 = _app_settings(stats=stats)
+    try:
+        at2.run(timeout=APPTEST_TIMEOUT)
+        assert not at2.exception, at2.exception
+        captions2 = " ".join(cap.value for cap in at2.caption)
+        assert f"Bundled examples included with TanCat: {counts['golden']}." in captions2, captions2
+    finally:
+        ctx2.__exit__(None, None, None)
+
+
 class TestSettingsPage:
-    def test_has_five_named_sections_and_plain_what_this_changes_lines(self) -> None:
+    def test_has_five_named_sections_with_no_template_captions(self) -> None:
         at, _store, ctx = _app_settings()
         try:
             at.run(timeout=APPTEST_TIMEOUT)
@@ -137,12 +223,22 @@ class TestSettingsPage:
                 "Data & storage",
                 "Account",
             ], subheaders
-            what_changes = [cap.value for cap in at.caption if cap.value.startswith("What this changes:")]
-            assert len(what_changes) == 5, what_changes
-            # Settings stay on the page itself; only the IT environment-variable
-            # notes sit behind a collapsed expander.
-            assert [box.label for box in at.expander] == ["Advanced: environment variables (IT / air-gapped setups)"]
-            assert at.expander[0].proto.expanded is False
+            captions = [cap.value for cap in at.caption]
+            assert not [text for text in captions if text.startswith("What this changes:")], captions
+            assert not any("Everything TanCat saves on this machine" in text for text in captions), captions
+            visible = " ".join(
+                captions
+                + [title.value for title in at.title]
+                + [markdown.value for box in at.expander for markdown in box.markdown]
+            )
+            assert "air-gapped" not in visible.lower()
+            # Only the two detail areas sit behind collapsed expanders: IT setup
+            # and the full file-location list.
+            assert [box.label for box in at.expander] == [
+                "Advanced: IT setup",
+                "Where TanCat keeps your files",
+            ]
+            assert all(box.proto.expanded is False for box in at.expander)
         finally:
             ctx.__exit__(None, None, None)
 
@@ -156,10 +252,15 @@ class TestSettingsPage:
             assert toggle.value is False
             assert toggle.disabled is True
             captions = [cap.value for cap in at.caption]
-            assert any("Current: Flat" in text for text in captions), captions
-            assert any("Flat keeps locators inline" in text for text in captions), captions
-            assert any("Page Object Model puts reusable page classes" in text for text in captions), captions
-            assert any(POM_REQUIRES_PRO_MESSAGE in text for text in captions), captions
+            assert any(
+                "Flat keeps each test in one file. Page Object Model moves shared page steps into reusable classes."
+                in text
+                for text in captions
+            ), captions
+            assert not any("Current:" in text for text in captions), captions
+            assert not any("pages/" in text or "Flat /" in text for text in captions), captions
+            gate = [text for text in captions if POM_REQUIRES_PRO_MESSAGE in text]
+            assert len(gate) == 1, captions
             assert not any("activate it in Account" in text for text in captions), captions
             assert "Account" not in POM_REQUIRES_PRO_MESSAGE, POM_REQUIRES_PRO_MESSAGE
             assert ". " not in POM_REQUIRES_PRO_MESSAGE, POM_REQUIRES_PRO_MESSAGE
@@ -183,25 +284,26 @@ class TestSettingsPage:
             assert toggle.disabled is False
             assert toggle.value is False
             captions = [cap.value for cap in at.caption]
-            assert any("Current: Flat" in text for text in captions), captions
-            assert any("Flat keeps locators inline" in text for text in captions), captions
-            assert any("Page Object Model puts reusable page classes" in text for text in captions), captions
+            assert any(
+                "Flat keeps each test in one file. Page Object Model moves shared page steps into reusable classes."
+                in text
+                for text in captions
+            ), captions
+            assert not any("Current:" in text for text in captions), captions
 
             toggle.set_value(True)
             at.run(timeout=APPTEST_TIMEOUT)
             assert not at.exception, at.exception
             assert at.toggle[0].value is True
             assert store.get("pom_mode") is True
-            captions = [cap.value for cap in at.caption]
-            assert any("Current: Page Object Model" in text for text in captions), captions
+            assert not any("Current:" in cap.value for cap in at.caption)
 
             at.toggle[0].set_value(False)
             at.run(timeout=APPTEST_TIMEOUT)
             assert not at.exception, at.exception
             assert at.toggle[0].value is False
             assert store.get("pom_mode") is False
-            captions = [cap.value for cap in at.caption]
-            assert any("Current: Flat" in text for text in captions), captions
+            assert not any("Current:" in cap.value for cap in at.caption)
         finally:
             ctx.__exit__(None, None, None)
 
@@ -211,9 +313,14 @@ class TestSettingsPage:
             at.run(timeout=APPTEST_TIMEOUT)
             assert not at.exception, at.exception
             captions = " ".join(cap.value for cap in at.caption)
-            assert "**From your runs:** 2" in captions
-            assert "**Total stored:** 9" in captions
+            assert "From your runs: 2. From your documents: 3. Bundled examples included with TanCat: 4." in captions
+            assert "Total stored" not in captions
             assert "**Routes learned:** 2" in captions, captions
+            assert (
+                "Clearing removes only the locators TanCat learned from your runs. Bundled examples and document text stay."
+                in captions
+            )
+            assert "Clearing removes only the page flows TanCat learned from your runs." in captions
             buttons = [button.label for button in at.button]
             assert "Clear learned locators" in buttons, buttons
             assert "Clear learned page flows" in buttons, buttons
@@ -267,17 +374,26 @@ class TestSettingsPage:
             assert not any("TANCAT_STORAGE_ROOT" in text for text in captions), captions
             assert not any("TANCAT_ARTEFACTS_ROOT" in text for text in captions), captions
             assert not any("Advanced environment overrides" in text for text in captions), captions
+            assert not any("air-gapped" in text.lower() for text in captions), captions
 
             expanders = [box.label for box in at.expander]
-            assert expanders == ["Advanced: environment variables (IT / air-gapped setups)"], expanders
-            advanced = at.expander[0]
+            assert "Advanced: IT setup" in expanders, expanders
+            advanced = next(box for box in at.expander if box.label == "Advanced: IT setup")
             assert advanced.proto.expanded is False
             notes = " ".join(markdown.value for markdown in advanced.markdown)
-            assert "OCR_BACKEND=auto|cpu|power" in notes
+            assert "air-gapped" not in notes.lower()
+            assert "OCR_BACKEND=auto|cpu|power" not in notes
+            assert (
+                "`OCR_BACKEND` chooses how PDFs are read when no choice is saved here: `auto`, `cpu` or `power`."
+                in notes
+            )
             assert "PLAYWRIGHT_BROWSERS_PATH" in notes
             assert "TANCAT_STORAGE_ROOT" in notes
             assert "TANCAT_ARTEFACTS_ROOT" in notes
-            assert "These are set before launch by IT or air-gapped setups and are not needed for normal use." in notes
+            assert (
+                "For IT or whoever sets up TanCat on a shared or offline machine. Normal use needs none of these."
+                in notes
+            )
         finally:
             ctx.__exit__(None, None, None)
 
@@ -304,28 +420,46 @@ class TestSettingsPage:
         finally:
             ctx.__exit__(None, None, None)
 
-    def test_data_storage_path_captions_stay_plain_and_env_notes_sit_in_advanced_expander(self) -> None:
+    def test_data_storage_default_view_is_short_and_paths_sit_in_collapsed_expander(self) -> None:
         at, _store, ctx = _app_settings()
         try:
             at.run(timeout=APPTEST_TIMEOUT)
             assert not at.exception, at.exception
             captions = [cap.value for cap in at.caption]
+            assert "By default, saved tests and run reports go in the TanCat folder in Documents." in captions, captions
             assert not any("TANCAT_STORAGE_ROOT" in text for text in captions), captions
             assert not any("TANCAT_ARTEFACTS_ROOT" in text for text in captions), captions
-            assert "These locations are read-only here. Existing runs stay where they are." in captions
-            for prefix in (
-                "Workspace: `default`",
+            assert not any("These locations are read-only here" in text for text in captions), captions
+            for banned in (
+                "Workspace:",
                 "State folder:",
                 "Artefacts folder:",
+                "Results database:",
                 "Saved tests:",
                 "Runs:",
-                "Results database:",
             ):
-                assert any(text.startswith(prefix) for text in captions), (prefix, captions)
+                assert not any(text.startswith(banned) for text in captions), (banned, captions)
+            # Only the one plain sentence and the project field are in the main view.
+            assert not any("read-only" in text for text in captions), captions
 
-            advanced = next(
-                box for box in at.expander if box.label == "Advanced: environment variables (IT / air-gapped setups)"
-            )
+            files = next(box for box in at.expander if box.label == "Where TanCat keeps your files")
+            assert files.proto.expanded is False
+            detail = " ".join(markdown.value for markdown in files.markdown)
+            for label in (
+                "**Your files**",
+                "**TanCat app data**",
+                "- Saved tests: `",
+                "- Run reports: `",
+                "- App data: `",
+                "- Run history: `",
+            ):
+                assert label in detail, (label, detail)
+            assert "not in Documents" in detail
+            assert "State folder" not in detail and "Artefacts folder" not in detail
+            assert "Results database" not in detail
+            assert "**TanCat app data**\n\nIn normal use, TanCat keeps its own settings" in detail
+
+            advanced = next(box for box in at.expander if box.label == "Advanced: IT setup")
             assert advanced.proto.expanded is False
             notes = " ".join(markdown.value for markdown in advanced.markdown)
             assert "TANCAT_STORAGE_ROOT" in notes
@@ -339,10 +473,11 @@ class TestSettingsPage:
             at.run(timeout=APPTEST_TIMEOUT)
             assert not at.exception, at.exception
             captions = [cap.value for cap in at.caption]
-            assert any("Workspace: `default`" in text for text in captions), captions
-            assert any("State folder:" in text for text in captions), captions
-            assert any("Artefacts folder:" in text for text in captions), captions
-            assert any("Results database:" in text for text in captions), captions
+            assert any(
+                "By default, saved tests and run reports go in the TanCat folder in Documents." in text
+                for text in captions
+            )
+            assert not any("Workspace: `default`" in text for text in captions), captions
 
             project = next(widget for widget in at.text_input if widget.label == "Project name")
             project.set_value("alpha-project")
@@ -350,7 +485,10 @@ class TestSettingsPage:
             assert not at.exception, at.exception
             assert store.get("workspace") == "alpha-project"
             captions = [cap.value for cap in at.caption]
-            assert any("Workspace: `alpha-project`" in text for text in captions), captions
+            assert not any("Workspace: `alpha-project`" in text for text in captions), captions
+            files = next(box for box in at.expander if box.label == "Where TanCat keeps your files")
+            detail = " ".join(markdown.value for markdown in files.markdown)
+            assert "alpha-project" in detail, detail
         finally:
             ctx.__exit__(None, None, None)
 
@@ -367,9 +505,7 @@ class TestSettingsPage:
             state_sentences = [text for text in captions + [row.value for row in at.info] if "No licence key" in text]
             assert len(state_sentences) == 1, state_sentences
             assert "No licence key - running on the free tier." in state_sentences[0]
-            assert (
-                "What this changes: your licence, and how many free runs and exports are left this month." in captions
-            )
+            assert not any(text.startswith("What this changes:") for text in captions), captions
             assert "Licence file:" in joined
             assert "Activate it once" in joined
             assert "Free tier:" in joined

@@ -182,7 +182,6 @@ class SidebarConfig:
             box.toggle(
                 "Page Object Model (Pro)",
                 value=False,
-                help=POM_REQUIRES_PRO_MESSAGE,
                 key="pom_mode_toggle",
                 disabled=True,
             )
@@ -312,10 +311,6 @@ class SidebarConfig:
                     choices,
                     index=choices.index(effective),
                     format_func=_format_ocr_backend,
-                    help=(
-                        "Automatic uses text already in the PDF and OCR for scanned pages. "
-                        "CPU runs OCR on the local CPU; Power needs a CUDA or ROCm GPU."
-                    ),
                     key="ocr_backend_setting",
                 )
             )
@@ -329,7 +324,7 @@ class SidebarConfig:
         if ocr_backend != stored_raw:
             save_setting(SETTING_OCR_BACKEND, ocr_backend)
         # Say plainly which engine is actually in use (the owner's question 3).
-        box.caption(f"Engine in use: {_format_ocr_backend(ocr_backend)}")
+        box.caption(f"Engine in use: {_format_ocr_backend(ocr_backend).split(' - ', 1)[0]}")
         return ocr_backend
 
     @staticmethod
@@ -350,33 +345,32 @@ class SidebarConfig:
         """
         box = container if container is not None else st.sidebar
         try:
-            from src.rag_bundled import store_stats
+            from src.rag_bundled import bundled_example_count, store_stats
 
-            stats = store_stats()
+            stats = store_stats() or {}
+            # Bundled examples ship with TanCat, so a fresh store must not read 0:
+            # the shipped pack count is the truthful number until the store has them.
+            golden = int(stats.get("golden", 0) or 0) or bundled_example_count()
         except Exception:
-            box.caption("Learned Locators: unavailable right now.")
+            box.caption("Learned locators: unavailable right now.")
             return
 
-        if not stats:
-            box.caption("Learned Locators: none yet.")
-            return
-
-        learned = int(stats.get("learned", 0))
-        golden = int(stats.get("golden", 0))
-        docs = int(stats.get("doc", 0))
-        total = int(stats.get("total", learned + golden + docs))
+        learned = int(stats.get("learned", 0) or 0)
+        docs = int(stats.get("doc", 0) or 0)
 
         box.subheader("Learned Locators")
         box.caption(
-            f"**From your runs:** {learned} | **Bundled examples:** {golden} | "
-            f"**From documents:** {docs} | **Total stored:** {total}"
+            f"From your runs: {learned}. From your documents: {docs}. Bundled examples included with TanCat: {golden}."
         )
 
         prune_key = "prune_learned_confirm"
+        if learned:
+            box.caption(
+                "Clearing removes only the locators TanCat learned from your runs. Bundled examples and document text stay."
+            )
         if learned and box.button(
             "Clear learned locators",
             type="secondary",
-            help="Delete locators learned from your own runs; bundled examples and document text stay.",
             key="prune_learned_button",
         ):
             st.session_state[prune_key] = True
@@ -419,13 +413,10 @@ class SidebarConfig:
         box.caption(format_flow_stats_summary(stats))
 
         prune_key = "prune_flows_confirm"
+        box.caption("Clearing removes only the page flows TanCat learned from your runs.")
         if box.button(
             "Clear learned page flows",
             type="secondary",
-            help=(
-                "Delete page flows learned from your runs (navigation-shape memory). "
-                "Learned locators, bundled examples and documents stay."
-            ),
             key="prune_flows_button",
         ):
             st.session_state[prune_key] = True
@@ -718,14 +709,11 @@ class SidebarConfig:
 
 
 class SettingsPage:
-    """The Settings page: every saved choice, grouped by what it changes."""
+    """The Settings page: saved choices grouped by the part of the app they control."""
 
     @staticmethod
     def render() -> None:
         st.title("Settings", icon=":material/settings:")
-        st.caption(
-            "Everything TanCat saves on this machine, grouped by what it changes. Changes save as you make them."
-        )
         SettingsPage._generation()
         st.divider()
         SettingsPage._learning_and_memory()
@@ -739,22 +727,14 @@ class SettingsPage:
     @staticmethod
     def _generation() -> None:
         st.subheader("Generation", icon=":material/science:")
-        st.caption(
-            "What this changes: whether generated tests stay in one file or use reusable Page Object Model classes."
-        )
-        st.caption(
-            "Flat keeps locators inline in the test file (default); "
-            "Page Object Model puts reusable page classes in pages/."
-        )
-        _pom_on = SidebarConfig.render_test_structure(container=st, show_heading=False)
-        st.caption(f"Current: {'Page Object Model' if _pom_on else 'Flat - one test file per story'}")
+        st.caption("Flat keeps each test in one file. Page Object Model moves shared page steps into reusable classes.")
+        SidebarConfig.render_test_structure(container=st, show_heading=False)
 
     @staticmethod
     def _learning_and_memory() -> None:
         st.subheader("Learning & memory", icon=":material/psychology:")
         st.caption(
-            "What this changes: what TanCat learns from your runs on this machine. "
-            "Clearing removes learned data only; bundled examples and document text stay."
+            "TanCat learns from your runs to resolve locators faster next time. What it learns stays on this machine."
         )
         SidebarConfig._render_learned_patterns(container=st)
         SidebarConfig._render_flow_memory(container=st)
@@ -762,23 +742,19 @@ class SettingsPage:
     @staticmethod
     def _browser_and_ocr() -> None:
         st.subheader("Browser & OCR", icon=":material/document_scanner:")
-        st.caption(
-            "What this changes: how TanCat reads PDFs. Automatic uses PDF text first and OCR for scanned pages. "
-            "CPU runs OCR on the local CPU; Power uses a CUDA or ROCm GPU."
-        )
         SidebarConfig._render_ocr_refusal(container=st)
         SidebarConfig._render_pdf_reader_notice(container=st)
         SidebarConfig._render_ocr_backend(container=st)
         _browsers = os.environ.get("PLAYWRIGHT_BROWSERS_PATH", "").strip()
         if _browsers:
             st.caption(f"Browser folder: `{_browsers}`")
-        with st.expander("Advanced: environment variables (IT / air-gapped setups)", expanded=False):
+        with st.expander("Advanced: IT setup", expanded=False):
             st.markdown(
-                "These are set before launch by IT or air-gapped setups and are not needed for normal use.\n\n"
-                "- `OCR_BACKEND=auto|cpu|power` is the fallback when no saved choice is set.\n"
-                "- `PLAYWRIGHT_BROWSERS_PATH` points Playwright at a browser folder.\n"
-                "- `TANCAT_STORAGE_ROOT` (or `AITEST_STORAGE_ROOT`) puts all state and work under one root.\n"
-                "- `TANCAT_ARTEFACTS_ROOT` moves only the generated-work folder."
+                "For IT or whoever sets up TanCat on a shared or offline machine. Normal use needs none of these.\n\n"
+                "- `OCR_BACKEND` chooses how PDFs are read when no choice is saved here: `auto`, `cpu` or `power`.\n"
+                "- `PLAYWRIGHT_BROWSERS_PATH` points TanCat at a browser folder kept somewhere else.\n"
+                "- `TANCAT_STORAGE_ROOT` (or the older `AITEST_STORAGE_ROOT`) keeps all app data and saved work under one folder.\n"
+                "- `TANCAT_ARTEFACTS_ROOT` moves only the folder for saved tests and run reports."
             )
 
     @staticmethod
@@ -786,23 +762,26 @@ class SettingsPage:
         from src.storage import get_storage
 
         st.subheader("Data & storage", icon=":material/folder_open:")
-        st.caption("What this changes: the project name that groups this work and where saved tests and evidence live.")
+        st.caption("By default, saved tests and run reports go in the TanCat folder in Documents.")
         SidebarConfig.render_project_field(
             container=st,
             key="workspace_setting_page",
             sync_key="workspace_setting",
         )
         storage = get_storage()
-        st.caption(f"Workspace: `{storage.workspace}`")
-        st.caption(f"State folder: `{storage.state_workspace_dir()}`")
-        st.caption(f"Artefacts folder: `{storage.workspace_dir()}`")
-        st.caption(f"Saved tests: `{storage.generated_tests_dir()}`")
-        st.caption(f"Runs: `{storage.runs_dir()}`")
-        st.caption(f"Results database: `{storage.db_path()}`")
-        st.caption("These locations are read-only here. Existing runs stay where they are.")
+        with st.expander("Where TanCat keeps your files", expanded=False):
+            st.markdown(
+                "**Your files**\n\n"
+                f"- Saved tests: `{storage.generated_tests_dir()}`\n"
+                f"- Run reports: `{storage.runs_dir()}`\n\n"
+                "**TanCat app data**\n\n"
+                "In normal use, TanCat keeps its own settings, learned locators and run history in its "
+                "app-data folder, not in Documents, so they do not mix with your own files.\n\n"
+                f"- App data: `{storage.state_workspace_dir()}`\n"
+                f"- Run history: `{storage.db_path()}`"
+            )
 
     @staticmethod
     def _account() -> None:
         st.subheader("Account", icon=":material/badge:")
-        st.caption("What this changes: your licence, and how many free runs and exports are left this month.")
         SidebarConfig.render_license_usage(container=st)

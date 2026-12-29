@@ -25,6 +25,7 @@ import re
 import time
 from collections import Counter
 from collections.abc import Sequence
+from functools import lru_cache
 from pathlib import Path
 
 from src.pdf_ingest import doc_chunk_key
@@ -34,6 +35,7 @@ from src.rag_store import (
     MilvusLiteBackend,
     RAGStore,
     SentenceTransformerEmbedder,
+    golden_dedup_key,
 )
 from src.storage import StorageBackend, get_storage
 
@@ -436,6 +438,18 @@ def ensure_bundled_seeded(
 # ---------------------------------------------------------------------------
 # Store diagnostics (AI-035 store management carry-over)
 # ---------------------------------------------------------------------------
+
+
+@lru_cache(maxsize=1)
+def bundled_example_count() -> int:
+    """Number of bundled golden examples shipped with TanCat.
+
+    Matches the golden count a full ``ensure_bundled_seeded`` writes: repeated
+    examples inside the dataset collapse to one entry through
+    :func:`golden_dedup_key`, so a fresh Settings page can show the real
+    shipped count before the store has been seeded (no misleading 0).
+    """
+    return len({golden_dedup_key(pattern) for pattern in build_bundled_patterns()})
 
 
 def store_stats(store: RAGStore | None = None) -> dict[str, int]:

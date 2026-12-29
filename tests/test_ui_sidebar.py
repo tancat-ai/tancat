@@ -147,7 +147,10 @@ def test_learned_locator_labels_are_plain(monkeypatch: Any) -> None:
     SidebarConfig._render_learned_patterns()
 
     captions = [text for kind, text in fake.sidebar.calls if kind == "caption"]
-    assert any("**From your runs:** 1" in text for text in captions), captions
+    assert any(
+        text.startswith("From your runs: 1. From your documents: 0. Bundled examples included with TanCat: ")
+        for text in captions
+    ), captions
     assert any(kind == "subheader" and text == "Learned Locators" for kind, text in fake.sidebar.calls)
     assert any(kind == "button" and text == "Clear learned locators" for kind, text in fake.sidebar.calls)
     assert not any("RAG Store" in text or "Golden" in text or "Prune" in text for _, text in fake.sidebar.calls)
