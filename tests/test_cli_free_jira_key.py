@@ -143,6 +143,10 @@ def test_free_cli_menu_hides_jira_item_and_shows_one_neutral_pro_note(
     assert out.count(JIRA_REQUIRES_PRO_MESSAGE) == 1
     assert "Account" not in out
     assert "Settings" not in out
+    assert (
+        "Your story, URL and plan are not saved between runs; your LLM settings, consent mode and POM mode are."
+    ) in out
+    assert "Jira key" not in out
     assert saved == {}
 
 
@@ -168,6 +172,10 @@ def test_pro_cli_menu_keeps_jira_item_and_saves_the_key(
     assert session.jira_project_key == "PAY2"
     assert saved == {"jira_project_key": "PAY2"}
     assert "Jira project key set to 'PAY2'" in out
+    assert (
+        "Your story, URL and plan are not saved between runs; "
+        "your LLM settings, consent mode, POM mode and the Jira key are."
+    ) in out
 
 
 def test_free_menu_refuses_to_save_if_the_jira_item_is_somehow_reached(

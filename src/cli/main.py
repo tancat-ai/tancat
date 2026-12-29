@@ -120,10 +120,20 @@ except ImportError:
 # ── Main menu ─────────────────────────────────────────────────────────────
 
 
-_LEAVE_MESSAGE = (
+_LEAVE_MESSAGE_FREE = (
+    "Your story, URL and plan are not saved between runs; your LLM settings, consent mode and POM mode are."
+)
+_LEAVE_MESSAGE_PRO = (
     "Your story, URL and plan are not saved between runs; your LLM settings, "
     "consent mode, POM mode and the Jira key are."
 )
+
+
+def _leave_message() -> str:
+    """Quit line for the licence in force: Free does not save a Jira key."""
+    from src.usage_meter import jira_key_allowed
+
+    return _LEAVE_MESSAGE_PRO if jira_key_allowed() else _LEAVE_MESSAGE_FREE
 
 
 def _apply_project_storage() -> None:
@@ -308,7 +318,7 @@ async def interactive_session() -> int:
 
                 # print_menu returns -1 when user presses Q (Quit shortcut)
                 if idx < 0:
-                    print(yellow(f"  {_LEAVE_MESSAGE}"))
+                    print(yellow(f"  {_leave_message()}"))
                     return exit_code
 
                 # Route to handler
@@ -415,7 +425,7 @@ async def interactive_session() -> int:
 
             except NavigationRequest as nav:
                 if nav.action == "quit":
-                    print(yellow(f"  {_LEAVE_MESSAGE}"))
+                    print(yellow(f"  {_leave_message()}"))
                     return exit_code
                 if nav.action == "main":
                     _reset_menu_stack()
