@@ -260,7 +260,9 @@ NAV_STEPS: list[dict[str, Any]] = [
     dict(
         prompt="Enter selection:",
         send="Q",
-        expect="Your story, URL and plan are not saved between runs",
+        expect=(
+            "Your story, URL and plan are not saved between runs; your LLM settings, consent mode and POM mode are."
+        ),
         timeout=30,
     ),
 ]
@@ -419,7 +421,9 @@ FULL_STEPS: list[dict[str, Any]] = [
     dict(
         prompt="Enter selection:",
         send="q",
-        expect="Your story, URL and plan are not saved between runs",
+        expect=(
+            "Your story, URL and plan are not saved between runs; your LLM settings, consent mode and POM mode are."
+        ),
         timeout=30,
     ),
 ]

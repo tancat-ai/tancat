@@ -120,10 +120,20 @@ except ImportError:
 # ── Main menu ─────────────────────────────────────────────────────────────
 
 
-_LEAVE_MESSAGE = (
+_LEAVE_MESSAGE_FREE = (
+    "Your story, URL and plan are not saved between runs; your LLM settings, consent mode and POM mode are."
+)
+_LEAVE_MESSAGE_PRO = (
     "Your story, URL and plan are not saved between runs; your LLM settings, "
     "consent mode, POM mode and the Jira key are."
 )
+
+
+def _leave_message() -> str:
+    """Quit line for the licence in force: Free does not save a Jira key."""
+    from src.usage_meter import jira_key_allowed
+
+    return _LEAVE_MESSAGE_PRO if jira_key_allowed() else _LEAVE_MESSAGE_FREE
 
 
 def _apply_project_storage() -> None:
@@ -194,6 +204,9 @@ async def interactive_session() -> int:
             try:
                 print_header("TanCat")
 
+                from src.usage_meter import JIRA_REQUIRES_PRO_MESSAGE, jira_key_allowed
+
+                jira_available = jira_key_allowed()
                 # Build dynamic menu based on session state
                 menu_items: list[str] = []
 
@@ -208,7 +221,8 @@ async def interactive_session() -> int:
 
                     menu_items.append("Consent Mode")
                     menu_items.append("POM Mode")
-                    menu_items.append("Jira Project Key")
+                    if jira_available:
+                        menu_items.append("Jira Project Key")
 
                     # Authentication / Journey (AI-009 Phase B)
                     auth_label = "Configure Authentication"
@@ -282,12 +296,15 @@ async def interactive_session() -> int:
                     # produces visible feedback on the redrawn screen.
                     state.append(f"  Consent : {session.consent_mode}")
                     state.append(f"  POM Mode : {'ON' if session.pom_mode else 'OFF'}")
-                    state.append(f"  Jira : {session.jira_project_key or 'TEST'}")
+                    if jira_available:
+                        state.append(f"  Jira : {session.jira_project_key or 'TEST'}")
                 if session.plan_confirmed:
                     state.append("  Plan : Signed off")
                 if session.pipeline_saved_path:
                     state.append(f"  Out   : {session.pipeline_saved_path}")
                 render_state(state)
+                if session.raw_requirements and not jira_available:
+                    print("   " + yellow(f"  {JIRA_REQUIRES_PRO_MESSAGE}"))
                 print()
 
                 # Build context-sensitive shortcuts (Q/Quit is auto-added by menu_renderer)
@@ -301,7 +318,7 @@ async def interactive_session() -> int:
 
                 # print_menu returns -1 when user presses Q (Quit shortcut)
                 if idx < 0:
-                    print(yellow(f"  {_LEAVE_MESSAGE}"))
+                    print(yellow(f"  {_leave_message()}"))
                     return exit_code
 
                 # Route to handler
@@ -331,6 +348,10 @@ async def interactive_session() -> int:
                             print(yellow("  POM Mode: OFF - generated tests will use inline locators only"))
                     pause_nav()
                 elif menu_items[idx] == "Jira Project Key":
+                    if not jira_key_allowed():
+                        print(yellow(f"  {JIRA_REQUIRES_PRO_MESSAGE}"))
+                        pause_nav()
+                        continue
                     render_nav()
                     from src.report_formats import DEFAULT_JIRA_PROJECT_KEY, normalise_jira_project_key
 
@@ -404,7 +425,7 @@ async def interactive_session() -> int:
 
             except NavigationRequest as nav:
                 if nav.action == "quit":
-                    print(yellow(f"  {_LEAVE_MESSAGE}"))
+                    print(yellow(f"  {_leave_message()}"))
                     return exit_code
                 if nav.action == "main":
                     _reset_menu_stack()

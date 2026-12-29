@@ -8,6 +8,7 @@ On 2026-12-02 the numbered list became actions only: `Q` is the single leave sho
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 
 import pytest
 
@@ -58,16 +59,22 @@ def test_the_q_shortcut_is_the_only_leave_path(
 
 # Finding 5: the leave message says what persists and what does not.
 def test_the_leave_message_names_what_persists(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
+    monkeypatch.setenv("TANCAT_LICENCE_FILE", str(tmp_path / "no-licence.json"))
+    monkeypatch.setenv("AITEST_ENFORCE_FREE_TIER", "1")
+    for legacy in ("AITEST_LICENSE_KEY", "AITEST_LICENSE_FILE"):
+        monkeypatch.delenv(legacy, raising=False)
     code, _options = _drive_main_menu(monkeypatch, lambda opts: -1)
     out = capsys.readouterr().out
 
     assert code == 0
-    assert "Your story, URL and plan are not saved between runs" in out
-    assert "consent mode" in out
-    assert "POM mode" in out
-    assert "Jira key" in out
+    assert (
+        "Your story, URL and plan are not saved between runs; your LLM settings, consent mode and POM mode are."
+    ) in out
+    assert "Jira key" not in out
     assert "Quitting without saving" not in out
 
 

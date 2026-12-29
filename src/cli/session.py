@@ -17,7 +17,7 @@ from src.journey_scraper import CredentialProfile, JourneyStep
 from src.pipeline_artifact_manager import PackageManifest
 from src.provider_config import DEFAULT_PROVIDER, get_provider_defaults, resolve_provider, validate_provider
 from src.pytest_output_parser import RunResult
-from src.report_formats import resolve_jira_project_key
+from src.report_formats import DEFAULT_JIRA_PROJECT_KEY, resolve_jira_project_key
 from src.run_result_persistence import PersistedRunResult
 from src.settings_store import load_setting
 from src.spec_analyzer import TestCondition
@@ -302,7 +302,7 @@ def create_session(provider: str | None = None) -> Session:
     here - at the session boundary - and never as a traceback from a later
     menu or probe call.
     """
-    from src.usage_meter import pom_allowed
+    from src.usage_meter import jira_key_allowed, pom_allowed
 
     chosen = resolve_session_provider(provider or "")
     defaults = _session_defaults(chosen)
@@ -310,11 +310,14 @@ def create_session(provider: str | None = None) -> Session:
     # A saved POM choice from a former Pro licence is dropped when the licence no
     # longer grants ``pom``, so a Free run cannot silently generate POM.
     pom_mode = bool(load_setting("pom_mode", False)) and pom_allowed()
+    # Like a stale saved POM choice, a saved Jira key from a former Pro licence
+    # is not carried into a Free CLI session or shown as an offered action.
+    jira_key = resolve_jira_project_key() if jira_key_allowed() else DEFAULT_JIRA_PROJECT_KEY
     return Session(
         provider=chosen,
         provider_base_url=str(load_setting("provider_base_url", "") or defaults["provider_base_url"]),
         model_name=str(load_setting("model_name", "") or defaults["model_name"]),
         consent_mode=consent_mode,
         pom_mode=pom_mode,
-        jira_project_key=resolve_jira_project_key(),
+        jira_project_key=jira_key,
     )
