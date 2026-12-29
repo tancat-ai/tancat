@@ -10,13 +10,15 @@ with temp data/home roots.
 
 from __future__ import annotations
 
+import fnmatch
 import json
 import os
 import shutil
 import subprocess
 import sys
+import tomllib
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import pytest
 
@@ -45,6 +47,61 @@ def built_wheel(tmp_path_factory: pytest.TempPathFactory) -> Path:
     wheels = sorted(out.glob("*.whl"))
     assert len(wheels) == 1, wheels
     return wheels[0]
+
+
+def _docker_ignored(relpath: str, patterns: list[str]) -> bool:
+    """Evaluate the .dockerignore patterns for one context-relative file.
+
+    Docker applies the rules in order, with a later ``!`` rule overriding an
+    earlier match; a pattern that names a directory excludes its descendants.
+    """
+    path = PurePosixPath(relpath)
+    candidates = [path.as_posix(), *(parent.as_posix() for parent in path.parents if parent.as_posix() != ".")]
+    ignored = False
+    for raw in patterns:
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        negated = line.startswith("!")
+        if negated:
+            line = line[1:].strip()
+        line = line.strip("/")
+        if not line:
+            continue
+        if any(fnmatch.fnmatchcase(candidate, line) for candidate in candidates):
+            ignored = not negated
+    return ignored
+
+
+def test_the_docker_context_keeps_every_hatch_force_include_path() -> None:
+    """B1 on PR #418: .dockerignore must not hide files hatchling force-includes.
+
+    Docker builds run ``uv sync`` in the copied context, which builds this
+    project; excluding a force-include path fails the build with
+    ``Forced include not found``. Keep the bundled corpus while other docs stay
+    out of the context.
+    """
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    force_include = pyproject["tool"]["hatch"]["build"]["targets"]["wheel"]["force-include"]
+    patterns = (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+
+    required: list[str] = []
+    for source in force_include:
+        source_path = ROOT / source
+        if source_path.is_dir():
+            required.extend(
+                path.relative_to(ROOT).as_posix() for path in sorted(source_path.rglob("*")) if path.is_file()
+            )
+        else:
+            required.append(source)
+    assert "docs/rag_corpus/playwright/01-locators.md" in required
+    assert "scripts/eval/dataset/eval-001_saucedemo_login_checkout.json" in required
+
+    missing = [relpath for relpath in required if _docker_ignored(relpath, patterns)]
+    assert not missing, f"Docker build context excludes hatchling force-include files: {missing}"
+    assert _docker_ignored("docs/user/guides/install.md", patterns)
+    assert _docker_ignored("docs/rag_corpus/lv_docs/lv_underwriting_guide.md", patterns)
+    assert _docker_ignored("tests/test_wheel_bundled_data.py", patterns)
 
 
 def test_the_built_wheel_carries_the_bundled_golden_keys_and_docs(built_wheel: Path) -> None:
