@@ -82,25 +82,25 @@ class TestRunPipelineButton:
 
 
 class TestPlanBuilderButtons:
-    """Tests for the Living Test Plan builder buttons."""
+    """Tests for the Requirements to Test builder buttons."""
 
-    def test_build_plan_button_exists(self, _app_test: AppTest) -> None:
-        """Build Living Test Plan button exists when requirements are provided."""
+    def test_build_requirements_button_not_visible_without_requirements(self, _app_test: AppTest) -> None:
+        """Build Requirements button exists when requirements are provided."""
         # With empty requirements, the plan builder section doesn't render.
         # Verify no build-plan button in initial state.
         labels = [b.label for b in _app_test.button]
         # Build plan only renders when raw_requirements.strip() is truthy (line 191)
-        assert "Build Living Test Plan" not in labels, "Build plan button should not appear with empty requirements"
+        assert "Build Requirements" not in labels, "Build plan button should not appear with empty requirements"
 
     def test_save_edits_button_not_visible_initial(self, _app_test: AppTest) -> None:
-        """Save Test Plan Edits button not visible before plan is built."""
+        """Save Requirements button not visible before plan is built."""
         labels = [b.label for b in _app_test.button]
-        assert "Save Test Plan Edits" not in labels
+        assert "Save Requirements" not in labels
 
     def test_sign_off_button_not_visible_initial(self, _app_test: AppTest) -> None:
         """Sign-off button not visible before plan is built."""
         labels = [b.label for b in _app_test.button]
-        assert "Save And Sign Off Test Plan" not in labels
+        assert "Save and Sign Off" not in labels
 
 
 class TestPipelineErrorDisplay:

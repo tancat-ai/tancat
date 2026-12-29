@@ -148,17 +148,17 @@ def _resolved_targets_for_session(session: Any) -> dict[str, str]:
 
 
 async def build_test_plan(session: Any) -> None:
-    """Analyze requirements and build a living test plan for review.
+    """Analyze requirements and build the requirements to test for review.
 
     After building the plan, enters an interactive editing loop where the
-    user can edit individual conditions (type, intent, text, expected, etc.)
+    user can edit individual requirements (type, intent, text, expected, etc.)
     before signing off.
     """
-    print_header("Living Test Plan")
+    print_header("Requirements to Test")
 
     user_story, criteria = parse_requirements(session.raw_requirements)
     if not user_story or not criteria:
-        print(yellow("  Could not parse user story or criteria. Proceeding without plan."))
+        print(yellow("  Could not parse user story or criteria. Proceeding without requirements."))
         return
 
     try:
@@ -170,9 +170,11 @@ async def build_test_plan(session: Any) -> None:
             model_name=session.model_name,
         )
         session.pipeline_conditions = session.test_plan.conditions
-        print(green(f"  Plan built: {len(session.pipeline_conditions)} condition(s) derived."))
+        req_count = len(session.pipeline_conditions)
+        req_word = "requirement" if req_count == 1 else "requirements"
+        print(green(f"  Built {req_count} {req_word}."))
     except Exception as exc:
-        print(yellow(f"  Could not build plan ({exc}). Proceeding without plan."))
+        print(yellow(f"  Could not build requirements ({exc}). Proceeding without requirements."))
         return
 
     # Interactive editing loop
@@ -184,8 +186,8 @@ async def build_test_plan(session: Any) -> None:
         print()
 
         action = print_menu(
-            ["Edit a condition", "Sign off and confirm", "Cancel"],
-            "Review actions",
+            ["Edit a requirement", "Sign off and confirm", "Cancel"],
+            "Requirement actions",
             shortcuts=[("E", "Edit"), ("S", "Sign off"), ("C", "Cancel")],
             back=BACK_MAIN,
         )
@@ -209,32 +211,32 @@ async def build_test_plan(session: Any) -> None:
                 sign_off_notes=sign_notes,
             )
             session.plan_confirmed = True
-            print(green("  Plan signed off. Generation unlocked."))
+            print(green("  Requirements signed off."))
             return
         else:
-            print(yellow("  Plan not signed off. Generation will be locked."))
+            print(yellow("  Requirements not signed off. Generation is locked."))
             return
 
 
 def _display_conditions_table(plan: Any, resolved_targets: dict[str, str] | None = None) -> None:
-    """Print a formatted table of all conditions in the plan.
+    """Print a formatted table of all requirements in the plan.
 
-    The Text column wraps to the full available terminal width so long
-    condition descriptions are fully visible — previously hard-truncated at
+    The Requirement column wraps to the full available terminal width so long
+    requirement descriptions are fully visible - previously hard-truncated at
     50 chars, which cut off the meaningful part of the text.
 
     ``resolved_targets`` (t-1908) prints the selector the last run resolved for
     each criterion underneath it, so the tester reads target beside claim.
     """
     if not plan or not plan.conditions:
-        print(yellow("  No conditions in plan."))
+        print(yellow("  No requirements to show."))
         return
 
     id_w, type_w, intent_w = 12, 16, 20
     terminal = shutil.get_terminal_size((120, 24))
     text_width = max(40, terminal.columns - (2 + id_w + 1 + type_w + 1 + intent_w + 1 + 1))
 
-    print(f"\n  {'ID':<{id_w}} {'Type':<{type_w}} {'Intent':<{intent_w}} {'Text'}")
+    print(f"\n  {'ID':<{id_w}} {'Type':<{type_w}} {'Intent':<{intent_w}} {'Requirement'}")
     print("  " + "-" * max(40, min(120, terminal.columns - 2)))
     for c in plan.conditions:
         flagged = " ⚑" if c.flagged else ""
@@ -259,8 +261,8 @@ _CONDITION_FIELDS: list[tuple[str, str, list[str]]] = [
         PLAN_INTENT_COLUMN_LABEL,
         ["element_presence", "element_behavior", "state_assertion", "journey_step", "journey_outcome"],
     ),
-    ("text", "Condition text", []),
-    ("expected", "Expected result", []),
+    ("text", "Requirement", []),
+    ("expected", "Expected outcome", []),
     ("source", "Source reference", []),
     ("flagged", "Flagged for review", ["true", "false"]),
     ("src", PLAN_SRC_COLUMN_LABEL, ["ai", "manual", "automation"]),
@@ -275,7 +277,7 @@ def _edit_condition_interactive(session: Any) -> None:
 
     # Build a lookup by ID
     condition_ids = [c.id for c in plan.conditions]
-    id_index = print_menu(condition_ids, "Select condition to edit", back=BACK_MAIN)
+    id_index = print_menu(condition_ids, "Select requirement to edit", back=BACK_MAIN)
     if id_index < 0:
         return
 
@@ -334,8 +336,8 @@ def _edit_condition_interactive(session: Any) -> None:
 
 
 async def _prompt_sign_off(session: Any) -> None:
-    """Prompt the user to sign off the test plan, with optional editing."""
-    print_header("Test Plan Sign-Off Required")
+    """Prompt the user to sign off the requirements to test, with optional editing."""
+    print_header("Requirements Sign-Off Required")
 
     while True:
         if session.test_plan and session.test_plan.conditions:
@@ -346,8 +348,8 @@ async def _prompt_sign_off(session: Any) -> None:
             print()
 
         action = print_menu(
-            ["Sign off and confirm", "Edit a condition", "Cancel"],
-            "Plan requires sign-off before generation",
+            ["Sign off and confirm", "Edit a requirement", "Cancel"],
+            "Requirements require sign-off before generation",
             shortcuts=[("S", "Sign off"), ("E", "Edit"), ("C", "Cancel")],
             back=BACK_MAIN,
         )
@@ -362,7 +364,7 @@ async def _prompt_sign_off(session: Any) -> None:
                     sign_off_notes=sign_notes,
                 )
             session.plan_confirmed = True
-            print(green("  Plan signed off. Generation unlocked."))
+            print(green("  Requirements signed off."))
             return
         elif action == 1:
             try:
@@ -377,21 +379,21 @@ async def _prompt_sign_off(session: Any) -> None:
             return
 
 
-# ── Test Table (AI-034 Phase 2) ───────────────────────────────────────────
+# -- Test Cases (AI-034 Phase 2) -------------------------------------------
 
 
 def build_test_table_interactive(session: Any) -> None:
-    """Expand the signed-off plan into concrete test rows for review.
+    """Build test cases from the signed-off requirements for review.
 
-    Mirrors the Living Test Plan workflow: the LLM proposes rows, the tester
+    Mirrors the Requirements to Test workflow: the LLM proposes rows, the tester
     can edit them, then confirm before generation.
     """
-    print_header("Test Table")
+    print_header("Test Cases")
     if not session.test_plan or not session.test_plan.conditions:
-        print(yellow("  No plan to expand. Build and sign off the Living Test Plan first."))
+        print(yellow("  No requirements to build test cases from. Build and sign off the requirements first."))
         return
     if not session.plan_confirmed:
-        print(yellow("  The plan is not signed off. Sign off the Living Test Plan first."))
+        print(yellow("  The requirements are not signed off. Sign off the requirements first."))
         return
 
     try:
@@ -403,7 +405,7 @@ def build_test_table_interactive(session: Any) -> None:
         )
         session.test_table_confirmed = False
     except Exception as exc:
-        print(yellow(f"  Could not expand test rows ({exc}). Proceeding without test table."))
+        print(yellow(f"  Could not build test cases ({exc}). Continuing without test cases."))
         return
 
     while True:
@@ -411,9 +413,14 @@ def build_test_table_interactive(session: Any) -> None:
         print()
 
         action = print_menu(
-            ["Edit a test row", "Re-expand rows", "Confirm all rows", "Use the plan as it is"],
-            "Test table actions",
-            shortcuts=[("E", "Edit"), ("R", "Re-expand"), ("C", "Confirm"), ("S", "Use plan")],
+            [
+                "Edit a test case",
+                "Build Test Cases",
+                "Confirm all test cases",
+                "Use the requirements as they are",
+            ],
+            "Test case actions",
+            shortcuts=[("E", "Edit"), ("R", "Rebuild"), ("C", "Confirm"), ("S", "Use requirements")],
             back=BACK_MAIN,
         )
 
@@ -434,9 +441,9 @@ def build_test_table_interactive(session: Any) -> None:
                     model_name=session.model_name,
                 )
                 session.test_table_confirmed = False
-                print(green("  Rows re-expanded."))
+                print(green("  Test cases rebuilt."))
             except Exception as exc:
-                print(yellow(f"  Could not re-expand rows ({exc})."))
+                print(yellow(f"  Could not build test cases ({exc})."))
             continue
         elif action == 2:
             table = session.test_table
@@ -448,30 +455,35 @@ def build_test_table_interactive(session: Any) -> None:
                 bulk_confirmed_ids=set(table.row_ids),
             )
             session.test_table_confirmed = True
-            print(green("  All test rows confirmed in bulk. Generation unlocked."))
+            print(green("  All test cases confirmed in bulk. Generation unlocked."))
             return
         else:
             print(
-                yellow("  Using the plan as it is - generation will use the plan conditions without row confirmation.")
+                yellow(
+                    "  Using the requirements as they are - generation will use the requirements "
+                    "without confirming test cases."
+                )
             )
             return
 
 
 def _display_test_rows_table(table: Any) -> None:
-    """Print a formatted table of all test rows.
+    """Print a formatted table of all test cases.
 
-    The Intent column wraps to the full available terminal width so long
-    intents are fully visible — previously hard-truncated at 50 chars.
+    The Test case column wraps to the full available terminal width so long
+    test cases are fully visible - previously hard-truncated at 50 chars.
     """
     if not table or not table.rows:
-        print(yellow("  No test rows in table."))
+        print(yellow("  No test cases built."))
         return
 
-    id_w, cond_w, action_w, ok_w = 6, 10, 12, 4
+    id_w, cond_w, action_w, ok_w = 6, 11, 12, 4
     terminal = shutil.get_terminal_size((120, 24))
     text_width = max(40, terminal.columns - (2 + id_w + 1 + cond_w + 1 + action_w + 1 + ok_w + 1 + 1))
 
-    print(f"\n  {'ID':<{id_w}} {'Cond':<{cond_w}} {ACTION_HINT_COLUMN_LABEL:<{action_w}} {'OK':<{ok_w}} {'Intent'}")
+    print(
+        f"\n  {'ID':<{id_w}} {'Requirement':<{cond_w}} {ACTION_HINT_COLUMN_LABEL:<{action_w}} {'OK':<{ok_w}} {'Test case'}"
+    )
     print("  " + "-" * max(40, min(120, terminal.columns - 2)))
     for row in table.rows:
         reviewed = "✔" if row.id in table.confirmed_row_ids else "–"
@@ -485,20 +497,20 @@ def _display_test_rows_table(table: Any) -> None:
 
 
 _ROW_FIELDS: list[tuple[str, str, list[str]]] = [
-    ("intent", "Intent", []),
+    ("intent", "Test case", []),
     ("expected_action", ACTION_HINT_COLUMN_LABEL, ["SELECT", "CLICK", "FILL", "ASSERT", "NAVIGATE"]),
     ("expected_target", "Target", []),
 ]
 
 
 def _edit_test_row_interactive(session: Any) -> None:
-    """Let the user pick a test row by ID and edit its fields."""
+    """Let the user pick a test case by ID and edit its fields."""
     table = session.test_table
     if not table or not table.rows:
         return
 
     row_ids = [row.id for row in table.rows]
-    id_index = print_menu(row_ids, "Select test row to edit", back=BACK_MAIN)
+    id_index = print_menu(row_ids, "Select test case to edit", back=BACK_MAIN)
     if id_index < 0:
         return
 
@@ -516,15 +528,15 @@ def _edit_test_row_interactive(session: Any) -> None:
         if field_index < 0 or field_index >= len(_ROW_FIELDS):
             break
 
-        field_name, _field_label, options = _ROW_FIELDS[field_index]
+        field_name, field_label, options = _ROW_FIELDS[field_index]
         if options:
-            option_index = print_menu(options, f"Select {field_name}", back=BACK_MAIN)
+            option_index = print_menu(options, f"Select {field_label}", back=BACK_MAIN)
             if option_index < 0:
                 continue
             new_value = options[option_index]
         else:
             render_nav(BACK_MAIN)
-            new_value = read_optional(f"  New {field_name} (Enter to keep):")
+            new_value = read_optional(f"  New {field_label.lower()} (Enter to keep):")
             if not new_value:
                 continue
 
@@ -540,10 +552,10 @@ def _edit_test_row_interactive(session: Any) -> None:
 
 
 def _select_conditions_for_generation(session: Any) -> list[TestCondition]:
-    """Choose generation conditions: confirmed test rows first, then plan conditions.
+    """Choose generation conditions: confirmed test cases first, then requirements.
 
-    AI-034 Phase 3 — a confirmed Test Table (one skeleton per row) takes
-    precedence over the Living Test Plan's raw conditions.
+    AI-034 Phase 3 - a confirmed Test Cases table (one skeleton per row) takes
+    precedence over the raw requirements.
     """
     if session.test_table is not None and session.test_table.confirmed_row_ids:
         return table_to_conditions(session.test_table)
@@ -570,13 +582,13 @@ async def run_pipeline(session: Any, *, prebuilt_skeleton: str | None = None) ->
         return
     if not session.plan_confirmed:
         if session.test_plan and session.test_plan.conditions:
-            print(yellow("  Plan exists but is not signed off. Prompting for sign-off..."))
+            print(yellow("  Requirements exist but are not signed off. Prompting for sign-off..."))
             await _prompt_sign_off(session)
             if not session.plan_confirmed:
-                print(yellow("  Pipeline skipped — plan not signed off."))
+                print(yellow("  Pipeline skipped - requirements not signed off."))
                 return
         else:
-            session.pipeline_error = "Build, review, and sign off the Living Test Plan before generation."
+            session.pipeline_error = "Build, review, and sign off the requirements before generation."
             print(red(f"  ✗ {session.pipeline_error}"))
             return
 

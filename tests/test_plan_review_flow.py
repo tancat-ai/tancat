@@ -3,6 +3,7 @@ expansion handoff, and the single post-generation completion box."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -82,6 +83,11 @@ def _column_order(at: AppTest, index: int = 0) -> list[str]:
     return list(at.data_editor[index].proto.column_order)
 
 
+def _column_labels(at: AppTest, index: int = 0) -> dict[str, str]:
+    columns = json.loads(at.data_editor[index].proto.columns or "{}")
+    return {name: str(config.get("label", "")) for name, config in columns.items()}
+
+
 # ---------------------------------------------------------------------------
 # 1. Plan table layout
 # ---------------------------------------------------------------------------
@@ -111,7 +117,8 @@ def test_rendered_plan_editor_puts_reviewed_beside_id_and_hides_resolved_target(
     assert order[1] == "reviewed"
     assert "resolved_target" not in order
     captions = " ".join(str(c.value) for c in at.caption)
-    assert "column after ID" in captions
+    assert "Tick Reviewed to approve each requirement" in captions
+    assert "column after ID" not in captions
 
 
 def test_rendered_plan_editor_shows_resolved_target_after_generation() -> None:
@@ -338,36 +345,199 @@ def test_spec_analyzer_prompt_forbids_copying_text_into_expected() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 4. Sign-off advances to Expand Conditions into Test Rows
+# 4. One clean Save and Sign Off click builds the test cases (no second click)
 # ---------------------------------------------------------------------------
 
 
-def test_sign_off_advances_user_to_expand_step() -> None:
-    at = _app(test_plan=_plan(confirmed={"TC01.01"}), plan_confirmed=False)
+def _edited_reviewed_state(row_index: int = 0) -> dict[str, Any]:
+    return {"edited_rows": {row_index: {"reviewed": True}}, "added_rows": [], "deleted_rows": []}
 
-    tester = next(box for box in at.text_input if box.label == "Tester Name")
-    tester.set_value("Lee")
-    sign_off = next(button for button in at.button if button.label == "Save And Sign Off Test Plan")
-    sign_off.click()
+
+def test_save_once_updates_reviewed_count_and_next_step() -> None:
+    at = _app(test_plan=_plan(), plan_confirmed=False)
+    at.session_state["living_test_plan_editor"] = _edited_reviewed_state()
+    at.run(timeout=APPTEST_TIMEOUT)
+
+    save = next(button for button in at.button if button.label == "Save Requirements")
+    save.click()
     at.run(timeout=APPTEST_TIMEOUT)
 
     assert not at.exception
+    assert at.session_state["test_plan"].confirmed_ids == {"TC01.01"}
+    page_text = " ".join([str(cap.value) for cap in at.caption] + [str(md.value) for md in at.markdown])
+    assert "Requirements reviewed: `1/1`" in page_text, page_text
+    assert any(
+        "All requirements are reviewed. Add tester sign-off to unlock generation." in str(box.value) for box in at.info
+    )
+    assert not any("Pending: TC01.01" in str(box.value) for box in at.warning)
+
+
+def test_save_and_sign_off_once_saves_and_builds_test_cases() -> None:
+    at = _app(test_plan=_plan(), plan_confirmed=False)
+    at.session_state["living_test_plan_editor"] = _edited_reviewed_state()
+    at.run(timeout=APPTEST_TIMEOUT)
+    tester = next(box for box in at.text_input if box.label == "Tester Name")
+    tester.set_value("Lee")
+    at.run(timeout=APPTEST_TIMEOUT)
+
+    sign_off = next(button for button in at.button if button.label == "Save and Sign Off")
+    with patch("src.ui.streamlit_app.build_test_table", return_value=_table()) as build:
+        sign_off.click()
+        at.run(timeout=APPTEST_TIMEOUT)
+
+    assert not at.exception
+    build.assert_called_once()
     assert at.session_state["plan_confirmed"] is True
-    assert at.session_state["plan_signoff_advanced"] is True
-    assert any("Next step: expand the conditions into test rows" in str(box.value) for box in at.info)
-    expand = next(button for button in at.button if button.label == "Expand Conditions into Test Rows")
-    assert expand.proto.type == "primary"
-    assert not any("Test Table" in expander.label for expander in at.expander)
+    assert at.session_state["test_plan"].confirmed_ids == {"TC01.01"}
+    assert at.session_state["test_plan"].tester_name == "Lee"
+    assert isinstance(at.session_state["test_table"], TestTable)
+    page_text = " ".join([str(cap.value) for cap in at.caption] + [str(md.value) for md in at.markdown])
+    assert "Requirements reviewed: `1/1`" in page_text, page_text
+    assert "Status: `Requirements signed off`" in page_text, page_text
+    assert "Ready for generation" not in page_text
+    assert any(
+        "Requirements signed off. Review and confirm the test cases below." in str(box.value) for box in at.success
+    )
+    assert any("Built 2 test cases from 1 requirement. Confirm each row below." in str(box.value) for box in at.success)
+    assert not any("Generation is unlocked" in str(box.value) for box in at.success)
+    assert not any("Add tester sign-off" in str(box.value) for box in at.info)
+    assert not any("Pending: TC01.01" in str(box.value) for box in at.warning)
+    assert not any("Generation is locked" in str(box.value) for box in at.warning)
+    assert any("Confirm all remaining (2)" in str(button.label) for button in at.button)
+    assert not any(box.label == "Test Table" for box in at.expander)
+    run_button = next(button for button in at.button if button.label == "Run Intelligent Pipeline")
+    assert run_button.disabled, "Run must stay disabled until the test cases are confirmed"
+
+
+def test_save_then_sign_off_once_each_leads_straight_to_test_cases() -> None:
+    at = _app(test_plan=_plan(), plan_confirmed=False)
+    at.session_state["living_test_plan_editor"] = _edited_reviewed_state()
+    at.run(timeout=APPTEST_TIMEOUT)
+
+    next(button for button in at.button if button.label == "Save Requirements").click()
+    at.run(timeout=APPTEST_TIMEOUT)
+    assert at.session_state["test_plan"].confirmed_ids == {"TC01.01"}
+    assert any(
+        "All requirements are reviewed. Add tester sign-off to unlock generation." in str(box.value) for box in at.info
+    )
+
+    tester = next(box for box in at.text_input if box.label == "Tester Name")
+    tester.set_value("Lee")
+    at.run(timeout=APPTEST_TIMEOUT)
+
+    sign_off = next(button for button in at.button if button.label == "Save and Sign Off")
+    with patch("src.ui.streamlit_app.build_test_table", return_value=_table()) as build:
+        sign_off.click()
+        at.run(timeout=APPTEST_TIMEOUT)
+
+    assert not at.exception
+    build.assert_called_once()
+    assert at.session_state["test_plan"].tester_name == "Lee"
+    assert at.session_state["plan_confirmed"] is True
+    assert isinstance(at.session_state["test_table"], TestTable)
+    assert any(
+        "Requirements signed off. Review and confirm the test cases below." in str(box.value) for box in at.success
+    )
+    assert not any("Generation is unlocked" in str(box.value) for box in at.success)
+    assert any("Built 2 test cases from 1 requirement. Confirm each row below." in str(box.value) for box in at.success)
+    assert not any("Add tester sign-off" in str(box.value) for box in at.info)
+    assert not any("Generation is locked" in str(box.value) for box in at.warning)
+    assert not any("Expand Conditions into Test Rows" == button.label for button in at.button)
+    assert any("Confirm all remaining (2)" in str(button.label) for button in at.button)
+    run_button = next(button for button in at.button if button.label == "Run Intelligent Pipeline")
+    assert run_button.disabled, "Run must stay disabled until the test cases are confirmed"
+
+
+def test_signed_off_without_test_cases_does_not_claim_generation_is_unlocked() -> None:
+    at = _app(
+        test_plan=_plan(confirmed={"TC01.01"}).sign_off(tester_name="Lee"),
+        plan_confirmed=True,
+        test_table=None,
+    )
+
+    assert not at.exception
+    page_text = " ".join(str(md.value) for md in at.markdown)
+    assert "Status: `Requirements signed off`" in page_text, page_text
+    assert any("Requirements signed off." == str(box.value) for box in at.success)
+    assert not any("Review and confirm the test cases below" in str(box.value) for box in at.success)
+    assert not any("Generation is unlocked" in str(box.value) for box in at.success)
+
+
+def test_run_unlocks_only_after_the_test_cases_are_confirmed() -> None:
+    at = _app(
+        test_plan=_plan(confirmed={"TC01.01"}).sign_off(tester_name="Lee"),
+        plan_confirmed=True,
+        test_table=_table(),
+    )
+    run_button = next(button for button in at.button if button.label == "Run Intelligent Pipeline")
+    assert run_button.disabled, "Run must stay disabled while the test cases are pending"
+
+    at.session_state["test_table"] = _table(confirmed={"T01", "T02"})
+    at.run(timeout=APPTEST_TIMEOUT)
+
+    assert not at.exception
+    run_button = next(button for button in at.button if button.label == "Run Intelligent Pipeline")
+    assert not run_button.disabled, "Run should unlock once every test case is confirmed"
+
+
+def test_requirements_and_test_cases_names_intros_and_columns_are_plain() -> None:
+    at = _app(
+        test_plan=_plan(confirmed={"TC01.01"}).sign_off(tester_name="Lee"),
+        plan_confirmed=True,
+        test_table=_table(),
+    )
+
+    assert not at.exception
+    assert [box.label for box in at.expander] == ["Requirements to Test", "Authentication (optional)"]
+    captions = [str(cap.value) for cap in at.caption]
+    assert any(
+        "Each row is one requirement - what must be tested. Tick Reviewed, then sign off." in text for text in captions
+    ), captions
+    subheaders = [str(row.value) for row in at.subheader]
+    assert "Test Cases" in subheaders
+    assert "Test Table" not in subheaders
+    success = " ".join(str(box.value) for box in at.success)
+    assert "Built 2 test cases from 1 requirement. Confirm each row below." in success
+    for old_explanation in (
+        "Expand each condition",
+        "One skeleton will be generated",
+        "Expand the plan to preview",
+        "Living Test Plan",
+        "Expand Conditions into Test Rows",
+    ):
+        assert old_explanation not in success
+        assert not any(old_explanation in text for text in captions), (old_explanation, captions)
+    assert len(at.data_editor) == 2
+    plan_labels = _column_labels(at, 0)
+    assert plan_labels["reviewed"] == "Reviewed"
+    assert plan_labels["text"] == "Requirement"
+    assert plan_labels["expected"] == "Expected outcome"
+    assert plan_labels["tests"] == "Test cases"
+    assert "Condition" not in plan_labels.values()
+    case_labels = _column_labels(at, 1)
+    assert case_labels["condition_ref"] == "Requirement"
+    assert case_labels["intent"] == "Test case"
+    assert case_labels["expected_action"] == "Action hint"
+    assert case_labels["expected_target"] == "Target"
+    assert "Condition" not in case_labels.values()
+    assert "Intent" not in case_labels.values()
+    # Build Test Cases still exists as the manual rebuild path.
+    assert any(button.label == "Build Test Cases" for button in at.button)
 
 
 # ---------------------------------------------------------------------------
-# 5. Expansion auto-opens the Test Table with a completion state
+# 5. Building test cases from the button or an existing table
 # ---------------------------------------------------------------------------
 
 
-def test_expand_conditions_auto_opens_the_table_and_reports_completion() -> None:
-    at = _app(test_plan=_plan(confirmed={"TC01.01"}), plan_confirmed=True, test_table=None)
-    expand = next(button for button in at.button if button.label == "Expand Conditions into Test Rows")
+def test_build_test_cases_button_builds_and_reports_completion() -> None:
+    at = _app(test_plan=_plan(confirmed={"TC01.01"}).sign_off(tester_name="Lee"), plan_confirmed=True, test_table=None)
+    assert any(
+        "Each row is one test case with its step and expected result. Confirm each row before generation."
+        in str(cap.value)
+        for cap in at.caption
+    )
+    expand = next(button for button in at.button if button.label == "Build Test Cases")
 
     with patch("src.ui.streamlit_app.build_test_table", return_value=_table()):
         expand.click()
@@ -375,12 +545,8 @@ def test_expand_conditions_auto_opens_the_table_and_reports_completion() -> None
 
     assert not at.exception
     assert isinstance(at.session_state["test_table"], TestTable)
-    assert any("Expanded 1 condition(s) into 2 test row(s)" in str(box.value) for box in at.success)
+    assert any("Built 2 test cases from 1 requirement. Confirm each row below." in str(box.value) for box in at.success)
     assert len(at.data_editor) >= 1
-    assert not any(
-        isinstance(marker, str) and "Test Table" in marker
-        for marker in [getattr(expander, "label", "") for expander in at.expander]
-    )
 
 
 def test_existing_table_shows_completion_state_without_manual_expand() -> None:
@@ -391,7 +557,7 @@ def test_existing_table_shows_completion_state_without_manual_expand() -> None:
     )
 
     assert not at.exception
-    assert any("Expanded 1 condition(s) into 2 test row(s)" in str(box.value) for box in at.success)
+    assert any("Built 2 test cases from 1 requirement. Confirm each row below." in str(box.value) for box in at.success)
 
 
 # ---------------------------------------------------------------------------

@@ -146,7 +146,6 @@ def _init_session_state() -> None:
         "pipeline_html_report_path": "",
         "test_plan": None,
         "plan_confirmed": False,
-        "plan_signoff_advanced": False,
         "test_table": None,
         "openai_api_key": os.environ.get("OPENAI_API_KEY", ""),
     }
@@ -528,6 +527,46 @@ def _render_pages_to_scrape() -> None:
         st.session_state.last_additional_urls = urls_input
 
 
+def _build_test_cases(
+    *,
+    plan: TestPlan,
+    provider: str,
+    provider_base_url: str,
+    model_name: str,
+) -> TestTable | None:
+    """Build the test cases for a signed-off requirements plan.
+
+    Shared by the Save and Sign Off click and the Build Test Cases button.
+    Returns None after recording pipeline_error when expansion fails.
+    """
+    conditions = list(plan.conditions)
+    req_count = len(conditions)
+    req_word = "requirement" if req_count == 1 else "requirements"
+    try:
+        with st.status(f"Building test cases from {req_count} {req_word}...", expanded=False) as status:
+
+            def _on_condition(index: int, total: int) -> None:
+                status.update(label=f"Building test case from requirement {index} of {total}...")
+
+            table = build_test_table(
+                plan=plan,
+                provider=provider,
+                provider_base_url=provider_base_url,
+                model_name=model_name,
+                on_condition=_on_condition,
+            )
+            case_count = len(table.rows)
+            case_word = "case" if case_count == 1 else "cases"
+            status.update(
+                label=f"Built {case_count} test {case_word} from {req_count} {req_word}",
+                state="complete",
+            )
+        return table
+    except Exception as exc:
+        st.session_state.pipeline_error = f"Failed to build test cases: {exc}"
+        return None
+
+
 def generator_page() -> None:
     """Test Generator page — the full generation pipeline."""
     _render_logo_header()
@@ -549,19 +588,19 @@ def generator_page() -> None:
     user_story, criteria = parse_requirements_text(raw_requirements) if raw_requirements.strip() else ("", "")
 
     # ------------------------------------------------------------------
-    # Living Test Plan
+    # Requirements to Test
     # ------------------------------------------------------------------
     if raw_requirements.strip():
         with st.expander(
-            "Living Test Plan",
+            "Requirements to Test",
             icon=":material/fact_check:",
             expanded=not st.session_state.get("plan_confirmed", False),
         ):
-            st.caption("Review, edit, and sign off all derived conditions before generation is unlocked.")
+            st.caption("Each row is one requirement - what must be tested. Tick Reviewed, then sign off.")
 
             build_plan_col, plan_state_col = st.columns([1, 2])
             with build_plan_col:
-                if st.button("Build Living Test Plan", type="secondary"):
+                if st.button("Build Requirements", type="secondary"):
                     try:
                         st.session_state.test_plan = build_test_plan(
                             user_story=user_story,
@@ -574,7 +613,7 @@ def generator_page() -> None:
                         st.session_state.test_table = None
                         st.session_state.pipeline_error = ""
                     except Exception as exc:
-                        st.session_state.pipeline_error = f"Failed to build living test plan: {exc}"
+                        st.session_state.pipeline_error = f"Failed to build requirements: {exc}"
                         st.rerun()
 
             with plan_state_col:
@@ -582,16 +621,19 @@ def generator_page() -> None:
                 if isinstance(current_plan, TestPlan):
                     reviewed_count = len(current_plan.reviewed_ids)
                     total_count = len(current_plan.conditions)
-                    status_text = "Ready for generation" if current_plan.is_ready_for_generation else "Review pending"
+                    status_text = (
+                        "Requirements signed off" if current_plan.is_ready_for_generation else "Review pending"
+                    )
                     st.write(f"Story Ref: `{current_plan.story_ref}`")
-                    st.write(f"Conditions reviewed: `{reviewed_count}/{total_count}`")
+                    st.write(f"Requirements reviewed: `{reviewed_count}/{total_count}`")
                     st.write(f"Status: `{status_text}`")
                     flagged_ids_sorted = sorted(c.id for c in current_plan.conditions if c.flagged)
                     if flagged_ids_sorted:
+                        flag_word = "requirement" if len(flagged_ids_sorted) == 1 else "requirements"
                         st.warning(
-                            f"Flagged: {len(flagged_ids_sorted)} condition(s) "
-                            f"({', '.join(flagged_ids_sorted)}) - ambiguous/exploratory; "
-                            "review the expected outcome before signing off.",
+                            f"Flagged: {len(flagged_ids_sorted)} {flag_word} "
+                            f"({', '.join(flagged_ids_sorted)}) - ambiguous or exploratory; "
+                            "check the expected outcome before signing off.",
                             icon=":material/flag:",
                         )
                     # B-062 option C: surface the one-condition collapse instead of
@@ -600,7 +642,7 @@ def generator_page() -> None:
                     if single_warning:
                         st.warning(single_warning)
                 else:
-                    st.write("Build the plan to review AI-derived conditions before generation.")
+                    st.write("Build the requirements to review what must be tested before generation.")
 
             current_plan = st.session_state.test_plan
             if isinstance(current_plan, TestPlan):
@@ -613,9 +655,16 @@ def generator_page() -> None:
                     num_rows="dynamic",
                     key="living_test_plan_editor",
                     column_config={
-                        "reviewed": st.column_config.CheckboxColumn("Reviewed"),
+                        "reviewed": st.column_config.CheckboxColumn(
+                            "Reviewed",
+                            help="Tick after checking this requirement.",
+                        ),
                         "id": st.column_config.TextColumn("ID", disabled=True),
-                        "tests": st.column_config.NumberColumn("Tests", disabled=True),
+                        "tests": st.column_config.NumberColumn(
+                            "Test cases",
+                            disabled=True,
+                            help="How many test cases this requirement becomes.",
+                        ),
                         "type": st.column_config.SelectboxColumn(
                             PLAN_TYPE_COLUMN_LABEL,
                             options=[
@@ -639,21 +688,21 @@ def generator_page() -> None:
                             ],
                             help=PLAN_INTENT_COLUMN_HELP,
                         ),
-                        "text": st.column_config.TextColumn("Condition"),
+                        "text": st.column_config.TextColumn("Requirement"),
                         "expected": st.column_config.TextColumn(
                             "Expected outcome",
-                            help="The observable result you should see after the action. "
+                            help="The observable result you should see when this requirement is met. "
                             "Edit it if the suggested outcome is wrong.",
                         ),
                         "resolved_target": st.column_config.TextColumn(
                             "Resolved target",
                             disabled=True,
-                            help="What the last generation resolved for this criterion (selector or unverified).",
+                            help="What the last generation resolved for this requirement (selector or unverified).",
                         ),
                         "source": st.column_config.TextColumn("Source"),
                         "flagged": st.column_config.CheckboxColumn(
                             "Flagged",
-                            help="Needs attention — ambiguity/exploratory conditions are auto-flagged "
+                            help="Needs attention - ambiguous or exploratory requirements are auto-flagged "
                             "by the analyzer; tick to flag manually.",
                         ),
                         "src": st.column_config.SelectboxColumn(
@@ -674,22 +723,21 @@ def generator_page() -> None:
                     edited_rows = list(edited_rows_raw)
 
                 layout_note = (
-                    "Checkboxes on the far left select rows for deletion "
-                    "(or use the 'Delete row(s)' button) - tick **Reviewed** (the column after ID) "
-                    "to approve a condition."
+                    "Tick Reviewed to approve each requirement. Use the row checkboxes on the far left to delete rows."
                 )
                 if resolved_targets:
-                    layout_note += " Resolved target shows what the last generation selected for each condition."
+                    layout_note += " Resolved target shows what the last generation selected for this requirement."
                 st.caption(layout_note)
 
                 plan_action_col, signoff_col = st.columns([3, 2])
                 with plan_action_col:
-                    st.caption("Optional: save edits without signing off.")
-                    if st.button("Save Test Plan Edits", type="secondary"):
-                        st.session_state.test_plan = apply_editor_rows(current_plan, edited_rows)
+                    st.caption("Save edits without signing off.")
+                    if st.button("Save Requirements", type="secondary"):
+                        saved_plan = apply_editor_rows(current_plan, edited_rows)
+                        st.session_state.test_plan = saved_plan
                         st.session_state.test_table = None
-                        st.session_state.plan_confirmed = st.session_state.test_plan.is_ready_for_generation
-                        st.session_state.plan_signoff_advanced = False
+                        st.session_state.plan_confirmed = saved_plan.is_ready_for_generation
+                        st.rerun()
 
                 with signoff_col:
                     tester_name = st.text_input(
@@ -703,7 +751,7 @@ def generator_page() -> None:
                         height=90,
                         key="test_plan_signoff_notes",
                     )
-                    if st.button("Save And Sign Off Test Plan", type="primary"):
+                    if st.button("Save and Sign Off", type="primary"):
                         signed_plan = apply_editor_rows(current_plan, edited_rows).sign_off(
                             tester_name=tester_name,
                             sign_off_notes=sign_off_notes,
@@ -711,93 +759,83 @@ def generator_page() -> None:
                         st.session_state.test_plan = signed_plan
                         st.session_state.test_table = None
                         st.session_state.plan_confirmed = signed_plan.is_ready_for_generation
-                        st.session_state.plan_signoff_advanced = bool(signed_plan.is_ready_for_generation)
+                        if signed_plan.is_ready_for_generation:
+                            # One clean sign-off leads straight to the next
+                            # actionable step: build the test cases on this click
+                            # rather than make the user click another button.
+                            table = _build_test_cases(
+                                plan=signed_plan,
+                                provider=provider,
+                                provider_base_url=provider_base_url,
+                                model_name=model_name,
+                            )
+                            if table is not None:
+                                st.session_state.test_table = table
+                                st.session_state.test_table_editor_version = (
+                                    int(st.session_state.get("test_table_editor_version", 0)) + 1
+                                )
+                                st.session_state.pipeline_error = ""
+                        st.rerun()
 
                 if current_plan.unreviewed_ids:
                     pending_ids = ", ".join(sorted(current_plan.unreviewed_ids))
-                    st.warning(f"Generation remains locked until every condition is reviewed. Pending: {pending_ids}")
+                    st.warning(f"Generation is locked until every requirement is reviewed. Pending: {pending_ids}")
                 elif not current_plan.is_ready_for_generation:
-                    st.info("All conditions are reviewed. Add tester sign-off to unlock generation.")
+                    st.info("All requirements are reviewed. Add tester sign-off to unlock generation.")
+                elif isinstance(st.session_state.get("test_table"), TestTable):
+                    st.success("Requirements signed off. Review and confirm the test cases below.")
                 else:
-                    st.success("The living test plan is signed off and generation is unlocked.")
+                    st.success("Requirements signed off.")
 
     # ------------------------------------------------------------------
-    # Test Table (AI-034 Phase 2) - expand conditions into concrete rows
+    # Test Cases (AI-034 Phase 2) - one row per scenario built from the requirements
     # ------------------------------------------------------------------
     # Rendered as an always-visible bordered section (not an expander) so the
-    # next step is on screen straight after sign-off and expanded rows appear
-    # on the rerun, instead of hiding behind a stale collapsed expander.
+    # next step is on screen straight after sign-off. Sign-off builds the test
+    # cases immediately; the Build Test Cases button stays for a retry or rebuild.
     if isinstance(st.session_state.get("test_plan"), TestPlan) and st.session_state.plan_confirmed:
         current_table = st.session_state.test_table
         table_expanded = isinstance(current_table, TestTable)
         with st.container(border=True):
-            st.subheader("Test Table")
+            st.subheader("Test Cases")
             if isinstance(current_table, TestTable):
                 total_rows = len(current_table.rows)
                 expanded_conditions = len({row.condition_ref for row in current_table.rows})
+                row_word = "case" if total_rows == 1 else "cases"
+                req_word = "requirement" if expanded_conditions == 1 else "requirements"
                 st.success(
-                    f"Expanded {expanded_conditions} condition(s) into {total_rows} test row(s) - "
-                    "review and confirm the rows below.",
+                    f"Built {total_rows} test {row_word} from {expanded_conditions} {req_word}. "
+                    "Confirm each row below.",
                     icon=":material/check_circle:",
                 )
             else:
-                if st.session_state.get("plan_signoff_advanced"):
-                    st.info(
-                        "Plan signed off. Next step: expand the conditions into test rows.",
-                        icon=":material/arrow_forward:",
-                    )
                 st.caption(
-                    "Expand each condition into concrete test rows. One skeleton will be generated "
-                    "per confirmed row - edit or split rows before generation."
+                    "Each row is one test case with its step and expected result. Confirm each row before generation."
                 )
 
             build_table_col, table_state_col = st.columns([1, 2])
             with build_table_col:
                 if st.button(
-                    "Expand Conditions into Test Rows",
+                    "Build Test Cases",
                     type="primary" if not table_expanded else "secondary",
                 ):
-                    # AI-034 Phase 2: expansion makes ONE LLM call per condition.
-                    # On a local model that is ~10s each, all on this thread - so
-                    # without visible progress the button looks dead for minutes.
-                    # st.status streams each condition to the user as it runs.
-                    conditions = list(getattr(st.session_state.test_plan, "conditions", []) or [])
-                    try:
-                        with st.status(
-                            f"Expanding {len(conditions)} condition(s) into test rows...",
-                            expanded=False,
-                        ) as status:
-
-                            def _on_condition(index: int, total: int) -> None:
-                                status.update(label=f"Expanding condition {index} of {total}...")
-
-                            table = build_test_table(
-                                plan=st.session_state.test_plan,
-                                provider=provider,
-                                provider_base_url=provider_base_url,
-                                model_name=model_name,
-                                on_condition=_on_condition,
-                            )
-                            status.update(
-                                label=f"Expanded {len(conditions)} condition(s) into {len(table.rows)} test row(s)",
-                                state="complete",
-                            )
+                    table = _build_test_cases(
+                        plan=st.session_state.test_plan,
+                        provider=provider,
+                        provider_base_url=provider_base_url,
+                        model_name=model_name,
+                    )
+                    if table is not None:
                         st.session_state.test_table = table
-                        st.session_state.plan_signoff_advanced = False
                         st.session_state.test_table_editor_version = (
                             int(st.session_state.get("test_table_editor_version", 0)) + 1
                         )
                         st.session_state.pipeline_error = ""
-                        st.rerun()
-                    except Exception as exc:
-                        st.session_state.pipeline_error = f"Failed to expand test rows: {exc}"
-                        st.rerun()
+                    st.rerun()
 
             with table_state_col:
                 if isinstance(current_table, TestTable):
                     st.write(review_count_label(current_table))
-                else:
-                    st.write("Expand the plan to preview the concrete test rows that will be generated.")
 
             if isinstance(current_table, TestTable):
                 table_rows = test_table_rows(current_table)
@@ -808,21 +846,35 @@ def generator_page() -> None:
                     num_rows="dynamic",
                     key=f"test_table_editor_{st.session_state.get('test_table_editor_version', 0)}",
                     column_config={
-                        "reviewed": st.column_config.CheckboxColumn("Reviewed"),
+                        "reviewed": st.column_config.CheckboxColumn(
+                            "Reviewed",
+                            help="Tick after checking this test case.",
+                        ),
                         "basis": st.column_config.TextColumn(
                             "Basis",
                             disabled=True,
-                            help="How the row was confirmed: read individually, or bulk via Confirm all remaining.",
+                            help="How the test case was confirmed: read individually, "
+                            "or in bulk via Confirm all remaining.",
                         ),
                         "id": st.column_config.TextColumn("ID", disabled=True),
-                        "condition_ref": st.column_config.TextColumn("Condition", disabled=True),
-                        "intent": st.column_config.TextColumn("Intent"),
+                        "condition_ref": st.column_config.TextColumn(
+                            "Requirement",
+                            disabled=True,
+                            help="The requirement this test case comes from.",
+                        ),
+                        "intent": st.column_config.TextColumn(
+                            "Test case",
+                            help="What this test case checks, in plain words.",
+                        ),
                         "expected_action": st.column_config.SelectboxColumn(
                             ACTION_HINT_COLUMN_LABEL,
                             options=["SELECT", "CLICK", "FILL", "ASSERT", "NAVIGATE"],
                             help=ACTION_HINT_COLUMN_HELP,
                         ),
-                        "expected_target": st.column_config.TextColumn("Target"),
+                        "expected_target": st.column_config.TextColumn(
+                            "Target",
+                            help="The element, option or value the step applies to.",
+                        ),
                     },
                     column_order=test_table_column_order(show_basis=show_basis),
                 )
@@ -854,9 +906,9 @@ def generator_page() -> None:
 
                 if not edited_table.is_fully_confirmed:
                     pending_rows = ", ".join(sorted(edited_table.unreviewed_row_ids))
-                    st.warning(f"Rows pending review: {pending_rows}")
+                    st.warning(f"Test cases pending review: {pending_rows}")
                 else:
-                    st.success("Every test row is reviewed or explicitly confirmed.")
+                    st.success("Every test case is reviewed or confirmed.")
 
     # ------------------------------------------------------------------
     # Credential profiles & journey builder
@@ -873,7 +925,7 @@ def generator_page() -> None:
     table_for_run = st.session_state.get("test_table")
     table_ready = generation_ready(table_for_run if isinstance(table_for_run, TestTable) else None)
     if bool(raw_requirements.strip()) and st.session_state.plan_confirmed and not isinstance(table_for_run, TestTable):
-        st.caption("No test table expanded: generation will use the plan conditions.")
+        st.caption("No test cases built: generation will use the requirements.")
     run_disabled = bool(raw_requirements.strip()) and (not bool(st.session_state.plan_confirmed) or not table_ready)
     if st.button(
         "Run Intelligent Pipeline",
@@ -917,9 +969,9 @@ def generator_page() -> None:
         elif not criteria.strip():
             st.session_state.pipeline_error = "Please provide acceptance criteria."
         elif not st.session_state.plan_confirmed:
-            st.session_state.pipeline_error = "Build, review, and sign off the Living Test Plan before generation."
+            st.session_state.pipeline_error = "Build, review, and sign off the requirements before generation."
         elif isinstance(st.session_state.get("test_table"), TestTable) and not table_ready:
-            st.session_state.pipeline_error = "Review every test row, or use Confirm all remaining, before generation."
+            st.session_state.pipeline_error = "Review every test case, or use Confirm all remaining, before generation."
         else:
             try:
                 with st.status("Executing intelligent pipeline...", expanded=True) as status:

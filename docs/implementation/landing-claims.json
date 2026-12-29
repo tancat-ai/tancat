@@ -21,7 +21,7 @@
         "index.html"
       ],
       "kind": "feature",
-      "source": "Living Test Plan gate (src/agents/)",
+      "source": "Requirements to Test gate (src/agents/)",
       "status": "verified",
       "verified": "2026-12-14"
     },

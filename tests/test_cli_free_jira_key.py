@@ -137,6 +137,8 @@ def test_free_cli_menu_hides_jira_item_and_shows_one_neutral_pro_note(
 
     assert rc == 0
     assert "Jira Project Key" not in seen[-1]
+    assert "Build Requirements" in seen[-1]
+    assert "Build Living Test Plan" not in seen[-1]
     assert "Jira Project Key" not in "\n".join(f"[{i + 1}] {item}" for i, item in enumerate(seen[-1]))
     assert "Jira :" not in out
     assert "PAY" not in out
@@ -144,7 +146,7 @@ def test_free_cli_menu_hides_jira_item_and_shows_one_neutral_pro_note(
     assert "Account" not in out
     assert "Settings" not in out
     assert (
-        "Your story, URL and plan are not saved between runs; your LLM settings, consent mode and POM mode are."
+        "Your story, URL and requirements are not saved between runs; your LLM settings, consent mode and POM mode are."
     ) in out
     assert "Jira key" not in out
     assert saved == {}
@@ -173,7 +175,7 @@ def test_pro_cli_menu_keeps_jira_item_and_saves_the_key(
     assert saved == {"jira_project_key": "PAY2"}
     assert "Jira project key set to 'PAY2'" in out
     assert (
-        "Your story, URL and plan are not saved between runs; "
+        "Your story, URL and requirements are not saved between runs; "
         "your LLM settings, consent mode, POM mode and the Jira key are."
     ) in out
 
