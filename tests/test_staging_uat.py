@@ -7,6 +7,7 @@ exercise the token-free failure path and classify fixture/mock results.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -142,11 +143,12 @@ def test_workflow_shape_triggers_pinned_model_oidc_and_bounds() -> None:
 
     steps = job["steps"]
     oidc_step = next(step for step in steps if step.get("id") == "opencode-token")
-    assert oidc_step["env"]["CLIENT_ID"] == "${{ vars.OPENCODE_CLIENT_ID }}"
+    assert oidc_step["env"]["CLIENT_ID"] == "${{ secrets.OPENCODE_CLIENT_ID }}"
     oidc_run = oidc_step["run"]
     assert "https://opencode.ai/console" in oidc_run
     assert '--oauth2-bearer "$ACTIONS_ID_TOKEN_REQUEST_TOKEN"' in oidc_run
-    assert "Staging UAT setup: set repository variable OPENCODE_CLIENT_ID" in oidc_run
+    assert "Staging UAT setup: set repository secret OPENCODE_CLIENT_ID" in oidc_run
+    assert "OpenCode Console > API > Service accounts > Tancat CI" in oidc_run
     assert '"$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$AUDIENCE"' in oidc_run
     assert "https://opencode.ai/console/auth/oauth/token" in oidc_run
     assert "grant_type=urn:ietf:params:oauth:grant-type:token-exchange" in oidc_run
@@ -179,8 +181,10 @@ def test_workflow_shape_triggers_pinned_model_oidc_and_bounds() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
     # The model is pinned once in the top-level env and referenced everywhere else.
     assert text.count(MODEL) == 1
-    # No stored secret is referenced; the token comes from the OIDC step.
-    assert "secrets." not in text
+    # Only the client id comes from a GitHub secret; the API token comes from the OIDC step.
+    assert "vars.OPENCODE_CLIENT_ID" not in text
+    assert set(re.findall(r"secrets\.([A-Z0-9_]+)", text)) == {"OPENCODE_CLIENT_ID"}
+    assert "secrets.OPENCODE_GO_API_KEY" not in text
     assert "OPENCODE_GO_API_KEY=${{" not in text
     assert "Staging UAT skipped" not in text
     for step in steps:

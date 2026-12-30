@@ -263,15 +263,21 @@ data, and runs one repeat.
   `STAGING_UAT_PROVIDER` is `opencode-go`). The model name is not repeated in
   the steps.
 - Authentication: GitHub OIDC, not a stored API key. The workflow has
-  `id-token: write` (plus `contents: read`) and reads repository variable
-  `OPENCODE_CLIENT_ID` for the OpenCode OAuth client id; if the variable is
-  empty the step fails with a plain setup message. It requests a GitHub OIDC
-  token with audience `https://opencode.ai/console`, exchanges it at
+  `id-token: write` (plus `contents: read`) and reads repository secret
+  `OPENCODE_CLIENT_ID` (encrypted and masked by GitHub) for the OpenCode OAuth
+  client id; if the secret is empty the step fails with a plain setup message.
+  The client id comes from the OpenCode Console service-account OIDC setup
+  (`OpenCode Console > API > Service accounts > Tancat CI`). It requests a GitHub
+  OIDC token with audience `https://opencode.ai/console`, exchanges it at
   `https://opencode.ai/console/auth/oauth/token` (`grant_type=urn:ietf:params:oauth:grant-type:token-exchange`,
   `subject_token_type=urn:ietf:params:oauth:token-type:jwt`), masks the
   short-lived access token with `::add-mask::`, and exports it as
-  `OPENCODE_GO_API_KEY` through `GITHUB_ENV` for the check and eval steps. No
-  token is printed or stored in repository secrets. The command
+  `OPENCODE_GO_API_KEY` through `GITHUB_ENV` for the check and eval steps. The
+  access token is never printed or stored as a repository secret. The OIDC
+  exchange itself, the `.access_token` response field, and using that token
+  against the Go endpoint are unverified live until the first workflow dispatch;
+  configure the OpenCode Console service account and set repository secret
+  `OPENCODE_CLIENT_ID` before dispatch. The command
   `scripts/eval/staging_uat.py check-secret` confirms the exported env is
   present; `run` fails if it is missing.
 - Bounds: one repeat (`--repeats 1`), `smoke` runs only `eval-007` (1 story), and
@@ -300,8 +306,9 @@ fixture is marked `baseline_status: pending`; that is configuration, not a
 score.
 
 **Recording a baseline (human, after looking).** Dispatch `mode=full` once the
-repository variable `OPENCODE_CLIENT_ID` is set, review the report and evidence,
-then commit the recorded fixture:
+OpenCode Console service-account OIDC setup is in place and repository secret
+`OPENCODE_CLIENT_ID` is set, review the report and evidence, then commit the
+recorded fixture:
 
 ```
 python scripts/eval/staging_uat.py record-baseline \

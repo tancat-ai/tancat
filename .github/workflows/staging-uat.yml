@@ -70,11 +70,11 @@ jobs:
       - name: Exchange GitHub OIDC token for an opencode-go token
         id: opencode-token
         env:
-          CLIENT_ID: ${{ vars.OPENCODE_CLIENT_ID }}
+          CLIENT_ID: ${{ secrets.OPENCODE_CLIENT_ID }}
         run: |
           set -euo pipefail
           if [ -z "${CLIENT_ID:-}" ]; then
-            echo "::error::Staging UAT setup: set repository variable OPENCODE_CLIENT_ID to the OpenCode OAuth client id."
+            echo "::error::Staging UAT setup: set repository secret OPENCODE_CLIENT_ID to the OpenCode OAuth client id from OpenCode Console > API > Service accounts > Tancat CI."
             exit 1
           fi
           if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] || [ -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]; then
