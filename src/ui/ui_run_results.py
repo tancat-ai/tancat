@@ -90,7 +90,8 @@ def _plain_repair_error(error_message: str) -> str:
         return "Unknown"
     if "TimeoutError" in raw or "Timeout 30000ms" in raw or "Timeout " in raw:
         return "Timed out after 30 seconds waiting for the missing element."
-    cleaned = re.sub(r"^(?:E\s+)?(?:[A-Za-z_][A-Za-z0-9_.]*Error:\s*)+", "", raw).strip()
+    cleaned = re.sub(r"^E\s+", "", raw)
+    cleaned = re.sub(r"^(?:[A-Za-z_][A-Za-z0-9_.]*Error:\s*)+", "", cleaned).strip()
     return humanize_error(cleaned)[:300] or "Unknown"
 
 
@@ -453,8 +454,8 @@ def _render_skipped_tests_info(results: list[TestResult]) -> None:
                     "This test contains steps that could not be mapped to elements on the page. "
                     "To fix this, you can:\n"
                     "1. Check that the target website matches the requirement description\n"
-                    "2. Ensure the site is loaded correctly (check the base URL)\n"
-                    "3. Re-run the pipeline with a more specific description for the unresolved steps",
+                    "2. Check the site loads correctly at the Starting URL\n"
+                    "3. Try again with a more specific description for the unresolved step",
                     icon=":material/info:",
                 )
             if is_unresolved and saved_path:
@@ -1394,16 +1395,7 @@ def _render_failed_tests_repair(results: list[TestResult], run_result: RunResult
             full_error = _extract_error_from_raw_output(run_result.raw_output, result.name)
 
         if full_error:
-            lines = full_error.strip().split("\n")
-            for line in lines:
-                stripped = line.strip()
-                if stripped and not stripped.startswith("File ") and not stripped.startswith("E   "):
-                    error_preview = stripped[:300]
-                    break
-            if not error_preview and lines:
-                error_preview = lines[-1].strip()[:300]
-            error_preview = re.sub(r"^E\s+", "", error_preview).strip()
-            error_preview = humanize_error(error_preview)
+            error_preview = _plain_repair_error(full_error)
 
         # Extract the last completed step before the failure
         last_steps = _extract_last_steps_before_failure(test_source, result.name)

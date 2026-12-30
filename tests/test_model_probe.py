@@ -34,7 +34,10 @@ def test_the_probe_gives_up_inside_its_budget(monkeypatch: pytest.MonkeyPatch) -
     assert elapsed < 1.5, f"the probe took {elapsed:.1f}s"
     assert result.finished is False
     assert result.models == []
-    assert "Checking your model server at http://127.0.0.1:9/v1..." in result.message("http://127.0.0.1:9/v1")
+    message = result.message("http://127.0.0.1:9/v1")
+    assert "No answer from the model server at http://127.0.0.1:9/v1 yet." in message
+    assert "Start your model server or change Model address in the sidebar." in message
+    assert "Checking your model server" not in message
 
 
 def test_a_reachable_endpoint_reports_its_models(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -78,7 +81,7 @@ def test_a_failed_probe_says_what_to_do(monkeypatch: pytest.MonkeyPatch) -> None
 # ---------------------------------------------------------------------------
 
 
-def test_a_slow_model_is_reported_as_still_checking(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_slow_model_is_not_reported_as_no_model(monkeypatch: pytest.MonkeyPatch) -> None:
     """A 3s answer after a 1.5s deadline must never say "no model is configured".
 
     llama.cpp's first /v1/models answer took about 7s for the owner (t-0715); a buyer
@@ -100,8 +103,9 @@ def test_a_slow_model_is_reported_as_still_checking(monkeypatch: pytest.MonkeyPa
     message = result.message("http://localhost:8080/v1")
 
     assert result.finished is False
-    assert "Checking your model server at http://localhost:8080/v1..." in message, message
+    assert "No answer from the model server at http://localhost:8080/v1 yet." in message, message
     assert "no model server answered" not in message.lower()
+    assert "Checking your model server" not in message
     assert "0.5s" not in message, "the customer message must not show the internal budget"
 
 
@@ -126,10 +130,14 @@ def test_a_finished_empty_probe_does_replace_the_old_list() -> None:
     assert "No model was listed at http://localhost:8080/v1." in merged.message("http://localhost:8080/v1")
 
 
-def test_the_message_reports_the_budget_it_was_given() -> None:
+def test_an_unfinished_probe_gives_an_honest_no_answer_yet_sentence() -> None:
     result = model_probe.ProbeResult(models=[], finished=False, budget=4.0)
 
-    assert result.message("http://x") == "Checking your model server at http://x..."
+    assert result.message("http://x") == (
+        "No answer from the model server at http://x yet. "
+        "Start your model server or change Model address in the sidebar."
+    )
+    assert "4.0" not in result.message("http://x")
 
 
 def test_the_message_does_not_leak_provider_internals() -> None:

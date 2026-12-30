@@ -60,11 +60,8 @@ is the published record of these calls.
 - **Docker** - the image runs the Streamlit UI on port 8080 inside the
   container.
 
-![The TanCat Test Generator screen in the Streamlit UI: navigation and a Model
-sidebar with LLM provider, base URL and model, and the main area with Pages To
-Scrape, the Requirements box and the Run Intelligent Pipeline button.](../assets/streamlit-test-generator.png)
+![The TanCat Test Generator screen in the Streamlit UI: navigation and a Model sidebar with Model connection, Model address and Model, and the main area with Pages to test, the Requirements box, Requirements to Test, Test Cases and the Generate tests button.](../assets/streamlit-test-generator.png)
 
-*The Test Generator screen. Configure the LLM in the sidebar, paste a story, and
-run the pipeline.*
+*The Test Generator screen. Set the model in the sidebar, paste a story, review the requirements and test cases, and press Generate tests.*
 
 Ready to install it? Start at [Install](install.md).

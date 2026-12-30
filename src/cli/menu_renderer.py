@@ -569,7 +569,7 @@ def _prompt_openai_api_key(provider: str = "openai") -> str:
 
 def configure_llm(provider: str, base_url: str, model_name: str) -> tuple[str, str, str]:
     """Let the user pick LLM provider and model. Returns (provider, base_url, model)."""
-    print_header("LLM Configuration")
+    print_header("Model settings")
 
     # Reconcile with the shared registry: the CLI menu, the Streamlit sidebar,
     # the factory and create_provider_from_env all read SUPPORTED_PROVIDERS, so
@@ -582,7 +582,7 @@ def configure_llm(provider: str, base_url: str, model_name: str) -> tuple[str, s
 
     idx = print_menu(
         [p[0] for p in providers],
-        "Select LLM provider",
+        "Model connection",
         back=BACK_LLM,
         selected=selected,
     )
@@ -743,9 +743,16 @@ def collect_consent_mode() -> str:
     """Pick consent handling. Returns an empty string when backed out —
     the caller keeps the current mode in that case."""
     choices = list(CONSENT_MODES)
+    labels = [
+        {
+            "auto-dismiss": "Close them automatically",
+            "leave-as-is": "Leave them as they are",
+        }.get(mode, mode)
+        for mode in choices
+    ]
     idx = print_menu(
-        choices,
-        "Consent handling",
+        labels,
+        "Cookie banners",
         back=BACK_CONSENT,
     )
     if idx < 0:
@@ -765,11 +772,11 @@ def collect_authentication() -> dict[str, str] | int | None:
         a negative sentinel (BACK_AUTH / BACK_MAIN / -1) when the user backs
         out or quits — the caller must then keep any existing profile.
     """
-    print_header("Authentication (optional)")
+    print_header("Sign-in details (optional)")
 
     choice = print_menu(
         ["Configure credentials", "Skip (no authentication needed)"],
-        "Authentication",
+        "Sign-in details",
         shortcuts=[("C", "Configure"), ("S", "Skip")],
         back=BACK_AUTH,
     )
@@ -803,11 +810,11 @@ def collect_journey_steps() -> list[dict[str, str]] | int:
         when the user backs out or quits — the caller must then keep any
         existing journey instead of overwriting it with a partial build.
     """
-    print_header("Journey Builder (optional)")
+    print_header("Extra steps (optional)")
 
     choice = print_menu(
         ["Build journey steps", "Skip (use static URL scraping)"],
-        "Journey scraping",
+        "Extra steps",
         # NOTE: no "B" shortcut here — B is the Back key on this screen now.
         shortcuts=[("S", "Skip")],
         back=BACK_JOURNEY,
@@ -815,7 +822,7 @@ def collect_journey_steps() -> list[dict[str, str]] | int:
     if choice < 0:
         return choice
     if choice == 1:
-        print(yellow("  Skipping journey builder — using static URL scraping."))
+        print(yellow("  Skipping extra steps - using the starting page only."))
         return []
 
     steps: list[dict[str, str]] = []
@@ -845,7 +852,7 @@ def collect_journey_steps() -> list[dict[str, str]] | int:
 
         add_choice = print_menu(
             ["Add step", "Done building"],
-            "Journey builder",
+            "Extra steps",
             shortcuts=[("A", "Add"), ("D", "Done")],
             back=BACK_JOURNEY,
         )

@@ -197,7 +197,7 @@ def test_cli_menu_offers_only_the_two_modes(monkeypatch: pytest.MonkeyPatch) -> 
 
     monkeypatch.setattr(menu_renderer, "print_menu", fake_menu)
     assert menu_renderer.collect_consent_mode() == "leave-as-is"
-    assert seen["options"] == ["auto-dismiss", "leave-as-is"]
+    assert seen["options"] == ["Close them automatically", "Leave them as they are"]
 
     monkeypatch.setattr(menu_renderer, "print_menu", lambda *a, **k: -1)
     assert menu_renderer.collect_consent_mode() == ""
@@ -270,7 +270,7 @@ def test_ui_consent_mode_persists_and_loads_leave_as_is() -> None:
         at.run(timeout=APPTEST_TIMEOUT)
         assert not at.exception, at.exception
         box = next(box for box in at.selectbox if box.label == "Cookie banners")
-        assert list(box.options) == ["auto-dismiss", "leave-as-is"]
+        assert list(box.options) == ["Close them automatically", "Leave them as they are"]
         box.select("leave-as-is")
         at.run(timeout=APPTEST_TIMEOUT)
         assert not at.exception, at.exception

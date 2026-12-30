@@ -24,7 +24,12 @@ try:
 except ImportError:
     pass
 
-from src.browser_utils import CONSENT_MODES, normalize_consent_mode
+from src.browser_utils import (
+    CONSENT_MODE_AUTO_DISMISS,
+    CONSENT_MODE_LEAVE_AS_IS,
+    CONSENT_MODES,
+    normalize_consent_mode,
+)
 from src.llm_client import LLMClient
 from src.model_probe import ProbeResult, keep_previous_models, probe_models
 from src.project import apply_rag_scope, project_workspace
@@ -156,6 +161,14 @@ def _init_session_state() -> None:
 # ---------------------------------------------------------------------------
 # App entry point
 # ---------------------------------------------------------------------------
+def _consent_option_label(mode: str) -> str:
+    """Plain label for the Cookie banners select; stored value stays unchanged."""
+    return {
+        CONSENT_MODE_AUTO_DISMISS: "Close them automatically",
+        CONSENT_MODE_LEAVE_AS_IS: "Leave them as they are",
+    }.get(mode, mode)
+
+
 def _llm_status_key(provider: str, base_url: str, model: str) -> tuple[str, str, str]:
     """The provider/base-url/model an LLM health check applies to."""
     return (str(provider or ""), str(base_url or ""), str(model or ""))
@@ -521,6 +534,7 @@ def _render_pages_to_scrape() -> None:
                 "Cookie banners",
                 consent_options,
                 index=consent_options.index(_stored_consent),
+                format_func=_consent_option_label,
                 key="consent_mode",
                 help=(
                     "Auto-dismiss closes cookie and consent banners automatically before steps. "

@@ -439,12 +439,12 @@ WALKTHROUGH_ALTS = {
     "ui": (
         "TanCat walkthrough, step 1 of 4: paste the story and its acceptance criteria, then build and sign off the requirements to test.",
         "TanCat walkthrough, step 2 of 4: the Requirements to Test table appears so each requirement can be reviewed and signed off.",
-        "TanCat walkthrough, step 3 of 4: the Run and Fix page shows the generated pytest file.",
+        "TanCat walkthrough, step 3 of 4: the Run & Fix page shows the generated pytest file.",
         "TanCat walkthrough, step 4 of 4: Evidence and Reports shows the pack overview, trend and coverage.",
     ),
     "cli": (
         "The interactive CLI menu: Configure LLM, Check LLM and Enter User Story, with the provider and model named above them.",
-        "User Story Input: Paste Text chosen, the story and its five numbered acceptance criteria typed under the marker line.",
+        "User Story Input: Paste Text chosen, the story and its five numbered acceptance criteria typed after the prompt.",
         "Target URLs: the Starting URL prompt with http://127.0.0.1:8781/ entered, and the Additional URLs prompt below it.",
     ),
 }

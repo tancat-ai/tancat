@@ -240,6 +240,7 @@ def test_sidebar_status_is_single_green_after_health_check_replaces_stale_probe(
     text = _status_text(at)
     assert "LLM connected." in text
     assert "Checking your model server" not in text
+    assert "No answer from the model server" not in text
     assert not at.sidebar.warning
 
 
@@ -254,6 +255,7 @@ def test_sidebar_status_shows_failed_health_check_without_stale_probe() -> None:
     text = _status_text(at)
     assert "Could not connect to the model server at http://localhost:8080/v1." in text
     assert "Checking your model server" not in text
+    assert "No answer from the model server" not in text
     assert not at.sidebar.success
 
 
@@ -266,7 +268,8 @@ def test_sidebar_status_hides_stale_health_check_after_key_changes() -> None:
     at.run(timeout=20)
     assert not at.exception, at.exception
     text = _status_text(at)
-    assert "Checking your model server" in text
+    assert "No answer from the model server at http://localhost:8080/v1 yet." in text
+    assert "Checking your model server" not in text
     assert "LLM connected" not in text
     assert at.session_state.get("llm_health_report") is None
 
@@ -277,7 +280,8 @@ def test_sidebar_status_keeps_one_probe_message_when_no_check() -> None:
     at.run(timeout=20)
     assert not at.exception, at.exception
     text = _status_text(at)
-    assert "Checking your model server" in text
+    assert "No answer from the model server at http://localhost:8080/v1 yet." in text
+    assert "Checking your model server" not in text
     assert "No model server answered" not in text
 
     at2 = AppTest.from_function(_render_sidebar_status, default_timeout=20)
@@ -287,6 +291,7 @@ def test_sidebar_status_keeps_one_probe_message_when_no_check() -> None:
     text2 = _status_text(at2)
     assert "No model was listed at http://localhost:8080/v1." in text2
     assert "Checking your model server" not in text2
+    assert "No answer from the model server" not in text2
 
 
 def test_sidebar_status_is_silent_when_models_are_known() -> None:

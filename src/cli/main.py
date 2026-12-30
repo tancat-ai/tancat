@@ -219,20 +219,20 @@ async def interactive_session() -> int:
                     else:
                         menu_items.append("Re-enter Target URLs")
 
-                    menu_items.append("Consent Mode")
+                    menu_items.append("Cookie banners")
                     menu_items.append("POM Mode")
                     if jira_available:
                         menu_items.append("Jira Project Key")
 
                     # Authentication / Journey (AI-009 Phase B)
-                    auth_label = "Configure Authentication"
+                    auth_label = "Configure Sign-in details"
                     if session.credential_profile:
-                        auth_label = f"Re-configure Authentication ({session.credential_profile.label})"
+                        auth_label = f"Re-configure Sign-in details ({session.credential_profile.label})"
                     menu_items.append(auth_label)
 
-                    journey_label = "Configure Journey"
+                    journey_label = "Configure Extra steps"
                     if session.journey_steps:
-                        journey_label = f"Re-configure Journey ({len(session.journey_steps)} steps)"
+                        journey_label = f"Re-configure Extra steps ({len(session.journey_steps)} steps)"
                     menu_items.append(journey_label)
 
                     if not session.plan_confirmed:
@@ -244,7 +244,7 @@ async def interactive_session() -> int:
                         else:
                             menu_items.append("Review Test Cases")
 
-                    menu_items.append("Run Intelligent Pipeline")
+                    menu_items.append("Generate tests")
 
                 if session.pipeline_results:
                     menu_items.extend(
@@ -258,7 +258,7 @@ async def interactive_session() -> int:
                             "View Reports",
                             "View Failure Diagnostics",
                             "Generate Bug Report",
-                            "Repair Locator",
+                            "Fix the missing element",
                             "Self-Heal Failed Tests",
                             "Export Clean Package",
                             "Bundle Evidence (Zip)",
@@ -330,7 +330,7 @@ async def interactive_session() -> int:
                     _collect_user_story_inline(session)
                 elif menu_items[idx] in ("Enter Target URLs", "Re-enter Target URLs"):
                     _collect_urls_inline(session)
-                elif menu_items[idx] == "Consent Mode":
+                elif menu_items[idx] == "Cookie banners":
                     _collect_consent_inline(session)
                 elif menu_items[idx] == "POM Mode":
                     from src.usage_meter import pom_refusal
@@ -368,15 +368,15 @@ async def interactive_session() -> int:
                     save_setting("jira_project_key", new_key)  # B-036 Phase 4: persist
                     print(green(f"  ✓ Jira project key set to '{new_key}'"))
                     pause_nav()
-                elif "Authentication" in menu_items[idx]:
+                elif "Sign-in details" in menu_items[idx]:
                     _collect_authentication_inline(session)
-                elif "Journey" in menu_items[idx]:
+                elif "Extra steps" in menu_items[idx]:
                     _collect_journey_inline(session)
                 elif menu_items[idx] in ("Build Requirements", "Review Requirements"):
                     await build_test_plan(session)
                 elif menu_items[idx] in ("Build Test Cases", "Review Test Cases"):
                     build_test_table_interactive(session)
-                elif menu_items[idx] == "Run Intelligent Pipeline":
+                elif menu_items[idx] == "Generate tests":
                     # Clear the flag first so the exit code reflects THIS run, not a
                     # stale failure from an earlier one (run_pipeline does not reset it).
                     session.pipeline_error = ""
@@ -401,7 +401,7 @@ async def interactive_session() -> int:
                     view_failure_diagnostics(session)
                 elif menu_items[idx] == "Generate Bug Report":
                     generate_bug_report(session)
-                elif menu_items[idx] == "Repair Locator":
+                elif menu_items[idx] == "Fix the missing element":
                     repair_locator_cli(session)
                 elif menu_items[idx] == "Self-Heal Failed Tests":
                     self_heal_cli(session)
@@ -445,7 +445,7 @@ def _apply_session_llm_config(session: Session) -> None:
 
 
 def _configure_llm_inline(session: Session) -> None:
-    push_menu("LLM Configuration")
+    push_menu("Model settings")
     try:
         _configure_llm_inline_inner(session)
     finally:
@@ -506,7 +506,7 @@ def _collect_urls_inline(session: Session) -> None:
 
 
 def _collect_consent_inline(session: Session) -> None:
-    push_menu("Consent Mode")
+    push_menu("Cookie banners")
     try:
         mode = collect_consent_mode()
         if isinstance(mode, str) and mode:
@@ -520,7 +520,7 @@ def _collect_consent_inline(session: Session) -> None:
 
 
 def _collect_authentication_inline(session: Session) -> None:
-    push_menu("Authentication")
+    push_menu("Sign-in details")
     try:
         _collect_authentication_inline_inner(session)
     finally:
@@ -540,11 +540,11 @@ def _collect_authentication_inline_inner(session: Session) -> None:
             username=result["username"],
             password=result["password"],
         )
-        print(green(f"  ✓ Authentication configured: '{result['label']}'"))
+        print(green(f"  \u2713 Sign-in details configured: '{result['label']}'"))
 
 
 def _collect_journey_inline(session: Session) -> None:
-    push_menu("Journey Builder")
+    push_menu("Extra steps")
     try:
         _collect_journey_inline_inner(session)
     finally:
@@ -565,7 +565,7 @@ def _collect_journey_inline_inner(session: Session) -> None:
             return
     session.journey_steps = converted
     if session.journey_steps:
-        print(green(f"  ✓ Journey configured with {len(session.journey_steps)} step(s)."))
+        print(green(f"  \u2713 Extra steps configured with {len(session.journey_steps)} step(s)."))
 
 
 # ── AI-026: persisted-package inline handlers ────────────────────────────
@@ -692,12 +692,12 @@ Usage:
 Run 'tancat run --help', 'tancat run-tests --help' or 'tancat check-llm --help' for the options.
 
 The interactive session walks through:
-  1. Configure LLM      pick your provider, base URL and model
+  1. Configure LLM      pick your model connection, model address and model
   2. Check LLM          probe the endpoint before generating
   3. Enter User Story   paste a story or upload a file
   4. Enter Target URLs  name the site(s) the generated tests will drive
-Then, all optional: Consent Mode, POM Mode (off by default), authentication,
-journey, Requirements to Test, Test Cases - and finally 'Run Intelligent Pipeline' writes
+Then, all optional: Cookie banners, POM Mode (off by default), sign-in details,
+extra steps, Requirements to Test, Test Cases - and finally 'Generate tests' writes
 Playwright pytest tests, runs them, and reads the evidence.
 
 Evidence search and export (AI-028):

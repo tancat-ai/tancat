@@ -220,7 +220,7 @@ class TestConsentMode:
         """Consent Handling should offer only the two implemented modes."""
         consent_box = next(box for box in at.selectbox if box.label == "Cookie banners")
         options = [str(o) for o in consent_box.options]
-        expected = {"auto-dismiss", "leave-as-is"}
+        expected = {"Close them automatically", "Leave them as they are"}
         actual = set(options)
         assert expected == actual, f"Consent mode options mismatch. Expected {expected}, got {actual}"
 

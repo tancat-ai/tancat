@@ -38,9 +38,9 @@ __all__ = [
 #:
 #: A probe that overruns is NOT a verdict: llama.cpp's first ``/v1/models`` answer took
 #: about 7s for the owner (t-0715), and a slow local model must never be reported as
-#: "no model" (t-1514). An unfinished probe says "still checking" and keeps the models
-#: it already had. 0.8s is chosen against the page budget: Streamlit's own boot costs
-#: ~3.5s on the owner's machine, and the whole page must draw inside 5s (t-1509).
+#: "no model" (t-1514). An unfinished probe says no answer arrived yet and keeps the
+#: models it already had. 0.8s is chosen against the page budget: Streamlit's own boot
+#: costs ~3.5s on the owner's machine, and the whole page must draw inside 5s (t-1509).
 PROBE_BUDGET_SECONDS = 0.8
 
 
@@ -69,7 +69,10 @@ class ProbeResult:
             return ""
         where = endpoint or "the configured endpoint"
         if not self.finished:
-            return f"Checking your model server at {where}..."
+            return (
+                f"No answer from the model server at {where} yet. "
+                "Start your model server or change Model address in the sidebar."
+            )
         if self.error:
             return (
                 f"No model server answered at {where}. Start your model server or change Model address in the sidebar."

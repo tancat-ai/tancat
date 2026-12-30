@@ -54,7 +54,10 @@ def test_streamlit_config_hides_the_deploy_toolbar() -> None:
 
 def test_model_probe_messages_are_plain_and_hide_the_internal_budget() -> None:
     running = ProbeResult(models=[], finished=False, budget=0.8)
-    assert running.message("http://localhost:8080") == ("Checking your model server at http://localhost:8080...")
+    assert running.message("http://localhost:8080") == (
+        "No answer from the model server at http://localhost:8080 yet. "
+        "Start your model server or change Model address in the sidebar."
+    )
     failed = ProbeResult(models=[], finished=True, budget=0.8, error="ConnectionError: refused")
     assert failed.message("http://localhost:8080") == (
         "No model server answered at http://localhost:8080. "
@@ -196,6 +199,7 @@ def test_repair_and_skip_copy_helpers_are_plain() -> None:
         == "Timed out after 30 seconds waiting for the missing element."
     )
     assert ui_run_results._plain_repair_error("ValueError: bad field") == "bad field"
+    assert ui_run_results._plain_repair_error("E Failed: locator missing") == "Failed: locator missing"
     assert ui_run_results._plural_tests(1) == "1 test"
     assert ui_run_results._plural_tests(3) == "3 tests"
 
@@ -254,6 +258,10 @@ def test_skip_info_shows_plain_copy_and_hydrates_url_from_loaded_suite(tmp_path:
     assert "Unresolved step: Confirm modal is shown" in text
     assert "Unresolved step to record" not in text
     assert "Reason: Skipping" not in text
+    assert "Check the site loads correctly at the Starting URL" in text
+    assert "Try again with a more specific description for the unresolved step" in text
+    assert "base URL" not in text
+    assert "Re-run the pipeline" not in text
 
     button = next(button for button in at.button if button.label == "Record the missing element")
     button.click()
