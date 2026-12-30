@@ -1,13 +1,16 @@
-# CI/CD Integration — configuration reference
+# CI/CD Integration - deferred reference
 
-> **Status:** shipped — Phase 7 (GitHub Action **7a/7b** + GitLab parity **7c**),
-> with one piece of the spec not built: the ignore list is **parsed, validated and
-> counted only** — matching an ignore against a failure is not implemented, so an
-> ignore does not change a run's outcome (§6).
+> **Status:** deferred - the GitHub Action and CI pipeline integration are **not part of
+> v1.0.0**. This page is a maintained reference for development only, not a customer
+> v1.0.0 feature. Local headless commands (`tancat run`, `tancat run-tests`) are
+> documented in `docs/user/guides/cli-and-ci.md`.
+>
+> Spec note: with one piece of the spec not built: the ignore list is **parsed, validated and
+> counted only** - matching an ignore against a failure is not implemented, so an
+> ignore does not change a run's outcome (section 6).
 
-<!-- shipped-check: tests/test_ci_report.py::test_report_main_writes_comment_payload -->
 > Spec: `docs/specs/FEATURE_SPEC_phase7_ci_cd_integration.md`. This page is the
-> configuration reference (modes, when to adapt, ignore-list format) — the
+> configuration reference (modes, when to adapt, ignore-list format) - the
 > one-line education lives in the generated report itself.
 
 The product generates Playwright Python tests from a user story. The CI

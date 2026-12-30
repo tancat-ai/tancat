@@ -53,5 +53,5 @@ normal Playwright browser location.
 ## Licence file
 
 `TANCAT_LICENCE_FILE` sets where TanCat looks for your licence file. Use it on a
-shared machine or in CI when the licence file is kept outside the default
+shared machine or a local headless run when the licence file is kept outside the default
 app-data folder. See [Licensing and tiers](licensing.md).

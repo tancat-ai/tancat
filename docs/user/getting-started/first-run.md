@@ -117,19 +117,19 @@ Each passing test also writes an evidence record (a JSON file beside the test) -
 ## The CLI
 
 `tancat` opens the same pipeline as a menu on Windows, macOS and Linux; `tancat run`
-runs it headlessly for scripts and CI. (`python -m cli.main` starts the same menu
+runs it headlessly for local scripts and scheduled jobs. (`python -m cli.main` starts the same menu
 from the active environment; `.venv\Scripts\python -m cli.main` is the Windows
 form.) A terminal frame rendered from the real output of `tancat run` against a short story:
 
 ![The TanCat CLI: a terminal frame rendered from real tancat run output that generates five
 pytest tests from a short story and prints each pipeline stage and the final summary.](../assets/cli-run.png)
 
-See [CLI and CI](../guides/cli-and-ci.md) for the full headless command list and
-CI setup.
+See [CLI and headless](../guides/cli-and-ci.md) for the full headless command list and
+local licence setup.
 
 ## Next
 
 - [How the pipeline works](../guides/pipeline.md)
 - [Placeholders, resolution and skips](../guides/skips.md)
 - [Evidence and reports](../guides/evidence.md)
-- [CLI and CI](../guides/cli-and-ci.md)
+- [CLI and headless](../guides/cli-and-ci.md)

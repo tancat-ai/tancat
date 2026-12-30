@@ -19,7 +19,7 @@ is not copy protection.
 | Jira-ready Markdown report | - | Yes |
 | Page Object Model mode | - | Yes |
 | Multi-site suites | - | Yes |
-| CI / headless runs | - | Yes |
+| Local headless CLI runs | - | Yes |
 | Licence | Business Source License 1.1 (source-available) | Commercial licence, one machine per key: a licence key issued with your order |
 | Price | Free | $499 per machine |
 | Support | - | Email support - direct from the developer |
@@ -70,8 +70,8 @@ TanCat calls our licence service at two moments in a licence's life and at no
 others: when you activate your key, and when you install a new version. Between
 those moments it works offline and makes no licensing call. It also makes a
 version check at most once a day if you leave it on, which carries nothing about
-you and that settings turns off. No automatic upgrade: you choose when to install
-one.
+you; turn it off with `tancat config set update_check off`. No automatic upgrade:
+you choose when to install one.
 
 ## Activate your licence key
 
@@ -115,21 +115,21 @@ Each answer is one sentence, and none of them asks you to pay again:
 | The machine was already released from this key | enter the key again to activate it here |
 | The licence service cannot be reached | the product runs on the Free tier until you connect and retry |
 
-A refused activation never removes a licence this machine already holds. For CI,
-see [CI and headless runs](#ci-and-headless-runs).
+A refused activation never removes a licence this machine already holds. For local
+headless runs, see [Local headless runs](#local-headless-runs).
 
-## CI and headless runs
+## Local headless runs
 
-Activate once, then reuse the stored licence:
+Activate once on the machine that runs them, then reuse the stored licence:
 
-1. Run `tancat licence activate <KEY>` on a machine you control.
-2. Copy the licence file. `tancat licence status` prints its path.
-3. Set `TANCAT_LICENCE_FILE` to that path in CI. `tancat run` and `tancat run-tests` read it, with no relay call, and both require a valid Pro licence.
+1. Run `tancat licence activate <KEY>` on that machine.
+2. Run `tancat licence status` to print the stored licence path, tier and update window. Keep the licence file private.
+3. Optional: if the licence file is kept outside the default app-data folder, set `TANCAT_LICENCE_FILE` to that path before running. `tancat run` and `tancat run-tests` read it, with no relay call, and both require a valid Pro licence.
 
-Do not activate the same key in each build: activation is once per machine, and a build is a new machine. If the file is missing or the licence is not Pro, the local headless commands refuse with exit code 2 and name the activation command; Free keeps the interactive CLI and the browser UI. `tancat licence status` says how to activate it.
+Activation is once per machine. If the file is missing or the licence is not Pro, the local headless commands refuse with exit code 2 and name the activation command; Free keeps the interactive CLI and the browser UI. `tancat licence status` says how to activate it.
 
-For the CI commands, licence-file setup and a GitHub Actions example, see
-[CLI and CI](../guides/cli-and-ci.md).
+For the local headless commands and licence-file setup, see
+[CLI and headless](../guides/cli-and-ci.md).
 
 ## When the licence is checked
 

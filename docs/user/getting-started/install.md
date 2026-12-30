@@ -19,7 +19,7 @@ description: Install TanCat - Python 3.14, uv tool install or uv sync, the Chrom
 The short path for a manual tester:
 
 ```bash
-uv tool install "tancat[pdf,ocr]"
+uv tool install --python 3.14 "tancat[pdf,ocr]"
 tancat install-browser
 tancat ui
 ```
@@ -97,8 +97,8 @@ changing TanCat itself; the tool install above is enough to use it.
     macOS/Linux convenience; it no longer runs a full `uv sync` on every start.
     You should see the TanCat header and a numbered main menu.
 
-For the full interactive CLI, headless commands and CI setup, see
-[CLI and CI](../guides/cli-and-ci.md).
+For the full interactive CLI, local headless commands and their Pro licence setup, see
+[CLI and headless](../guides/cli-and-ci.md).
 
 === "Docker"
 
@@ -150,27 +150,29 @@ host. `tancat run --workspace <project>` sets the store half too, but not the
 scope. Leave both unset and the CLI keeps the legacy `default` workspace and the
 host[:port] identity.
 
-## CI and headless runs
+## Local headless runs
 
-A licence is activated once, not once per build. For CI:
+A licence is activated once, not once per job. For local headless runs:
 
-1. Activate on a machine you control:
+1. Activate on the machine that runs them:
 
    ```bash
    tancat licence activate XXXX-XXXX-XXXX-XXXX-XXXX
    ```
 
-2. Copy the licence file. `tancat licence status` prints its path.
+2. Run `tancat licence status` to print the stored licence path, tier and update
+   window. Keep the licence file private.
 
-3. In CI, set `TANCAT_LICENCE_FILE` to that file's path:
+3. Optional: if you keep the licence file outside the default app-data folder,
+   set `TANCAT_LICENCE_FILE` to its path:
 
    ```bash
    TANCAT_LICENCE_FILE=/path/to/licence.json tancat run --story story.md --url https://staging.example.com
    ```
 
-`tancat run` and `tancat run-tests` read the stored licence with no relay call and require a valid Pro licence. Do not activate the same key in each build. If the file is missing or the licence is not Pro, those commands refuse with exit code 2 and say how to activate; Free keeps the interactive CLI and the browser UI. `tancat licence status` shows the stored licence.
+`tancat run` and `tancat run-tests` read the stored licence with no relay call and require a valid Pro licence. Activation is once per machine. If the file is missing or the licence is not Pro, those commands refuse with exit code 2 and say how to activate; Free keeps the interactive CLI and the browser UI. `tancat licence status` shows the stored licence.
 
-See [CLI and CI](../guides/cli-and-ci.md) for the headless command list and a GitHub Actions example.
+See [CLI and headless](../guides/cli-and-ci.md) for the headless command list and licence setup.
 
 ## Docker Compose
 
@@ -201,7 +203,7 @@ the version you hold are free. Updates are released as installable Python packag
 
 TanCat calls our licence service at two moments only: when you activate your licence key, and when
 you install a new version. Between those it works offline. It also makes a version check at most once
-a day if you leave it on (nothing about you is sent; settings turns it off). No automatic upgrade -
+a day if you leave it on (nothing about you is sent; turn it off with `tancat config set update_check off`). No automatic upgrade -
 you choose when to install one.
 
 To activate a key, see [Activate your licence key](../reference/licensing.md#activate-your-licence-key).
@@ -216,8 +218,7 @@ terminal or any commands.
 
 ### Installed with uv, or from a source checkout
 
-If you installed with `uv tool install "tancat[pdf,ocr]"`, upgrade with `uv tool upgrade
-"tancat[pdf,ocr]"` (or use the exact command `tancat update` prints for your install).
+If you installed with `uv tool install --python 3.14 "tancat[pdf,ocr]"`, upgrade with `uv tool upgrade --python 3.14 "tancat[pdf,ocr]"` (or use the exact command `tancat update` prints for your install).
 `tancat update --check` is the manual version check and says when a newer
 version exists.
 

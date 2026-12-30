@@ -68,7 +68,7 @@
   },
   "sources": {
     "landing/logo_transparent.png": "76403fa176ee398fa1d02e4add5ba6b528191bae",
-    "landing/index.html": "8226a78462caa75fc07502b66fa700ebb0aa2959",
+    "landing/index.html": "7ab38a37eafb70a877d58017ad7d4884306c97e4",
     "landing/tailwind.css": "a7d88fd158395b6c07e85dabdbe9b4e651030cd4",
     "landing/fonts.css": "46e225345a5fc8e3195912841ade11ce7d0ffde1",
     "landing/fonts/inter-normal-latin.woff2": "d15208de03cd1ad7c5199f0a0ce915fe841e4722",
@@ -82,7 +82,7 @@
     "landing/walk_cli_2.png": "0b6491cb4f8d9990019fe85780e15b33b9366e7a",
     "landing/walk_cli_3.png": "d92120cf41be8d46afb15e55c95971a668ce2697",
     "landing/cli_run.png": "58d6f0ef2e76ab398c07c515e7f27d13f6c65b32",
-    "docs/implementation/tancat-pro-install-and-licence.html": "a3ef4731365b5cc2c411e366080e5047daf8ee57",
+    "docs/implementation/tancat-pro-install-and-licence.html": "ad320af74294b0ae04a8dae775c11effe9002df3",
     "docs/implementation/fonts/inter-regular.woff2": "2bcd222ecfae996d035ff72bf70672305cc29261",
     "docs/implementation/fonts/inter-bold.woff2": "b9e3cb3b1fde34010b001d0a069b6a5ce2a08d0f",
     "docs/implementation/fonts/inter-italic.woff2": "9a1ad2167a9a751c601d5e4b63bde32f8f0677bc",
