@@ -28,7 +28,7 @@ actually produces.
     2. Press **Check My LLM** and show the green report.
     3. Paste the story below into **Requirements**.
     4. Build the requirements, review each one, and sign off. TanCat then builds the test cases.
-    5. Press **Run Intelligent Pipeline**.
+    5. Confirm the test cases, then press **Generate tests**.
     6. Open **Run & Fix**, run the suite, and show the result line.
     7. Open **Evidence & Reports** and show one per-step screenshot.
 
@@ -117,10 +117,10 @@ Each passing test also writes an evidence record (a JSON file beside the test) -
 `tancat` opens the same pipeline as a menu on Windows, macOS and Linux; `tancat run`
 runs it headlessly for scripts and CI. (`python -m cli.main` starts the same menu
 from the active environment; `.venv\Scripts\python -m cli.main` is the Windows
-form.) A real `tancat run` against a short story:
+form.) A terminal frame rendered from the real output of `tancat run` against a short story:
 
-![The TanCat CLI: a real tancat run generates five pytest tests from a short
-story, printing each pipeline stage and the final summary.](../assets/cli-run.png)
+![The TanCat CLI: a terminal frame rendered from real tancat run output that generates five
+pytest tests from a short story and prints each pipeline stage and the final summary.](../assets/cli-run.png)
 
 See [CLI and CI](../guides/cli-and-ci.md) for the full headless command list and
 CI setup.

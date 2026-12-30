@@ -138,7 +138,7 @@ class SavedPackagePanel:
         ) as box:
             if not packages:
                 box.info(
-                    "No saved packages yet. Run the pipeline to generate one.",
+                    "No saved packages yet. Generate tests first to create one.",
                     icon=":material/info:",
                 )
                 return
@@ -211,7 +211,7 @@ class SavedPackagePanel:
         packages = self._discover_packages()
         if not packages:
             box.info(
-                "No saved packages yet. Run the pipeline to generate one.",
+                "No saved packages yet. Generate tests first to create one.",
                 icon=":material/info:",
             )
             return

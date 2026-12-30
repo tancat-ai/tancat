@@ -153,7 +153,7 @@ def test_pro_ui_toggle_keeps_saved_true_and_saves_changes(monkeypatch: pytest.Mo
 def test_pom_pro_message_is_neutral_on_every_surface() -> None:
     """The shared POM refusal must not name a UI-only place (j-0579, review t-2349)."""
     assert POM_REQUIRES_PRO_MESSAGE == (
-        "Page Object Model is a Pro feature - request a licence key at tancat.dev and activate it."
+        "Page Object Model is a Pro feature - buy a licence at tancat.dev and activate it."
     )
     assert "Account" not in POM_REQUIRES_PRO_MESSAGE
     assert ". " not in POM_REQUIRES_PRO_MESSAGE

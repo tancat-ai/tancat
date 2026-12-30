@@ -499,7 +499,7 @@ async def run_pipeline(
         if _looks_like_non_code_output(final_code):
             raise ValueError(
                 "The LLM returned a JSON/plain-text response instead of Python code. "
-                "Check the Provider Base URL and Model in the sidebar — the request "
+                "Check the Model address and Model in the sidebar - the request "
                 "may be hitting the wrong server (e.g. Ollama on :11434 instead of "
                 "the configured local OpenAI-compatible server)."
             )

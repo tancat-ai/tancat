@@ -20,6 +20,14 @@ _JourneyStepDict = dict[str, str]  # {"action": str, "url"?: str, "selector"?: s
 #: journey action contract in ``src/journey_models.py`` (goto maps to navigate).
 UI_JOURNEY_ACTION_OPTIONS: tuple[str, ...] = ("goto", "click", "fill", "capture", "wait")
 
+_UI_JOURNEY_ACTION_LABELS: dict[str, str] = {
+    "goto": "Open page",
+    "click": "Click",
+    "fill": "Fill in",
+    "capture": "Read page",
+    "wait": "Wait",
+}
+
 # ---------------------------------------------------------------------------
 # Credential Profiles section
 # ---------------------------------------------------------------------------
@@ -41,17 +49,17 @@ def render_credential_profiles() -> CredentialProfile | None:
     if "auth_enabled" not in st.session_state:
         st.session_state["auth_enabled"] = False
 
-    with st.expander("Authentication (optional)", icon=":material/lock:", expanded=st.session_state.auth_enabled):
+    with st.expander("Sign-in details (optional)", icon=":material/lock:", expanded=st.session_state.auth_enabled):
         st.caption(
-            "Define credential profiles for authenticated pages. "
-            "Use `{{username}}` and `{{password}}` in journey fill steps."
+            "Store login details for pages that need a sign-in. "
+            "Type `{{username}}` and `{{password}}` in an extra step to use them."
         )
 
-        st.session_state.auth_enabled = st.toggle("Pages require login", value=st.session_state.auth_enabled)
+        st.session_state.auth_enabled = st.toggle("Sign-in details", value=st.session_state.auth_enabled)
 
         if not st.session_state.auth_enabled:
             st.info(
-                "Authentication is off. Turn on 'Pages require login' to add credential profiles.",
+                "Sign-in details are off. Turn on 'Sign-in details' to add login details.",
                 icon=":material/info:",
             )
             return None
@@ -63,7 +71,7 @@ def render_credential_profiles() -> CredentialProfile | None:
             label_col, user_col, pass_col, action_col = st.columns([1, 2, 2, 1])
             with label_col:
                 profiles[idx]["label"] = st.text_input(
-                    "Profile label",
+                    "Label",
                     value=profile.get("label", ""),
                     key=f"cred_label_{idx}",
                 )
@@ -90,7 +98,7 @@ def render_credential_profiles() -> CredentialProfile | None:
                     st.rerun()
 
         # Add new profile button
-        if st.button("Add profile", icon=":material/add:"):
+        if st.button("Add login details", icon=":material/add:"):
             st.session_state.credential_profiles.append(
                 {
                     "label": f"Profile {len(profiles) + 1}",
@@ -104,7 +112,7 @@ def render_credential_profiles() -> CredentialProfile | None:
         if profiles:
             profile_labels = [p.get("label", f"Profile {i + 1}") for i, p in enumerate(profiles)]
             st.session_state.active_credential_index = st.selectbox(
-                "Active profile",
+                "Use these",
                 options=range(len(profiles)),
                 format_func=lambda i: profile_labels[i],
                 index=min(st.session_state.active_credential_index, len(profiles) - 1),
@@ -118,7 +126,7 @@ def render_credential_profiles() -> CredentialProfile | None:
                 password=active.get("password", ""),
             )
 
-        st.info("No profiles defined yet. Click 'Add profile' to create one.", icon=":material/info:")
+        st.info("No sign-in details yet. Click 'Add login details' to create one.", icon=":material/info:")
         return None
 
 
@@ -143,12 +151,13 @@ def render_journey_builder(additional_urls: list[str]) -> list[JourneyStep] | No
         st.session_state["journey_enabled"] = False
 
     with st.expander(
-        "Journey steps (optional - for dynamic or authenticated pages)",
+        "Extra steps before reading the page (optional)",
         icon=":material/route:",
         expanded=st.session_state.journey_enabled,
     ):
         st.caption(
-            "Define the steps the scraper will follow. Add a Capture step wherever you want page context collected."
+            "Add the clicks or fields the browser should follow before it reads the page. "
+            'Use "Read page" where you want a page recorded.'
         )
 
         steps = st.session_state.journey_steps
@@ -156,14 +165,14 @@ def render_journey_builder(additional_urls: list[str]) -> list[JourneyStep] | No
         # Build from URL list button
         url_col, enable_col = st.columns([3, 1])
         with url_col:
-            if st.button("Build from URL list", icon=":material/list:", disabled=(not additional_urls)):
+            if st.button("Use the extra URLs", icon=":material/list:", disabled=(not additional_urls)):
                 new_steps = _urls_to_journey_step_dicts(additional_urls)
                 st.session_state.journey_steps.extend(new_steps)
                 st.session_state.journey_enabled = True
                 st.rerun()
         with enable_col:
             st.session_state.journey_enabled = st.toggle(
-                "Journey builder",
+                "Use extra steps",
                 value=st.session_state.journey_enabled,
                 key="journey_toggle",
             )
@@ -208,6 +217,7 @@ def _render_single_step(idx: int, step: _JourneyStepDict) -> _JourneyStepDict:
             f"Step {idx + 1}",
             options=action_options,
             index=action_options.index(current_action),
+            format_func=lambda value: _UI_JOURNEY_ACTION_LABELS.get(value, value),
             key=f"journey_action_{idx}",
         )
 
@@ -228,10 +238,10 @@ def _render_single_step(idx: int, step: _JourneyStepDict) -> _JourneyStepDict:
 
         elif action == "click":
             step["selector"] = st.text_input(
-                "Selector",
+                "Element",
                 value=step.get("selector", ""),
                 key=f"journey_selector_{idx}",
-                help="CSS selector or visible text to click",
+                help="Text on the page, or a browser selector, for the element to click",
             )
             step["description"] = st.text_input(
                 "Description",
@@ -241,16 +251,16 @@ def _render_single_step(idx: int, step: _JourneyStepDict) -> _JourneyStepDict:
 
         elif action == "fill":
             step["selector"] = st.text_input(
-                "Selector",
+                "Element",
                 value=step.get("selector", ""),
                 key=f"journey_selector_{idx}",
-                help="CSS selector for the input field",
+                help="Text on the page, or a browser selector, for the input field",
             )
             step["text"] = st.text_input(
                 "Value",
                 value=step.get("text", ""),
                 key=f"journey_text_{idx}",
-                help="Use {{username}} or {{password}} for credential templates",
+                help="Use {{username}} or {{password}} for login details",
             )
             step["description"] = st.text_input(
                 "Description",
@@ -260,10 +270,10 @@ def _render_single_step(idx: int, step: _JourneyStepDict) -> _JourneyStepDict:
 
         elif action == "capture":
             step["label"] = st.text_input(
-                "Label",
+                "Page name",
                 value=step.get("label", ""),
                 key=f"journey_label_{idx}",
-                help="Human-readable label for this capture point",
+                help="A name for this page record",
             )
             step["description"] = st.text_input(
                 "Description",
@@ -273,10 +283,10 @@ def _render_single_step(idx: int, step: _JourneyStepDict) -> _JourneyStepDict:
 
         elif action == "wait":
             step["selector"] = st.text_input(
-                "Selector (optional)",
+                "Element (optional)",
                 value=step.get("selector", ""),
                 key=f"journey_selector_{idx}",
-                help="CSS selector to wait for, or leave blank for time-based wait",
+                help="Text on the page, or a browser selector, to wait for. Leave blank to wait for a set time.",
             )
             step["text"] = st.text_input(
                 "Duration (seconds)",

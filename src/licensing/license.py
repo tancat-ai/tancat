@@ -93,7 +93,13 @@ class LicenseResult:
         if self.status == LicenseStatus.VALID:
             return f"Licence key active - {self.tier.capitalize()} tier."
         if self.status == LicenseStatus.INVALID:
-            return f"Stored licence could not be used - running on the free tier: {self.reason}"
+            if self.reason.startswith("This licence file could not be verified"):
+                return self.reason
+            return (
+                f"Stored licence could not be used - running on the free tier: {self.reason}"
+                if self.reason
+                else "This licence file could not be verified, so TanCat is running on the Free tier."
+            )
         return "No licence key - running on the free tier."
 
     def __repr__(self) -> str:  # pragma: no cover - debugging convenience

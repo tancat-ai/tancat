@@ -74,7 +74,7 @@ def _gpu_unavailable_reason() -> str | None:
     a machine that has a GPU but is missing a package is not told it has no GPU.
     """
     torch_missing = (
-        "The GPU OCR option is hidden: PyTorch is not installed in this TanCat installation. "
+        "Graphics-card OCR is hidden: PyTorch is not installed in this TanCat installation. "
         "Reinstall TanCat to restore it."
     )
     if not _module_available("torch"):
@@ -84,10 +84,10 @@ def _gpu_unavailable_reason() -> str | None:
     except ImportError:
         return torch_missing
     if not torch.cuda.is_available():
-        return "The GPU OCR option is hidden: this machine has no compatible graphics card."
+        return "Graphics-card OCR is hidden because this computer has no compatible graphics card."
     if not _module_available("transformers"):
         return (
-            "The GPU OCR option is hidden: the `transformers` package is not installed in this "
+            "Graphics-card OCR is hidden: the `transformers` package is not installed in this "
             "TanCat installation. Reinstall TanCat to restore it."
         )
     return None
@@ -131,9 +131,9 @@ def _ocr_backend_choices() -> tuple[list[str], list[str]]:
             "TanCat installation. Reinstall TanCat with the Setup program to add it."
         )
     if not has_gpu_engine:
-        notes.append(_gpu_unavailable_reason() or "The GPU OCR option is hidden.")
+        notes.append(_gpu_unavailable_reason() or "Graphics-card OCR is hidden.")
     elif not has_pdf_text:
-        notes.append("The GPU OCR option is hidden until the PDF reader is installed (it rasterises the page).")
+        notes.append("Graphics-card OCR is hidden until the PDF reader is installed (it rasterises the page).")
     return choices, notes
 
 
@@ -153,7 +153,7 @@ class SidebarConfig:
         provider = cast(
             str,
             st.sidebar.selectbox(
-                "LLM Provider",
+                "Model connection",
                 provider_options,
                 format_func=_format_provider,
                 index=_saved_index(provider_options, stored_provider, DEFAULT_SETTINGS["provider"]),
@@ -329,8 +329,8 @@ class SidebarConfig:
 
         if ocr_backend != stored_raw:
             save_setting(SETTING_OCR_BACKEND, ocr_backend)
-        # Say plainly which engine is actually in use (the owner's question 3).
-        box.caption(f"Engine in use: {_format_ocr_backend(ocr_backend).split(' - ', 1)[0]}")
+        # Say plainly which reading method is actually in use.
+        box.caption(f"Reading method: {_format_ocr_backend(ocr_backend).split(' - ', 1)[0]}")
         return ocr_backend
 
     @staticmethod
@@ -501,7 +501,7 @@ class SidebarConfig:
         if get_storage().workspace != workspace:
             init_storage(workspace=workspace)
         if show_workspace:
-            box.caption(f"Workspace: `{workspace}`")
+            box.caption(f"Project folder: {workspace}")
         return explicit
 
     @staticmethod
@@ -521,7 +521,7 @@ class SidebarConfig:
         level = SidebarConfig.licence_level(status)
         labels = {
             "pro": "Pro licence active",
-            "invalid": "licence file invalid - free tier",
+            "invalid": "Licence file invalid - using Free tier",
             "inactive": "licence inactive - free tier",
             "window_closed": "updates window closed - this build cannot run",
             "none": "free tier - no licence key",
@@ -530,14 +530,20 @@ class SidebarConfig:
 
         runs_used, runs_limit = summary.runs_used, summary.runs_limit
         exports_used, exports_limit = summary.exports_used, summary.exports_limit
-        runs_text = f"{runs_used} (unlimited)" if runs_limit is None else f"{runs_used}/{runs_limit} this month"
-        exports_text = (
-            f"{exports_used} (unlimited)" if exports_limit is None else f"{exports_used}/{exports_limit} this month"
+        runs_text = (
+            f"{runs_used} (unlimited) runs"
+            if runs_limit is None
+            else f"{runs_used}/{runs_limit} runs in the last 30 days"
         )
-        box.caption(f"Usage: {runs_text} runs | {exports_text} exports")
+        exports_text = (
+            f"{exports_used} (unlimited) evidence exports"
+            if exports_limit is None
+            else f"{exports_used}/{exports_limit} evidence exports in the last 30 days"
+        )
+        box.caption(f"Usage: {runs_text} | {exports_text}")
         window_end = getattr(status, "window_end", None)
         if level == "pro" and window_end:
-            box.caption(f"Updates to: {window_end}")
+            box.caption(f"Updates included until: {window_end}")
         box.caption("Open Settings > Account for activation and update details.")
         box.link_button("Documentation", DOCS_URL)
         box.link_button("CLI and CI guide", DOCS_CLI_CI_URL)
@@ -596,7 +602,7 @@ class SidebarConfig:
         def _line(label: str, used: int, limit: int | None) -> str:
             if limit is None:
                 return f"{label}: {used} (unlimited)"
-            return f"{label}: {used}/{limit} this month"
+            return f"{label}: {used}/{limit} in the last 30 days"
 
         if runs_limit is not None:
             # Say how much is left *and* when the next slot returns, before the run
@@ -608,7 +614,7 @@ class SidebarConfig:
             box.caption(_line("Evidence exports", exports, exports_limit))
         if summary.storage_bytes:
             mb = summary.storage_bytes / (1024 * 1024)
-            box.caption(f"Storage: {mb:.1f} MB")
+            box.caption(f"Storage used: {mb:.1f} MB")
         limit_line = free_tier_limit_line(summary)
         if summary.enforcement_on and limit_line:
             box.warning(limit_line)
@@ -676,17 +682,17 @@ class SidebarConfig:
 
         level = SidebarConfig.licence_level(status)
         if level in ("pro", "inactive", "window_closed"):
-            box.caption("Checked again when you update.")
+            box.caption("Checked again when you install an update.")
             from src.licensing.entitlement import resolve
 
             state = resolve()
             if state.activation is not None and state.activation.activated_on is not None:
                 box.caption(f"Activated: {state.activation.activated_on.isoformat()}")
             if status.window_end:
-                box.caption(f"Updates to: {status.window_end}")
+                box.caption(f"Updates included until: {status.window_end}")
             return
         if level == "invalid":
-            box.caption("Delete the stored licence file, or activate the key again below.")
+            box.caption("Delete the licence file, or enter the key again below.")
 
         box.caption("Have a licence key? Activate it once here; it is stored on this machine.")
         # Inside a form, widgets are created on ``st`` (the form's context); the

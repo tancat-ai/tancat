@@ -257,7 +257,7 @@ class TestCoverageRing:
 
         stories = build_story_confidence(evidence_dir)
         labels, values, _colors, caption = coverage_ring(stories, None)
-        assert labels == ["Has failures", "Passed, not reviewed", "Skipped, not covered"]
+        assert labels == ["Has failures", "Passed, not yet reviewed", "Skipped, not covered"]
         assert dict(zip(labels, values, strict=True))["Has failures"] == 1
         assert "Tester confirmed" not in labels and "Unreviewed" not in labels
         assert caption == ""
@@ -274,7 +274,7 @@ class TestCoverageRing:
         labels, values, _colors, _caption = coverage_ring(build_story_confidence(evidence), None)
         split = dict(zip(labels, values, strict=True))
         assert split["Skipped, not covered"] == 1
-        assert split["Passed, not reviewed"] == 0
+        assert split["Passed, not yet reviewed"] == 0
 
     def test_a_loaded_plan_needs_no_no_plan_caption(self, evidence_dir: Path) -> None:
         from src.ui.ui_evidence import coverage_ring

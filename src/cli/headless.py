@@ -747,7 +747,7 @@ def run(args: argparse.Namespace) -> int:
     if args.json:
         print(json.dumps(result))
     else:
-        print(f"✅ Generated {result['test_count']} tests ({result['conditions']} conditions) in {duration_s}s")
+        print(f"\u2705 Generated {result['test_count']} tests ({result['conditions']} requirements) in {duration_s}s")
         print(f"   package: {result['package']}")
         if run_dir:
             print(f"   Run {run_id} written to {run_dir}")

@@ -30,8 +30,8 @@ _ACCOUNT_LICENCE_POINTER = (
     "for the exact path."
 )
 _INVALID_LICENCE_PROBLEM = (
-    "This licence file cannot be verified, so it is not being trusted here. "
-    "Activate the key from your order email again - that replaces the file with a signed one."
+    "This licence file could not be verified, so TanCat is running on the Free tier. "
+    "Activate the key from your order email again to replace it."
 )
 _FORBIDDEN_SETTINGS_RE = re.compile(
     r"\b(?:TANCAT_[A-Z_]+|OCR_BACKEND|PLAYWRIGHT_BROWSERS_PATH|AITEST_STORAGE_ROOT)\b"
@@ -363,7 +363,7 @@ class TestSettingsPage:
             assert box.label == "How PDFs are read"
             assert [label.split(" - ")[0] for label in box.options] == ["Automatic", "CPU", "Power"], box.options
             captions = [cap.value for cap in at.caption]
-            assert any("Engine in use:" in text for text in captions), captions
+            assert any("Reading method:" in text for text in captions), captions
             assert not any("OCR_BACKEND" in text for text in captions), captions
             assert not any("PLAYWRIGHT_BROWSERS_PATH" in text for text in captions), captions
             box.select_index(2)
@@ -595,7 +595,7 @@ class TestSettingsPage:
             elif state == "pro":
                 assert "Licence key active - Pro tier." in visible
             else:
-                assert "Delete the stored licence file, or activate the key again below." in visible
+                assert "Delete the licence file, or enter the key again below." in visible
                 assert "Delete that file" not in visible
             assert "Licence file:" not in visible
             for path in (pro_path, invalid_path):
@@ -616,8 +616,8 @@ class TestTrimmedSidebarAndMovedControls:
     def test_sidebar_keeps_only_model_project_and_compact_account(self) -> None:
         at = build_sidebar_app()
         assert not at.exception, at.exception
-        assert [w.label for w in at.sidebar.selectbox] == ["LLM Provider"]
-        assert [w.label for w in at.sidebar.text_input] == ["Provider Base URL", "Model", "Project name"]
+        assert [w.label for w in at.sidebar.selectbox] == ["Model connection"]
+        assert [w.label for w in at.sidebar.text_input] == ["Model address", "Model", "Project name"]
         assert [w.label for w in at.sidebar.text_area] == []
         assert [w.label for w in at.sidebar.toggle] == []
         assert [b.label for b in at.sidebar.button] == [CHECK_LLM_BUTTON]
@@ -646,7 +646,7 @@ class TestTrimmedSidebarAndMovedControls:
         for moved in (
             "Starting URL",
             "Additional URLs",
-            "Consent Handling",
+            "Cookie banners",
             "Page Object Model",
             "How PDFs are read",
             "Licence key",
@@ -658,7 +658,7 @@ class TestTrimmedSidebarAndMovedControls:
         main_selectboxes = [w.label for w in at.selectbox]
         assert "Starting URL" in main_text_inputs
         assert "Additional URLs" in main_text_areas
-        assert "Consent Handling" in main_selectboxes
+        assert "Cookie banners" in main_selectboxes
         # Settings is not rendered on the default page.
         assert "How PDFs are read" not in main_selectboxes
         assert "Page Object Model" not in [w.label for w in at.toggle]
@@ -698,4 +698,4 @@ class TestTrimmedSidebarAndMovedControls:
             assert not at.exception, at.exception
             assert store.get("workspace") == "sidebar-name"
             sidebar_caption = " ".join(cap.value for cap in at.sidebar.caption)
-            assert "Workspace: `sidebar-name`" in sidebar_caption, sidebar_caption
+            assert "Project folder: sidebar-name" in sidebar_caption, sidebar_caption

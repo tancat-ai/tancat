@@ -87,7 +87,7 @@ def _run_menu(
 
 def test_jira_pro_message_is_one_neutral_sentence() -> None:
     assert JIRA_REQUIRES_PRO_MESSAGE == (
-        "Jira Project Key is a Pro feature - request a licence key at tancat.dev and activate it."
+        "Jira Project Key is a Pro feature - buy a licence at tancat.dev and activate it."
     )
     assert "Account" not in JIRA_REQUIRES_PRO_MESSAGE
     assert "Settings" not in JIRA_REQUIRES_PRO_MESSAGE

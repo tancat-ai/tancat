@@ -66,7 +66,7 @@ def _app(table: TestTable) -> AppTest:
 
 
 def _run_button(at: AppTest) -> Any:
-    return next(button for button in at.button if button.label == "Run Intelligent Pipeline")
+    return next(button for button in at.button if button.label == "Generate tests")
 
 
 def test_unreviewed_table_disables_generation() -> None:

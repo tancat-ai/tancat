@@ -197,7 +197,7 @@ def test_cli_menu_offers_only_the_two_modes(monkeypatch: pytest.MonkeyPatch) -> 
 
     monkeypatch.setattr(menu_renderer, "print_menu", fake_menu)
     assert menu_renderer.collect_consent_mode() == "leave-as-is"
-    assert seen["options"] == ["auto-dismiss", "leave-as-is"]
+    assert seen["options"] == ["Close them automatically", "Leave them as they are"]
 
     monkeypatch.setattr(menu_renderer, "print_menu", lambda *a, **k: -1)
     assert menu_renderer.collect_consent_mode() == ""
@@ -269,16 +269,16 @@ def test_ui_consent_mode_persists_and_loads_leave_as_is() -> None:
         at = AppTest.from_file(APP_PATH, default_timeout=APPTEST_TIMEOUT)
         at.run(timeout=APPTEST_TIMEOUT)
         assert not at.exception, at.exception
-        box = next(box for box in at.selectbox if box.label == "Consent Handling")
-        assert list(box.options) == ["auto-dismiss", "leave-as-is"]
+        box = next(box for box in at.selectbox if box.label == "Cookie banners")
+        assert list(box.options) == ["Close them automatically", "Leave them as they are"]
         box.select("leave-as-is")
         at.run(timeout=APPTEST_TIMEOUT)
         assert not at.exception, at.exception
         assert store.get("consent_mode") == "leave-as-is"
-        assert next(box for box in at.selectbox if box.label == "Consent Handling").value == "leave-as-is"
+        assert next(box for box in at.selectbox if box.label == "Cookie banners").value == "leave-as-is"
         at.run(timeout=APPTEST_TIMEOUT)
         assert not at.exception, at.exception
-        assert next(box for box in at.selectbox if box.label == "Consent Handling").value == "leave-as-is"
+        assert next(box for box in at.selectbox if box.label == "Cookie banners").value == "leave-as-is"
 
 
 def _overlay_click_page(clicks: list[int]) -> Any:

@@ -237,8 +237,8 @@ def test_the_sidebar_line_shows_what_is_left_and_when_it_returns() -> None:
     line = free_tier_line(_summary())
     assert "2 of 5 runs left" in line
     assert "1 of 3 evidence exports left" in line
-    assert "next run resets on 12 january" in line.lower()
-    assert "next export resets on 14 january" in line.lower()
+    assert "next run slot returns on 12 january" in line.lower()
+    assert "next export slot returns on 14 january" in line.lower()
 
 
 def test_the_sidebar_line_is_silent_on_a_paid_tier() -> None:

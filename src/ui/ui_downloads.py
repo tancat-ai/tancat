@@ -52,9 +52,13 @@ class RenderDownloads:
             # t-1970: a refusal is always said in a sentence on screen, not only
             # a dead download button (the menu prints the same sentence).
             st.warning(f"Jira-ready Markdown: not produced - {blocked}")
-        if st.session_state.get("pipeline_local_report_path"):
-            st.caption(f"Local report: {st.session_state.pipeline_local_report_path}")
-        if st.session_state.get("pipeline_jira_report_path"):
-            st.caption(f"Jira-ready Markdown: {st.session_state.pipeline_jira_report_path}")
-        if st.session_state.get("pipeline_html_report_path"):
-            st.caption(f"HTML report: {st.session_state.pipeline_html_report_path}")
+        path_rows = [
+            ("Local report", st.session_state.get("pipeline_local_report_path", "")),
+            ("Jira-ready Markdown", st.session_state.get("pipeline_jira_report_path", "")),
+            ("HTML report", st.session_state.get("pipeline_html_report_path", "")),
+        ]
+        if any(path for _label, path in path_rows):
+            with st.expander("Report file locations", icon=":material/folder_open:", expanded=False):
+                for label, path in path_rows:
+                    if path:
+                        st.caption(f"{label}: {path}")
