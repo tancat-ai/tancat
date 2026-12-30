@@ -191,7 +191,7 @@ class CliDriver:
 
 NAV_STEPS: list[dict[str, Any]] = [
     # 1. Configure LLM -> OpenAI-Compatible (local) -> default URL + model
-    dict(prompt="Enter selection:", choice="Configure LLM", expect="LLM Configuration", timeout=30),
+    dict(prompt="Enter selection:", choice="Configure LLM", expect="Model settings", timeout=30),
     dict(prompt="Enter selection:", choice="OpenAI-Compatible (local)", expect="Model address", timeout=30),
     # With a model server the next prompt is "Select model"; without one it is
     # "Model name". Either is the product's model step, so accept both.
@@ -284,7 +284,7 @@ NAV_STEPS: list[dict[str, Any]] = [
 
 FULL_STEPS: list[dict[str, Any]] = [
     # LLM config
-    dict(prompt="Enter selection:", choice="Configure LLM", expect="LLM Configuration", timeout=30),
+    dict(prompt="Enter selection:", choice="Configure LLM", expect="Model settings", timeout=30),
     dict(prompt="Enter selection:", choice="OpenAI-Compatible (local)", expect="Model address", timeout=30),
     dict(send="", expect_any=["Select model", "Model name"], timeout=60),
     dict(send="", expect="Saved: OpenAI-Compatible (local),", timeout=30),
@@ -339,12 +339,15 @@ FULL_STEPS: list[dict[str, Any]] = [
     # Test cases -> confirm
     dict(prompt="Enter selection:", choice="Test cases", expect="Confirm all test cases", timeout=900),
     dict(
-        prompt="Enter selection:", choice="Confirm all test cases", expect="You can run the pipeline now.", timeout=30
+        prompt="Enter selection:",
+        choice="Confirm all test cases",
+        expect="All test cases confirmed in bulk. Generation unlocked.",
+        timeout=30,
     ),
-    # Run pipeline (LLM + scrape + generation)
+    # Generate tests (LLM + scrape + generation)
     dict(
         prompt="Enter selection:",
-        choice="Run pipeline",
+        choice="Generate tests",
         expect_any=["✓ Tests saved to:", "✗ Pipeline failed", "Pipeline failed", "All placeholders resolved"],
         timeout=1800,
     ),
@@ -380,7 +383,7 @@ FULL_STEPS: list[dict[str, Any]] = [
     ),
     dict(
         prompt="Enter selection:",
-        choice="Repair Locator",
+        choice="Fix the missing element",
         expect_any=["No locator failures found", "Which failure to repair?"],
         timeout=60,
     ),

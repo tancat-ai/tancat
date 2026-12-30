@@ -83,9 +83,10 @@ def test_every_relative_link_on_the_trust_page_resolves() -> None:
 def test_landing_walkthrough_and_review_copy_match_the_current_flow() -> None:
     html = INDEX.read_text(encoding="utf-8")
     assert (
-        "You paste the story and its acceptance criteria, then build and sign off the requirements to test. Press"
-        in html
+        "You paste the story and its acceptance criteria, then build and sign off the requirements to test "
+        "and confirm the test cases. Press" in html
     )
+    assert "Run Intelligent Pipeline" not in html
     assert "one test per condition" not in html
     assert "condition" not in html.lower()
     assert "Living Test Plan" not in html

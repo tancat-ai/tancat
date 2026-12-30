@@ -320,7 +320,7 @@ OWN_CLAIM_RE = re.compile(
 )
 
 #: Dated records: what was true when they were written, not claims about today.
-DATED_FILES = ("CHANGELOG.md", "BACKLOG.md")
+DATED_FILES = ("CHANGELOG.md",)
 DATED_DIRS = ("docs/sessions/", "docs/specs/", "docs/reviews/", "docs/private/")
 #: docs/specs/ cannot reach the public site: mkdocs.yml builds `docs_dir: docs/user`,
 #: and pages-deploy runs `mkdocs build` and stages only `site/`.

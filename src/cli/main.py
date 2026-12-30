@@ -249,7 +249,7 @@ async def interactive_session() -> int:
                         else:
                             menu_items.append("Review test cases")
 
-                    menu_items.append("Run pipeline")
+                    menu_items.append("Generate tests")
 
                 if session.pipeline_results:
                     menu_items.extend(
@@ -263,7 +263,7 @@ async def interactive_session() -> int:
                             "View Reports",
                             "View Failure Diagnostics",
                             "Generate Bug Report",
-                            "Repair Locator",
+                            "Fix the missing element",
                             "Self-Heal Failed Tests",
                             "Export Clean Package",
                             "Bundle Evidence (Zip)",
@@ -317,7 +317,7 @@ async def interactive_session() -> int:
                 # Build context-sensitive shortcuts (Q/Quit is auto-added by menu_renderer)
                 main_shortcuts: list[tuple[str, str]] = []
                 if session.raw_requirements and session.starting_url:
-                    main_shortcuts.append(("R", "Run pipeline"))
+                    main_shortcuts.append(("G", "Generate tests"))
                 if session.pipeline_results:
                     main_shortcuts.append(("V", "View Reports"))
 
@@ -387,7 +387,7 @@ async def interactive_session() -> int:
                     await build_test_plan(session)
                 elif menu_items[idx] in ("Test cases", "Review test cases"):
                     build_test_table_interactive(session)
-                elif menu_items[idx] == "Run pipeline":
+                elif menu_items[idx] == "Generate tests":
                     # Clear the flag first so the exit code reflects THIS run, not a
                     # stale failure from an earlier one (run_pipeline does not reset it).
                     session.pipeline_error = ""
@@ -412,7 +412,7 @@ async def interactive_session() -> int:
                     view_failure_diagnostics(session)
                 elif menu_items[idx] == "Generate Bug Report":
                     generate_bug_report(session)
-                elif menu_items[idx] == "Repair Locator":
+                elif menu_items[idx] == "Fix the missing element":
                     repair_locator_cli(session)
                 elif menu_items[idx] == "Self-Heal Failed Tests":
                     self_heal_cli(session)
@@ -456,7 +456,7 @@ def _apply_session_llm_config(session: Session) -> None:
 
 
 def _configure_llm_inline(session: Session) -> None:
-    push_menu("LLM Configuration")
+    push_menu("Model settings")
     try:
         _configure_llm_inline_inner(session)
     finally:
@@ -521,7 +521,7 @@ def _collect_urls_inline(session: Session) -> None:
 
 
 def _collect_consent_inline(session: Session) -> None:
-    push_menu("Consent Mode")
+    push_menu("Cookie banners")
     try:
         mode = collect_consent_mode()
         if isinstance(mode, str) and mode:
@@ -537,7 +537,7 @@ def _collect_consent_inline(session: Session) -> None:
 
 
 def _collect_authentication_inline(session: Session) -> None:
-    push_menu("Authentication")
+    push_menu("Sign-in details")
     try:
         _collect_authentication_inline_inner(session)
     finally:
@@ -560,7 +560,7 @@ def _collect_authentication_inline_inner(session: Session) -> None:
 
 
 def _collect_journey_inline(session: Session) -> None:
-    push_menu("Journey Builder")
+    push_menu("Extra steps")
     try:
         _collect_journey_inline_inner(session)
     finally:

@@ -50,7 +50,7 @@ Tests written to `generated_tests/`, run via pytest, evidence exported as Jira/H
 | `src/llm_providers/` | Provider implementations — stable |
 | `src/agents/` | LangGraph multi-agent pipeline — Planner, Generator, Validator, Ingestion, QA Director, Synthesizer |
 
-**Rule:** If you find a bug in a protected file, document it in BACKLOG.md and ask before editing.
+**Rule:** If you find a bug in a protected file, add a row to the active table in BACKLOG.md and ask before editing.
 
 ---
 
@@ -179,39 +179,35 @@ clean clone and the deletion list is mechanical:
 Both lists come from one grep: `grep -rn "\[gone\]\|\[disposable\]" --include="*.md"`. A path in a
 runnable command is never marked in place - it would corrupt the command.
 
-### Work tracking — split of responsibility
+### Work tracking - active table, not a diary
+
+`BACKLOG.md` is the only public issue tracker: a short table of genuinely open product bugs and decisions only. `CHANGELOG.md` holds shipped work; closed history lives in the gitignored private archive (`docs/private/archive/`).
 
 Two files track active work; each owns a different class of item. **This split is the single source of truth for where an item lives.**
 
 | File | Owns | Examples |
 |------|------|----------|
-| `docs/private/ROADMAP_ROADTO_PRODUCTION.md` (private, untracked) | **Big features / phases** (multi-session, spec-backed, portfolio/GTM) | Phase 1–8, AI-010/011/026/028/029, traceability 16b, AI-042/043/044 |
-| `BACKLOG.md` | **Fixes and smaller changes** (bugs B-xxx, focused improvements, experiments, watch-items) | B-030 family, AI-058/061/062/063/064/065, AI-054 |
+| `docs/private/ROADMAP_ROADTO_PRODUCTION.md` (private, untracked) | **Big features / phases** (multi-session, spec-backed, portfolio/GTM) | Phase 1-8, AI-010/011/026/028/029, traceability 16b |
+| `BACKLOG.md` | **Open product bugs and decisions only** (one table row per item) | B-107, B-110, B-093, AI-058, AI-054 |
 
-**Rules (enforced to stop the muddle):**
-- ✅ **One canonical location per item.** The full item (status, scope, decisions, session log) lives in exactly one of the two files.
-- ✅ The *other* file may reference it, but **only as a one-line pointer** ("see AI-063 in BACKLOG.md") — **never** a second copy of status, checkboxes, or session history.
-- ❌ **NEVER maintain the same item's status in both files** — that is what caused the 2026-09 drift (a spec line claimed Phase 6 "6b–6i shipped" while BACKLOG correctly kept 6c/6d/6e/6h open). Status lives in the owner file; everything else points.
-- ✅ When an item is big enough to earn roadmap treatment, move it to the roadmap and leave a one-line pointer in BACKLOG (and vice-versa for a feature that shrinks to a fix).
-- ✅ **Verify shipped-ness against the code, not the docs** — a "shipped" checkbox with no matching code is a doc bug; check the code before trusting or propagating a status line.
+**Rules:**
+- One canonical location per item. Big-feature scope lives in the roadmap; open bug/decision rows live in BACKLOG.md; a pointer in the other file is one line only.
+- Never maintain the same item's status in both files. Status lives in the owner file; everything else points. Never copy a status, checkbox list or session log into the other file.
+- `BACKLOG.md` is one table: `| ID | State | Area | One-line | Next step / link |`. States are `open`, `decision` or `needs-info` (see `docs/agents/triage-labels.md`). Keep IDs stable (B-xxx, AI-xxx, d-xxxx).
+- No closed or done rows, no header diary and no per-item session history. Shipped work goes to `CHANGELOG.md`; when an item closes at ship-it, delete its row. Closed history is in git or the private archive.
+- Verify shipped-ness against the code, not the docs - a "shipped" row with no matching code is a doc bug.
+- The generated kanban board and its script are retired. Do not add a board or a freshness hook for one.
+- Private archive files are never committed: `docs/private/` is gitignored. The blocking guard is `python scripts/maintenance/private_content_guard.py --check-private`.
 
-### Kanban Board
-
-- **`BACKLOG.md` is the source of truth for bug/fix/small-change tracking** (the roadmap owns big features — see the split above).
-- **`kanban.html` is a generated view** — never edit it directly. It's regenerated from `BACKLOG.md`.
-- After updating `BACKLOG.md`, run `python scripts/maintenance/kanban.py` to regenerate.
-- Commit `BACKLOG.md` and `kanban.html` together.
-- Pre-commit hook and CI verify `kanban.html` is up to date.
-
-### Backlog & Roadmap Sync
-- ✅ Status updates (`BACKLOG.md`, `ROADMAP_ROADTO_PRODUCTION.md`) happen ONLY during ship-it — never mid-session
-- ✅ Update the item's status in **its owner file only**; keep any pointer in the other file to one line
-- ❌ NEVER mark an item `✅ Complete` before it's committed, pushed, and CI green
-- See ship-it skill §3 for the full housekeeping checklist
+### Backlog and roadmap sync
+- Status updates (`BACKLOG.md`, `docs/private/ROADMAP_ROADTO_PRODUCTION.md`) happen ONLY during ship-it - never mid-session.
+- Update the item in its owner file only; keep any pointer in the other file to one line.
+- Delete a BACKLOG row only when the fix is committed, pushed and CI green; record shipped work in `CHANGELOG.md`.
+- See ship-it skill section 3 for the full housekeeping checklist.
 
 ### Housekeeping (run via ship-it skill or manually before commit)
 
-- `python scripts/maintenance/kanban.py` — regenerate kanban
+- If a BACKLOG item closes: delete its row and record the shipped work in `CHANGELOG.md`.
 - If `landing/` or the install/licence doc changed: run `python scripts/maintenance/make_landing_assets.py` and commit the regenerated assets + `docs/implementation/landing-asset-sources.json` (CI gate `landing-assets-freshness` fails otherwise)
 - If `graphify-out/graph.json` is stale: run `graphify update .` then regenerate callflow.html
 - If new `src/` files added: run `document-manager` skill to update markdown_docs
@@ -358,11 +354,11 @@ Full detail: see `docs/reference/agents_archive.md` §13.
 
 ### Issue tracker
 
-Local markdown — issues live in `BACKLOG.md`. See `docs/agents/issue-tracker.md`.
+Local markdown - open rows live in the active table in `BACKLOG.md`. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-Mapped to emoji-backed status strings (`🆕 new`, `❓ needs-info`, `🟡 ready-for-agent`, `👤 ready-for-human`, `superseded`). See `docs/agents/triage-labels.md`.
+Table State values are `open`, `decision` and `needs-info` (no emoji tags). See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 

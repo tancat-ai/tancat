@@ -294,7 +294,7 @@ def test_interactive_exit_code_reflects_the_latest_run(
 
     monkeypatch.setattr(cli_main, "run_pipeline", fake_run_pipeline)
 
-    choices: list[str | int] = ["Run pipeline", "Run pipeline", -1]
+    choices: list[str | int] = ["Generate tests", "Generate tests", -1]
     next_choice = iter(choices)
 
     def fake_print_menu(options: list[str], *args: object, **kwargs: object) -> int:

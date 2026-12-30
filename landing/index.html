@@ -132,7 +132,7 @@
       <li class="flow-caption" data-step="0">
         <div class="text-xs font-mono text-amber-400">Step 1 of 4</div>
         <h3 class="text-base font-bold text-white mt-1">The requirement</h3>
-        <p class="text-sm text-slate-400 mt-1 leading-relaxed">You paste the story and its acceptance criteria, then build and sign off the requirements to test. Press <code class="text-amber-300 font-mono text-xs">Run Intelligent Pipeline</code> to generate the tests.</p>
+        <p class="text-sm text-slate-400 mt-1 leading-relaxed">You paste the story and its acceptance criteria, then build and sign off the requirements to test and confirm the test cases. Press <code class="text-amber-300 font-mono text-xs">Generate tests</code> to write the tests.</p>
       </li>
       <li class="flow-caption" hidden data-step="1">
         <div class="text-xs font-mono text-amber-400">Step 2 of 4</div>
@@ -168,7 +168,7 @@
         <p class="text-sm text-slate-400 mt-1 leading-relaxed"><strong class="text-slate-200">Enter Target URLs</strong> takes the starting URL, then any extra pages one per line.</p>
       </li>
     </ol>
-    <p class="mt-4 text-xs text-slate-400 leading-relaxed max-w-4xl" hidden id="flow-provenance-cli">Photographed from the interactive CLI in Windows Terminal on this machine. The session stops at the target URL: no model call and no scrape.</p>
+    <p class="mt-4 text-xs text-slate-400 leading-relaxed max-w-4xl" hidden id="flow-provenance-cli">Rendered from the text output of the interactive CLI on this machine. The session stops at the target URL: no model call and no scrape.</p>
   </div>
 </div>
 </div>
@@ -426,7 +426,7 @@
         alts: [
           "TanCat walkthrough, step 1 of 4: paste the story and its acceptance criteria, then build and sign off the requirements to test.",
           "TanCat walkthrough, step 2 of 4: the Requirements to Test table appears so each requirement can be reviewed and signed off.",
-          "TanCat walkthrough, step 3 of 4: the Run and Fix page shows the generated pytest file.",
+          "TanCat walkthrough, step 3 of 4: the Run & Fix page shows the generated pytest file.",
           "TanCat walkthrough, step 4 of 4: Evidence and Reports shows the pack overview, trend and coverage."
         ],
         captions: "flow-captions-ui",
@@ -436,7 +436,7 @@
         frames: ["walk_cli_1.png", "walk_cli_2.png", "walk_cli_3.png"],
         alts: [
           "The interactive CLI menu: Configure LLM, Check LLM and Enter User Story, with the provider and model named above them.",
-          "User Story Input: Paste Text chosen, the story and its five numbered acceptance criteria typed under the marker line.",
+          "User Story Input: Paste Text chosen, the story and its five numbered acceptance criteria typed after the prompt.",
           "Target URLs: the Starting URL prompt with http://127.0.0.1:8781/ entered, and the Additional URLs prompt below it."
         ],
         captions: "flow-captions-cli",

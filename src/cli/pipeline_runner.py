@@ -488,9 +488,7 @@ def build_test_table_interactive(session: Any) -> None:
                 bulk_confirmed_ids=set(table.row_ids),
             )
             session.test_table_confirmed = True
-            count = len(table.rows)
-            noun = "test case" if count == 1 else "test cases"
-            print(green(f"  All {count} {noun} confirmed. You can run the pipeline now."))
+            print(green("  All test cases confirmed in bulk. Generation unlocked."))
             return
         else:
             print(

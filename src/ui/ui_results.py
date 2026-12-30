@@ -148,19 +148,20 @@ def build_suite_identity(saved_path: str) -> SuiteIdentity | None:
 
 
 def render_suite_identity(saved_path: str) -> None:
-    """Render one compact suite line with the full path and change pointer in an expander."""
+    """Render one compact suite line; run id and full path live inside the expander."""
     identity = build_suite_identity(saved_path)
     if identity is None:
         return
-    run_part = f"Run `{identity.run_id}`" if identity.run_id else "Run id not recorded"
-    if identity.date_text:
-        run_part += f" ({identity.date_text})"
     test_word = "test" if identity.test_count == 1 else "tests"
-    st.caption(
-        f"Current suite: **{identity.package_name}** | {run_part} | {identity.test_count} {test_word} "
-        f"| Path: `{identity.short_path}`"
-    )
+    parts = [f"**{identity.package_name}**"]
+    if identity.date_text:
+        parts.append(identity.date_text)
+    parts.append(f"{identity.test_count} {test_word}")
+    st.caption("Current suite: " + " | ".join(parts))
     with st.expander("Suite details", icon=":material/info:", expanded=False):
+        if identity.run_id:
+            st.caption("Run id")
+            st.code(identity.run_id, language=None)
         st.caption("Full path")
         st.code(identity.full_path, language=None)
         st.caption("Change the suite in **Saved Packages** above, or generate a new suite on **Test Generator**.")

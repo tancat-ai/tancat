@@ -422,8 +422,8 @@ def pause_nav(back: int | None = BACK_MAIN, main: bool = True) -> None:
 # -- Plain labels ----------------------------------------------------------
 
 _CONSENT_CHOICES: tuple[tuple[str, str], ...] = (
-    ("auto-dismiss", "Close cookie banners automatically"),
-    ("leave-as-is", "Leave cookie banners alone"),
+    ("auto-dismiss", "Close them automatically"),
+    ("leave-as-is", "Leave them as they are"),
 )
 
 
@@ -619,7 +619,7 @@ def _prompt_openai_api_key(provider: str = "openai") -> str:
 
 def configure_llm(provider: str, base_url: str, model_name: str) -> tuple[str, str, str]:
     """Let the user pick LLM provider and model. Returns (provider, base_url, model)."""
-    print_header("LLM Configuration")
+    print_header("Model settings")
 
     # Reconcile with the shared registry: the CLI menu, the Streamlit sidebar,
     # the factory and create_provider_from_env all read SUPPORTED_PROVIDERS, so
@@ -632,7 +632,7 @@ def configure_llm(provider: str, base_url: str, model_name: str) -> tuple[str, s
 
     idx = print_menu(
         [p[0] for p in providers],
-        "Select LLM provider",
+        "Model connection",
         back=BACK_LLM,
         selected=selected,
     )
@@ -910,7 +910,7 @@ def collect_journey_steps() -> list[dict[str, str]] | int:
 
         add_choice = print_menu(
             ["Add step", "Done building"],
-            "Journey builder",
+            "Extra steps",
             shortcuts=[("A", "Add"), ("D", "Done")],
             back=BACK_JOURNEY,
         )

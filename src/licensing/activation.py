@@ -115,8 +115,8 @@ UNVERIFIED = "unverified"
 OTHER_MACHINE = "other_machine"
 FILE_MESSAGES: dict[str, str] = {
     UNVERIFIED: (
-        "This licence file cannot be verified, so it is not being trusted here. Activate the "
-        "key from your order email again - that replaces the file with a signed one."
+        "This licence file could not be verified, so TanCat is running on the Free tier. "
+        "Activate the key from your order email again to replace it."
     ),
     OTHER_MACHINE: (
         "This licence was issued to another machine. To move it, run 'tancat licence release' "

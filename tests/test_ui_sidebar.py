@@ -188,7 +188,7 @@ def test_the_licence_panel_is_quiet_when_a_licence_is_valid(monkeypatch: Any) ->
     captions = [t for kind, t in fake.sidebar.calls if kind == "caption"]
     assert any("Where TanCat keeps your files" in c for c in captions), captions
     assert not any("Licence file:" in c or "TANCAT_LICENCE_FILE" in c for c in captions), captions
-    assert any("Checked again when you update" in c for c in captions), captions
+    assert any("Checked again when you install an update" in c for c in captions), captions
     assert not [c for c in fake.sidebar.calls if c[0] in ("form", "text_input", "form_submit_button")], (
         "a licence already in force must not ask for the key again"
     )
@@ -267,7 +267,7 @@ def test_sidebar_activation_valid_key_sets_pro_and_shows_dates(tmp_path: Path, m
     assert any("Updates included until: 2027-11-26" in c for c in captions), captions
     assert sum("Updates included until:" in c for c in captions) == 1, captions
     assert not any("updates to 2027-11-26" in c for c in captions), captions
-    assert any("Checked again when you update" in c for c in captions), captions
+    assert any("Checked again when you install an update" in c for c in captions), captions
 
     rendered = _FakeSt()
     monkeypatch.setattr("src.ui.ui_sidebar.st", rendered)
@@ -337,7 +337,7 @@ def test_ocr_choices_hide_gpu_without_a_gpu(monkeypatch: Any) -> None:
     choices, notes = _ocr_backend_choices()
 
     assert choices == ["auto", "cpu"]
-    assert any("GPU OCR option is hidden" in n for n in notes)
+    assert any("Graphics-card OCR is hidden" in n for n in notes)
     assert not any("uv sync" in n for n in notes)
 
 
@@ -367,7 +367,7 @@ def test_ocr_choices_are_plain_when_extras_are_missing(monkeypatch: Any) -> None
 
     assert choices == []
     assert any("CPU OCR engine is not installed" in n for n in notes), notes
-    assert any("GPU OCR option is hidden" in n for n in notes), notes
+    assert any("Graphics-card OCR is hidden" in n for n in notes), notes
     assert not any("cannot read PDFs" in n for n in notes), "the PDF reader warning is repeated in the OCR notes"
     for note in notes:
         for developer_phrase in ("uv sync", "pip install", "--extra"):
@@ -422,7 +422,7 @@ def test_gpu_note_names_no_gpu_when_that_is_the_cause(monkeypatch: Any) -> None:
     reason = _gpu_unavailable_reason()
 
     assert reason is not None
-    assert reason == "The GPU OCR option is hidden: this machine has no compatible graphics card."
+    assert reason == "Graphics-card OCR is hidden because this computer has no compatible graphics card."
     assert "CUDA/ROCm" not in reason
 
 
@@ -535,7 +535,7 @@ def test_render_ocr_backend_shows_the_engine_in_use(monkeypatch: Any) -> None:
     SidebarConfig._render_ocr_backend()
 
     captions = [t for kind, t in fake.sidebar.calls if kind == "caption"]
-    assert any("Engine in use" in c for c in captions)
+    assert any("Reading method" in c for c in captions)
 
 
 # ---------------------------------------------------------------------------
@@ -666,7 +666,7 @@ def test_invalid_stored_licence_wording_does_not_need_a_visible_path(monkeypatch
     )
 
     captions = [t for kind, t in fake.sidebar.calls if kind == "caption"]
-    assert "Delete the stored licence file, or activate the key again below." in captions, captions
+    assert "Delete the licence file, or enter the key again below." in captions, captions
     assert not any("Delete that file" in c for c in captions), captions
     assert not any("Licence file:" in c for c in captions), captions
 

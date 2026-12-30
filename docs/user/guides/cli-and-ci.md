@@ -34,10 +34,10 @@ with `python -m cli.main` (Windows: `.venv\Scripts\python -m cli.main`;
 macOS/Linux: `.venv/bin/python -m cli.main`). On macOS/Linux, `bash
 launch_cli.sh` is a convenience wrapper.
 
-The menu walks through the same work as the UI: choose and check the LLM,
-enter the story and target URLs, set consent handling and authentication, build
-and sign off the requirements to test, build and confirm the test cases, run the pipeline, run the generated tests, and view or
-export reports. Your saved choices and learned locators are shared with the UI
+The menu walks through the same work as the UI: choose and check the model
+connection, enter the story and target URLs, set cookie banners and sign-in
+details, build and sign off the requirements to test, build and confirm the test
+cases, generate the tests, run the generated tests, and view or export reports. Your saved choices and learned locators are shared with the UI
 for the same project - see
 [Share a project between the UI and the CLI](../getting-started/install.md#share-a-project-between-the-ui-and-the-cli).
 

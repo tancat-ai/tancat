@@ -254,7 +254,7 @@ def test_a_key_typed_in_the_sidebar_builds_the_gateway_provider(
     app.sidebar.selectbox[0].set_value("opencode-go")
     app.run()
 
-    base_url_box = next(box for box in app.sidebar.text_input if box.label == "Provider Base URL")
+    base_url_box = next(box for box in app.sidebar.text_input if box.label == "Model address")
     base_url_box.set_value(gateway)
     next(box for box in app.sidebar.text_input if box.label == "API Key").set_value(LISTING_KEY)
     app.run()

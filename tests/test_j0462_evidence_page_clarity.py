@@ -109,7 +109,7 @@ def test_coverage_ring_slices_are_plain_and_story_level() -> None:
 
     stories = build_story_confidence(FIXTURE_EVIDENCE)
     labels, values, _colors, _caption = coverage_ring(stories, None)
-    assert labels == ["Has failures", "Passed, not reviewed", "Skipped, not covered"]
+    assert labels == ["Has failures", "Passed, not yet reviewed", "Skipped, not covered"]
     assert sum(values) == 1, "one story slice, not four test slices"
 
 

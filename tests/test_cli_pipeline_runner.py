@@ -394,7 +394,7 @@ class TestTestTableInteractive:
         assert session.test_table.bulk_confirmed_row_ids == {"T01", "T02"}  # type: ignore[union-attr]
         captured = capsys.readouterr()
         assert "Test Cases" in captured.out
-        assert "All 2 test cases confirmed. You can run the pipeline now." in captured.out
+        assert "All test cases confirmed in bulk. Generation unlocked." in captured.out
         assert "Test Table" not in captured.out
 
     def test_use_plan_as_it_is_leaves_table_unconfirmed(self, capsys: pytest.CaptureFixture) -> None:

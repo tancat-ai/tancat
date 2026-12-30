@@ -97,7 +97,7 @@ OLLAMA_BASE_URL=http://localhost:11434
 | `src/llm_client.py` | Ollama API client — working correctly |
 | `.github/workflows/ci.yml` | CI/CD configured and passing |
 
-**Rule:** If you find a bug in a protected file, document it in BACKLOG.md and ask before editing.
+**Rule:** If you find a bug in a protected file, add a row to the active table in BACKLOG.md and ask before editing.
 
 ## Deprecated Compatibility Files
 

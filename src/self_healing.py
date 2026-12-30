@@ -658,7 +658,7 @@ class SelfHealingRunner:
         if self._llm_failures:
             llm_note = (
                 f"LLM reviewer unavailable for {len(self._llm_failures)} failure(s) "
-                f"({', '.join(self._llm_failures)}) — check the LLM Provider / Base URL in the sidebar."
+                f"({', '.join(self._llm_failures)}) - check the Model connection and Model address in the sidebar."
             )
             report.run_error = f"{report.run_error} {llm_note}".strip() if report.run_error else llm_note
         _write_receipt()

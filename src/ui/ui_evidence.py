@@ -345,7 +345,7 @@ def coverage_ring(
 
     "Confirmed" alone read as "all tests passing". The slices are: Tester
     confirmed (signed off in the Living Test Plan), Has failures, Passed, not
-    reviewed, and Skipped (not covered). When no test plan is loaded nothing
+    yet reviewed, and Skipped (not covered). When no test plan is loaded nothing
     can be confirmed, so that slice and its explanation are hidden instead of
     showing a zero slice and a paragraph of jargon (d-0334/d-0341).
     """
@@ -359,7 +359,7 @@ def coverage_ring(
         values.append(counts["confirmed"])
         colors.append("#1D9E75")
         caption = "Tester confirmed = you signed this story off in the test plan."
-    labels.extend(["Has failures", "Passed, not reviewed", "Skipped, not covered"])
+    labels.extend(["Has failures", "Passed, not yet reviewed", "Skipped, not covered"])
     values.extend([counts["gaps"], counts["unreviewed"], counts["skipped"]])
     colors.extend(["#F09595", "#9FE1CB", "#6B7280"])
     if counts["pending"]:
@@ -640,7 +640,7 @@ class EvidenceViewer:
                 domain_filter = st.selectbox("Domain", ["All"] + filter_opts.domains, key="filter_domain")
             with f2:
                 prefix_filter = st.selectbox(
-                    "Condition Prefix", ["All"] + filter_opts.condition_prefixes, key="filter_prefix"
+                    "Test case prefix", ["All"] + filter_opts.condition_prefixes, key="filter_prefix"
                 )
             with f3:
                 locator = st.text_input(
@@ -677,7 +677,7 @@ class EvidenceViewer:
                 {
                     "Status": _status_word(r.status),
                     "Test": r.test_name.replace("[chromium]", ""),
-                    "Condition": r.condition_ref,
+                    "Test case": r.condition_ref,
                     "Last Run": _format_indexed_at(r.indexed_at),
                     "Pack": _short_package_name(r.test_package),
                     "_idx": i,
@@ -695,7 +695,7 @@ class EvidenceViewer:
             column_config={
                 "Status": st.column_config.TextColumn("Status", width="small"),
                 "Test": st.column_config.TextColumn("Test", width="large"),
-                "Condition": st.column_config.TextColumn("Condition", width="small"),
+                "Test case": st.column_config.TextColumn("Test case", width="small"),
                 "Last Run": st.column_config.TextColumn("Last Run", width="small"),
                 "Pack": st.column_config.TextColumn("Pack", width="medium"),
             },
@@ -1073,7 +1073,7 @@ class EvidenceViewer:
                     "Group by",
                     options=["condition_type", "sprint", "source"],
                     format_func=lambda mode: {
-                        "condition_type": "Condition type",
+                        "condition_type": "Test case type",
                         "sprint": "Sprint",
                         "source": "Source",
                     }.get(mode, mode),
@@ -1104,7 +1104,7 @@ class EvidenceViewer:
                 sorted(
                     [
                         {
-                            "Condition": e.condition_ref,
+                            "Test case": e.condition_ref,
                             "Status": _status_word(e.status),
                             "Duration (seconds)": round(e.duration_s, 2),
                             "Test": e.test_name.replace("[chromium]", ""),

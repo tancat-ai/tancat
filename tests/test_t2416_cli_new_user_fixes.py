@@ -835,7 +835,7 @@ def test_s7_s8_s9_plain_labels_and_tables(monkeypatch: pytest.MonkeyPatch, capsy
         "Sign-in details",
         "Extra steps before reading the page",
         "Requirements to test",
-        "Run pipeline",
+        "Generate tests",
     ):
         assert label in labels
     assert "Run Intelligent Pipeline" not in labels
@@ -851,7 +851,7 @@ def test_s7_s8_s9_plain_labels_and_tables(monkeypatch: pytest.MonkeyPatch, capsy
 
     monkeypatch.setattr(menu_renderer, "print_menu", capture_menu)
     assert menu_renderer.collect_consent_mode() == "leave-as-is"
-    assert captured_options[-1] == ["Close cookie banners automatically", "Leave cookie banners alone"]
+    assert captured_options[-1] == ["Close them automatically", "Leave them as they are"]
 
     assert menu_renderer.collect_journey_steps() == []
     out = capsys.readouterr().out

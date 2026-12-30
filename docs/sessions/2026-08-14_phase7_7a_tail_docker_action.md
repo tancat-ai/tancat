@@ -46,7 +46,7 @@ Each was found by the self-test workflow failing, fixed with a targeted commit, 
 
 ## Housekeeping
 
-- BACKLOG top entry: 7a → complete (core + tail), remaining = 7b then 7c. CHANGELOG [Unreleased], kanban.html regenerated, scripts/README.md (new scripts), graphify update, `.gitignore` (both workspace spellings), gitignored root strays deleted (`nul`, 0-byte `run_results.sqlite`, `streamlit*.log`).
+- BACKLOG top entry: 7a -> complete (core + tail), remaining = 7b then 7c. CHANGELOG [Unreleased], active backlog updated, scripts/README.md (new scripts), graphify update, `.gitignore` (both workspace spellings), gitignored root strays deleted (`nul`, 0-byte `run_results.sqlite`, `streamlit*.log`).
 - History: 7 commits on main (`16c94d3` feature + 6 fixes). **Squash offer still open** — requires force-push to main (explicit permission needed per AGENTS.md).
 - `fix.sh` + `notebook_upload.md` are intentionally tracked (earlier sessions) — left in the repo, excluded from images only.
 
