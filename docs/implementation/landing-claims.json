@@ -38,7 +38,7 @@
     },
     {
       "id": "c04",
-      "claim": "The loop in four real screens: the requirement, the plan you review, the run, the evidence",
+      "claim": "The loop in four real screens: the story, the requirements and test cases, the run, the evidence",
       "pages": [
         "index.html"
       ],
@@ -142,11 +142,13 @@
     },
     {
       "id": "c12",
-      "claim": "The runtime makes outbound calls only to your LLM endpoint and your own target site",
+      "claim": "The runtime makes outbound calls to your LLM endpoint, your target site, our licence service when you activate a key or install an update, and pypi.org for the optional daily version check",
       "pages": [
         "trust.html",
         "privacy.html",
-        "dpa.html"
+        "dpa.html",
+        "index.html",
+        "install.html"
       ],
       "kind": "feature",
       "source": "egress audit; SSRF guard",
@@ -166,7 +168,7 @@
     },
     {
       "id": "c14",
-      "claim": "Both can be pre-loaded, so an air-gapped machine runs offline",
+      "claim": "Both can be pre-loaded, so an offline (air-gapped) machine runs with no first-run download",
       "pages": [
         "trust.html"
       ],
@@ -1032,7 +1034,7 @@
     },
     {
       "id": "c81",
-      "claim": "Self-healing locators, remembers your site's DOM",
+      "claim": "Self-healing locators, remembers your pages' elements",
       "pages": [
         "pricing.html"
       ],
@@ -1043,7 +1045,7 @@
     },
     {
       "id": "c82",
-      "claim": "Your own LLM, bounded egress",
+      "claim": "Your own LLM, keeps data on your machines",
       "pages": [
         "pricing.html"
       ],
@@ -1088,7 +1090,7 @@
     },
     {
       "id": "c85",
-      "claim": "TanCat turns your user story into Playwright tests you can run, without writing Playwright: you review the plan in plain English, and the evidence report shows what each test actually checked",
+      "claim": "TanCat turns your user story into Playwright tests you can run, without writing Playwright: you review the requirements and test cases in plain English, and the evidence report shows what each test actually checked",
       "pages": [
         "index.html"
       ],
@@ -1111,8 +1113,8 @@
   "pricing_bullets": {
     "5 test runs per 30 days": "c20",
     "3 evidence exports per 30 days": "c20",
-    "Self-healing locators, remembers your site's DOM": "c81",
-    "Your own LLM, bounded egress": "c82",
+    "Self-healing locators, remembers your pages' elements": "c81",
+    "Your own LLM, keeps data on your machines": "c82",
     "Playwright Pytest test generator": "c83",
     "Unlimited test runs & evidence exports": "c26",
     "Email support - direct from the developer": "c28",

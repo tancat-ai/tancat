@@ -437,7 +437,7 @@ def test_landing_holds_no_unexpected_directories() -> None:
 #: pinned them (reviewer finding, t-1588).
 WALKTHROUGH_ALTS = {
     "ui": (
-        "TanCat walkthrough, step 1 of 4: paste the story and press Run Intelligent Pipeline.",
+        "TanCat walkthrough, step 1 of 4: paste the story and its acceptance criteria, then build and sign off the requirements to test.",
         "TanCat walkthrough, step 2 of 4: the Requirements to Test table appears so each requirement can be reviewed and signed off.",
         "TanCat walkthrough, step 3 of 4: the Run and Fix page shows the generated pytest file.",
         "TanCat walkthrough, step 4 of 4: Evidence and Reports shows the pack overview, trend and coverage.",

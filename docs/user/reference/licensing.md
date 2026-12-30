@@ -5,8 +5,8 @@ description: TanCat licensing and tiers - the free limits, how to activate a Pro
 # Licensing and tiers
 
 TanCat runs unlicensed on the **Free** tier. A licence key raises the limits and
-unlocks the paid features. A licence is an entitlement marker, not DRM - it
-tells the app what the licence allows.
+unlocks the paid features. A licence key tells TanCat what your plan allows. It
+is not copy protection.
 
 ## Tiers
 
@@ -15,7 +15,7 @@ tells the app what the licence allows.
 | Core test generation | Yes | Yes |
 | Evidence export (CSV / NDJSON / JUnit / HTML) | Yes | Yes |
 | Self-healing | Yes | Yes |
-| RAG / flow-memory learning | Yes | Yes |
+| Learning from your runs | Yes | Yes |
 | Jira-ready Markdown report | - | Yes |
 | Page Object Model mode | - | Yes |
 | Multi-site suites | - | Yes |

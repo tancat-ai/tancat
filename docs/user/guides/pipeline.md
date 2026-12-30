@@ -64,8 +64,8 @@ becomes an explicit `pytest.skip`. See
 ## 5. Post-processing
 
 The resolved steps are normalised into the sync pytest format TanCat ships:
-no `async def`, no bare `asyncio.run`, imports at module level. The evidence
-markers (`condition_ref`, `story_ref`) are attached to each function.
+no `async def`, no bare `asyncio.run`, imports at module level. The requirement
+and story labels are recorded on each test function.
 
 ## 6. Persistence and reporting
 
@@ -84,7 +84,7 @@ package\
 └── report.html / report_local.* # generated reports
 ```
 
-The run folder also carries `evidence/` (sidecars and screenshots after a run), `report/junit.xml`
+The run folder also carries `evidence/` (evidence files and screenshots after a run), `report/junit.xml`
 and `logs/run.log`. Run history and the local learning store stay in the product state folder:
 `%LOCALAPPDATA%\TanCat\evidence\run_results.sqlite` and `rag_store.db` (`~/.local/share/TanCat`
 off Windows). `TANCAT_ARTEFACTS_ROOT` moves generated work; `TANCAT_STORAGE_ROOT`/`AITEST_STORAGE_ROOT`

@@ -8,7 +8,7 @@ description: Install TanCat - Python 3.14, uv tool install or uv sync, the Chrom
 
 | Requirement | Why |
 |---|---|
-| Python 3.14 | `requires-python = ">=3.14,<3.15"` in `pyproject.toml`. |
+| Python 3.14 | Python 3.14 is required (3.15 is not supported yet). |
 | [uv](https://docs.astral.sh/uv/) | The package manager. TanCat uses `uv sync`, not `pip`. |
 | Chromium (Playwright) | The browser the generated tests run in. |
 | An LLM endpoint | llama.cpp, Ollama, LM Studio, or a cloud provider. See [Configure your LLM](configure-llm.md). |
@@ -114,32 +114,20 @@ For the full interactive CLI, headless commands and CI setup, see
 ## Where TanCat saves files
 
 TanCat keeps its own state separate from the generated work you may want to open, edit or keep.
+On Windows, app data (settings, learned locators, run history and the licence file) lives under
+`%LOCALAPPDATA%\TanCat\`, and generated tests, run packages, evidence and reports live under
+`Documents\TanCat\` in your Documents folder. On macOS and Linux the generated-work folder
+defaults to `~/TanCat`.
 
-| What | Where (Windows) |
-|---|---|
-| Licence, settings, config key, last-run record, doctor log | `%LOCALAPPDATA%\TanCat\` |
-| Run history database and learning store | `%LOCALAPPDATA%\TanCat\evidence\run_results.sqlite` and `rag_store.db` (a named workspace adds `\<workspace>\` before `evidence\`) |
-| Generated tests, run folders, evidence and reports | `Documents\TanCat\` - your openable Documents folder (default workspace; a named workspace adds `\<workspace>\`) |
-
-On Windows the generated-work folder is the Windows Known Folder **Documents** with `TanCat`
-under it (for example `Documents\TanCat`); on macOS and Linux it defaults to `~/TanCat`.
 A run folder has this shape: `runs\<run-id>\` with `package\`, `evidence\`, `report\` and
 `logs\`, plus `run.json`. The pipeline writes no flat `generated_tests/` copy. Older releases
 wrote runs under `%LOCALAPPDATA%\TanCat` and flat packages under `generated_tests`; those old
 folders are left untouched and are not moved.
 
-Overrides:
-
-- `TANCAT_ARTEFACTS_ROOT` sets the generated-work folder (default `Documents\TanCat`).
-- `TANCAT_WORKSPACE` selects a workspace name under both roots (default `default`).
-- `TANCAT_STORAGE_ROOT` (or the older `AITEST_STORAGE_ROOT`) puts state and generated work
-  under one root, which is how tests, CI and isolated runs work; `TANCAT_DEV_STORAGE=1` uses
-  the checkout as that one root.
-- `TANCAT_LICENCE_FILE` points at a licence file kept elsewhere, for CI.
-
-See [Administrator setup](../reference/administrator-setup.md) for the exact
-folder paths, how to move them, and the PDF OCR, browser-folder and licence-file
-variables for shared or offline machines.
+To move these folders, set the environment variables before TanCat starts. See
+[Administrator setup](../reference/administrator-setup.md) for the exact paths, the
+named-project layout, the variable table, PDF OCR, the browser folder and the licence file on
+shared or offline machines.
 
 ## Share a project between the UI and the CLI
 
