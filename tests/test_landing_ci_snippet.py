@@ -1,49 +1,66 @@
-"""t-1610: the CI snippet on the landing page asks for nothing.
+"""t-2439: the landing pages do not advertise the deferred GitHub Action / CI integration.
 
-The owner's objection: the block showed ``github-token: ${{ secrets.GITHUB_TOKEN }}``
-under a label that said "paste this step", which reads as the site asking a visitor for
-a credential. ``GITHUB_TOKEN`` is issued to the workflow run by GitHub itself and the
-customer never handles it, so the landing page does not need it at all.
+The owner deferred the GitHub Action and CI pipeline integration from v1.0.0 (j-0602).
+The old ``#cli-ci`` section carried an action snippet, a workflow label and a
+GitLab / pull-request comment promise; all of it is removed. These tests hold the
+removal without weakening the older t-1610 credential guard: no landing page may ask
+for a credential.
 
-These tests hold three things:
+Three rules:
 
-1. no landing page carries a credential-shaped line: no ``secrets.``, no token input,
-   no api-key input;
-2. the snippet's label says what to do and names the workflow file it goes in;
-3. every key the snippet passes is a real input of the action, so the copy cannot
-   drift from ``action.yml`` in the other direction.
+1. no landing page shows an Action snippet, an Action reference, a workflow file
+   or a link to docs/ci.md;
+2. the old ``#cli-ci`` section and its workflow instructions are gone;
+3. no landing page carries a credential-shaped line, as before.
 """
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
-
-import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 LANDING = REPO_ROOT / "landing"
 INDEX = LANDING / "index.html"
-ACTION = REPO_ROOT / "action.yml"
 
-#: Words that turn a code sample into a request for a credential, when they appear
-#: as an input name or a value placeholder.
+#: Markers that would advertise the deferred Action / CI integration as a feature.
+FORBIDDEN_ACTION_MARKERS = (
+    "uses: tancat-ai/tancat@",
+    "tancat-ai/tancat@v1",
+    "actions/checkout",
+    'id="cli-ci"',
+    "#cli-ci",
+    "docs/ci.md",
+    "GitHub Actions",
+    ".github/workflows/tests.yml",
+    "Add this step to your workflow",
+)
+
+#: Words that turn a code sample into a request for a credential (t-1610).
 CREDENTIAL_MARKERS = ("secrets.", "github-token", "gitlab-token", "llm-api-key", "api_key")
 
-#: The inputs the landing snippet shows. Keeping this list explicit means a new line
-#: in the snippet has to be a deliberate edit here too.
-SNIPPET_INPUTS = ("mode", "story", "url", "provider", "llm-base-url", "workspace")
+
+def test_no_landing_page_advertises_the_deferred_action_or_ci_integration() -> None:
+    """No landing page ships the deferred Action, a workflow snippet or docs/ci.md link."""
+    offenders: list[str] = []
+    for page in sorted(LANDING.glob("*.html")):
+        text = page.read_text(encoding="utf-8")
+        lowered = text.lower()
+        for marker in FORBIDDEN_ACTION_MARKERS:
+            if marker.lower() in lowered:
+                offenders.append(f"{page.name}: {marker}")
+    assert offenders == [], (
+        "landing pages still advertise the deferred GitHub Action / CI integration:\n  " + "\n  ".join(offenders)
+    )
 
 
-def _ci_snippet() -> str:
-    """The <pre> block inside the CI section of the landing page."""
+def test_the_old_cli_ci_section_is_gone() -> None:
+    """The #cli-ci section, its snippet and its workflow label are removed from the home page."""
     html = INDEX.read_text(encoding="utf-8")
-    start = html.index('id="cli-ci"')
-    end = html.index("</section>", start)
-    section = html[start:end]
-    match = re.search(r"<pre[^>]*><code>(.*?)</code></pre>", section, re.DOTALL)
-    assert match is not None, "the CI section has no code block"
-    return match.group(1)
+    assert 'id="cli-ci"' not in html, "the old #cli-ci section is still on the landing page"
+    assert "uses: tancat-ai/tancat@" not in html, "the landing page still shows the Action snippet"
+    assert ".github/workflows/tests.yml" not in html, "the landing page still names the workflow file"
+    assert "Add this step to your workflow" not in html, "the workflow instruction still appears"
+    assert "GitLab" not in html, "the landing page still promises GitLab CI support"
 
 
 def test_no_landing_page_asks_for_a_credential() -> None:
@@ -57,26 +74,4 @@ def test_no_landing_page_asks_for_a_credential() -> None:
     assert offenders == [], (
         "a landing page carries credential-shaped copy; the visitor is not being asked for "
         "one, so it should not be shown one:\n  " + "\n  ".join(offenders)
-    )
-
-
-def test_the_snippet_label_names_the_file_it_goes_in() -> None:
-    """The label is an instruction with a destination, not the word "paste"."""
-    html = INDEX.read_text(encoding="utf-8")
-    start = html.index('id="cli-ci"')
-    end = html.index("</section>", start)
-    header = html[start:end].split("<pre", 1)[0]
-    assert ".github/workflows/tests.yml" in header, "the snippet does not name the workflow file"
-    assert "Add this step to your workflow" in header, "the snippet does not say what to do with it"
-    assert "paste" not in header.lower(), "the label still says paste"
-
-
-def test_the_snippet_passes_only_real_inputs() -> None:
-    """Every key in the snippet exists in action.yml, and the set is the expected one."""
-    declared = set(yaml.safe_load(ACTION.read_text(encoding="utf-8"))["inputs"])
-    keys = re.findall(r"^\s{4}([a-z][a-z0-9-]*):", _ci_snippet(), re.MULTILINE)
-    assert keys, "no inputs found in the snippet"
-    assert [k for k in keys if k not in declared] == [], "the snippet passes an input the action has not"
-    assert tuple(keys) == SNIPPET_INPUTS, (
-        f"the landing snippet changed: {keys}. Edit SNIPPET_INPUTS with it, and keep credentials off the page."
     )

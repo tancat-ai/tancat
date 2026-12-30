@@ -25,7 +25,7 @@ Include as much of this as applies to your problem:
 
 - The output of `tancat --version`.
 - Your operating system and install method: `TanCat-Setup.exe` on Windows,
-  `uv tool install "tancat[pdf,ocr]"`, or a source clone. Also name your model provider and
+  `uv tool install --python 3.14 "tancat[pdf,ocr]"`, or a source clone. Also name your model provider and
   model, without any API key.
 - The story or criteria you used and the target URL. A redacted story on a demo
   or staging page is fine.
@@ -89,7 +89,7 @@ described in the [security policy](https://github.com/tancat-ai/tancat/blob/main
 
 ## Next
 
-- [CLI and CI](cli-and-ci.md)
+- [CLI and headless](cli-and-ci.md)
 - [Licensing and tiers](../reference/licensing.md)
 - [Install](../getting-started/install.md)
 - [Configure your LLM](../getting-started/configure-llm.md)
