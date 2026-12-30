@@ -11,7 +11,7 @@ description: Install TanCat - Python 3.14, uv tool install or uv sync, the Chrom
 | Python 3.14 | Python 3.14 is required (3.15 is not supported yet). |
 | [uv](https://docs.astral.sh/uv/) | The package manager. TanCat uses `uv sync`, not `pip`. |
 | Chromium (Playwright) | The browser the generated tests run in. |
-| An LLM endpoint | llama.cpp, Ollama, LM Studio, or a cloud provider. See [Configure your LLM](configure-llm.md). |
+| An LLM endpoint | llama.cpp, Ollama, LM Studio, or a cloud provider. Current llama.cpp defaults to port 9931; TanCat probes both 9931 and 8080. See [Configure your LLM](configure-llm.md). |
 | Docker (optional) | Only if you want the container image. |
 
 ## Install the tool
@@ -108,8 +108,9 @@ For the full interactive CLI, headless commands and CI setup, see
     ```
 
     The image runs the Streamlit UI on port 8080 inside the container. Mapping it
-    to host port 8501 avoids the common clash with a llama.cpp server already
-    using 8080. Open <http://localhost:8501>.
+    to host port 8501 avoids the common clash with a local model server already
+    using 8080 (an older llama.cpp setup; current llama.cpp defaults to port 9931).
+    Open <http://localhost:8501>.
 
 ## Where TanCat saves files
 

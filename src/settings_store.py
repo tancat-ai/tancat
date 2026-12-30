@@ -44,7 +44,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "pom_mode": False,
     "consent_mode": "auto-dismiss",
     # The documented default is the local OpenAI-compatible server (llama.cpp on
-    # :8080). Keep this in step with README/AGENTS; an empty value made the
+    # :8080; current llama.cpp defaults to :9931 and first-run discovery probes
+    # both). Keep this in step with README/AGENTS; an empty value made the
     # sidebar selectbox fall back to whatever was listed first (Ollama).
     "provider": "openai-local",
     "model_name": "",

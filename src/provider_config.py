@@ -23,7 +23,9 @@ SUPPORTED_PROVIDERS: tuple[str, ...] = (
     OPENCODE_GO_PROVIDER,
 )
 
-# The documented default (AGENTS.md §5, README): llama.cpp on :8080.
+# The documented default (AGENTS.md section 5, README): llama.cpp on :8080. Current
+# llama.cpp defaults to :9931; first-run discovery probes both, and the explicit
+# default address stays :8080 for existing launchers.
 DEFAULT_PROVIDER = LOCAL_OPENAI_PROVIDER
 
 # The environment variable that carries each provider's API key. Keep this the

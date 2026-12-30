@@ -57,7 +57,7 @@ Executable pytest file (sync format, ready to run)
 
 - Python 3.14
 - [uv](https://github.com/astral-sh/uv) (package manager)
-- A model to point it at: a local server (llama.cpp on `:8080` by default, Ollama, or LM Studio), or a cloud endpoint you have configured
+- A model to point it at: a local server (current llama.cpp defaults to port `:9931`; TanCat probes both `:8080` and `:9931`, along with Ollama and LM Studio), or a cloud endpoint you have configured
 
 ### Install & Run
 
@@ -128,6 +128,12 @@ file and the store describe the same pattern, the stored row is kept, so a newer
 `hit_count` in the file is dropped. Merge adds; it does not refresh.
 
 ## Connect your LLM
+
+On a first start with no provider saved or set in the environment, TanCat probes
+loopback for a local model: llama.cpp on `:8080` and `:9931` (current llama.cpp
+defaults to `:9931`; existing `--port 8080` launchers keep working), Ollama on
+`:11434` and LM Studio on `:1234`. If one answers, TanCat offers it; otherwise it
+points you at the configure page.
 
 Pick the provider in the Streamlit sidebar or the CLI "Configure LLM" menu. The
 supported providers are: Ollama, LM Studio, OpenAI-compatible (local),

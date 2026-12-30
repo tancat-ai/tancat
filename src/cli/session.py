@@ -259,7 +259,8 @@ def _session_defaults(provider: str | None = None) -> dict[str, str]:
     CLI boundary turns that into one clear line - it never becomes a traceback.
     """
     # AGENTS.md §5 / README: the documented default provider is openai-local
-    # (llama.cpp :8080). This used to default to "ollama", contradicting both
+    # (llama.cpp; explicit default :8080 and discovery probes :9931 too). This
+    # used to default to "ollama", contradicting both
     # the settings store and create_provider_from_env.
     provider = provider or _env_or_default("LLM_PROVIDER", DEFAULT_PROVIDER)
     validate_provider(provider)

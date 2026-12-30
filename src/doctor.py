@@ -13,7 +13,7 @@ The seven checks, one line each:
 - ``browser`` - whether the Chromium files Playwright installs are present: the paths come
   from Playwright's own dry-run, never from a folder name (reported, never downloaded);
 - ``model`` - the local model endpoint, through :mod:`src.llm_discovery` rather than a
-  second probe of the same three ports;
+  second probe of the same local endpoints;
 - ``licence`` - the key in force and the end of its update window; running on the free
   tier is a legitimate state and passes, because the exit code means "something is
   broken", not "this machine has not bought anything";
@@ -58,7 +58,7 @@ from pathlib import Path
 
 from src.licensing.entitlement import LicenceState
 from src.licensing.window import RENEWAL_COPY
-from src.llm_discovery import LOCAL_ENDPOINTS, Suggestion, discover_local_endpoint
+from src.llm_discovery import LOCAL_ENDPOINTS, LOCAL_PORTS_LABEL, Suggestion, discover_local_endpoint
 
 __all__ = [
     "DEFAULT_UI_PORT",
@@ -85,7 +85,7 @@ DEFAULT_UI_PORT = 8501
 #: The file that keeps the traceback the operator never has to read on screen.
 LOG_FILENAME = "doctor.log"
 
-#: The providers whose endpoint is one of the three local ports we can probe.
+#: The providers whose endpoint is one of the local ports we can probe.
 LOCAL_PROVIDERS = frozenset(endpoint.provider for endpoint in LOCAL_ENDPOINTS)
 
 #: How many ports past the default we offer when the UI port is taken.
@@ -206,8 +206,8 @@ def _has_files(directory: Path) -> bool:
 def check_model(suggestion: Suggestion | None, provider: str = "") -> CheckResult:
     """The model endpoint, through the same discovery the app's first screen uses.
 
-    ``provider`` is the one TanCat is set to use. When it is not one of the three
-    local ports, nothing here was probed and the line says so rather than claiming a
+    ``provider`` is the one TanCat is set to use. When it is not one of the local
+    endpoints, nothing here was probed and the line says so rather than claiming a
     server was checked: ``tancat check-llm`` is the end-to-end probe for that case.
     """
     if suggestion is not None:
@@ -221,13 +221,13 @@ def check_model(suggestion: Suggestion | None, provider: str = "") -> CheckResul
         return CheckResult(
             "model",
             True,
-            f"TanCat is set to use {provider}, which is not one of the local ports, so this check did not probe it.",
+            f"TanCat is set to use {provider}, which is not one of the local endpoints, so this check did not probe it.",
             "tancat check-llm",
         )
     return CheckResult(
         "model",
         False,
-        "No local AI model answered.",
+        f"No local AI model answered on {LOCAL_PORTS_LABEL}.",
         "Start LM Studio, Ollama or llama.cpp, or choose a cloud provider in Configure LLM, then run 'tancat doctor' again.",
     )
 
