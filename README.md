@@ -3,79 +3,84 @@
 TanCat turns a user story into Playwright tests you can read, review and run - on your own
 machine, with your own model.
 
-Paste a user story → get executable Playwright pytest tests with real DOM selectors.
+Paste a user story -> get executable Playwright pytest tests with real DOM selectors.
 
-Works offline with a local model and no API key. A cloud endpoint is optional: point it at your
-own OpenAI, Azure OpenAI or OpenAI-compatible gateway if you prefer one.
+Works with a local model and no API key, and runs offline between licence calls and the
+optional version check. A cloud endpoint is optional: point it at your own OpenAI,
+Azure OpenAI or OpenAI-compatible gateway if you prefer one.
 
 | Metric | Status |
 |--------|--------|
-| CI/CD Pipeline | [![CI](https://github.com/tancat-ai/tancat/actions/workflows/ci.yml/badge.svg)](https://github.com/tancat-ai/tancat/actions) |
 | Python Version | ![Python 3.14](https://img.shields.io/badge/python-3.14-blue.svg) |
 | License | ![License](https://img.shields.io/badge/license-BSL_1.1-blue.svg) |
-| Code Quality | [![Ruff](https://img.shields.io/badge/linter-ruff-261230.svg)](https://github.com/astral-sh/ruff) |
+| Code Quality | [![Ruff](https://img.shields.io/badge/ruff-linter-261230.svg)](https://github.com/astral-sh/ruff) |
 
 ## Demo
 
-A short walkthrough video is planned. Until it is recorded, the
-[Your first run](https://github.com/tancat-ai/tancat/blob/main/docs/user/getting-started/first-run.md) page in the user docs
-specifies exactly what the video will show, and walks the same story end to end
-with real expected output.
+![A current TanCat Test Generator screen in the Streamlit UI: a Model sidebar with Model connection, Model address and Model, and the main area with Pages to test, the Requirements box, Requirements to Test, Test Cases and the Generate tests button.](docs/user/assets/streamlit-test-generator.png)
+
+See all four screens of the story-to-test loop at
+[See it work](https://tancat.dev/#see-it-work), or walk one story end to end in
+[Your first run](docs/user/getting-started/first-run.md).
 
 ## How It Works
 
 ```
 User story (natural language)
-    ↓
-Skeleton generation — LLM produces test structure with placeholders
-    ↓
-DOM scraping — real page structure captured, never injected into prompts
-    ↓
-Placeholder resolution — placeholders replaced with actual selectors
-    ↓
+    |
+    v
+Skeleton generation - the LLM writes test structure with placeholders
+    |
+    v
+DOM scraping - the real page structure is captured, never injected into prompts
+    |
+    v
+Placeholder resolution - placeholders become real selectors
+    |
+    v
 Executable pytest file (sync format, ready to run)
 ```
 
 ## Key Features
 
-- **AI-Powered Generation** — Natural language stories → pytest sync tests
-- **Self-Learning RAG** — the resolver improves with use: passing runs and self-healed locators teach a local, site-scoped store (no telemetry, no cloud)
-- **Self-Healing** — failed locators are reviewed and repaired automatically, then written back so the next generation resolves correctly
-- **Local LLMs, or yours** — runs offline with llama.cpp, Ollama or LM Studio; a cloud endpoint is configured, never required
-- **Semantic Scraper** — Three-layer extraction (BS4 + CDP accessibility tree + ARIA snapshot) captures computed accessible names, placeholder text, and container elements that CSS-only scrapers miss
-- **Real Selectors** — Scrapes actual DOM; no selector hallucination
-- **Skeleton-First Pipeline** — Two-phase generation eliminates bad selectors
-- **Page Object Models** — Optional POM output for scalable test suites
-- **Streamlit UI** — Primary interface for non-technical QA testers
-- **CLI** — Command-line mode for CI/CD integration
-- **Evidence Tracking** — Annotated screenshots, Gantt timelines, heat maps
-- **Multi-Format Reports** — local Markdown, Jira-ready Markdown, or standalone HTML
+- **AI-Powered Generation** - natural language stories become pytest sync tests
+- **Self-Learning RAG** - passing runs and self-healed locators teach a local, site-scoped store (no telemetry, no cloud)
+- **Self-Healing** - failed locators are reviewed and repaired automatically, then written back so the next generation resolves correctly
+- **Local LLMs, or yours** - runs offline with llama.cpp, Ollama or LM Studio; a cloud endpoint is configured, never required
+- **Semantic Scraper** - three-layer extraction (BS4 + CDP accessibility tree + ARIA snapshot) captures computed accessible names, placeholder text and container elements that CSS-only scrapers miss
+- **Real Selectors** - scrapes real DOM; no selector hallucination
+- **Skeleton-First Pipeline** - two-phase generation eliminates bad selectors
+- **Page Object Models** - optional POM output (Pro)
+- **Streamlit UI** - primary interface for non-technical QA testers
+- **Interactive CLI** - numbered terminal menu for the same story-to-test workflow
+- **Evidence Tracking** - annotated screenshots, Gantt timelines, heat maps
+- **Multi-Format Reports** - local Markdown, Jira-ready Markdown, or standalone HTML
 
 ## Quick Start
 
 ### Prerequisites
 
-- Python 3.14
+- Python 3.14 (3.15 is not supported yet)
 - [uv](https://github.com/astral-sh/uv) (package manager)
-- A model to point it at: a local server (llama.cpp on `:8080` by default, Ollama, or LM Studio), or a cloud endpoint you have configured
+- A model to point it at: llama.cpp, Ollama, LM Studio, or a cloud endpoint you configure
 
-### Install & Run
-
-The short path:
+### Install and run
 
 ```bash
-uv tool install "tancat[pdf,ocr]"
+uv tool install --python 3.14 "tancat[pdf,ocr]"
 tancat install-browser
 tancat ui
-# → http://localhost:8501
+# -> http://localhost:8501
 ```
 
 The `[pdf,ocr]` extras install the PDF reader and CPU OCR that document mode uses. On Windows,
-`TanCat-Setup.exe` installs those extras for you.
+`TanCat-Setup.exe` installs those extras for you. `tancat install-browser` downloads the
+Chromium build the generated tests drive. Run plain `tancat` for the interactive CLI menu.
+Set `TANCAT_UI_PORT` to use a port other than 8501.
 
-`tancat install-browser` downloads the Chromium build the generated tests drive.
-Run plain `tancat` for the interactive CLI menu. Set `TANCAT_UI_PORT` to use a
-port other than 8501.
+Free includes the Streamlit UI and the interactive CLI. The local headless commands
+`tancat run` and `tancat run-tests` require a Pro licence. Automation pipeline integration
+is deferred from v1.0.0.
 
 ### Work on the code
 
@@ -83,10 +88,11 @@ port other than 8501.
 uv sync --extra pdf --extra ocr
 uv run playwright install chromium
 bash launch_ui.sh
-# → http://localhost:8501
+# -> http://localhost:8501
 ```
 
-Or use the CLI. After `uv sync --extra pdf --extra ocr`, the `tancat` console script opens the interactive menu.
+Or use the CLI. After `uv sync --extra pdf --extra ocr`, the `tancat` console script opens
+the interactive menu.
 
 Windows (PowerShell or Command Prompt):
 
@@ -104,10 +110,9 @@ tancat
 
 `python -m cli.main` starts the same menu from the project environment
 (`.venv\Scripts\python -m cli.main` on Windows, `.venv/bin/python -m cli.main` on
-macOS/Linux). `bash launch_cli.sh` stays as a
-macOS/Linux convenience; it no longer runs a full `uv sync` on every start. The
-[Install](https://github.com/tancat-ai/tancat/blob/main/docs/user/getting-started/install.md) page covers the launch options,
-and `tancat --help` prints the usage text.
+macOS/Linux). `bash launch_cli.sh` stays as a macOS/Linux convenience; it does not run a full
+`uv sync` on every start. The [Install](docs/user/getting-started/install.md) page covers the
+launch options, and `tancat --help` prints the usage text.
 
 ### Moving learned patterns
 
@@ -129,21 +134,31 @@ file and the store describe the same pattern, the stored row is kept, so a newer
 
 ## Connect your LLM
 
-Pick the provider in the Streamlit sidebar or the CLI "Configure LLM" menu. The
-supported providers are: Ollama, LM Studio, OpenAI-compatible (local),
-OpenAI (cloud), **Azure OpenAI**, OpenAI-compatible (cloud), and OpenRouter.
-Local providers need no key. Cloud providers need a key; the app stores it in
-memory for the session unless you save it encrypted.
+The default provider is `openai-local` at `http://127.0.0.1:8080/v1`. Pick the provider in
+the Streamlit sidebar or the CLI "Configure LLM" menu. The supported providers are: Ollama,
+LM Studio, OpenAI-compatible (local), OpenAI (cloud), **Azure OpenAI**, OpenAI-compatible
+(cloud), and OpenRouter. Local providers need no key. Cloud providers need a key; the app
+stores it in memory for the session unless you save it encrypted.
 
-Every provider is configured with **base URL + model + key**. For a generic
-endpoint the model is whatever the endpoint serves; for Azure OpenAI the "model"
-is your deployment name.
+Every provider is configured with **base URL + model + key**. For a generic endpoint the
+model is whatever the endpoint serves; for Azure OpenAI the "model" is your deployment name.
 
-### Azure OpenAI (first-class)
+### llama.cpp
 
-Azure is not a plain OpenAI-compatible endpoint: the deployment name is in the
-request path, `api-version` is a query parameter, and the key goes in the
-`api-key` header. The app builds:
+Current upstream llama.cpp defaults to port 9931. TanCat's examples start it on port 8080,
+which matches TanCat's default local endpoint:
+
+```bash
+llama-server -m model.gguf --host 127.0.0.1 --port 8080
+```
+
+Set `LLM_PROVIDER=openai-local` and `OPENAI_BASE_URL=http://127.0.0.1:8080/v1` in `.env`
+if you need to pin them. Discovery for port 9931 lands separately.
+
+### Azure OpenAI
+
+Azure is not a plain OpenAI-compatible endpoint: the deployment name is in the request path,
+`api-version` is a query parameter, and the key goes in the `api-key` header. The app builds:
 
 ```
 POST https://<resource>.openai.azure.com/openai/deployments/<deployment>/chat/completions?api-version=2024-10-21
@@ -165,113 +180,86 @@ AZURE_OPENAI_API_KEY=...
 Do **not** point TanCat at `bedrock-runtime` directly. AWS ships the
 [Bedrock Access Gateway](https://github.com/aws-samples/bedrock-access-gateway),
 an OpenAI-compatible API in front of Bedrock. Use the generic compatible
-provider --- no adapter needed:
+provider - no adapter needed:
 
 ```
 LLM_PROVIDER=openai-compatible
 OPENAI_COMPATIBLE_BASE_URL=https://<api-id>.execute-api.<region>.amazonaws.com/api/v1
-OPENAI_COMPATIBLE_API_KEY=<bedrock-gateway-api-key>
+OPENAI_COMPATIBLE_API_KEY=<bedrock-gateway-key>
 OPENAI_COMPATIBLE_MODEL=anthropic.claude-3-5-sonnet-20241022-v2:0
 ```
 
-The base URL shape is the API Gateway invoke URL with a trailing `/api/v1`
-(add the stage if you deployed one):
-`https://<api-id>.execute-api.<region>.amazonaws.com/<stage>/api/v1`.
-The gateway speaks `/chat/completions` with `Authorization: Bearer`, which is
-exactly what the compatible provider sends.
+The base URL is the API Gateway invoke URL with a trailing `/api/v1` (add the stage if you
+deployed one): `https://<api-id>.execute-api.<region>.amazonaws.com/<stage>/api/v1`. The
+gateway speaks `/chat/completions` with `Authorization: Bearer`, which the compatible
+provider sends.
 
 ### Any other gateway
 
-The same compatible path covers LiteLLM, Portkey, Azure API Management,
-self-hosted vLLM/SGLang/TGI, Together, Groq, and DeepSeek: set the provider to
-OpenAI-compatible, paste the gateway's `/v1` base URL and key, and name the
-model. See [.env.example](https://github.com/tancat-ai/tancat/blob/main/.env.example) for the full list of variables.
+The compatible path covers LiteLLM, Portkey, Azure AI gateway, self-hosted vLLM, SGLang,
+TGI, Together, Groq and DeepSeek: set the provider to OpenAI-compatible, paste the gateway's
+`/v1` base URL and key, and name the model. See [.env.example](.env.example) for the full
+list of variables.
+
+## Privacy and outbound calls
+
+TanCat makes outbound calls to your configured LLM endpoint, your target site, our licence
+service when you activate a key or install an update, and pypi.org for the optional daily
+version check. The version check sends nothing about you and can be turned off in Settings.
+There is no telemetry. With a local or self-hosted model, stories, page content and generated
+tests stay on your network. See the [egress audit](docs/security/egress-audit.md) for the
+published record.
 
 ## Architecture
 
 ```
-Phase 1: SKELETON GENERATION (LLM)
-────────────────────────────────────
-streamlit_app.py / cli/main.py
-        │
-        ▼
-  orchestrator.py ──┐
-        │            │
-   ┌────┼────┬──────┴──────────────┐
-   ▼    ▼     ▼                    ▼
- spec  test  scraper              LLM
- analyzer generator (scraper)    client
-          │                        │
-          ▼                        ▼
-      skeleton with           prompt_utils.py
-      placeholders ←───────── prompt template
-
-Phase 2: PLACEHOLDER RESOLUTION (DOM Data)
-────────────────────────────────────────────
-        │
-        ▼
-placeholder_orchestrator.py (coordinates per-page resolution)
-   │            │              │
-   ▼            ▼              ▼
-journey_    stateful_    semantic_
-scraper     scraper      candidate_ranker
-                            │
-                            ▼
-                placeholder_resolver
-                (semantic_matcher + intent_matcher)
-                            │
-                            ▼
-                locator_builder → code_postprocessor
-
-Phase 3: PERSISTENCE + REPORTING
-─────────────────────────────────
-        │
-        ▼
-  pipeline_writer.py ──→ generated_tests/
-        │
-   evidence_tracker.py → .evidence.json sidecars
-        │
-   report_builder ←──┐
-        │            │
-        ▼            ▼
-  failure_reporter  evidence_loader
-        │
-        ▼
-  report_formatters → local markdown / Jira-ready markdown / html
+User story
+    |
+    v
+Skeleton generation (LLM) -> placeholders
+    |
+    v
+DOM scraping -> real page elements
+    |
+    v
+Placeholder resolution -> real selectors
+    |
+    v
+Executable pytest tests
 ```
 
-For a full module map and dependency graph, see the contributor links below.
-- Interactive call-flow diagram: generated locally with `graphify update .` (not committed to the repo).
+For the module map and dependency graph, see [ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Call-flow diagrams can be generated locally with `graphify update .` (not committed).
 
 ## Documentation
 
 | Doc | Purpose |
 |-----|---------|
 | [docs/user/](https://tancat.dev/docs/) | User documentation - install, configure your LLM, first run, guides, licensing |
-| [CONTRIBUTING.md](https://github.com/tancat-ai/tancat/blob/main/CONTRIBUTING.md) | How to contribute, report bugs and run the checks |
-| [CHANGELOG.md](https://github.com/tancat-ai/tancat/blob/main/CHANGELOG.md) | Release history |
-| [SECURITY.md](https://github.com/tancat-ai/tancat/blob/main/SECURITY.md) | Security policy and responsible disclosure |
-| [LICENSE](https://github.com/tancat-ai/tancat/blob/main/LICENSE) | Business Source License 1.1 |
-| [NOTICE](https://github.com/tancat-ai/tancat/blob/main/NOTICE) | Copyright and third-party notices |
+| [Licensing and tiers](docs/user/reference/licensing.md) | Licence key, free caps, Pro features and activation |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute, report bugs and run the checks |
+| [CHANGELOG.md](CHANGELOG.md) | Release history |
+| [SECURITY.md](SECURITY.md) | Security policy and responsible disclosure |
+| [LICENSE](LICENSE) | Business Source License 1.1 |
+| [NOTICE](NOTICE) | Copyright and third-party notices |
 
 ## For Contributors
 
-See [CONTRIBUTING.md](https://github.com/tancat-ai/tancat/blob/main/CONTRIBUTING.md) first for how to build, test and send a change.
+See [CONTRIBUTING.md](CONTRIBUTING.md) first for how to build, test and send a change.
 
 Contributor and maintainer references:
 
-- [AGENTS.md](https://github.com/tancat-ai/tancat/blob/main/AGENTS.md) - AI coding agent conventions
-- [BACKLOG.md](https://github.com/tancat-ai/tancat/blob/main/BACKLOG.md) - active table of open product bugs and decisions
-- [CONTEXT.md](https://github.com/tancat-ai/tancat/blob/main/CONTEXT.md) - single-page project context
-- [ARCHITECTURE.md](https://github.com/tancat-ai/tancat/blob/main/docs/ARCHITECTURE.md) - system architecture, data flows, dependency graph
-- [PROJECT_KNOWLEDGE.md](https://github.com/tancat-ai/tancat/blob/main/docs/PROJECT_KNOWLEDGE.md) - decisions, gotchas, recurring bugs
-- [DEMO_GUIDE.md](https://github.com/tancat-ai/tancat/blob/main/docs/DEMO_GUIDE.md) - step-by-step demo for stakeholders
+- [AGENTS.md](AGENTS.md) - AI coding agent conventions
+- [BACKLOG.md](BACKLOG.md) - active table of open product bugs and decisions (closed history is not published)
+- [CONTEXT.md](CONTEXT.md) - single-page project context
+- [ARCHITECTURE.md](docs/ARCHITECTURE.md) - system architecture and data flows
+- [PROJECT_KNOWLEDGE.md](docs/PROJECT_KNOWLEDGE.md) - decisions, gotchas and recurring bugs
 
-Pre-commit checklist: `smoke.py` (offline import/resolver check) → `ruff` → `mypy` → `pytest`.
+Pre-commit checklist: `smoke.py` -> `ruff` -> `mypy` -> `pytest`.
 
 ## Licence and price
 
-The code is under the **Business Source License 1.1** - see [LICENSE](https://github.com/tancat-ai/tancat/blob/main/LICENSE).
+The code is under the **Business Source License 1.1** - see [LICENSE](LICENSE).
 
 The source is free to read, modify and use, including production use for any internal
 purpose. Two limits apply until each version's Change Date (four years after its first
@@ -279,4 +267,9 @@ public release): you may not offer TanCat as a competing product or service, and
 licence is not OSI open source until it converts to the Apache License, Version 2.0 on
 that date.
 
-TanCat Pro is the paid product: one licence per machine, sold on [tancat.dev](https://tancat.dev). The price, the terms of sale and the update window live there - on [tancat.dev/pricing.html](https://tancat.dev/pricing.html) and [tancat.dev/terms.html](https://tancat.dev/terms.html) - so this page does not repeat them.
+TanCat Pro is the paid product: one licence per machine, sold on
+[tancat.dev](https://tancat.dev). The price, terms of sale and the update window live on
+[tancat.dev/pricing.html](https://tancat.dev/pricing.html) and
+[tancat.dev/terms.html](https://tancat.dev/terms.html). See
+[Licensing and tiers](docs/user/reference/licensing.md) for what Pro includes and how
+activation works.
