@@ -48,7 +48,7 @@ licence service when you activate a key or install an update, and pypi.org for
 the optional daily version check. Point it at a local or self-hosted model and
 your stories, page content and generated tests stay on your network; cloud
 OpenAI and OpenRouter are supported too. The
-[egress audit](https://github.com/tancat-ai/tancat/blob/main/docs/security/egress-audit.md)
+[egress audit](/trust.html#egress)
 is the published record of these calls.
 
 ## Where it runs

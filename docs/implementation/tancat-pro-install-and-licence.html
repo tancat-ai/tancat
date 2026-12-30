@@ -46,7 +46,7 @@
 
 <h2>3. Install</h2>
 <pre># 1. install the tool with the PDF and OCR extras
-uv tool install "tancat[pdf,ocr]"
+uv tool install --python 3.14 "tancat[pdf,ocr]"
 
 # 2. install the browser TanCat drives
 tancat install-browser
@@ -103,8 +103,7 @@ it is activated against your purchase, and it is stored on the machine you insta
   <li><strong>If the key is already on its maximum number of machines:</strong> one licence covers one machine. Run
     <code>tancat licence release</code> on the old machine, then activate here. If you no longer have that machine, write to
     hello@tancat.dev and we will release it for you.</li>
-  <li><strong>Where it is stored:</strong> <code>tancat licence status</code> prints the path and what is stored. For CI,
-    keep that file and point at it: <code>TANCAT_LICENCE_FILE=/etc/tancat/licence.json</code></li>
+  <li><strong>Where it is stored:</strong> <code>tancat licence status</code> prints the path and what is stored. For a local headless run that keeps it outside the default folder, keep that file private and point at it: <code>TANCAT_LICENCE_FILE=/path/to/licence.json</code></li>
   <li><strong>Confirm it:</strong> <code>tancat licence status</code> reports the instance, the activation date, the tier and
     when the update window ends.</li>
 </ul>
@@ -118,7 +117,7 @@ unlimited runs and exports. A missing key, or one the service cannot confirm, le
 tier; it never locks you out of the free core, and it never asks you to pay again.</div>
 
 <h2>5. Where your data goes</h2>
-<p>Your data stays on your machines when you point TanCat at a local or self-hosted LLM. The product runtime makes outbound calls only to <strong>your</strong> configured LLM endpoint, <strong>your</strong> target site, <strong>our licence service</strong> when you activate a key and again when you install an update (nothing in between), and at most <strong>one version check a day</strong> to pypi.org if you leave the update check on. There is no telemetry. The version check sends nothing about you and settings turns it off. Cloud OpenAI and OpenRouter are supported if you choose them. Verified by an audit that runs in CI: <code>docs/security/egress-audit.md</code>.</p>
+<p>Your data stays on your machines when you point TanCat at a local or self-hosted LLM. The product runtime makes outbound calls only to <strong>your</strong> configured LLM endpoint, <strong>your</strong> target site, <strong>our licence service</strong> when you activate a key and again when you install an update (nothing in between), and at most <strong>one version check a day</strong> to pypi.org if you leave the update check on. There is no telemetry. The version check sends nothing about you; turn it off with <code>tancat config set update_check off</code>. Cloud OpenAI and OpenRouter are supported if you choose them. Verified by an audit that runs in CI: <code>docs/security/egress-audit.md</code>.</p>
 
 <h2>6. Updates</h2>
 <p>Updates are installable Python packages, released on the releases page (github.com/tancat-ai/tancat/releases). You choose when to upgrade. From the clone you made in step 1:</p>

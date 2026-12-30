@@ -100,17 +100,6 @@
       "verified": "2026-12-14"
     },
     {
-      "id": "c09",
-      "claim": "fails the job when pytest fails",
-      "pages": [
-        "index.html"
-      ],
-      "kind": "feature",
-      "source": "action.yml, CI docs",
-      "status": "verified",
-      "verified": "2026-12-14"
-    },
-    {
       "id": "c10",
       "claim": "POM mode is included with Pro",
       "pages": [
@@ -450,14 +439,14 @@
     },
     {
       "id": "c34",
-      "claim": "uv tool install \"tancat[pdf,ocr]\" / \"tancat install-browser\" / \"tancat ui\"",
+      "claim": "uv tool install --python 3.14 \"tancat[pdf,ocr]\" / \"tancat install-browser\" / \"tancat ui\"",
       "pages": [
         "install.html"
       ],
       "kind": "feature",
       "source": "cli/main.py; pyproject.toml entry point and optional dependencies",
       "status": "verified",
-      "verified": "2026-12-28"
+      "verified": "2026-12-30"
     },
     {
       "id": "c86",
@@ -626,14 +615,14 @@
     },
     {
       "id": "c47",
-      "claim": "For CI ... TANCAT_LICENCE_FILE=/etc/tancat/licence.json",
+      "claim": "For a local headless run outside the default app-data folder ... TANCAT_LICENCE_FILE=/path/to/licence.json",
       "pages": [
         "install.html"
       ],
       "kind": "feature",
-      "source": "env var in licensing",
+      "source": "env var in licensing; landing/install.html",
       "status": "verified",
-      "verified": "2026-12-14"
+      "verified": "2026-12-30"
     },
     {
       "id": "c48",
