@@ -81,7 +81,7 @@ and `TANCAT_PARITY_CONDITIONS_FILE`.
       proceed to checkout, and place an order.
     url: https://staging.example.com        # staging only (allow-list)
     provider: openai-local
-    llm-base-url: http://localhost:8080/v1  # LM Studio / llama.cpp
+    llm-base-url: http://localhost:9931/v1  # current llama.cpp default (use 8080 for older --port 8080; LM Studio uses 1234)
     llm-api-key: ${{ secrets.LLM_API_KEY }} # cloud providers only
     workspace: ai-test-workspace
     # posting (omit to write the payload without posting)
@@ -127,6 +127,7 @@ include:
 variables:
   AITEST_STORY_FILE: "ai-test-story.md"   # story markdown, versioned in-repo
   AITEST_URL: "https://staging.example.com"
+  # current llama.cpp defaults to 9931; 8080 still works with --port 8080
   AITEST_LLM_BASE_URL: "http://host.docker.internal:8080/v1"
 ```
 

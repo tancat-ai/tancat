@@ -418,14 +418,19 @@ def test_s1_check_llm_failure_is_plain_and_verbose_keeps_raw_error(
     import src.llm_health as health
 
     fake = _health_fake()
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    monkeypatch.delenv("OPENAI_MODEL", raising=False)
+    monkeypatch.delenv("LLM_PROVIDER", raising=False)
+    monkeypatch.setattr("src.cli.session.load_setting", lambda key, default=None: default)
     monkeypatch.setattr(health, "build_client", lambda *a, **k: object())
     monkeypatch.setattr(health, "check_llm", lambda *a, **k: fake)
+    monkeypatch.setattr("src.llm_providers.detect_local_url", lambda: "http://localhost:8080/v1")
     parser = cli_main.build_parser()
     assert headless.check_llm_main(parser.parse_args(["check-llm", "--provider", "openai-local"])) == 1
     out = capsys.readouterr().out.strip()
     assert out == (
-        "Could not connect to the model server at http://localhost:8080.\n"
-        "Start your model server, or change the model address in Configure LLM, then run "
+        "Could not connect to the model server at http://localhost:8080 or http://localhost:9931.\n"
+        "Start your model server, or set the model address with --llm-base-url or in Configure LLM, then run "
         "'tancat check-llm' again."
     )
     assert "[WinError 10061]" not in out

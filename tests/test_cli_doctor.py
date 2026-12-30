@@ -177,10 +177,20 @@ def test_model_endpoint_answering_names_what_was_found() -> None:
     assert "qwen3-27b" in result.detail
 
 
-def test_model_endpoint_unreachable_names_the_three_ports_and_the_next_step() -> None:
+def test_model_endpoint_answering_on_9931_is_reported() -> None:
+    endpoint = next(endpoint for endpoint in LOCAL_ENDPOINTS if endpoint.base_url.endswith(":9931"))
+    suggestion = Suggestion(endpoint=endpoint, model="qwen3-27b")
+    result = doctor.check_model(suggestion, provider=endpoint.provider)
+    assert result.ok is True
+    assert "llama.cpp" in result.detail
+    assert "http://127.0.0.1:9931" in result.detail
+
+
+def test_model_endpoint_unreachable_names_the_local_ports_and_the_next_step() -> None:
     result = doctor.check_model(None, provider=LOCAL.provider)
     assert result.ok is False
-    assert result.detail == "No local AI model answered."
+    assert result.detail == "No local AI model answered on 8080, 9931, 11434 or 1234."
+    assert "9931" in result.detail
     assert "LM Studio, Ollama or llama.cpp" in result.fix
     assert "Configure LLM" in result.fix
     assert "tancat doctor" in result.fix

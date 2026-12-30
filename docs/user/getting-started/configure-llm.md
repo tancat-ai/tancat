@@ -7,9 +7,12 @@ description: Point TanCat at your own LLM - local llama.cpp, Ollama, LM Studio, 
 TanCat does not ship a model. You point it at one. Everything else - generation,
 resolution, self-healing - runs through that endpoint.
 
-The default provider is **`openai-local`**: an OpenAI-compatible server on
-`http://127.0.0.1:8080/v1`, which is what llama.cpp serves. Set `LLM_PROVIDER`
-in `.env` to use anything else.
+The default provider is **`openai-local`**: an OpenAI-compatible server. TanCat's
+explicit default address is `http://127.0.0.1:8080/v1`, which existing llama.cpp
+launchers use. Current llama.cpp releases default to port 9931, so on first start
+TanCat probes both `http://127.0.0.1:8080` and `http://127.0.0.1:9931` (plus
+Ollama on `11434` and LM Studio on `1234`). Set `LLM_PROVIDER` in `.env` to use
+anything else.
 
 ```bash
 cp .env.example .env
@@ -19,7 +22,7 @@ cp .env.example .env
 
 | Provider | `LLM_PROVIDER` | Base URL | Model |
 |---|---|---|---|
-| llama.cpp / vLLM (default) | `openai-local` | `OPENAI_BASE_URL` (`http://127.0.0.1:8080/v1`) | `OPENAI_MODEL` |
+| llama.cpp / vLLM (default) | `openai-local` | `OPENAI_BASE_URL` (`http://127.0.0.1:8080/v1`; current llama.cpp defaults to `9931`, and TanCat probes both `8080` and `9931`) | `OPENAI_MODEL` |
 | Ollama | `ollama` | `OLLAMA_BASE_URL` (`http://localhost:11434`) | `OLLAMA_MODEL` |
 | LM Studio | `lm-studio` | `LM_STUDIO_BASE_URL` (`http://localhost:1234`) | `LM_STUDIO_MODEL` (optional, auto-detected) |
 | OpenAI (cloud) | `openai` | `OPENAI_BASE_URL` | `OPENAI_MODEL` |
@@ -28,20 +31,24 @@ cp .env.example .env
 
 ## llama.cpp (the default)
 
-Start an OpenAI-compatible server and point TanCat at it:
+Current llama.cpp releases default to port 9931. TanCat probes both 9931 and the
+older 8080 on first start, so start the server on either port and point TanCat at
+the same one:
 
 ```bash
-llama-server -m model.gguf --host 127.0.0.1 --port 8080
+llama-server -m model.gguf --host 127.0.0.1 --port 9931
 ```
 
 ```dotenv
 LLM_PROVIDER=openai-local
-OPENAI_BASE_URL=http://127.0.0.1:8080/v1
+OPENAI_BASE_URL=http://127.0.0.1:9931/v1
 OPENAI_MODEL=Qwen/Qwen2.5-14B-Instruct
 ```
 
-Keep `--host 127.0.0.1` for local-only access. A larger context window helps -
-skeleton generation for a long story benefits from 32k tokens or more.
+The older port still works: with `--port 8080`, set
+`OPENAI_BASE_URL=http://127.0.0.1:8080/v1` to match. Keep `--host 127.0.0.1` for
+local-only access. A larger context window helps - skeleton generation for a long
+story benefits from 32k tokens or more.
 
 ## Ollama
 
@@ -110,7 +117,7 @@ the model is listed, and sends one tiny completion. A healthy endpoint prints:
 ```
 ✓ LLM OK — openai-local / Qwen/Qwen2.5-14B-Instruct is reachable and responsive.
     provider : openai-local
-    base_url : http://127.0.0.1:8080/v1
+    base_url : http://127.0.0.1:9931/v1
     model    : Qwen/Qwen2.5-14B-Instruct
     reachable: yes
     key      : ok (no key required)

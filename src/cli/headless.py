@@ -28,7 +28,7 @@ import os
 import sys
 import time
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -222,13 +222,40 @@ def _is_unreachable_error(exc: BaseException) -> bool:
     )
 
 
-def _plain_run_error(exc: BaseException, provider: str, base_url: str) -> str:
+def _headless_base_url(connection: Any) -> tuple[str, bool]:
+    """Resolve the base URL for headless commands, probing an unset openai-local address.
+
+    An explicit flag, saved setting or environment value is kept untouched. When the
+    provider is openai-local and no base URL was set, probe the shared local port list
+    (8080 first, then 9931, falling back to 8080) through the provider probe so a fresh
+    llama.cpp server is found. Returns ``(base_url, probed_default)``.
+    """
+    base_url = str(getattr(connection, "base_url", "") or "")
+    from src.cli.session import SOURCE_DEFAULT
+
+    if (
+        getattr(connection, "provider", "") == "openai-local"
+        and getattr(connection, "base_url_source", "") == SOURCE_DEFAULT
+    ):
+        from src.llm_providers import detect_local_url
+
+        return detect_local_url(), True
+    return base_url, False
+
+
+def _plain_run_error(exc: BaseException, provider: str, base_url: str, *, default_local_probe: bool = False) -> str:
     """Map a pipeline failure to a plain customer sentence."""
     missing = _plain_missing_key_error(provider)
     if missing:
         return missing
     text = str(exc)
     if _is_unreachable_error(exc):
+        if default_local_probe:
+            return (
+                "Could not connect to the model server at http://localhost:8080 or http://localhost:9931. "
+                "Start your model server, or set the model address with --llm-base-url or in Configure LLM, "
+                "then run again."
+            )
         return (
             f"Could not reach your model server at {base_url}. "
             "Start your model server or change the model address, then run again."
@@ -365,7 +392,8 @@ def _add_run_arguments(parser: argparse.ArgumentParser) -> None:
         default="",
         help=(
             "Base URL. With --provider: that provider's environment, then its default. Without: the "
-            "saved setting, then the provider's environment, then its default."
+            "saved setting, then the provider's environment, then its default. For openai-local with "
+            "no base URL set, TanCat checks http://localhost:8080 then http://localhost:9931."
         ),
     )
     parser.add_argument("--llm-api-key", default="", help="API key for cloud providers (use a CI secret)")
@@ -618,7 +646,7 @@ def run(args: argparse.Namespace) -> int:
         _emit_config_error(args, "The model provider is not configured. Enter the missing setting and try again.")
         return EXIT_CONFIG_ERROR
     provider = connection.provider
-    base_url = connection.base_url
+    base_url, default_local_probe = _headless_base_url(connection)
     model_name = connection.model
     if args.llm_api_key:
         # t-1796 (PR 276): the key goes in the provider's OWN variable, not OPENAI_API_KEY for
@@ -710,7 +738,7 @@ def run(args: argparse.Namespace) -> int:
         return EXIT_CONFIG_ERROR
     except Exception as exc:  # generation failures are exit 1, not a crash
         duration_s = round(time.monotonic() - start, 2)
-        plain_error = _plain_run_error(exc, provider, base_url)
+        plain_error = _plain_run_error(exc, provider, base_url, default_local_probe=default_local_probe)
         if args.json:
             print(
                 json.dumps(
@@ -850,7 +878,12 @@ def add_check_llm_parser(subparsers: Any) -> argparse.ArgumentParser:
         "--model", default="", help="Model name (default: persisted/env setting, then the provider default)"
     )
     parser.add_argument(
-        "--llm-base-url", default="", help="Base URL (default: persisted/env setting, then the provider default)"
+        "--llm-base-url",
+        default="",
+        help=(
+            "Base URL (default: saved or environment setting; for openai-local, TanCat checks "
+            "http://localhost:8080 then http://localhost:9931 when no base URL is set)"
+        ),
     )
     parser.add_argument(
         "--header",
@@ -897,14 +930,14 @@ def check_llm_main(args: argparse.Namespace) -> int:
         _emit_config_error(args, str(exc))
         return EXIT_CONFIG_ERROR
     provider = connection.provider
-    base_url = connection.base_url
+    base_url, default_local_probe = _headless_base_url(connection)
     model = connection.model
     missing_key = _plain_missing_key_error(provider)
     if missing_key:
         _emit_config_error(args, missing_key, for_check_llm=True)
         return EXIT_CONFIG_ERROR
     if verbose and not args.json:
-        for line in describe_connection(connection):
+        for line in describe_connection(replace(connection, base_url=base_url)):
             print(line)
     from src.llm_providers import ProviderConfigError
 
@@ -922,6 +955,7 @@ def check_llm_main(args: argparse.Namespace) -> int:
         )
         return EXIT_CONFIG_ERROR
     result = check_llm(client, requested_model=model or None)
+    result.default_local_probe = default_local_probe
 
     if args.json:
         print(

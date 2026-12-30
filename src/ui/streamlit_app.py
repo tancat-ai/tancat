@@ -269,7 +269,7 @@ def main() -> None:
     _previous_provider = str(load_setting("provider", "") or "")
 
     # t-1633: on a machine with no provider chosen, find the model instead of asking.
-    # Probed once per session (three endpoints, one second each), never when a provider is
+    # Probed once per session (four endpoints, one second each), never when a provider is
     # saved or set in the environment. "Use it" saves the choice, so the settings form below
     # is already correct and the user never has to touch it.
     if "llm_first_run" not in st.session_state:

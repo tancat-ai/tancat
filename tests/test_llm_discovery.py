@@ -1,8 +1,9 @@
 """t-1633: on first start, find the model instead of asking the user to configure one.
 
-A tester who has installed LM Studio or Ollama expects the app to open and offer the model
-it can see. These tests hold the three cases the brief names - each endpoint found, a
-configured machine, and nothing running - plus the two rules that keep the probe cheap and
+A tester who has installed llama.cpp, LM Studio or Ollama expects the app to open and
+offer the model it can see. These tests hold the cases the brief names - each endpoint
+found (including llama.cpp on the older 8080 and current 9931 ports), a configured
+machine, and nothing running - plus the two rules that keep the probe cheap and
 harmless: one second per endpoint, and no probe at all when something is already chosen.
 
 Every test injects a probe, so nothing here opens a socket.
@@ -29,6 +30,7 @@ from src.llm_discovery import (
 #: What each stub answers, keyed by the port it listens on in the real world.
 ANSWERS: dict[str, list[str]] = {
     "http://127.0.0.1:8080": ["Qwen3-14B-Q4_K_M.gguf"],
+    "http://127.0.0.1:9931": ["Qwen3-27B-UD-Q4_K_XL.gguf"],
     "http://127.0.0.1:11434": ["qwen3.5:35b"],
     "http://127.0.0.1:1234": ["lmstudio-community/Qwen2.5-7B-Instruct-GGUF"],
 }
@@ -51,6 +53,7 @@ def _silent(_endpoint: LocalEndpoint, _timeout: float) -> Sequence[str]:
     ("provider", "label", "base_url", "model"),
     [
         ("openai-local", "llama.cpp", "http://127.0.0.1:8080", "Qwen3-14B-Q4_K_M.gguf"),
+        ("openai-local", "llama.cpp", "http://127.0.0.1:9931", "Qwen3-27B-UD-Q4_K_XL.gguf"),
         ("ollama", "Ollama", "http://127.0.0.1:11434", "qwen3.5:35b"),
         (
             "lm-studio",
@@ -73,7 +76,7 @@ def test_each_endpoint_produces_the_right_suggestion(provider: str, label: str, 
 
 
 def test_the_first_answering_endpoint_wins() -> None:
-    """Order is llama.cpp, Ollama, LM Studio; two running is not an error."""
+    """Order is llama.cpp 8080 then 9931, Ollama, LM Studio; two running is not an error."""
     both = {"http://127.0.0.1:11434": ["m"], "http://127.0.0.1:1234": ["n"]}
     suggestion = discover_local_endpoint(probe=lambda e, t: both.get(e.base_url, []))
 
@@ -81,12 +84,42 @@ def test_the_first_answering_endpoint_wins() -> None:
     assert suggestion.endpoint.provider == "ollama", "the list order is the precedence"
 
 
+def test_llama_on_9931_wins_when_8080_is_down() -> None:
+    """Current llama.cpp defaults to 9931; a running server there is discovered."""
+    seen: list[str] = []
+
+    def _probe(endpoint: LocalEndpoint, _timeout: float) -> Sequence[str]:
+        seen.append(endpoint.base_url)
+        return ANSWERS.get(endpoint.base_url, [])
+
+    suggestion = first_run_suggestion(
+        persisted="", env="", probe=lambda e, t: [] if e.base_url.endswith(":8080") else _probe(e, t)
+    )
+
+    assert suggestion is not None
+    assert suggestion.endpoint.provider == "openai-local"
+    assert suggestion.endpoint.label == "llama.cpp"
+    assert suggestion.endpoint.base_url == "http://127.0.0.1:9931"
+    assert suggestion.model == "Qwen3-27B-UD-Q4_K_XL.gguf"
+    assert seen == ["http://127.0.0.1:9931"], "8080 is tried first, then 9931 answers"
+
+
+def test_llama_on_8080_stays_first_when_both_ports_answer() -> None:
+    """Existing 8080 launchers keep precedence over a second llama.cpp on 9931."""
+    both = {"http://127.0.0.1:8080": ["legacy"], "http://127.0.0.1:9931": ["current"]}
+    suggestion = discover_local_endpoint(probe=lambda e, t: both.get(e.base_url, []))
+
+    assert suggestion is not None
+    assert suggestion.endpoint.base_url == "http://127.0.0.1:8080"
+    assert suggestion.model == "legacy"
+
+
 def test_nothing_running_falls_back_with_one_sentence() -> None:
     """No server: no suggestion, and a line that names the page to read next."""
     assert discover_local_endpoint(probe=_silent) is None
 
     assert "No local model server answered" in NOTHING_FOUND
-    assert "8080" in NOTHING_FOUND and "11434" in NOTHING_FOUND and "1234" in NOTHING_FOUND
+    assert "8080, 9931, 11434 or 1234" in NOTHING_FOUND
     assert CONFIGURE_URL in NOTHING_FOUND
     assert NOTHING_FOUND.count(".") <= 2, "the fallback is meant to be one sentence"
 
@@ -174,6 +207,7 @@ def test_the_module_sends_nothing_but_loopback() -> None:
     """No telemetry, no third party: every address the probe can touch is 127.0.0.1."""
     assert {endpoint.base_url for endpoint in LOCAL_ENDPOINTS} == {
         "http://127.0.0.1:8080",
+        "http://127.0.0.1:9931",
         "http://127.0.0.1:11434",
         "http://127.0.0.1:1234",
     }
