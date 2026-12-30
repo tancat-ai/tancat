@@ -167,7 +167,7 @@ A licence is activated once, not once per build. For CI:
    TANCAT_LICENCE_FILE=/path/to/licence.json tancat run --story story.md --url https://staging.example.com
    ```
 
-Every run reads the stored licence with no relay call. Do not activate the same key in each build. If the file is missing, TanCat runs on the Free tier; `tancat licence status` says how to activate.
+`tancat run` and `tancat run-tests` read the stored licence with no relay call and require a valid Pro licence. Do not activate the same key in each build. If the file is missing or the licence is not Pro, those commands refuse with exit code 2 and say how to activate; Free keeps the interactive CLI and the browser UI. `tancat licence status` shows the stored licence.
 
 See [CLI and CI](../guides/cli-and-ci.md) for the headless command list and a GitHub Actions example.
 

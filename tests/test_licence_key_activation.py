@@ -370,8 +370,8 @@ def test_a_licence_file_that_is_not_valid_text_reads_as_a_plain_refusal(cache: P
 
     assert activation is None
     assert path == cache
-    assert "not valid text" in problem
-    assert "Delete it and activate the key again" in problem
+    assert "damaged or unreadable" in problem
+    assert "Activate the key again" in problem
     assert "codec" not in problem.lower()
     assert "utf-8" not in problem.lower()
     assert "UnicodeDecodeError" not in problem
@@ -388,7 +388,7 @@ def test_a_licence_file_that_is_not_valid_text_shows_in_licence_status(
 
     assert state.source == "none"
     assert state.path == cache
-    assert "not valid text" in state.problem
+    assert "damaged or unreadable" in state.problem
     assert "codec" not in state.problem.lower()
 
 

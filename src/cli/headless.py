@@ -95,13 +95,22 @@ def _check_danger_zone(url: str, danger_zone: bool, allowed_domains: Sequence[st
 
 
 def _resolve_story(story: str | Path) -> str:
-    """Read *story* as a file path if it exists, otherwise treat as inline text."""
+    """Read *story* as a file path if it exists, otherwise treat as inline text.
+
+    A missing value that looks like a file name (``missing-story.md``, or a
+    path with a separator) is a named missing file, not inline story text.
+    """
     text = str(story)
     if not text.strip():
         return text
     p = Path(text)
     if p.exists() and p.is_file():
         return p.read_text(encoding="utf-8")
+    looks_like_path = p.suffix.lower() in {".md", ".markdown", ".txt"} or (
+        " " not in text and "\n" not in text and ("/" in text or "\\" in text)
+    )
+    if looks_like_path:
+        raise FileNotFoundError(text)
     return text
 
 
@@ -163,6 +172,73 @@ def _licence_file_present() -> bool:
         return resolve().source == "activated"
     except Exception:  # pragma: no cover - defensive
         return False
+
+
+def _plain_missing_key_error(provider: str) -> str:
+    """One plain sentence for a cloud provider whose API key is missing, or ""."""
+    from src.provider_config import api_key_env_var, provider_requires_openai_api_key
+
+    if not provider_requires_openai_api_key(provider):
+        return ""
+    env = api_key_env_var(provider)
+    if os.environ.get(env, "").strip():
+        return ""
+    labels = {
+        "openai": "OpenAI",
+        "azure-openai": "Azure OpenAI",
+        "openai-compatible": "OpenAI-compatible",
+        "openrouter": "OpenRouter",
+        "opencode-go": "OpenCode Go",
+    }
+    label = labels.get(provider, "model provider")
+    return f"No {label} API key was found. Enter your key in Configure LLM, or set {env}."
+
+
+def _emit_config_error(args: argparse.Namespace, message: str, *, for_check_llm: bool = False) -> None:
+    """Print one plain configuration error; JSON goes to stdout with an empty stderr."""
+    if bool(getattr(args, "json", False)):
+        print(json.dumps({"ok": False, "exit_code": EXIT_CONFIG_ERROR, "error": message}))
+        return
+    human = message
+    if for_check_llm and message.startswith("No ") and message.endswith("."):
+        human = message[:-1] + ", then run 'tancat check-llm' again."
+    print(f"ERROR: {human}", file=sys.stderr)
+
+
+def _is_unreachable_error(exc: BaseException) -> bool:
+    """True when an exception is a model-server connection failure."""
+    text = str(exc).lower()
+    return any(
+        token in text
+        for token in (
+            "winerror 10061",
+            "connection refused",
+            "actively refused",
+            "no connection could be made",
+            "failed to establish a new connection",
+            "all connection attempts failed",
+            "connecterror",
+        )
+    )
+
+
+def _plain_run_error(exc: BaseException, provider: str, base_url: str) -> str:
+    """Map a pipeline failure to a plain customer sentence."""
+    missing = _plain_missing_key_error(provider)
+    if missing:
+        return missing
+    text = str(exc)
+    if _is_unreachable_error(exc):
+        return (
+            f"Could not reach your model server at {base_url}. "
+            "Start your model server or change the model address, then run again."
+        )
+    if "api key is required" in text.lower():
+        return (
+            _plain_missing_key_error(provider)
+            or "The model provider is not configured. Enter the missing setting and try again."
+        )
+    return text
 
 
 def _licence_refusal() -> str:
@@ -239,8 +315,7 @@ def _add_run_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--storage-root",
         default="",
-        help="Base directory for the workspace (default: repo root). The CI action passes "
-        "$GITHUB_WORKSPACE so generated artifacts persist to the runner.",
+        help="Folder for generated tests and evidence (default: Documents\\TanCat on Windows, ~/TanCat elsewhere).",
     )
     pom_group = parser.add_mutually_exclusive_group()
     pom_group.add_argument(
@@ -312,8 +387,7 @@ def _add_run_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--ignore-file",
         default="",
-        help="Path to .ai-test-ignore.yml. Today run loads it and counts its entries "
-        "(printed as 'ignores loaded'); it does not gate generation yet.",
+        help="Path to an ignore file; ignored entries are counted and shown in the run summary.",
     )
     parser.add_argument(
         "--jira-project-key",
@@ -324,22 +398,8 @@ def _add_run_arguments(parser: argparse.ArgumentParser) -> None:
             "menu and the UI edit), then TEST."
         ),
     )
-    parser.add_argument(
-        "--skeleton-file",
-        default="",
-        help=(
-            "Reuse a recorded skeleton instead of generating one (fixed-input parity runs). "
-            "Env parity seam: TANCAT_PARITY_SKELETON_FILE."
-        ),
-    )
-    parser.add_argument(
-        "--conditions-file",
-        default="",
-        help=(
-            "JSON list of fixed conditions [{id,text,expected,type?}] - skips spec analysis "
-            "(fixed-input parity runs). Env parity seam: TANCAT_PARITY_CONDITIONS_FILE."
-        ),
-    )
+    parser.add_argument("--skeleton-file", default="", help=argparse.SUPPRESS)
+    parser.add_argument("--conditions-file", default="", help=argparse.SUPPRESS)
     parser.add_argument(
         "--danger-zone", action="store_true", help="Allow a non-allow-listed URL (prod smoke/load testing only)"
     )
@@ -481,28 +541,21 @@ def run(args: argparse.Namespace) -> int:
     from src.cli.session import resolve_connection
     from src.llm_providers import ProviderConfigError
     from src.settings_store import load_setting
+    from src.usage_meter import POM_REQUIRES_PRO_MESSAGE, ci_runs_refusal, pom_allowed
 
     # --- config validation -------------------------------------------------
     if not args.url:
-        print("ERROR: --url is required", file=sys.stderr)
+        _emit_config_error(args, "--url is required")
         return EXIT_CONFIG_ERROR
     raw_consent = str(getattr(args, "consent_mode", "") or "")
     if raw_consent and raw_consent not in CONSENT_MODES:
-        print(
-            f"ERROR: --consent-mode must be one of {', '.join(CONSENT_MODES)}; got '{raw_consent}'",
-            file=sys.stderr,
-        )
+        _emit_config_error(args, f"--consent-mode must be one of {', '.join(CONSENT_MODES)}; got '{raw_consent}'")
         return EXIT_CONFIG_ERROR
     consent_mode = raw_consent or normalize_consent_mode(str(load_setting("consent_mode", "") or ""))
-    from src.usage_meter import POM_REQUIRES_PRO_MESSAGE, pom_allowed
-
     pom_claim = pom_allowed()
     if bool(getattr(args, "pom", False)):
         if not pom_claim:
-            if args.json:
-                print(json.dumps({"ok": False, "exit_code": EXIT_CONFIG_ERROR, "error": POM_REQUIRES_PRO_MESSAGE}))
-            else:
-                print(f"ERROR: {POM_REQUIRES_PRO_MESSAGE}", file=sys.stderr)
+            _emit_config_error(args, POM_REQUIRES_PRO_MESSAGE)
             return EXIT_CONFIG_ERROR
         pom_mode = True
     elif bool(getattr(args, "no_pom", False)):
@@ -517,17 +570,24 @@ def run(args: argparse.Namespace) -> int:
     try:
         urlparse(args.url)
     except ValueError as exc:
-        print(f"ERROR: invalid --url: {exc}", file=sys.stderr)
+        _emit_config_error(args, f"invalid --url: {exc}")
         return EXIT_CONFIG_ERROR
 
     header_error = _apply_extra_headers(list(getattr(args, "header", []) or []))
     if header_error:
-        print(f"ERROR: {header_error}", file=sys.stderr)
+        _emit_config_error(args, header_error)
         return EXIT_CONFIG_ERROR
 
     allowed_domains = [d.strip() for d in args.allowed_domains.split(",") if d.strip()]
 
-    story_text = _resolve_story(args.story)
+    try:
+        story_text = _resolve_story(args.story)
+    except FileNotFoundError:
+        _emit_config_error(args, f"Story file not found: {args.story}")
+        return EXIT_CONFIG_ERROR
+    except OSError as exc:
+        _emit_config_error(args, f"Could not read the story file: {exc}")
+        return EXIT_CONFIG_ERROR
 
     try:
         if not story_text.strip():
@@ -540,7 +600,7 @@ def run(args: argparse.Namespace) -> int:
         ignore_spec = load_ignore_spec(args.ignore_file or None)
         credential_profile = _parse_credential_profile(args.credential_profile) if args.credential_profile else None
     except ValueError as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
+        _emit_config_error(args, str(exc))
         return EXIT_CONFIG_ERROR
 
     try:
@@ -552,10 +612,10 @@ def run(args: argparse.Namespace) -> int:
             base_url_flag=args.llm_base_url,
             model_flag=args.model,
         )
-    except ValueError as exc:
-        # d-0132: an unknown --provider refuses here instead of inheriting the
-        # Ollama defaults and failing later as an unreachable endpoint.
-        print(f"ERROR: {exc}", file=sys.stderr)
+    except ValueError:
+        # d-0132: an unknown --provider is a configuration answer (exit code 2),
+        # stated in plain words instead of a list of internal ids.
+        _emit_config_error(args, "The model provider is not configured. Enter the missing setting and try again.")
         return EXIT_CONFIG_ERROR
     provider = connection.provider
     base_url = connection.base_url
@@ -569,20 +629,19 @@ def run(args: argparse.Namespace) -> int:
 
         os.environ[api_key_env_var(provider)] = args.llm_api_key
 
-    # --- licence gate (j-0309, t-1470) --------------------------------------
-    # Report-only by default: the free tier is a legitimate way to run, so a
-    # deployment without a licence is never refused unless it asks to be.
-    #
-    # AITEST_ENFORCE_LICENSING=1 means: a run needs an activated licence key for this
-    # build. Missing, refused, or past the update window all refuse, with the reason
-    # and the command that checks it. 0 or unset: nothing refuses.
+    missing_key = _plain_missing_key_error(provider)
+    if missing_key:
+        _emit_config_error(args, missing_key)
+        return EXIT_CONFIG_ERROR
+
+    # --- Pro-only local headless gate (owner decision, j-0597) ------------
+    refusal = ci_runs_refusal()
+    if refusal:
+        _emit_config_error(args, refusal)
+        return EXIT_CONFIG_ERROR
+
+    # --- licence visibility (Phase 6e) -------------------------------------
     license_section = _license_usage_section()
-    if os.environ.get("AITEST_ENFORCE_LICENSING", "0") == "1":
-        refusal = _licence_refusal()
-        if refusal:
-            print(f"ERROR: {refusal}", file=sys.stderr)
-            print("Check the licence with: tancat licence status", file=sys.stderr)
-            return EXIT_CONFIG_ERROR
 
     # --- workspace isolation (AI-029) --------------------------------------
     # t-0591: an explicit --workspace wins; otherwise honour $TANCAT_WORKSPACE
@@ -647,26 +706,24 @@ def run(args: argparse.Namespace) -> int:
     except ProviderConfigError as exc:
         # t-1793: a provider that cannot be built (no key, no endpoint) is a configuration answer -
         # one sentence naming the variable, exit 2, no traceback and no half-run pipeline.
-        if args.json:
-            print(json.dumps({"ok": False, "exit_code": EXIT_CONFIG_ERROR, "error": str(exc)}))
-        else:
-            print(f"ERROR: {exc}", file=sys.stderr)
+        _emit_config_error(args, str(exc))
         return EXIT_CONFIG_ERROR
     except Exception as exc:  # generation failures are exit 1, not a crash
         duration_s = round(time.monotonic() - start, 2)
+        plain_error = _plain_run_error(exc, provider, base_url)
         if args.json:
             print(
                 json.dumps(
                     {
                         "ok": False,
                         "exit_code": EXIT_GENERATION_ERROR,
-                        "error": str(exc),
+                        "error": plain_error,
                         "duration_s": duration_s,
                     }
                 )
             )
         else:
-            print(f"GENERATION FAILED after {duration_s}s: {exc}", file=sys.stderr)
+            print(plain_error, file=sys.stderr)
         return EXIT_GENERATION_ERROR
 
     duration_s = round(time.monotonic() - start, 2)
@@ -776,8 +833,8 @@ def add_check_llm_parser(subparsers: Any) -> argparse.ArgumentParser:
     """Attach the ``tancat check-llm`` subcommand to the product CLI parser."""
     parser = subparsers.add_parser(
         "check-llm",
-        help="Probe the configured LLM endpoint (reachability, key, model, response)",
-        description="Run the same BYO-LLM health probe as the UI/CLI 'Check LLM' action.",
+        help="Check that your model server answers before you generate tests.",
+        description="Check that your model server answers before you generate tests.",
     )
     parser.add_argument(
         "--provider",
@@ -808,17 +865,23 @@ def add_check_llm_parser(subparsers: Any) -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON on stdout")
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="Show the technical details: provider, address, timing and raw errors.",
+    )
     return parser
 
 
 def check_llm_main(args: argparse.Namespace) -> int:
     """Run the health probe. Exit 0 when healthy, 1 otherwise."""
     from src.cli.session import describe_connection, resolve_connection
-    from src.llm_health import build_client, check_llm, render_report
+    from src.llm_health import build_client, check_llm, render_details, render_report
 
+    verbose = bool(getattr(args, "verbose", False))
     header_error = _apply_extra_headers(list(getattr(args, "header", []) or []))
     if header_error:
-        print(f"ERROR: {header_error}", file=sys.stderr)
+        _emit_config_error(args, header_error)
         return EXIT_CONFIG_ERROR
 
     # d-0132: resolve and validate BEFORE anything is built, with the flag first and the
@@ -831,12 +894,16 @@ def check_llm_main(args: argparse.Namespace) -> int:
             model_flag=args.model,
         )
     except ValueError as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
+        _emit_config_error(args, str(exc))
         return EXIT_CONFIG_ERROR
     provider = connection.provider
     base_url = connection.base_url
     model = connection.model
-    if not args.json:
+    missing_key = _plain_missing_key_error(provider)
+    if missing_key:
+        _emit_config_error(args, missing_key, for_check_llm=True)
+        return EXIT_CONFIG_ERROR
+    if verbose and not args.json:
         for line in describe_connection(connection):
             print(line)
     from src.llm_providers import ProviderConfigError
@@ -845,7 +912,14 @@ def check_llm_main(args: argparse.Namespace) -> int:
         client = build_client(provider, base_url=base_url or None, model=model or None)
     except ProviderConfigError as exc:
         # t-1793: a missing key or endpoint is one sentence naming the variable, not a traceback.
-        print(f"ERROR: {exc}", file=sys.stderr)
+        _emit_config_error(args, str(exc))
+        return EXIT_CONFIG_ERROR
+    except ValueError:
+        _emit_config_error(
+            args,
+            _plain_missing_key_error(provider)
+            or "The model provider is not configured. Enter the missing setting and try again.",
+        )
         return EXIT_CONFIG_ERROR
     result = check_llm(client, requested_model=model or None)
 
@@ -876,8 +950,9 @@ def check_llm_main(args: argparse.Namespace) -> int:
         )
     else:
         print(render_report(result))
-        if not result.ok:
-            print("\nFix: start your LLM server or correct the provider settings, then run 'tancat check-llm' again.")
+        if verbose:
+            print()
+            print(render_details(result))
     return EXIT_OK if result.ok else EXIT_GENERATION_ERROR
 
 

@@ -75,7 +75,7 @@ def test_plan_gate_cancel_leaves_generation_locked(capsys: pytest.CaptureFixture
     assert "Built 1 requirement." in out
     assert "Living Test Plan" not in out
     assert "Plan built" not in out
-    assert "Requirements not signed off" in out
+    assert "Requirements not approved" in out
 
 
 # ── parse_target_urls ───────────────────────────────────────────────────
@@ -393,9 +393,8 @@ class TestTestTableInteractive:
         assert len(session.test_table.rows) == 2  # type: ignore[union-attr]
         assert session.test_table.bulk_confirmed_row_ids == {"T01", "T02"}  # type: ignore[union-attr]
         captured = capsys.readouterr()
-        assert "bulk" in captured.out
         assert "Test Cases" in captured.out
-        assert "All test cases confirmed in bulk" in captured.out
+        assert "All 2 test cases confirmed. You can run the pipeline now." in captured.out
         assert "Test Table" not in captured.out
 
     def test_use_plan_as_it_is_leaves_table_unconfirmed(self, capsys: pytest.CaptureFixture) -> None:
@@ -428,7 +427,7 @@ class TestTestTableInteractive:
         mock_build.assert_not_called()
         assert session.test_table is None
         captured = capsys.readouterr()
-        assert "not signed off" in captured.out
+        assert "not approved" in captured.out
 
     def test_requires_plan_to_exist(self, capsys: pytest.CaptureFixture) -> None:
         session = Session()

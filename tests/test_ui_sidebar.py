@@ -264,8 +264,8 @@ def test_sidebar_activation_valid_key_sets_pro_and_shows_dates(tmp_path: Path, m
     SidebarConfig._render_license_entry(status)
     captions = [text for kind, text in panel.sidebar.calls if kind == "caption"]
     assert any("Activated: 2026-11-26" in c for c in captions), captions
-    assert any("Updates to: 2027-11-26" in c for c in captions), captions
-    assert sum("Updates to:" in c for c in captions) == 1, captions
+    assert any("Updates included until: 2027-11-26" in c for c in captions), captions
+    assert sum("Updates included until:" in c for c in captions) == 1, captions
     assert not any("updates to 2027-11-26" in c for c in captions), captions
     assert any("Checked again when you update" in c for c in captions), captions
 

@@ -77,17 +77,49 @@ def _parse_iso(value: str | None) -> datetime | None:
 
 
 _UPGRADE_PROMPT = (
-    "Pro removes the cap and adds the Jira-ready Markdown report, POM and CI runs; request a licence at tancat.dev."
+    "Buy a licence at tancat.dev to remove the cap and add the Jira-ready Markdown report, "
+    "Page Object Model mode and CI runs."
 )
 
 #: The one sentence every surface shows when POM mode is asked for on a licence
 #: without the Pro ``pom`` claim.
-POM_REQUIRES_PRO_MESSAGE = "Page Object Model is a Pro feature - request a licence key at tancat.dev and activate it."
+POM_REQUIRES_PRO_MESSAGE = (
+    "Page Object Model mode is a Pro feature. Buy a licence at tancat.dev, then run 'tancat licence activate <KEY>'."
+)
 
 #: The one sentence every surface shows for the Pro-only Jira project key.
 #: Neutral wording: the CLI menu and the UI show the same sentence, and it names
 #: no screen that only the browser UI has.
-JIRA_REQUIRES_PRO_MESSAGE = "Jira Project Key is a Pro feature - request a licence key at tancat.dev and activate it."
+JIRA_REQUIRES_PRO_MESSAGE = "The Jira-ready Markdown report is a Pro feature. Buy a licence at tancat.dev to use it."
+
+#: The one sentence for the Pro-only local headless commands (``tancat run`` and
+#: ``tancat run-tests``). Free keeps the interactive CLI and the browser UI.
+CI_REQUIRES_PRO_MESSAGE = (
+    "This command needs a Pro licence. Buy a licence at tancat.dev, then run 'tancat licence activate <KEY>'."
+)
+
+
+def ci_runs_allowed() -> bool:
+    """True when the local headless commands may run: a valid Pro licence.
+
+    ``tancat run`` and ``tancat run-tests`` are Pro-only. The internal
+    ``AITEST_SELF_TEST=1`` path is set by the Action's own entrypoint in its
+    hermetic self-test mode only; ``AITEST_ENFORCE_FREE_TIER=0`` remains the
+    self-hoster override used by the existing gates.
+    """
+    if os.environ.get("AITEST_ENFORCE_FREE_TIER", "1") == "0":
+        return True
+    if os.environ.get("AITEST_SELF_TEST", "") == "1":
+        return True
+    from src.licensing.license import license_status
+
+    status = license_status()
+    return status.may_run and "ci_runs" in status.claims
+
+
+def ci_runs_refusal() -> str:
+    """The sentence that refuses a local headless run without Pro, or "" when allowed."""
+    return "" if ci_runs_allowed() else CI_REQUIRES_PRO_MESSAGE
 
 
 def jira_key_allowed() -> bool:
@@ -497,7 +529,7 @@ class UsageMeter:
             reset_day = _day_month(summary.next_run_free_at)
             resets = f" Your next free run returns on {reset_day}." if reset_day else ""
             raise FreeTierLimitError(
-                f"Free tier run limit reached ({summary.runs_used}/{summary.runs_limit} runs in the current 30-day window)."
+                f"Free tier run limit reached ({summary.runs_used}/{summary.runs_limit} runs in the last 30 days)."
                 f"{resets} {_UPGRADE_PROMPT}",
                 run_remaining=remaining,
                 export_remaining=summary.exports_remaining or 0,
@@ -531,7 +563,7 @@ class UsageMeter:
                 resets = f" Your next free export returns on {reset_day}." if reset_day else ""
                 raise FreeTierLimitError(
                     f"Free tier evidence-export limit reached "
-                    f"({summary.exports_used}/{summary.exports_limit} exports in the current 30-day window)."
+                    f"({summary.exports_used}/{summary.exports_limit} exports in the last 30 days)."
                     f"{resets} {_UPGRADE_PROMPT}",
                     run_remaining=summary.runs_remaining or 0,
                     export_remaining=0,
@@ -541,7 +573,7 @@ class UsageMeter:
             return
         summary = self.summary()
         raise FreeTierLimitError(
-            f"The Jira-ready Markdown report requires a paid tier. {_UPGRADE_PROMPT}",
+            "The Jira-ready Markdown report is a Pro feature. Buy a licence at tancat.dev to use it.",
             run_remaining=summary.runs_remaining or 0,
             export_remaining=summary.exports_remaining or 0,
         )
@@ -575,20 +607,19 @@ def free_tier_line(summary: UsageSummary) -> str:
     """The one line that says how much free capacity is left, and when it returns."""
     if summary.runs_limit is None:
         return ""
-    remaining = f"Free tier: {summary.runs_remaining} of {summary.runs_limit} runs left this month"
+    remaining = f"Free tier: {summary.runs_remaining} of {summary.runs_limit} runs left in the last 30 days"
     if summary.exports_limit is not None:
         remaining += f"; {summary.exports_remaining} of {summary.exports_limit} evidence exports left"
     line = f"{remaining}."
     resets: list[str] = []
     run_day = _day_month(summary.next_run_free_at)
     if run_day:
-        resets.append(f"next run resets on {run_day}")
+        resets.append(f"Next free run slot returns on {run_day}.")
     export_day = _day_month(summary.next_export_free_at)
     if export_day:
-        resets.append(f"next export resets on {export_day}")
+        resets.append(f"Next free export slot returns on {export_day}.")
     if resets:
-        joined = "; ".join(resets)
-        line += " " + joined[:1].upper() + joined[1:] + "."
+        line += " " + " ".join(resets)
     return line
 
 
@@ -613,8 +644,15 @@ def free_tier_limit_line(summary: UsageSummary) -> str:
         )
     if not returns:
         return ""
-    caps = "these caps" if len(returns) == 2 else "this cap"
-    return f"Free-tier limit reached: {' and '.join(returns)}; Pro removes {caps} and adds the Jira-ready Markdown report, POM and CI runs."
+    if "run" in " ".join(returns):
+        lead = f"Free tier run limit reached ({summary.runs_used}/{summary.runs_limit} runs in the last 30 days)."
+    else:
+        lead = (
+            f"Free tier evidence-export limit reached "
+            f"({summary.exports_used}/{summary.exports_limit} exports in the last 30 days)."
+        )
+    returns_text = " and ".join(returns)
+    return f"{lead} {returns_text[:1].upper()}{returns_text[1:]}".rstrip(".") + f". {_UPGRADE_PROMPT}"
 
 
 def _epoch(now: datetime | None) -> int | None:

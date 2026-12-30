@@ -113,7 +113,7 @@ Each answer is one sentence, and none of them asks you to pay again:
 | The key is on its maximum number of machines | release it on the other machine, or email support |
 | The key is not recognised | check it against your order email; nothing on this machine changed |
 | The machine was already released from this key | enter the key again to activate it here |
-| The licence service cannot be reached | the product runs on the free tier until you connect and retry |
+| The licence service cannot be reached | the product runs on the Free tier until you connect and retry |
 
 A refused activation never removes a licence this machine already holds. For CI,
 see [CI and headless runs](#ci-and-headless-runs).
@@ -124,9 +124,9 @@ Activate once, then reuse the stored licence:
 
 1. Run `tancat licence activate <KEY>` on a machine you control.
 2. Copy the licence file. `tancat licence status` prints its path.
-3. Set `TANCAT_LICENCE_FILE` to that path in CI. Every run and `tancat run` reads it, with no relay call.
+3. Set `TANCAT_LICENCE_FILE` to that path in CI. `tancat run` and `tancat run-tests` read it, with no relay call, and both require a valid Pro licence.
 
-Do not activate the same key in each build: activation is once per machine, and a build is a new machine. If the file is missing, the product runs on the Free tier, and `tancat licence status` says how to activate it.
+Do not activate the same key in each build: activation is once per machine, and a build is a new machine. If the file is missing or the licence is not Pro, the local headless commands refuse with exit code 2 and name the activation command; Free keeps the interactive CLI and the browser UI. `tancat licence status` says how to activate it.
 
 For the CI commands, licence-file setup and a GitHub Actions example, see
 [CLI and CI](../guides/cli-and-ci.md).

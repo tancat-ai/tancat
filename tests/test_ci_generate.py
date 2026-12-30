@@ -27,6 +27,12 @@ ECOMMERCE_STORY = (
 )
 
 
+@pytest.fixture(autouse=True)
+def _bypass_pro_gate_for_driver_tests(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These drive-pipeline tests are not about the Pro headless gate."""
+    monkeypatch.setenv("AITEST_SELF_TEST", "1")
+
+
 def _free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))

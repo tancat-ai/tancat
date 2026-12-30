@@ -15,7 +15,7 @@ for scripted runs, machines without a desktop, or CI.
 |---|---|
 | Paste a story, review the requirements to test and the test cases, run tests and inspect evidence in one place | The browser UI (`tancat ui`) |
 | Do the same steps from a terminal with numbered menus | The interactive CLI (`tancat`) |
-| Generate or run tests from a script or scheduled job | Headless commands (`tancat run`, `tancat run-tests`) |
+| Generate or run tests from a script or scheduled job | Headless commands (`tancat run`, `tancat run-tests`), with a Pro licence |
 | Run generation and tests in a pull request and post a summary comment | The GitHub Action (`tancat-ai/tancat@v1`) |
 
 ## The interactive CLI
@@ -43,14 +43,15 @@ for the same project - see
 
 ## Headless commands
 
-Headless commands are for scripts and CI. Install the tool as above, then run
-`tancat` commands directly. From a checkout, use `uv run tancat ...` or the
-project environment.
+Headless commands are for scripts and CI, and require a valid Pro licence;
+Free keeps the interactive CLI and the browser UI. Install the tool as above,
+then run `tancat` commands directly. From a checkout, use `uv run tancat ...`
+or the project environment.
 
 | Command | What it does |
 |---|---|
-| `tancat run --story story.md --url https://staging.example.com` | Generates a test package from the story, without opening the UI. `--story` takes a file path or inline story text; `--url` is the target site. Optional flags include `--criteria`, `--workspace`, `--pom`/`--no-pom`, `--consent-mode auto-dismiss\|leave-as-is`, provider settings (`--provider`, `--model`, `--llm-base-url`, `--llm-api-key`), `--json`, and the staging safety flags. Run `tancat run --help` for the full list and the URL allow-list. |
-| `tancat run-tests <package-dir>` | Runs the tests in a package the pipeline wrote, for example `Documents\TanCat\runs\<run-id>\package` on Windows (`~/TanCat/runs/<run-id>/package` elsewhere). Add `--test NAME` to run matching tests only, or `--json` for one JSON result. |
+| `tancat run --story story.md --url https://staging.example.com` | Generates a test package from the story, without opening the UI. Requires a valid Pro licence. `--story` takes a file path or inline story text; `--url` is the target site. Optional flags include `--criteria`, `--workspace`, `--pom`/`--no-pom`, `--consent-mode auto-dismiss\|leave-as-is`, provider settings (`--provider`, `--model`, `--llm-base-url`, `--llm-api-key`), `--json`, and the staging safety flags. Run `tancat run --help` for the full list and the URL allow-list. |
+| `tancat run-tests <package-dir>` | Requires a valid Pro licence. Runs the tests in a package the pipeline wrote, for example `Documents\TanCat\runs\<run-id>\package` on Windows (`~/TanCat/runs/<run-id>/package` elsewhere). Add `--test NAME` to run matching tests only, or `--json` for one JSON result. |
 | `tancat doctor` | Checks this machine: uv, Python, browser, model endpoint, licence, workspace and UI port. Each line is `OK` or `FAIL`, and a `FAIL` prints the fix. Add `--json` for the installer and CI. |
 | `tancat check-llm` | Probes the configured LLM endpoint for reachability, key, model and response. Accepts `--provider`, `--model`, `--llm-base-url`, repeatable `--header KEY:VALUE`, and `--json`. |
 | `tancat licence activate <KEY>` | Activates your licence key once on this machine. |
@@ -100,8 +101,10 @@ every build.
 
 Every run reads the stored licence with no relay call. Do not activate the same
 key in each build: activation is once per machine, and a build is a new machine.
-If the file is missing, TanCat runs on the Free tier and `tancat licence status`
-says how to activate it. For the licence rules and update window, see
+If the file is missing or the licence is not Pro, `tancat run` and
+`tancat run-tests` refuse with exit code 2 and say how to activate it. Free keeps
+the interactive CLI and the browser UI. `tancat licence status` shows the stored
+licence; for the licence rules and update window, see
 [CI and headless runs](../reference/licensing.md#ci-and-headless-runs).
 
 Updates to TanCat are released as installable Python packages. A licence key is

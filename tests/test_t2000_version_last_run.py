@@ -63,8 +63,8 @@ def test_version_line_reads_the_last_run_from_the_run_layout(tmp_path: Path, mon
     from src.cli.main import _version_info
 
     text = _version_info()
-    assert "Provider openai, model gpt-4o-mini (the last run)" in text, text
-    assert "saved setting" not in text
+    assert "Model: OpenAI (cloud), model gpt-4o-mini (the last run)" in text, text
+    assert "not checked yet" not in text
 
 
 def test_version_line_prefers_a_newer_run_over_an_older_legacy_package(
@@ -81,7 +81,7 @@ def test_version_line_prefers_a_newer_run_over_an_older_legacy_package(
     from src.cli.main import _version_info
 
     text = _version_info()
-    assert "Provider openai, model gpt-4o-mini (the last run)" in text, text
+    assert "Model: OpenAI (cloud), model gpt-4o-mini (the last run)" in text, text
     assert "legacy-provider" not in text
 
 
@@ -97,8 +97,8 @@ def test_version_line_still_reads_a_legacy_generated_tests_package(
     from src.cli.main import _version_info
 
     text = _version_info()
-    assert "Provider anthropic, model claude-sonnet (the last run)" in text, text
-    assert "saved setting" not in text
+    assert "Model: anthropic, model claude-sonnet (the last run)" in text, text
+    assert "not checked yet" not in text
 
 
 def test_version_line_with_no_saved_run_says_saved_setting(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -109,6 +109,6 @@ def test_version_line_with_no_saved_run_says_saved_setting(tmp_path: Path, monke
     from src.cli.main import _version_info
 
     text = _version_info()
-    assert "saved setting" in text, text
+    assert "Model: not checked yet (OpenAI-Compatible (local), default model llama)" in text, text
     assert "the last run" not in text
-    assert "$LLM_PROVIDER" in text
+    assert "$LLM_PROVIDER" not in text

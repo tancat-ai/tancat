@@ -97,14 +97,15 @@ def test_browser_present_reports_the_build(tmp_path: Path) -> None:
 
     result = doctor.check_browser([build])
     assert result.ok is True
-    assert "chromium-1255" in result.detail
-    assert str(tmp_path) in result.detail
+    assert result.detail == "Chromium files are installed (not launched)."
+    assert "chromium-1255" in result.details
+    assert str(tmp_path) in result.details
 
 
 def test_browser_missing_names_the_install_command(tmp_path: Path) -> None:
     result = doctor.check_browser([tmp_path / "chromium-1255"])
     assert result.ok is False
-    assert "Playwright cannot start Chromium" in result.detail
+    assert "Chromium browser files are missing" in result.detail
     assert "chromium-1255" in result.detail
     assert result.fix == "tancat install-browser"
 
@@ -179,8 +180,9 @@ def test_model_endpoint_answering_names_what_was_found() -> None:
 def test_model_endpoint_unreachable_names_the_three_ports_and_the_next_step() -> None:
     result = doctor.check_model(None, provider=LOCAL.provider)
     assert result.ok is False
-    assert "8080, 11434 or 1234" in result.detail
+    assert result.detail == "No local AI model answered."
     assert "LM Studio, Ollama or llama.cpp" in result.fix
+    assert "Configure LLM" in result.fix
     assert "tancat doctor" in result.fix
 
 
@@ -197,8 +199,8 @@ def test_free_install_passes_and_names_the_tier_and_the_activation_command() -> 
     state = LicenceState(source="none", tier="free", window_end=None, path=None)
     result = doctor.check_licence(state, build=date(2026, 11, 13))
     assert result.ok is True
-    assert "free tier" in result.detail
-    assert "Free Community" in result.detail
+    assert "Free tier" in result.detail
+    assert "Free Community" not in result.detail
     assert "tancat licence activate <KEY>" in result.detail
     assert result.fix == ""
 
@@ -292,13 +294,13 @@ def test_workspace_writable_passes_and_creates_a_missing_folder(tmp_path: Path) 
     result = doctor.check_workspace(target)
     assert result.ok is True
     assert target.is_dir()
-    assert "writable" in result.detail
+    assert "can be written to" in result.detail
 
 
 def test_workspace_not_writable_names_the_environment_variable(tmp_path: Path) -> None:
     result = doctor.check_workspace(tmp_path, write_probe=lambda _: "Permission denied")
     assert result.ok is False
-    assert "not writable" in result.detail
+    assert "cannot be written to" in result.detail
     assert "Permission denied" in result.detail
     assert "TANCAT_WORKSPACE" in result.fix
 
@@ -450,7 +452,7 @@ def test_the_human_run_explains_the_wait_before_it_starts(
 
     lines = capsys.readouterr().out.strip().splitlines()
     assert lines[0] == "tancat doctor - checking this machine"
-    assert lines[1] == "The model check tries 8080, 11434 and 1234, up to one second each."
+    assert lines[1] == "The model check looks for a local AI model, up to one second each."
     assert "tancat doctor - checking this machine" not in "\n".join(lines[2:])
 
 
@@ -499,7 +501,7 @@ def test_a_free_install_makes_doctor_exit_zero(
 
     assert cli_main.main(["doctor"]) == 0
     out = capsys.readouterr().out
-    assert "free tier" in out
+    assert "Free tier" in out
     assert "FAIL" not in out
     assert "Nothing to do" in out
 
@@ -516,7 +518,7 @@ def test_a_free_install_is_ok_in_json_with_the_tier_named(
     payload = json.loads(capsys.readouterr().out)
     licence = next(item for item in payload if item["check"] == "licence")
     assert licence["ok"] is True
-    assert "free tier" in licence["detail"]
+    assert "Free tier" in licence["detail"]
     assert licence["fix"] == ""
 
 

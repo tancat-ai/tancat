@@ -119,8 +119,7 @@ class TestUnknownProviderIsRefused:
 
         assert run(args) == 2
         err = capsys.readouterr().err
-        assert "unknown LLM provider 'bogus'" in err
-        assert "openai-compatible" in err  # the refusal names the real choices
+        assert "The model provider is not configured. Enter the missing setting and try again." in err
 
     def test_known_provider_still_defaults(self) -> None:
         assert get_provider_defaults("openai-local") == ("http://localhost:8080", "llama")
@@ -130,27 +129,24 @@ class TestVersionAndDiscoverability:
     def test_version_line_carries_the_build_facts(self) -> None:
         text = _version_info()
         assert text.startswith("tancat ")
-        assert "(commit " in text
+        assert "commit unknown" not in text
         assert f"Python {sys.version_info.major}.{sys.version_info.minor}" in text
         assert " on " in text  # platform
-        assert "Provider " in text and "model " in text
+        assert text.splitlines()[-1].startswith("Model: ")
 
     def test_help_mentions_the_short_version_flag(self) -> None:
         assert "-V" in _USAGE
 
-    def test_help_shows_one_pasteable_first_run(self) -> None:
-        assert "First run" in _USAGE
-        assert "tancat run --story" in _USAGE
-        assert "--url" in _USAGE
+    def test_help_shows_one_plain_start(self) -> None:
+        assert "Start here:" in _USAGE
+        assert "tancat          Open the interactive menu" in _USAGE
+        assert "tancat run --help" in _USAGE
+        assert "Docs: https://tancat.dev/docs/" in _USAGE
 
-    def test_help_names_the_target_url_walkthrough_step(self) -> None:
-        """main.py:609-613 skipped the 'Enter Target URLs' step the menu really has."""
-        assert "Enter Target URLs" in _USAGE
-
-    def test_help_makes_the_evidence_cli_discoverable(self) -> None:
-        assert "python -m cli.evidence_cli search" in _USAGE
-        assert "python -m cli.evidence_cli detail" in _USAGE
-        assert "python -m cli.evidence_cli export" in _USAGE
+    def test_help_names_the_script_commands(self) -> None:
+        assert "tancat run-tests --help" in _USAGE
+        assert "tancat licence --help" in _USAGE
+        assert "tancat doctor" in _USAGE
 
     def test_help_says_pom_is_off_by_default(self) -> None:
         parser = build_run_parser()
@@ -162,5 +158,6 @@ class TestVersionAndDiscoverability:
         parser = build_run_parser()
         action = next(a for a in parser._actions if getattr(a, "dest", "") == "ignore_file")
         help_text = " ".join((action.help or "").split())
-        assert "counts" in help_text
+        assert "ignored entries are counted" in help_text
+        assert "run summary" in help_text
         assert "7b" not in help_text

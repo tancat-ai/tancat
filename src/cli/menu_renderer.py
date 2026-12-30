@@ -15,7 +15,6 @@ import sys
 import time
 from pathlib import Path
 
-from src.browser_utils import CONSENT_MODES
 from src.journey_models import validate_journey_action
 from src.provider_config import (
     LOCAL_MODEL_LIST_TIMEOUT,
@@ -109,6 +108,11 @@ _RAISE_ON_NAV = False
 def set_raise_on_nav(value: bool) -> None:
     global _RAISE_ON_NAV
     _RAISE_ON_NAV = value
+
+
+def is_interactive_nav() -> bool:
+    """True while the interactive session is driving the menus."""
+    return _RAISE_ON_NAV
 
 
 def _nav_or_return(action: str, fallback: int) -> int:
@@ -415,6 +419,48 @@ def pause_nav(back: int | None = BACK_MAIN, main: bool = True) -> None:
     nav_input()
 
 
+# -- Plain labels ----------------------------------------------------------
+
+_CONSENT_CHOICES: tuple[tuple[str, str], ...] = (
+    ("auto-dismiss", "Close cookie banners automatically"),
+    ("leave-as-is", "Leave cookie banners alone"),
+)
+
+
+def consent_mode_label(mode: str) -> str:
+    for value, label in _CONSENT_CHOICES:
+        if value == mode:
+            return label
+    return mode
+
+
+def consent_state_label(mode: str) -> str:
+    if mode == "auto-dismiss":
+        return "close them automatically"
+    if mode == "leave-as-is":
+        return "leave them as they are"
+    return mode
+
+
+def consent_result_label(mode: str) -> str:
+    if mode == "auto-dismiss":
+        return "close them automatically."
+    if mode == "leave-as-is":
+        return "leave them as they are."
+    return f"{mode}."
+
+
+def model_state_label(session: object) -> str:
+    from src.provider_config import PROVIDER_LABELS
+
+    provider = str(getattr(session, "provider", "") or "")
+    model_name = str(getattr(session, "model_name", "") or "")
+    label = PROVIDER_LABELS.get(provider, provider or "not set up yet")
+    checked = getattr(session, "model_available", None)
+    suffix = "" if checked is True else " (not checked)"
+    return f"{label}, model {model_name or '(not set)'}{suffix}"
+
+
 # ── LLM configuration ─────────────────────────────────────────────────────
 
 
@@ -475,14 +521,18 @@ def _get_available_models(provider_name: str, provider_url: str) -> list[str]:
             response = httpx.get(f"{provider_url.rstrip('/')}/models", timeout=8.0, headers=headers)
             response.raise_for_status()
             return [m["id"] for m in response.json().get("data", [])]
-    except httpx.ConnectError as e:
-        print(yellow(f"  ⚠ Cannot connect to {provider_url}: {e} — run 'Check LLM', or start your LLM server."))
-    except httpx.TimeoutException as e:
-        print(yellow(f"  ⚠ Connection to {provider_url} timed out: {e} — run 'Check LLM', or start your LLM server."))
-    except httpx.HTTPStatusError as e:
-        print(yellow(f"  ⚠ HTTP error from {provider_url}: {e.response.status_code} — check the URL and key."))
-    except Exception as e:
-        print(yellow(f"  ⚠ Failed to list models: {e} — run 'Check LLM' for the full report."))
+    except httpx.ConnectError:
+        print(yellow(f"  Could not reach {provider_url}. Start your model server, or use another address."))
+    except httpx.TimeoutException:
+        print(yellow(f"  Could not reach {provider_url} in time. Start your model server, or use another address."))
+    except httpx.HTTPStatusError:
+        print(
+            yellow(
+                f"  Could not list models: the server at {provider_url} answered with an error. Check the address and key."
+            )
+        )
+    except Exception:
+        print(yellow(f"  Could not list models from {provider_url}."))
     return []
 
 
@@ -603,7 +653,7 @@ def configure_llm(provider: str, base_url: str, model_name: str) -> tuple[str, s
         sync_openai_api_key_to_env(provider_key, api_key)
 
     # A generic compatible endpoint has no safe default URL — require one.
-    url = read_optional("  Base URL", default_url) if default_url else read_non_empty("  Base URL")
+    url = read_optional("  Model address", default_url) if default_url else read_non_empty("  Model address")
 
     models = _get_available_models(provider_key, url)
     if models:
@@ -621,12 +671,15 @@ def configure_llm(provider: str, base_url: str, model_name: str) -> tuple[str, s
         else:
             selected_model = models[0]
     else:
-        print_text(f"\n  Could not auto-detect models for {provider_key}.")
         fallback = model_name or _default_model(provider_key)
+        if fallback:
+            print_text(f"\n  Could not list models. Using the default model: {fallback}.")
+        else:
+            print_text("\n  Could not list models.")
         # Compatible providers have no default model: the user must name one.
         selected_model = read_optional("  Model name", fallback) if fallback else read_non_empty("  Model name")
 
-    print(green(f"  ✓ Provider: {provider_key} | URL: {url} | Model: {selected_model}"))
+    print(green(f"  Saved: {display_name}, {url}, model {selected_model}. Not checked yet."))
     return provider_key, url, selected_model
 
 
@@ -640,52 +693,60 @@ def _default_model(provider: str) -> str:
 
 def collect_user_story() -> str:
     """Let user paste or upload a user story. Returns raw text."""
-    print_header("User Story Input")
+    while True:
+        print_header("User Story Input")
 
-    mode = print_menu(
-        ["Paste Text", "Upload File"],
-        "Input method",
-        shortcuts=[("P", "Paste"), ("U", "Upload")],
-        back=BACK_MAIN,
-    )
+        mode = print_menu(
+            ["Paste Text", "Upload File"],
+            "Input method",
+            shortcuts=[("P", "Paste"), ("U", "Upload")],
+            back=BACK_MAIN,
+        )
+        if mode < 0:
+            return ""
 
-    if mode == 0:
-        _drain_msvcrt_buffer_aggressive()
+        if mode == 0:
+            _drain_msvcrt_buffer_aggressive()
+            render_nav()
+            print_text("\n  Paste your user story and acceptance criteria below.")
+            print_text("  (End with an empty line to finish)")
+            print_text("  ---")
+            lines: list[str] = []
+            try:
+                import sys
+
+                sys.stdout.flush()
+                time.sleep(0.1)
+                while True:
+                    line = nav_input()
+                    if not line and lines:
+                        break
+                    lines.append(line)
+            except EOFError:
+                pass
+            text = "\n".join(lines)
+            if not text.strip():
+                print(yellow("  Enter a story, or press B to go back. Nothing was saved."))
+                pause_nav()
+                continue
+            return text
+
+        # mode == 1: Upload File
         render_nav()
-        print_text("\n  Paste your user story and acceptance criteria below.")
-        print_text("  (End with an empty line to finish)")
-        print_text("  ---")
-        lines: list[str] = []
+        filepath = read_optional("  Enter file path:", "")
+        if not filepath:
+            print(yellow("  No file provided. Please paste text instead."))
+            continue
         try:
-            import sys
-
-            sys.stdout.flush()
-            time.sleep(0.1)
-            while True:
-                line = nav_input()
-                if not line and lines:
-                    break
-                lines.append(line)
-        except EOFError:
-            pass
-        return "\n".join(lines)
-
-    # mode == 1: Upload File
-    render_nav()
-    filepath = read_optional("  Enter file path:", "")
-    if not filepath:
-        print(yellow("  No file provided. Please paste text instead."))
-        return collect_user_story()  # type: ignore[return-value]
-    try:
-        content = Path(filepath).read_text(encoding="utf-8")
-        print(green(f"  Read {len(content)} characters from {filepath}"))
-        return content
-    except FileNotFoundError:
-        print(red(f"  File not found: {filepath}"))
-        return collect_user_story()  # type: ignore[return-value]
-    except Exception as exc:
-        print(red(f"  Error reading file: {exc}"))
-        return collect_user_story()  # type: ignore[return-value]
+            content = Path(filepath).read_text(encoding="utf-8")
+            print(green(f"  Read {len(content)} characters from {filepath}"))
+            return content
+        except FileNotFoundError:
+            print(red(f"  File not found: {filepath}"))
+            pause_nav()
+        except Exception as exc:
+            print(red(f"  Error reading file: {exc}"))
+            pause_nav()
 
 
 # ── URL collection ─────────────────────────────────────────────────────────
@@ -742,15 +803,15 @@ def parse_target_urls(base_url: str, urls_input: str) -> list[str]:
 def collect_consent_mode() -> str:
     """Pick consent handling. Returns an empty string when backed out —
     the caller keeps the current mode in that case."""
-    choices = list(CONSENT_MODES)
+    choices = [label for _value, label in _CONSENT_CHOICES]
     idx = print_menu(
         choices,
-        "Consent handling",
+        "Cookie banners",
         back=BACK_CONSENT,
     )
     if idx < 0:
         return ""
-    return choices[idx]
+    return _CONSENT_CHOICES[idx][0]
 
 
 # ── Authentication / Journey (AI-009 Phase B) ────────────────────────────
@@ -765,12 +826,12 @@ def collect_authentication() -> dict[str, str] | int | None:
         a negative sentinel (BACK_AUTH / BACK_MAIN / -1) when the user backs
         out or quits — the caller must then keep any existing profile.
     """
-    print_header("Authentication (optional)")
+    print_header("Sign-in details (optional)")
 
     choice = print_menu(
-        ["Configure credentials", "Skip (no authentication needed)"],
-        "Authentication",
-        shortcuts=[("C", "Configure"), ("S", "Skip")],
+        ["Enter sign-in details", "Skip (no sign-in needed)"],
+        "Sign-in details",
+        shortcuts=[("E", "Enter"), ("S", "Skip")],
         back=BACK_AUTH,
     )
     if choice < 0:
@@ -778,14 +839,18 @@ def collect_authentication() -> dict[str, str] | int | None:
         # pre-navigation behaviour cleared it, silently losing config).
         return choice
     if choice == 1:
-        print(yellow("  Skipping authentication setup."))
+        print(yellow("  Skipping sign-in details."))
         return None
 
     render_nav(BACK_AUTH)
-    label = read_non_empty("  Profile label (e.g. Standard user):")
+    label = read_non_empty("  Name for this sign-in:")
     username = read_non_empty("  Username:")
-    password = read_non_empty("  Password:")
-    print(green(f"  ✓ Credential profile '{label}' saved (session only — never persisted to disk)."))
+    while True:
+        password = getpass.getpass("  Password (typing is hidden): ")
+        if password.strip():
+            break
+        print(warning("  Password cannot be empty. Please try again."))
+    print(green("  Sign-in details saved for this session only."))
     return {"label": label, "username": username, "password": password}
 
 
@@ -803,11 +868,11 @@ def collect_journey_steps() -> list[dict[str, str]] | int:
         when the user backs out or quits — the caller must then keep any
         existing journey instead of overwriting it with a partial build.
     """
-    print_header("Journey Builder (optional)")
+    print_header("Extra steps before reading the page (optional)")
 
     choice = print_menu(
-        ["Build journey steps", "Skip (use static URL scraping)"],
-        "Journey scraping",
+        ["Add extra steps", "Skip (just read the URL)"],
+        "Extra steps",
         # NOTE: no "B" shortcut here — B is the Back key on this screen now.
         shortcuts=[("S", "Skip")],
         back=BACK_JOURNEY,
@@ -815,7 +880,7 @@ def collect_journey_steps() -> list[dict[str, str]] | int:
     if choice < 0:
         return choice
     if choice == 1:
-        print(yellow("  Skipping journey builder — using static URL scraping."))
+        print(yellow("  Skipped extra steps - TanCat will read the page directly."))
         return []
 
     steps: list[dict[str, str]] = []
@@ -921,31 +986,43 @@ def open_file(path: str) -> None:
 
 
 def list_saved_packages() -> list[dict[str, str]]:
-    """Discover saved test packages in generated_tests/ and return summary dicts.
+    """Discover saved test packages in both the run layout and generated_tests/.
 
-    Returns a list of dicts with keys: name, created_at, test_count, run_count, path.
-    Sorted by created_at descending (newest first).
+    New runs write ``<workspace>/runs/<run-id>/package``; older runs wrote
+    ``generated_tests/<name>``. Both are listed, newest first, with the folder
+    shown relative to the workspace - never a raw personal path on screen.
     """
-    from src.pipeline_artifact_manager import find_existing_packages
+    from src.pipeline_artifact_manager import find_existing_packages, find_existing_run_packages
 
-    packages_dir = get_storage().generated_tests_dir()
-    if not packages_dir.exists():
-        return []
-
-    manifests = find_existing_packages(packages_dir)
+    storage = get_storage()
     results: list[dict[str, str]] = []
-    for manifest in manifests:
-        package_dir = packages_dir / manifest.package_name
-        run_count = manifest.run_results_count
+    for manifest, package_root in find_existing_run_packages(storage.workspace_dir()):
+        run_id = manifest.run_id or package_root.parent.name
         results.append(
             {
                 "name": manifest.package_name,
                 "created_at": manifest.created_at[:19] if manifest.created_at else "unknown",
                 "test_count": str(len(manifest.generated_test_files)),
-                "run_count": str(run_count) if run_count else "0",
-                "path": str(package_dir),
+                "run_count": str(manifest.run_results_count or 0),
+                "path": str(package_root),
+                "folder": f"runs/{run_id}/package",
             }
         )
+    packages_dir = storage.generated_tests_dir()
+    if packages_dir.exists():
+        for manifest in find_existing_packages(packages_dir):
+            package_dir = packages_dir / manifest.package_name
+            results.append(
+                {
+                    "name": manifest.package_name,
+                    "created_at": manifest.created_at[:19] if manifest.created_at else "unknown",
+                    "test_count": str(len(manifest.generated_test_files)),
+                    "run_count": str(manifest.run_results_count or 0),
+                    "path": str(package_dir),
+                    "folder": f"generated_tests/{manifest.package_name}",
+                }
+            )
+    results.sort(key=lambda item: item["created_at"], reverse=True)
     return results
 
 
@@ -954,15 +1031,15 @@ def select_saved_package(packages: list[dict[str, str]]) -> int:
     print_header("Saved Test Packages")
 
     if not packages:
-        print(yellow("  No saved test packages found in generated_tests/"))
+        print(yellow("  No saved test packages yet. Run the pipeline to create one."))
         pause_nav(BACK_PACKAGE)
         return -1
 
     items = []
     for pkg in packages:
         label = f"{pkg['name']} ({pkg['created_at']})"
-        detail = f"{pkg['test_count']} tests, {pkg['run_count']} runs"
-        items.append(f"{label} — {detail}")
+        detail = f"{pkg['test_count']} tests, {pkg['run_count']} runs, folder: {pkg.get('folder', pkg['name'])}"
+        items.append(f"{label} - {detail}")
 
     idx = print_menu(items, "Select a saved package", back=BACK_PACKAGE)
     # Stack cleanup belongs to the pusher (main.py wrapper pops in finally).

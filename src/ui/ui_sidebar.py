@@ -530,14 +530,18 @@ class SidebarConfig:
 
         runs_used, runs_limit = summary.runs_used, summary.runs_limit
         exports_used, exports_limit = summary.exports_used, summary.exports_limit
-        runs_text = f"{runs_used} (unlimited)" if runs_limit is None else f"{runs_used}/{runs_limit} this month"
+        runs_text = (
+            f"{runs_used} (unlimited)" if runs_limit is None else f"{runs_used}/{runs_limit} in the last 30 days"
+        )
         exports_text = (
-            f"{exports_used} (unlimited)" if exports_limit is None else f"{exports_used}/{exports_limit} this month"
+            f"{exports_used} (unlimited)"
+            if exports_limit is None
+            else f"{exports_used}/{exports_limit} in the last 30 days"
         )
         box.caption(f"Usage: {runs_text} runs | {exports_text} exports")
         window_end = getattr(status, "window_end", None)
         if level == "pro" and window_end:
-            box.caption(f"Updates to: {window_end}")
+            box.caption(f"Updates included until: {window_end}")
         box.caption("Open Settings > Account for activation and update details.")
         box.link_button("Documentation", DOCS_URL)
         box.link_button("CLI and CI guide", DOCS_CLI_CI_URL)
@@ -596,7 +600,7 @@ class SidebarConfig:
         def _line(label: str, used: int, limit: int | None) -> str:
             if limit is None:
                 return f"{label}: {used} (unlimited)"
-            return f"{label}: {used}/{limit} this month"
+            return f"{label}: {used}/{limit} in the last 30 days"
 
         if runs_limit is not None:
             # Say how much is left *and* when the next slot returns, before the run
@@ -683,7 +687,7 @@ class SidebarConfig:
             if state.activation is not None and state.activation.activated_on is not None:
                 box.caption(f"Activated: {state.activation.activated_on.isoformat()}")
             if status.window_end:
-                box.caption(f"Updates to: {status.window_end}")
+                box.caption(f"Updates included until: {status.window_end}")
             return
         if level == "invalid":
             box.caption("Delete the stored licence file, or activate the key again below.")

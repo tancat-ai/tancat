@@ -197,7 +197,7 @@ def test_cli_menu_offers_only_the_two_modes(monkeypatch: pytest.MonkeyPatch) -> 
 
     monkeypatch.setattr(menu_renderer, "print_menu", fake_menu)
     assert menu_renderer.collect_consent_mode() == "leave-as-is"
-    assert seen["options"] == ["auto-dismiss", "leave-as-is"]
+    assert seen["options"] == ["Close cookie banners automatically", "Leave cookie banners alone"]
 
     monkeypatch.setattr(menu_renderer, "print_menu", lambda *a, **k: -1)
     assert menu_renderer.collect_consent_mode() == ""

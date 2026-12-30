@@ -284,7 +284,7 @@ def test_the_action_forwards_the_four_settings() -> None:
     assert "FORCE_PROVIDER" in script, "the action lets a caller force a provider"
 
 
-def test_the_drivers_flags_reach_the_gateway(gateway: str) -> None:
+def test_the_drivers_flags_reach_the_gateway(gateway: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """The action's shape, driven for real: ``--llm-api-key`` with ``--provider opencode-go``.
 
     The action cannot export ``OPENCODE_GO_*`` itself, so this is the path that must work: the key
@@ -292,6 +292,7 @@ def test_the_drivers_flags_reach_the_gateway(gateway: str) -> None:
     """
     from src.cli.headless import EXIT_CONFIG_ERROR, build_parser, run
 
+    monkeypatch.setenv("AITEST_SELF_TEST", "1")
     args = build_parser().parse_args(
         [
             "--story",

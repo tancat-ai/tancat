@@ -40,7 +40,7 @@ def test_the_wheel_contains_the_app_assets_and_commands(tmp_path: Path) -> None:
 
         cli_source = archive.read("src/cli/main.py").decode("utf-8")
         assert 'add_parser("ui"' in cli_source
-        assert 'add_parser("install-browser"' in cli_source
+        assert "add_parser(" in cli_source and '"install-browser"' in cli_source
 
 
 def test_the_root_shim_points_at_the_packaged_app() -> None:

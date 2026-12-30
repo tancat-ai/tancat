@@ -83,7 +83,7 @@ def test_a_damaged_cache_is_invalid_and_names_the_reason(licence: Path, monkeypa
     result = license_status()
     assert result.status == LicenseStatus.INVALID
     assert result.tier == "free"
-    assert "not valid JSON" in result.reason
+    assert "damaged or unreadable" in result.reason
     assert "could not be used" in result.headline.lower()
 
 

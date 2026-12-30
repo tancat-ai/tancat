@@ -134,6 +134,11 @@ if [ "$SELFTEST" = "true" ]; then
   log "self-test: booting mock site (127.0.0.1:${MOCK_PORT}) + fake LLM (127.0.0.1:${LLM_PORT})"
   export RAG_ENABLED=0
   export FLOW_MEMORY_ENABLED=0
+  # Internal self-test only: the product's local headless commands need a Pro
+  # licence for real consumers. The hermetic self-test has no licence store, so
+  # this test-only path keeps the self-test pipeline exercisable. It is not an
+  # action input and is never set for a consumer run.
+  export AITEST_SELF_TEST=1
 
   python scripts/mock_server.py --port "$MOCK_PORT" --directory mock_sites/ecommerce \
     >"$RESULT_DIR/mock-server.log" 2>&1 &

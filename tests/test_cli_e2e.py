@@ -55,8 +55,8 @@ class TestHelpOutput:
         """The interactive menu should list available actions."""
         result = _run_cli("--help")
         combined = (result.stdout or "").lower()
-        assert "enter user story" in combined or "configure llm" in combined, (
-            "help output should show interactive menu items"
+        assert "open the interactive menu" in combined or "start here:" in combined, (
+            "help output should show how to start"
         )
 
     def test_help_flag_shows_entry_point(self) -> None:
@@ -105,6 +105,6 @@ def test_main_help_exits_zero_with_usage(capsys: pytest.CaptureFixture[str]) -> 
 
     assert main(["--help"]) == 0
     out = capsys.readouterr().out
-    assert "Usage:" in out
+    assert "Start here:" in out
     assert "Playwright" in out
-    assert "Enter User Story" in out
+    assert "Open the interactive menu" in out
