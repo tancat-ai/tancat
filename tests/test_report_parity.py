@@ -177,6 +177,8 @@ def test_run_writes_the_reports_and_puts_their_paths_in_the_payload(
     package.mkdir()
     monkeypatch.setattr(headless, "_run_pipeline_async", _fake_pipeline(package))
     monkeypatch.setattr(headless, "init_storage", lambda **kwargs: None)
+    monkeypatch.setenv("AITEST_SELF_TEST", "1")
+    monkeypatch.setenv("AITEST_SELF_TEST", "1")
 
     args = headless.build_parser().parse_args(
         ["--story", "add one item to the cart", "--url", "http://localhost:8080", "--json"]
@@ -206,6 +208,7 @@ def test_a_report_failure_does_not_fail_the_run(
     package.mkdir()
     monkeypatch.setattr(headless, "_run_pipeline_async", _fake_pipeline(package))
     monkeypatch.setattr(headless, "init_storage", lambda **kwargs: None)
+    monkeypatch.setenv("AITEST_SELF_TEST", "1")
 
     def boom(self: object, **kwargs: object) -> None:
         raise RuntimeError("disk full")

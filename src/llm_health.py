@@ -61,6 +61,7 @@ __all__ = [
     "check_llm",
     "build_client",
     "render_report",
+    "render_details",
     "min_context_chars",
 ]
 
@@ -390,6 +391,10 @@ def check_llm(
             result.errors.append(f"Capability probe failed: {exc}")
 
     result.elapsed_s = round(time.monotonic() - t0, 3)
+    if not result.reachable:
+        # A failed connection means no model list was read; never report
+        # reachable=False beside model_available=True.
+        result.model_available = False
 
     # 5. Soft size warning — never blocks, just informs.
     if context_floor and context_floor > 0 and result.capability_ok:
@@ -402,13 +407,45 @@ def check_llm(
 
 
 def render_report(result: HealthCheckResult) -> str:
-    """Render a human-readable probe report (console / UI / CLI identical)."""
+    """Render a plain human-readable probe report for the CLI."""
+    where = result.base_url or "(the provider default address)"
+    if result.ok:
+        model = result.requested_model or "(provider default)"
+        return f"The model server at {where} is ready ({result.provider}, model {model})."
+    if not result.reachable:
+        return (
+            f"Could not connect to the model server at {where}.\n"
+            "Start your model server, or change the model address in Configure LLM, then run "
+            "'tancat check-llm' again."
+        )
+    if not result.key_ok:
+        return (
+            f"The model server at {where} rejected the API key.\n"
+            "Enter the key in Configure LLM, then run 'tancat check-llm' again."
+        )
+    if not result.model_available:
+        model = result.requested_model or "(provider default)"
+        return (
+            f"The model server at {where} did not list {model}.\n"
+            "Check the model name in Configure LLM, then run 'tancat check-llm' again."
+        )
+    return (
+        f"The model server at {where} did not return usable text.\n"
+        "Check the model name in Configure LLM, then run 'tancat check-llm' again."
+    )
+
+
+def render_details(result: HealthCheckResult) -> str:
+    """Render the technical probe details (under ``--verbose`` or Details)."""
     mark = "✓" if result.ok else "✗"
+    key_required = bool(getattr(result, "key_required", False))
+    key_verified = bool(getattr(result, "key_verified", False))
+    available_models = list(getattr(result, "available_models", []) or [])
     if not result.key_ok:
         key_line = "INVALID"
-    elif not result.key_required:
+    elif not key_required:
         key_line = "ok (no key required)"
-    elif result.key_verified:
+    elif key_verified:
         key_line = "ok"
     else:
         key_line = "unverified (no keyed call completed)"
@@ -420,7 +457,7 @@ def render_report(result: HealthCheckResult) -> str:
         f"    reachable: {'yes' if result.reachable else 'no'}",
         f"    key      : {key_line}",
         f"    model    : {'listed' if result.model_available else 'NOT in list'}"
-        + (f"  ({len(result.available_models)} available)" if result.available_models else ""),
+        + (f"  ({len(available_models)} available)" if available_models else ""),
         f"    responds : {'yes' if result.capability_ok else 'no'}",
         f"    elapsed  : {result.elapsed_s}s",
     ]

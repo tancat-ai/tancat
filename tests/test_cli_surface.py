@@ -44,21 +44,20 @@ def _free_port() -> int:
 def test_help_exits_zero_with_usage(capsys: pytest.CaptureFixture[str]) -> None:
     assert cli_main.main(["--help"]) == 0
     out = capsys.readouterr().out
-    assert "Usage:" in out
+    assert "Start here:" in out
     assert "Playwright" in out
-    assert "tancat run" in out
+    assert "tancat run --help" in out
 
 
 def test_version_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
     assert cli_main.main(["--version"]) == 0
     lines = capsys.readouterr().out.strip().splitlines()
-    # d-0132: the version block is now three lines - version+commit, the Python
-    # build, and the provider/model - so a bug report carries the build facts.
+    # Three lines: version (+ commit when known), Python/platform, and model.
     assert lines[0].startswith("tancat ")
     assert lines[0].split()[1][0].isdigit()
-    assert "(commit " in lines[0]
+    assert "commit unknown" not in lines[0]
     assert lines[1].startswith("Python ")
-    assert lines[2].startswith("Provider ")
+    assert lines[2].startswith("Model: ")
 
 
 def test_short_version_flag_matches_long(capsys: pytest.CaptureFixture[str]) -> None:
@@ -103,7 +102,7 @@ def test_check_llm_json_is_parseable(monkeypatch: pytest.MonkeyPatch, capsys: py
     monkeypatch.setattr(health, "build_client", lambda *a, **k: object())
     monkeypatch.setattr(health, "check_llm", lambda *a, **k: _healthy())
 
-    assert cli_main.main(["check-llm", "--json"]) == 0
+    assert cli_main.main(["check-llm", "--provider", "openai-local", "--json"]) == 0
     payload = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert payload["ok"] is True
     assert payload["exit_code"] == 0
@@ -126,7 +125,7 @@ def test_check_llm_unreachable_exits_one(monkeypatch: pytest.MonkeyPatch, capsys
     monkeypatch.setattr(health, "build_client", lambda *a, **k: object())
     monkeypatch.setattr(health, "check_llm", lambda *a, **k: broken)
 
-    assert cli_main.main(["check-llm", "--json"]) == 1
+    assert cli_main.main(["check-llm", "--provider", "openai-local", "--json"]) == 1
     payload = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert payload["ok"] is False
     assert payload["exit_code"] == 1
@@ -321,7 +320,7 @@ def test_interactive_menu_uses_requirements_and_test_cases_names(
     from src.cli.session import Session
     from src.test_table import TestRow, TestTable
 
-    for table_state, expected_item in ((None, "Build Test Cases"), ("confirmed", "Review Test Cases")):
+    for table_state, expected_item in ((None, "Test cases"), ("confirmed", "Review test cases")):
         session = Session(
             raw_requirements="As a user I want to log in so that I can access my account.",
             starting_url="https://example.com/",
@@ -351,7 +350,7 @@ def test_interactive_menu_uses_requirements_and_test_cases_names(
         monkeypatch.setattr(cli_main, "print_menu", fake_print_menu)
         assert asyncio.run(cli_main.interactive_session()) == 0
         labels = seen[-1]
-        assert "Review Requirements" in labels
+        assert "Review requirements" in labels
         assert expected_item in labels
         for old_name in ("Build Living Test Plan", "Review Test Plan", "Expand into Test Rows", "Review Test Rows"):
             assert old_name not in labels
@@ -368,6 +367,8 @@ def test_run_e2e_through_product_cli_matches_action_path(
 
     monkeypatch.setenv("RAG_ENABLED", "0")
     monkeypatch.setenv("FLOW_MEMORY_ENABLED", "0")
+    # The pipeline path is exercised here; the Pro-only headless gate has its own tests.
+    monkeypatch.setenv("AITEST_SELF_TEST", "1")
 
     mock_port = _free_port()
     workspace = tmp_path / "ws"

@@ -60,6 +60,7 @@ from .color import cyan, green, red, yellow
 from .menu_renderer import (
     BACK_MAIN,
     NavigationRequest,
+    is_interactive_nav,
     nav_input,
     pause_nav,
     print_header,
@@ -68,6 +69,29 @@ from .menu_renderer import (
     render_nav,
 )
 from .run_results_display import render_run_history_summary, render_run_results
+
+
+def _hold_error() -> None:
+    """Keep an error screen readable until the user dismisses it (interactive only)."""
+    if is_interactive_nav():
+        pause_nav()
+
+
+def _plain_label(value: str) -> str:
+    """A readable display label for an internal token such as happy_path."""
+    return value.replace("_", " ").strip().capitalize() if value else ""
+
+
+def _action_label(value: str) -> str:
+    labels = {
+        "SELECT": "Select",
+        "CLICK": "Click",
+        "FILL": "Fill in",
+        "ASSERT": "Check",
+        "NAVIGATE": "Navigate",
+    }
+    return labels.get(str(value).upper(), str(value))
+
 
 # ── Export ────────────────────────────────────────────────────────────────
 
@@ -158,7 +182,8 @@ async def build_test_plan(session: Any) -> None:
 
     user_story, criteria = parse_requirements(session.raw_requirements)
     if not user_story or not criteria:
-        print(yellow("  Could not parse user story or criteria. Proceeding without requirements."))
+        print(yellow("  Could not parse user story or criteria. Add a story and numbered criteria first."))
+        _hold_error()
         return
 
     try:
@@ -174,7 +199,8 @@ async def build_test_plan(session: Any) -> None:
         req_word = "requirement" if req_count == 1 else "requirements"
         print(green(f"  Built {req_count} {req_word}."))
     except Exception as exc:
-        print(yellow(f"  Could not build requirements ({exc}). Proceeding without requirements."))
+        print(yellow(f"  Could not build requirements: {exc}"))
+        _hold_error()
         return
 
     # Interactive editing loop
@@ -186,9 +212,9 @@ async def build_test_plan(session: Any) -> None:
         print()
 
         action = print_menu(
-            ["Edit a requirement", "Sign off and confirm", "Cancel"],
+            ["Edit a requirement", "Approve requirements", "Cancel"],
             "Requirement actions",
-            shortcuts=[("E", "Edit"), ("S", "Sign off"), ("C", "Cancel")],
+            shortcuts=[("E", "Edit"), ("S", "Approve"), ("C", "Cancel")],
             back=BACK_MAIN,
         )
 
@@ -211,10 +237,11 @@ async def build_test_plan(session: Any) -> None:
                 sign_off_notes=sign_notes,
             )
             session.plan_confirmed = True
-            print(green("  Requirements signed off."))
+            print(green("  Requirements approved."))
             return
         else:
-            print(yellow("  Requirements not signed off. Generation is locked."))
+            print(yellow("  Requirements not approved. Generation is locked."))
+            _hold_error()
             return
 
 
@@ -241,13 +268,15 @@ def _display_conditions_table(plan: Any, resolved_targets: dict[str, str] | None
     for c in plan.conditions:
         flagged = " ⚑" if c.flagged else ""
         lines = textwrap.wrap(c.text, width=text_width) or [""]
-        print(f"  {c.id:<{id_w}} {c.type:<{type_w}} {c.intent:<{intent_w}} {lines[0]}{flagged}")
+        print(
+            f"  {c.id:<{id_w}} {_plain_label(c.type):<{type_w}} {_plain_label(c.intent):<{intent_w}} {lines[0]}{flagged}"
+        )
         for extra in lines[1:]:
             print(f"  {'':<{id_w}} {'':<{type_w}} {'':<{intent_w}} {extra}")
         target = (resolved_targets or {}).get(c.id, "")
         if target:
             print(f"  {'':<{id_w}} {'':<{type_w}} {'':<{intent_w}}   resolved target: {target}")
-    print("  Note: Type and Source kind are metadata; Intent is a fallback hint, not a generation command.")
+    print("  You can edit any requirement before you approve the requirements.")
 
 
 _CONDITION_FIELDS: list[tuple[str, str, list[str]]] = [
@@ -348,9 +377,9 @@ async def _prompt_sign_off(session: Any) -> None:
             print()
 
         action = print_menu(
-            ["Sign off and confirm", "Edit a requirement", "Cancel"],
-            "Requirements require sign-off before generation",
-            shortcuts=[("S", "Sign off"), ("E", "Edit"), ("C", "Cancel")],
+            ["Approve requirements", "Edit a requirement", "Cancel"],
+            "Requirements need approval before generation",
+            shortcuts=[("S", "Approve"), ("E", "Edit"), ("C", "Cancel")],
             back=BACK_MAIN,
         )
 
@@ -364,7 +393,7 @@ async def _prompt_sign_off(session: Any) -> None:
                     sign_off_notes=sign_notes,
                 )
             session.plan_confirmed = True
-            print(green("  Requirements signed off."))
+            print(green("  Requirements approved."))
             return
         elif action == 1:
             try:
@@ -375,7 +404,8 @@ async def _prompt_sign_off(session: Any) -> None:
                 raise
             continue
         else:
-            print(yellow("  Sign-off cancelled."))
+            print(yellow("  Approval cancelled."))
+            _hold_error()
             return
 
 
@@ -390,10 +420,12 @@ def build_test_table_interactive(session: Any) -> None:
     """
     print_header("Test Cases")
     if not session.test_plan or not session.test_plan.conditions:
-        print(yellow("  No requirements to build test cases from. Build and sign off the requirements first."))
+        print(yellow("  No requirements to build test cases from. Build and approve the requirements first."))
+        _hold_error()
         return
     if not session.plan_confirmed:
-        print(yellow("  The requirements are not signed off. Sign off the requirements first."))
+        print(yellow("  The requirements are not approved. Approve the requirements first."))
+        _hold_error()
         return
 
     try:
@@ -405,7 +437,8 @@ def build_test_table_interactive(session: Any) -> None:
         )
         session.test_table_confirmed = False
     except Exception as exc:
-        print(yellow(f"  Could not build test cases ({exc}). Continuing without test cases."))
+        print(yellow(f"  Could not build test cases: {exc}"))
+        _hold_error()
         return
 
     while True:
@@ -415,7 +448,7 @@ def build_test_table_interactive(session: Any) -> None:
         action = print_menu(
             [
                 "Edit a test case",
-                "Build Test Cases",
+                "Rebuild test cases",
                 "Confirm all test cases",
                 "Use the requirements as they are",
             ],
@@ -489,11 +522,11 @@ def _display_test_rows_table(table: Any) -> None:
         reviewed = "✔" if row.id in table.confirmed_row_ids else "–"
         lines = textwrap.wrap(row.intent, width=text_width) or [""]
         print(
-            f"  {row.id:<{id_w}} {row.condition_ref:<{cond_w}} {row.expected_action:<{action_w}} {reviewed:<{ok_w}} {lines[0]}"
+            f"  {row.id:<{id_w}} {row.condition_ref:<{cond_w}} {_action_label(row.expected_action):<{action_w}} {reviewed:<{ok_w}} {lines[0]}"
         )
         for extra in lines[1:]:
             print(f"  {'':<{id_w}} {'':<{cond_w}} {'':<{action_w}} {'':<{ok_w}} {extra}")
-    print("  Note: Action hint is wording in the expected result, not a fixed Playwright method.")
+    print("  These are the checks TanCat will build tests for.")
 
 
 _ROW_FIELDS: list[tuple[str, str, list[str]]] = [
@@ -565,31 +598,57 @@ def _select_conditions_for_generation(session: Any) -> list[TestCondition]:
     return conditions
 
 
+def _preflight_model(session: Any) -> str:
+    """Check the model server before the interactive pipeline starts; "" when ready."""
+    from src.llm_health import build_client, check_llm
+
+    base = session.provider_base_url or "(the default address)"
+    print(cyan(f"  Checking your model server at {base}..."))
+    try:
+        client = build_client(
+            session.provider,
+            base_url=session.provider_base_url or None,
+            model=session.model_name or None,
+        )
+        result = check_llm(client, requested_model=session.model_name or None)
+    except Exception:
+        return f"Could not reach your model server at {base}. Start it, then try again."
+    if result.ok:
+        return ""
+    if not result.reachable:
+        return f"Could not reach your model server at {base}. Start it, then try again."
+    return f"Could not use your model server at {base}. Check it with Check LLM, then try again."
+
+
 async def run_pipeline(session: Any, *, prebuilt_skeleton: str | None = None) -> None:
     """Execute the full intelligent pipeline."""
-    print_header("Running Intelligent Pipeline")
+    print_header("Run pipeline")
 
     user_story, criteria = parse_requirements(session.raw_requirements)
     target_urls = ui_parse_target_urls(session.starting_url, session.additional_urls)
 
     if not user_story.strip():
         session.pipeline_error = "Please provide a user story."
-        print(red(f"  ✗ {session.pipeline_error}"))
+        print(red(f"  {session.pipeline_error}"))
+        _hold_error()
         return
     if not criteria.strip():
         session.pipeline_error = "Please provide acceptance criteria."
-        print(red(f"  ✗ {session.pipeline_error}"))
+        print(red(f"  {session.pipeline_error}"))
+        _hold_error()
         return
     if not session.plan_confirmed:
         if session.test_plan and session.test_plan.conditions:
-            print(yellow("  Requirements exist but are not signed off. Prompting for sign-off..."))
+            print(yellow("  Requirements exist but are not approved. Prompting for approval..."))
             await _prompt_sign_off(session)
             if not session.plan_confirmed:
-                print(yellow("  Pipeline skipped - requirements not signed off."))
+                print(yellow("  Pipeline skipped - requirements not approved."))
+                _hold_error()
                 return
         else:
-            session.pipeline_error = "Build, review, and sign off the requirements before generation."
-            print(red(f"  ✗ {session.pipeline_error}"))
+            session.pipeline_error = "Cannot run yet: build and sign off the requirements first."
+            print(red(f"  {session.pipeline_error}"))
+            _hold_error()
             return
 
     from src.usage_meter import pom_allowed, pom_refusal
@@ -599,9 +658,17 @@ async def run_pipeline(session: Any, *, prebuilt_skeleton: str | None = None) ->
         session.pom_mode = False
         print(yellow(f"  {pom_refusal()} Running flat."))
 
-    print(cyan("  Running pipeline — this may take a few minutes…"))
+    preflight = _preflight_model(session)
+    if preflight:
+        session.pipeline_error = preflight
+        print(red(f"  {preflight}"))
+        _hold_error()
+        return
 
     conditions = _select_conditions_for_generation(session)
+
+    def on_stage(stage: str) -> None:
+        print(cyan(f"  Running pipeline: {stage}"))
 
     try:
         ui_session = PipelineSessionState()
@@ -619,12 +686,14 @@ async def run_pipeline(session: Any, *, prebuilt_skeleton: str | None = None) ->
             journey_steps=session.journey_steps if session.journey_steps else None,
             pom_mode=pom_mode,
             prebuilt_skeleton=prebuilt_skeleton,
+            on_stage=on_stage,
         )
     except Exception as exc:
         session.pipeline_error = str(exc)
 
     if session.pipeline_error:
-        print(red(f"  ✗ Pipeline failed: {session.pipeline_error}"))
+        print(red(f"  Pipeline failed: {session.pipeline_error}"))
+        _hold_error()
         return
 
     session.pipeline_results = ui_session.get("pipeline_results")

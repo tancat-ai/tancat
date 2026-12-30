@@ -255,8 +255,9 @@ def test_jira_markdown_is_not_sold_as_a_jira_export() -> None:
 
     usage_meter = _text(REPO_ROOT / "src" / "usage_meter.py")
     assert "Jira-ready Markdown report" in usage_meter
-    assert "adds the Jira-ready Markdown report, POM and CI runs" in usage_meter
-    assert "The Jira-ready Markdown report requires a paid tier." in usage_meter
+    assert "add the Jira-ready Markdown report" in usage_meter
+    assert "Page Object Model mode and CI runs" in usage_meter
+    assert "The Jira-ready Markdown report is a Pro feature. Buy a licence at tancat.dev to use it." in usage_meter
     assert "Jira export" not in usage_meter
     assert "Jira import" not in usage_meter
 

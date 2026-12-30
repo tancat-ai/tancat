@@ -231,10 +231,13 @@ def test_a_folder_named_landing_without_a_site_is_allowed(tmp_path: Path) -> Non
         reset_storage()
 
 
-def test_the_cli_turns_the_refusal_into_one_sentence(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_the_cli_turns_the_refusal_into_one_sentence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     """`tancat run` with TANCAT_WORKSPACE=landing: exit 2 and one line, not a traceback."""
     from src.cli.headless import EXIT_CONFIG_ERROR, build_parser, run
 
+    monkeypatch.setenv("AITEST_SELF_TEST", "1")
     root = _checkout_with_a_site(tmp_path)
     args = build_parser().parse_args(
         [
@@ -244,6 +247,8 @@ def test_the_cli_turns_the_refusal_into_one_sentence(tmp_path: Path, capsys: pyt
             "http://localhost:9",
             "--workspace",
             "landing",
+            "--provider",
+            "openai-local",
             "--storage-root",
             str(root),
         ]

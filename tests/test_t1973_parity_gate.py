@@ -449,6 +449,7 @@ def test_headless_loads_the_parity_skeleton_and_conditions_files(
             str(conditions),
         ]
     )
+    monkeypatch.setenv("AITEST_SELF_TEST", "1")
     assert headless.run(args) == 0
     assert calls["prebuilt_skeleton"] == skeleton.read_text(encoding="utf-8")
     assert len(calls["reviewed_conditions"]) == 1

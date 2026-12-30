@@ -347,10 +347,7 @@ def load(path: Path | None = None) -> tuple[Activation | None, Path | None, str]
         return (
             None,
             target,
-            (
-                f"The licence file at {target} could not be read - it exists, but this account has no "
-                "permission for it. Delete it and activate the key again."
-            ),
+            "The licence file could not be read - this account has no permission for it; activate the key again.",
         )
     except UnicodeDecodeError:
         # d-0206: a damaged file is not valid UTF-8, and the codec error used to reach
@@ -359,20 +356,17 @@ def load(path: Path | None = None) -> tuple[Activation | None, Path | None, str]
         return (
             None,
             target,
-            (
-                f"The licence file at {target} could not be read - it is not valid text, so it may be "
-                "damaged. Delete it and activate the key again."
-            ),
+            "The licence file is damaged or unreadable. Activate the key again.",
         )
-    except OSError as exc:
-        return None, target, f"The licence file at {target} could not be read: {exc}"
+    except OSError:
+        return None, target, "The licence file could not be read. Activate the key again."
 
     try:
         data = json.loads(raw)
     except ValueError:
-        return None, target, f"The stored licence at {target} is not valid JSON - activate the key again."
+        return None, target, "The licence file is damaged or unreadable. Activate the key again."
     if not isinstance(data, dict) or not data.get("key") or not data.get("instance_id"):
-        return None, target, f"The stored licence at {target} is incomplete - activate the key again."
+        return None, target, "The licence file is incomplete. Activate the key again."
 
     activation = Activation(
         key=str(data.get("key", "")),
@@ -686,12 +680,12 @@ def deactivate(*, path: Path | None = None) -> tuple[bool, str]:
         credentials = _key_and_instance(target)
     if not all(credentials):
         if target is None:
-            return False, "No licence is stored on this machine."
-        # A file that exists but names no key cannot be released here, so the sentence names the
-        # email leg rather than a command the buyer cannot run (t-1755).
+            return True, "No licence is stored on this machine, so there is nothing to release."
+        # A file that exists but names no key cannot be released here. Never ask the buyer to
+        # email a licence key: ask for the order email only if retrying the activation fails.
         return False, (
-            f"The licence file at {target} cannot be read, so nothing can be released from this machine. "
-            "Email hello@tancat.dev with the key from your order email and we will move it for you."
+            "This licence file could not be read, so nothing was released. Activate the key from your "
+            "order email again; if it still fails, email hello@tancat.dev without the key."
         )
     status, body = _post("deactivate", {"key": credentials[0], "instance_id": credentials[1]})
     if status == 200:

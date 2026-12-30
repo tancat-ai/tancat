@@ -163,7 +163,7 @@ def test_usage_window_and_licence_messages_use_plain_truthful_words() -> None:
     line = free_tier_line(summary)
     assert line == (
         "Free tier: 3 of 5 runs left in the last 30 days; 2 of 3 evidence exports left. "
-        "Next run slot returns on 12 January; next export slot returns on 14 January."
+        "Next free run slot returns on 12 January. Next free export slot returns on 14 January."
     )
     assert "this month" not in line
     assert "resets" not in line
@@ -175,10 +175,11 @@ def test_usage_window_and_licence_messages_use_plain_truthful_words() -> None:
     )
     assert "signed one" not in unverified.headline
     assert POM_REQUIRES_PRO_MESSAGE == (
-        "Page Object Model is a Pro feature - buy a licence at tancat.dev and activate it."
+        "Page Object Model mode is a Pro feature. Buy a licence at tancat.dev, then run "
+        "'tancat licence activate <KEY>'."
     )
     assert JIRA_REQUIRES_PRO_MESSAGE == (
-        "Jira Project Key is a Pro feature - buy a licence at tancat.dev and activate it."
+        "The Jira-ready Markdown report is a Pro feature. Buy a licence at tancat.dev to use it."
     )
     # Keep the imported class used for API assertions above.
     assert UsageMeter is not None

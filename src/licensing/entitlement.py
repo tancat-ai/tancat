@@ -387,7 +387,7 @@ def startup_check(*, build_date: date | None = None, installed_version: str = ""
     """
     decision = decide(build_date=build_date, installed_version=installed_version)
     if decision.may_run:
-        message = "No licence: running as Free Community." if decision.kind == "unlicensed" else decision.message
+        message = "No licence: running on the Free tier." if decision.kind == "unlicensed" else decision.message
         return WindowDecision(True, message, decision.window_end)
     return WindowDecision(False, decision.message, decision.window_end)
 
@@ -406,7 +406,7 @@ def upgrade_check(*, build_date: date | None = None, installed_version: str = ""
         installed_version = last_running_version()
 
     if state.source == "none":
-        return WindowDecision(True, "No licence: running as Free Community.", None)
+        return WindowDecision(True, "No licence: running on the Free tier.", None)
 
     checked = store.validate()
     if checked.refused:

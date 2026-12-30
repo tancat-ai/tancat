@@ -107,6 +107,7 @@ def _run_headless(
 
     monkeypatch.setattr(headless, "_run_pipeline_async", fake_pipeline)
     monkeypatch.setattr(headless, "_write_reports", fake_write_reports)
+    monkeypatch.setenv("AITEST_SELF_TEST", "1")
 
     rc = headless.main(
         [
@@ -267,8 +268,7 @@ def test_plan_and_test_table_labels_are_truthful(capsys: pytest.CaptureFixture[s
     table = TestTable(rows=[TestRow(id="T01", condition_ref="TC01", intent="Filter A-Z", expected_action="SELECT")])
     pipeline_runner._display_test_rows_table(table)
     out = capsys.readouterr().out
-    assert "Action hint" in out
-    assert "not a fixed Playwright method" in out
+    assert "These are the checks TanCat will build tests for." in out
 
 
 def _render_run_fix_export(package_path: str) -> None:

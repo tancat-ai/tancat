@@ -405,7 +405,7 @@ def refresh_in_background(path: Path | None = None) -> None:
 
 def upgrade_command() -> str:
     """The command a person runs to upgrade - printed, never shelled out."""
-    return "pip install --upgrade tancat   (or: uv tool upgrade tancat)"
+    return "uv tool upgrade tancat"
 
 
 __all__ = [

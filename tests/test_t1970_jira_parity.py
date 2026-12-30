@@ -27,7 +27,7 @@ from tests.test_usage_meter import _paid_license
 
 _CRITERIA = "1. Backpack in cart"
 _CODE = "def test_01_backpack(page):\n    pass\n"
-_FREE_REFUSAL = "The Jira-ready Markdown report requires a paid tier."
+_FREE_REFUSAL = "The Jira-ready Markdown report is a Pro feature. Buy a licence at tancat.dev to use it."
 
 
 @pytest.fixture(autouse=True)
@@ -199,6 +199,7 @@ def test_headless_says_the_refusal_in_text_and_json(
         package.mkdir()
         monkeypatch.setattr(headless, "_run_pipeline_async", _fake_pipeline(package))
         monkeypatch.setattr(headless, "init_storage", lambda **kwargs: None)
+        monkeypatch.setenv("AITEST_SELF_TEST", "1")
         args = headless.build_parser().parse_args(
             ["--story", "add one item to the cart", "--url", "http://localhost:8080", *mode_args]
         )

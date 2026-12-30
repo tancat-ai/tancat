@@ -58,7 +58,7 @@ def test_a_damaged_cache_refuses_when_enforced(licence: Path) -> None:
 
     refusal = headless._licence_refusal()
     assert "could not be used" in refusal
-    assert "activate the key again" in refusal
+    assert "Activate the key again" in refusal
 
 
 def test_an_activated_key_inside_its_window_passes(licence: Path) -> None:

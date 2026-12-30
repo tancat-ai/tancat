@@ -17,11 +17,12 @@ from src.cli import main as cli_main
 def _record_call(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     calls: list[list[str]] = []
 
-    def fake_call(command: list[str]) -> int:
+    def fake_call(command: list[str], **kwargs: object) -> int:
         calls.append(command)
         return 0
 
     monkeypatch.setattr(cli_main.subprocess, "call", fake_call)
+    monkeypatch.setattr(cli_main, "_installed_chromium_locations", lambda: [])
     return calls
 
 
@@ -83,6 +84,7 @@ def test_install_browser_runs_the_playwright_installer(
     out = capsys.readouterr().out
     assert "Chromium" in out
     assert "does not change your project" in out
+    assert "Chromium is installed" in out
 
 
 def test_both_commands_have_help(capsys: pytest.CaptureFixture[str]) -> None:

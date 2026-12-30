@@ -118,7 +118,8 @@ def test_free_tier_hard_stop(tmp_path: Path) -> None:
     m = _meter(tmp_path)
     with pytest.raises(FreeTierLimitError) as exc:
         m.assert_run_allowed()
-    assert "pro" in exc.value.upgrade_prompt.lower()
+    assert "buy a licence at tancat.dev" in exc.value.upgrade_prompt.lower()
+    assert "page object model mode" in exc.value.upgrade_prompt.lower()
     assert exc.value.run_remaining == 0
 
 
@@ -237,8 +238,8 @@ def test_the_sidebar_line_shows_what_is_left_and_when_it_returns() -> None:
     line = free_tier_line(_summary())
     assert "2 of 5 runs left" in line
     assert "1 of 3 evidence exports left" in line
-    assert "next run slot returns on 12 january" in line.lower()
-    assert "next export slot returns on 14 january" in line.lower()
+    assert "next free run slot returns on 12 january" in line.lower()
+    assert "next free export slot returns on 14 january" in line.lower()
 
 
 def test_the_sidebar_line_is_silent_on_a_paid_tier() -> None:
@@ -247,10 +248,10 @@ def test_the_sidebar_line_is_silent_on_a_paid_tier() -> None:
 
 def test_the_limit_line_names_the_return_date_and_what_pro_changes() -> None:
     line = free_tier_limit_line(_summary(runs_used=5, exports_used=3))
-    assert "your next free run returns on 12 January" in line
+    assert "Your next free run returns on 12 January" in line
     assert "your next free export returns on 14 January" in line
-    assert "Pro removes these caps" in line
-    assert "Jira-ready Markdown report, POM and CI runs" in line
+    assert "Buy a licence at tancat.dev" in line
+    assert "Jira-ready Markdown report, Page Object Model mode and CI runs" in line
 
 
 def test_the_summary_fills_in_when_the_next_slot_returns(tmp_path: Path) -> None:

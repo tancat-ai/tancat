@@ -171,7 +171,7 @@ def _refusal_sentence(monkeypatch: pytest.MonkeyPatch) -> str:
 def test_a_counted_run_adds_one_row_to_history_and_meter(
     _isolated_workspace: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _licence_free(monkeypatch, tmp_path)
+    _paid_licence(monkeypatch, tmp_path)
     package = _package(_isolated_workspace)
 
     code = _run(package)
@@ -218,7 +218,7 @@ def test_a_failing_run_is_still_counted(
     _isolated_workspace: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The run happened, so it counts: the limit is about executions, not about green tests."""
-    _licence_free(monkeypatch, tmp_path)
+    _paid_licence(monkeypatch, tmp_path)
     package = _package(_isolated_workspace, passes=False)
 
     code = _run(package)
@@ -232,22 +232,24 @@ def test_a_failing_run_is_still_counted(
 # ---------------------------------------------------------------------------
 
 
-def test_a_refused_run_exits_three_with_the_meters_own_sentence(
+def test_a_free_cli_run_is_refused_with_the_pro_message(
     _isolated_workspace: Path,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    from src.usage_meter import CI_REQUIRES_PRO_MESSAGE
+
     _licence_free(monkeypatch, tmp_path)
-    monkeypatch.setenv("AITEST_FREE_TIER_RUNS", "0")
     package = _package(_isolated_workspace)
-    sentence = _refusal_sentence(monkeypatch)
 
     code = _run(package)
     printed = capsys.readouterr()
 
-    assert code == 3, "a refused run must exit with the documented code"
-    assert sentence in printed.out, f"the buyer did not see the meter's sentence:\n{printed.out}"
+    assert code == 2, "a Free local headless run must be refused as a configuration error"
+    assert CI_REQUIRES_PRO_MESSAGE in printed.err
+    assert "Buy a licence at tancat.dev" in printed.err
+    assert "tancat licence activate <KEY>" in printed.err
     assert _history_rows(_isolated_workspace) == 0, "a refused run must not be counted"
 
 
@@ -269,14 +271,14 @@ def test_the_ui_and_the_cli_show_the_same_refusal(
     assert str(raised.value) == sentence, "the service rewrote the refusal, so the UI would say something else"
 
 
-def test_the_command_line_refusal_matches_the_sentence(
+def test_the_command_line_refusal_matches_the_pro_message(
     _isolated_workspace: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The real process: exit code and text, as a script sees them."""
+    """The real process: Free gets exit code 2 and the plain Pro message."""
+    from src.usage_meter import CI_REQUIRES_PRO_MESSAGE
+
     _licence_free(monkeypatch, tmp_path)
-    monkeypatch.setenv("AITEST_FREE_TIER_RUNS", "0")
     package = _package(_isolated_workspace)
-    sentence = _refusal_sentence(monkeypatch)
 
     env = dict(os.environ)
     env.pop("PYTHONPATH", None)
@@ -290,8 +292,9 @@ def test_the_command_line_refusal_matches_the_sentence(
         env=env,
     )
 
-    assert proc.returncode == 3, f"a refused run exited {proc.returncode}:\n{proc.stdout[-800:]}"
-    assert sentence in proc.stdout
+    assert proc.returncode == 2, f"a Free run exited {proc.returncode}:\n{proc.stdout[-800:]}\n{proc.stderr[-800:]}"
+    assert CI_REQUIRES_PRO_MESSAGE in proc.stderr
+    assert proc.stdout == ""
 
 
 # ---------------------------------------------------------------------------
@@ -314,7 +317,7 @@ def test_a_run_under_a_pro_licence_is_not_refused(
 def test_the_command_runs_one_named_test(
     _isolated_workspace: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _licence_free(monkeypatch, tmp_path)
+    _paid_licence(monkeypatch, tmp_path)
     package = _package(_isolated_workspace, name="test_named")
     (package / "test_named.py").write_text(
         "def test_01_passes():\n    assert True\n\ndef test_02_fails():\n    assert False, 'deliberate'\n",
@@ -325,7 +328,7 @@ def test_the_command_runs_one_named_test(
 
 
 def test_a_path_that_is_not_a_package_is_a_configuration_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _licence_free(monkeypatch, tmp_path)
+    _paid_licence(monkeypatch, tmp_path)
     from src.cli.run_tests import EXIT_CONFIG_ERROR, run
 
     assert run(Namespace(package=str(tmp_path / "nope"), test="", json=False)) == EXIT_CONFIG_ERROR

@@ -285,8 +285,9 @@ class TestSettingsPage:
             assert len(gate) == 1, captions
             assert not any("activate it in Account" in text for text in captions), captions
             assert "Account" not in POM_REQUIRES_PRO_MESSAGE, POM_REQUIRES_PRO_MESSAGE
-            assert ". " not in POM_REQUIRES_PRO_MESSAGE, POM_REQUIRES_PRO_MESSAGE
-            assert "Pro feature" in POM_REQUIRES_PRO_MESSAGE and "activate it" in POM_REQUIRES_PRO_MESSAGE
+            assert "Page Object Model mode is a Pro feature." in POM_REQUIRES_PRO_MESSAGE
+            assert "Buy a licence at tancat.dev" in POM_REQUIRES_PRO_MESSAGE
+            assert "tancat licence activate <KEY>" in POM_REQUIRES_PRO_MESSAGE
             assert not any("does not lock the switch" in text for text in captions), captions
 
             with pytest.raises(AppTestError):
