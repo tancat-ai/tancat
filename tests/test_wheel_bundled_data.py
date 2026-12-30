@@ -13,6 +13,7 @@ from __future__ import annotations
 import fnmatch
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -109,10 +110,29 @@ def test_the_built_wheel_carries_the_licence_and_notice(built_wheel: Path) -> No
         names = set(archive.namelist())
         metadata_name = next(name for name in names if name.endswith(".dist-info/METADATA"))
         metadata = archive.read(metadata_name).decode("utf-8")
-    assert any(name.endswith("/licenses/LICENSE") for name in names), "wheel is missing LICENSE"
-    assert any(name.endswith("/licenses/NOTICE") for name in names), "wheel is missing NOTICE"
+        license_name = next((name for name in names if name.endswith("/licenses/LICENSE")), "")
+        notice_name = next((name for name in names if name.endswith("/licenses/NOTICE")), "")
+        license_bytes = archive.read(license_name) if license_name else b""
+        notice_bytes = archive.read(notice_name) if notice_name else b""
+    assert license_name, "wheel is missing LICENSE"
+    assert notice_name, "wheel is missing NOTICE"
+    assert license_bytes == (ROOT / "LICENSE").read_bytes(), "wheel LICENSE differs from the repository LICENSE"
+    assert notice_bytes == (ROOT / "NOTICE").read_bytes(), "wheel NOTICE differs from the repository NOTICE"
     assert "License-File: LICENSE" in metadata
     assert "License-File: NOTICE" in metadata
+
+
+def test_the_built_wheel_metadata_readme_has_only_absolute_links(built_wheel: Path) -> None:
+    marker = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+[\"'][^\"']*[\"'])?\)")
+    reference = re.compile(r"^\s*\[[^\]]+\]:\s*(\S+)", re.MULTILINE)
+    with zipfile.ZipFile(built_wheel) as archive:
+        metadata_name = next(name for name in archive.namelist() if name.endswith(".dist-info/METADATA"))
+        metadata = archive.read(metadata_name).decode("utf-8").replace("\r\n", "\n")
+    body = metadata.split("\n\n", 1)[1]
+    targets = [*marker.findall(body), *reference.findall(body)]
+    assert targets, "wheel METADATA description has no markdown links or images"
+    relative = [target for target in targets if not re.match(r"^https?://", target)]
+    assert relative == [], f"wheel METADATA README has relative local links: {relative}"
 
 
 def test_the_built_wheel_carries_the_bundled_golden_keys_and_docs(built_wheel: Path) -> None:

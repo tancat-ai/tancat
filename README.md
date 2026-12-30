@@ -17,11 +17,11 @@ Azure OpenAI or OpenAI-compatible gateway if you prefer one.
 
 ## Demo
 
-![A current TanCat Test Generator screen in the Streamlit UI: a Model sidebar with Model connection, Model address and Model, and the main area with Pages to test, the Requirements box, Requirements to Test, Test Cases and the Generate tests button.](docs/user/assets/streamlit-test-generator.png)
+![A current TanCat Test Generator screen in the Streamlit UI: a Model sidebar with Model connection, Model address and Model, and the main area with Pages to test, the Requirements box, Requirements to Test, Test Cases and the Generate tests button.](https://raw.githubusercontent.com/tancat-ai/tancat/main/docs/user/assets/streamlit-test-generator.png)
 
 See all four screens of the story-to-test loop at
 [See it work](https://tancat.dev/#see-it-work), or walk one story end to end in
-[Your first run](docs/user/getting-started/first-run.md).
+[Your first run](https://github.com/tancat-ai/tancat/blob/main/docs/user/getting-started/first-run.md).
 
 ## How It Works
 
@@ -111,7 +111,7 @@ tancat
 `python -m cli.main` starts the same menu from the project environment
 (`.venv\Scripts\python -m cli.main` on Windows, `.venv/bin/python -m cli.main` on
 macOS/Linux). `bash launch_cli.sh` stays as a macOS/Linux convenience; it does not run a full
-`uv sync` on every start. The [Install](docs/user/getting-started/install.md) page covers the
+`uv sync` on every start. The [Install](https://github.com/tancat-ai/tancat/blob/main/docs/user/getting-started/install.md) page covers the
 launch options, and `tancat --help` prints the usage text.
 
 ### Moving learned patterns
@@ -198,7 +198,7 @@ provider sends.
 
 The compatible path covers LiteLLM, Portkey, Azure AI gateway, self-hosted vLLM, SGLang,
 TGI, Together, Groq and DeepSeek: set the provider to OpenAI-compatible, paste the gateway's
-`/v1` base URL and key, and name the model. See [.env.example](.env.example) for the full
+`/v1` base URL and key, and name the model. See [.env.example](https://github.com/tancat-ai/tancat/blob/main/.env.example) for the full
 list of variables.
 
 ## Privacy and outbound calls
@@ -207,7 +207,7 @@ TanCat makes outbound calls to your configured LLM endpoint, your target site, o
 service when you activate a key or install an update, and pypi.org for the optional daily
 version check. The version check sends nothing about you and can be turned off with `tancat config set update_check off`.
 There is no telemetry. With a local or self-hosted model, stories, page content and generated
-tests stay on your network. See the [egress audit](docs/security/egress-audit.md) for the
+tests stay on your network. See the [egress audit](https://github.com/tancat-ai/tancat/blob/main/docs/security/egress-audit.md) for the
 published record.
 
 ## Architecture
@@ -228,7 +228,7 @@ Placeholder resolution -> real selectors
 Executable pytest tests
 ```
 
-For the module map and dependency graph, see [ARCHITECTURE.md](docs/ARCHITECTURE.md).
+For the module map and dependency graph, see [ARCHITECTURE.md](https://github.com/tancat-ai/tancat/blob/main/docs/ARCHITECTURE.md).
 Call-flow diagrams can be generated locally with `graphify update .` (not committed).
 
 ## Documentation
@@ -236,30 +236,30 @@ Call-flow diagrams can be generated locally with `graphify update .` (not commit
 | Doc | Purpose |
 |-----|---------|
 | [docs/user/](https://tancat.dev/docs/) | User documentation - install, configure your LLM, first run, guides, licensing |
-| [Licensing and tiers](docs/user/reference/licensing.md) | Licence key, free caps, Pro features and activation |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute, report bugs and run the checks |
-| [CHANGELOG.md](CHANGELOG.md) | Release history |
-| [SECURITY.md](SECURITY.md) | Security policy and responsible disclosure |
-| [LICENSE](LICENSE) | Business Source License 1.1 |
-| [NOTICE](NOTICE) | Copyright and third-party notices |
+| [Licensing and tiers](https://github.com/tancat-ai/tancat/blob/main/docs/user/reference/licensing.md) | Licence key, free caps, Pro features and activation |
+| [CONTRIBUTING.md](https://github.com/tancat-ai/tancat/blob/main/CONTRIBUTING.md) | How to contribute, report bugs and run the checks |
+| [CHANGELOG.md](https://github.com/tancat-ai/tancat/blob/main/CHANGELOG.md) | Release history |
+| [SECURITY.md](https://github.com/tancat-ai/tancat/blob/main/SECURITY.md) | Security policy and responsible disclosure |
+| [LICENSE](https://github.com/tancat-ai/tancat/blob/main/LICENSE) | Business Source License 1.1 |
+| [NOTICE](https://github.com/tancat-ai/tancat/blob/main/NOTICE) | Copyright and third-party notices |
 
 ## For Contributors
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) first for how to build, test and send a change.
+See [CONTRIBUTING.md](https://github.com/tancat-ai/tancat/blob/main/CONTRIBUTING.md) first for how to build, test and send a change.
 
 Contributor and maintainer references:
 
-- [AGENTS.md](AGENTS.md) - AI coding agent conventions
-- [BACKLOG.md](BACKLOG.md) - active table of open product bugs and decisions (closed history is not published)
-- [CONTEXT.md](CONTEXT.md) - single-page project context
-- [ARCHITECTURE.md](docs/ARCHITECTURE.md) - system architecture and data flows
-- [PROJECT_KNOWLEDGE.md](docs/PROJECT_KNOWLEDGE.md) - decisions, gotchas and recurring bugs
+- [AGENTS.md](https://github.com/tancat-ai/tancat/blob/main/AGENTS.md) - AI coding agent conventions
+- [BACKLOG.md](https://github.com/tancat-ai/tancat/blob/main/BACKLOG.md) - active table of open product bugs and decisions (closed history is not published)
+- [CONTEXT.md](https://github.com/tancat-ai/tancat/blob/main/CONTEXT.md) - single-page project context
+- [ARCHITECTURE.md](https://github.com/tancat-ai/tancat/blob/main/docs/ARCHITECTURE.md) - system architecture and data flows
+- [PROJECT_KNOWLEDGE.md](https://github.com/tancat-ai/tancat/blob/main/docs/PROJECT_KNOWLEDGE.md) - decisions, gotchas and recurring bugs
 
 Pre-commit checklist: `smoke.py` -> `ruff` -> `mypy` -> `pytest`.
 
 ## Licence and price
 
-The code is under the **Business Source License 1.1** - see [LICENSE](LICENSE).
+The code is under the **Business Source License 1.1** - see [LICENSE](https://github.com/tancat-ai/tancat/blob/main/LICENSE).
 
 The source is free to read, modify and use, including production use for any internal
 purpose. Two limits apply until each version's Change Date (four years after its first
@@ -271,5 +271,5 @@ TanCat Pro is the paid product: one licence per machine, sold on
 [tancat.dev](https://tancat.dev). The price, terms of sale and the update window live on
 [tancat.dev/pricing.html](https://tancat.dev/pricing.html) and
 [tancat.dev/terms.html](https://tancat.dev/terms.html). See
-[Licensing and tiers](docs/user/reference/licensing.md) for what Pro includes and how
+[Licensing and tiers](https://github.com/tancat-ai/tancat/blob/main/docs/user/reference/licensing.md) for what Pro includes and how
 activation works.
