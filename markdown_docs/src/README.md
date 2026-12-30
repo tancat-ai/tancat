@@ -1,37 +1,35 @@
 # Source Module Documentation
 
-This directory contains per-module documentation for all 66 source files in `src/`.
+This directory contains per-module documentation for TanCat source files in `src/`. The index below lists core modules; additional module pages live in this folder.
 
 ## How to Read These Docs
 
 Each `<module_name>.py.md` file covers:
-- **Purpose** — what the module does in one sentence
-- **Dependencies** — other modules it imports
-- **Module Constants** — top-level enums, Literal types, defaults
-- **Public API** — classes, methods, and standalone functions with signatures
-- **Design Notes** — patterns, gotchas, and architectural decisions
-- **Related Files** — modules that depend on or are depended upon
+- **Purpose** - what the module does in one sentence
+- **Dependencies** - other modules it imports
+- **Module Constants** - top-level enums, Literal types, defaults
+- **Public API** - classes, methods, and standalone functions with signatures
+- **Design Notes** - patterns, gotchas, and architectural decisions
+- **Related Files** - modules that depend on or are depended upon
 
-## Module Index (66 files)
+## Module Index
 
 ### Pipeline Core (5)
 | Doc | Module |
 |-----|--------|
-| [orchestrator.py.md](./orchestrator.py.md) | Core pipeline orchestration — skeleton-first test generation |
+| [orchestrator.py.md](./orchestrator.py.md) | Core pipeline orchestration - skeleton-first test generation |
 | [pipeline_models.py.md](./pipeline_models.py.md) | Data models for pipeline (JourneyPage, Skeleton, etc.) |
 | [pipeline_writer.py.md](./pipeline_writer.py.md) | Writes generated test files to disk |
 | [pipeline_run_service.py.md](./pipeline_run_service.py.md) | Pipeline execution service |
 | [pipeline_report_service.py.md](./pipeline_report_service.py.md) | Pipeline report generation service |
 
-### Scraper Chain (6)
+### Scraper Chain (4)
 | Doc | Module |
 |-----|--------|
-| [scraper.py.md](./scraper.py.md) | DOM metadata scraper — extracts locatable elements |
+| [scraper.py.md](./scraper.py.md) | DOM metadata scraper - extracts locatable elements |
 | [journey_scraper.py.md](./journey_scraper.py.md) | Journey-aware stateful scraping across page navigations |
 | [stateful_scraper.py.md](./stateful_scraper.py.md) | State-aware scraping fallback for placeholder orchestrator |
-| [state_tracker.py.md](./state_tracker.py.md) | DOM state tracking across page transitions |
 | [form_detector.py.md](./form_detector.py.md) | Form detection and selector constants |
-| [page_context_tracker.py.md](./page_context_tracker.py.md) | Page-level context tracking for scraper |
 
 ### Placeholder System (9)
 | Doc | Module |
@@ -86,11 +84,10 @@ Each `<module_name>.py.md` file covers:
 | [llm_reasoning_filter.py.md](./llm_reasoning_filter.py.md) | LLM reasoning text detection and stripping |
 | [prompt_utils.py.md](./prompt_utils.py.md) | LLM prompt construction utilities |
 
-### UI (2)
+### UI (1)
 | Doc | Module |
 |-----|--------|
 | [ui_pipeline.py.md](./ui_pipeline.py.md) | Pipeline execution for Streamlit UI |
-| [ui_renderers.py.md](./ui_renderers.py.md) | Streamlit rendering helpers |
 
 ### Test Planning (3)
 | Doc | Module |
@@ -109,7 +106,6 @@ Each `<module_name>.py.md` file covers:
 | [config.py.md](./config.py.md) | Configuration loading and defaults |
 | [coverage_utils.py.md](./coverage_utils.py.md) | Test coverage analysis utilities |
 | [element_enricher.py.md](./element_enricher.py.md) | Enriches scraped elements with additional metadata |
-| [failure_classifier.py.md](./failure_classifier.py.md) | Test failure classification |
 | [file_utils.py.md](./file_utils.py.md) | File I/O helpers (save, rename, normalize) |
 | [form_login_utils.py.md](./form_login_utils.py.md) | Form login detection and handling |
 | [gantt_utils.py.md](./gantt_utils.py.md) | Gantt chart generation for test execution |
@@ -119,17 +115,14 @@ Each `<module_name>.py.md` file covers:
 | [prerequisite_injector.py.md](./prerequisite_injector.py.md) | Injects prerequisite setup into test code |
 | [pytest_output_parser.py.md](./pytest_output_parser.py.md) | Parses pytest CLI output for results |
 | [run_utils.py.md](./run_utils.py.md) | Test execution runtime utilities |
-| [screenshot_capture.py.md](./screenshot_capture.py.md) | Screenshot capture utilities |
 | [skeleton_validator.py.md](./skeleton_validator.py.md) | Validates skeleton structure before resolution |
 | [vision_enricher.py.md](./vision_enricher.py.md) | Vision-based element enrichment |
 
-### LLM Providers
+### LLM Providers (1)
 | Doc | Module |
 |-----|--------|
 | [llm_providers/__init__.py.md](./llm_providers/__init__.py.md) | Provider package initialization |
 
 ## Generation Info
 - **Generated:** 2026-05-30
-- **Updated:** 2026-06-08 — added `export_service.py`
-- **Total modules:** 67
-- **Status:** Complete
+- **Updated:** 2026-12-30 - removed links to deleted modules and the stale count; see `markdown_docs/src/` for the full set of module pages.

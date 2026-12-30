@@ -47,7 +47,6 @@ CI_FACTS = (
 ARCHITECTURE_FACTS = (
     "nothing calls it on a run's results",
     "ignores loaded: N",
-    "q-0397",
 )
 SPEC_FACTS = (
     "NOT IMPLEMENTED",
