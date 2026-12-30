@@ -95,6 +95,20 @@ def test_kanban_board_and_script_cannot_return() -> None:
     assert "scripts/maintenance/kanban.py" not in names
 
 
+def test_backlog_rows_pin_current_eval_and_purchase_facts() -> None:
+    """The row facts the review found stale must not drift back."""
+    text = BACKLOG.read_text(encoding="utf-8")
+    assert "102/114 = 89.5%" in text
+    assert "7 false positives (11.3%)" in text
+    assert "fixtures/heldout_runs/RUNS.md" in text
+    assert "89/113" not in text
+    assert "| B-114 | open | eval |" in text and "t-2077" in text
+    assert "| B-115 | open | ingestion |" in text and "t-2078" in text
+    assert "| B-116 | decision | ci |" in text and "q-0397" in text
+    assert "| B-051 | open | metering | docs do not say deleting the local counters resets the free caps |" in text
+    assert "| B-084 | decision | licensing | no self-serve Pro trial; Pro is bought online as a key |" in text
+
+
 def test_board_machinery_is_gone_from_ci_and_pre_commit() -> None:
     workflow = WORKFLOW.read_text(encoding="utf-8")
     precommit = PRECOMMIT.read_text(encoding="utf-8")
