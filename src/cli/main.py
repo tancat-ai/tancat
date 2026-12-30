@@ -172,13 +172,16 @@ def _offer_found_endpoint(session: Session) -> None:
         return
 
     suggestion = first_run_suggestion(persisted=persisted, env=env)
+    session.model_checked = True
     if suggestion is None:
+        session.model_available = False
         print_text(f"  {NOTHING_FOUND}\n")
         return
 
     session.provider = suggestion.endpoint.provider
     session.provider_base_url = suggestion.endpoint.base_url
     session.model_name = suggestion.model
+    session.model_available = True
     _apply_session_llm_config(session)
     print_text(f"  Found {suggestion.endpoint.label} at {suggestion.endpoint.base_url} - using it.\n")
 
@@ -192,7 +195,9 @@ async def interactive_session() -> int:
 
         _pom_notice = pom_refusal()
         if _pom_notice:
-            print(yellow(f"  {_pom_notice} Running flat."))
+            print(
+                yellow(f"  Page Object Model mode stores page elements in reusable files. {_pom_notice} Running flat.")
+            )
     _apply_session_llm_config(session)
     _offer_found_endpoint(session)
     _reset_menu_stack()
@@ -204,7 +209,7 @@ async def interactive_session() -> int:
             try:
                 print_header("TanCat")
 
-                from src.usage_meter import JIRA_REQUIRES_PRO_MESSAGE, jira_key_allowed
+                from src.usage_meter import jira_key_allowed
 
                 jira_available = jira_key_allowed()
                 # Build dynamic menu based on session state
@@ -220,29 +225,29 @@ async def interactive_session() -> int:
                         menu_items.append("Re-enter Target URLs")
 
                     menu_items.append("Cookie banners")
-                    menu_items.append("POM Mode")
+                    menu_items.append("Page Object Model mode (Pro)")
                     if jira_available:
                         menu_items.append("Jira Project Key")
 
                     # Authentication / Journey (AI-009 Phase B)
-                    auth_label = "Configure Sign-in details"
+                    auth_label = "Sign-in details"
                     if session.credential_profile:
-                        auth_label = f"Re-configure Sign-in details ({session.credential_profile.label})"
+                        auth_label = f"Sign-in details ({session.credential_profile.label})"
                     menu_items.append(auth_label)
 
-                    journey_label = "Configure Extra steps"
+                    journey_label = "Extra steps before reading the page"
                     if session.journey_steps:
-                        journey_label = f"Re-configure Extra steps ({len(session.journey_steps)} steps)"
+                        journey_label = f"Extra steps before reading the page ({len(session.journey_steps)} steps)"
                     menu_items.append(journey_label)
 
                     if not session.plan_confirmed:
-                        menu_items.append("Build Requirements")
+                        menu_items.append("Requirements to test")
                     else:
-                        menu_items.append("Review Requirements")
+                        menu_items.append("Review requirements")
                         if session.test_table is None or not session.test_table_confirmed:
-                            menu_items.append("Build Test Cases")
+                            menu_items.append("Test cases")
                         else:
-                            menu_items.append("Review Test Cases")
+                            menu_items.append("Review test cases")
 
                     menu_items.append("Generate tests")
 
@@ -286,31 +291,33 @@ async def interactive_session() -> int:
 
                 # Show current state summary
                 state: list[str] = []
-                if session.provider:
-                    state.append(f"  LLM : {session.provider} / {session.model_name}")
+                if session.model_available is False:
+                    state.append("  Model: not set up yet")
+                elif session.provider:
+                    from src.cli.menu_renderer import model_state_label
+
+                    state.append(f"  Model: {model_state_label(session)}")
                 if session.starting_url:
                     state.append(f"  URL : {session.starting_url}")
                 if session.raw_requirements:
                     state.append(f"  Story : {len(session.raw_requirements)} chars")
-                    # Mode toggles (Consent Mode / POM Mode) — surfaced here so toggling
-                    # produces visible feedback on the redrawn screen.
-                    state.append(f"  Consent : {session.consent_mode}")
-                    state.append(f"  POM Mode : {'ON' if session.pom_mode else 'OFF'}")
+                    from src.cli.menu_renderer import consent_state_label
+
+                    state.append(f"  Cookie banners: {consent_state_label(session.consent_mode)}")
+                    state.append(f"  Page Object Model: {'ON' if session.pom_mode else 'OFF'}")
                     if jira_available:
                         state.append(f"  Jira : {session.jira_project_key or 'TEST'}")
                 if session.plan_confirmed:
-                    state.append("  Requirements: Signed off")
+                    state.append("  Requirements: Approved")
                 if session.pipeline_saved_path:
                     state.append(f"  Out   : {session.pipeline_saved_path}")
                 render_state(state)
-                if session.raw_requirements and not jira_available:
-                    print("   " + yellow(f"  {JIRA_REQUIRES_PRO_MESSAGE}"))
                 print()
 
                 # Build context-sensitive shortcuts (Q/Quit is auto-added by menu_renderer)
                 main_shortcuts: list[tuple[str, str]] = []
                 if session.raw_requirements and session.starting_url:
-                    main_shortcuts.append(("R", "Run Pipeline"))
+                    main_shortcuts.append(("G", "Generate tests"))
                 if session.pipeline_results:
                     main_shortcuts.append(("V", "View Reports"))
 
@@ -332,23 +339,27 @@ async def interactive_session() -> int:
                     _collect_urls_inline(session)
                 elif menu_items[idx] == "Cookie banners":
                     _collect_consent_inline(session)
-                elif menu_items[idx] == "POM Mode":
+                elif menu_items[idx] == "Page Object Model mode (Pro)":
                     from src.usage_meter import pom_refusal
 
                     refusal = pom_refusal()
                     if refusal:
                         session.pom_mode = False
-                        print(yellow(f"  {refusal}"))
+                        print(yellow(f"  Page Object Model mode stores page elements in reusable files. {refusal}"))
                     else:
                         session.pom_mode = not session.pom_mode
                         save_setting("pom_mode", session.pom_mode)  # B-036 Phase 4: persist
                         if session.pom_mode:
-                            print(green("  POM Mode: ON - generated tests will include Page Object Model artifacts"))
+                            print(green("  Page Object Model mode: ON - generated tests will include page objects"))
                         else:
-                            print(yellow("  POM Mode: OFF - generated tests will use inline locators only"))
+                            print(
+                                yellow("  Page Object Model mode: OFF - generated tests will use inline locators only")
+                            )
                     pause_nav()
                 elif menu_items[idx] == "Jira Project Key":
                     if not jira_key_allowed():
+                        from src.usage_meter import JIRA_REQUIRES_PRO_MESSAGE
+
                         print(yellow(f"  {JIRA_REQUIRES_PRO_MESSAGE}"))
                         pause_nav()
                         continue
@@ -370,11 +381,11 @@ async def interactive_session() -> int:
                     pause_nav()
                 elif "Sign-in details" in menu_items[idx]:
                     _collect_authentication_inline(session)
-                elif "Extra steps" in menu_items[idx]:
+                elif "Extra steps before reading the page" in menu_items[idx]:
                     _collect_journey_inline(session)
-                elif menu_items[idx] in ("Build Requirements", "Review Requirements"):
+                elif menu_items[idx] in ("Requirements to test", "Review requirements"):
                     await build_test_plan(session)
-                elif menu_items[idx] in ("Build Test Cases", "Review Test Cases"):
+                elif menu_items[idx] in ("Test cases", "Review test cases"):
                     build_test_table_interactive(session)
                 elif menu_items[idx] == "Generate tests":
                     # Clear the flag first so the exit code reflects THIS run, not a
@@ -470,12 +481,14 @@ def _check_llm_inline(session: Session) -> None:
         session.provider, base_url=session.provider_base_url or None, model=session.model_name or None
     )
     result = check_llm(client, requested_model=session.model_name or None)
+    session.model_checked = True
+    session.model_available = result.ok
     print(render_report(result))
     print()
     if result.ok:
-        print(green("  ✓ LLM is ready — proceed to enter a user story."))
+        print(green("  \u2713 Model server is ready - proceed to enter a user story."))
     else:
-        print(yellow("  Fix the issues above, then run 'Check LLM' again."))
+        print(yellow("  Fix the model connection above, then choose Check LLM again."))
     pause_nav()
 
 
@@ -484,6 +497,8 @@ def _configure_llm_inline_inner(session: Session) -> None:
     session.provider = provider
     session.provider_base_url = base_url
     session.model_name = model
+    session.model_checked = False
+    session.model_available = None
     # B-036 Phase 4: persist LLM config so it survives CLI restarts.
     save_settings(
         {
@@ -512,7 +527,9 @@ def _collect_consent_inline(session: Session) -> None:
         if isinstance(mode, str) and mode:
             session.consent_mode = mode
             save_setting("consent_mode", mode)  # B-036 Phase 4: persist
-            print(green(f"  ✓ Consent mode set to '{mode}'"))
+            from src.cli.menu_renderer import consent_result_label
+
+            print(green(f"  Cookie banners: {consent_result_label(mode)}"))
             pause_nav()
         # Empty/negative result = backed out or quit — keep current mode.
     finally:
@@ -540,7 +557,6 @@ def _collect_authentication_inline_inner(session: Session) -> None:
             username=result["username"],
             password=result["password"],
         )
-        print(green(f"  \u2713 Sign-in details configured: '{result['label']}'"))
 
 
 def _collect_journey_inline(session: Session) -> None:
@@ -565,7 +581,7 @@ def _collect_journey_inline_inner(session: Session) -> None:
             return
     session.journey_steps = converted
     if session.journey_steps:
-        print(green(f"  \u2713 Extra steps configured with {len(session.journey_steps)} step(s)."))
+        print(green(f"  Extra steps configured with {len(session.journey_steps)} step(s)."))
 
 
 # ── AI-026: persisted-package inline handlers ────────────────────────────
@@ -582,9 +598,7 @@ def _load_saved_packages_inline(session: Session) -> None:
     try:
         packages = list_saved_packages()
         if not packages:
-            from src.storage import get_storage
-
-            print(yellow(f"  No saved test packages found in {get_storage().generated_tests_dir()}"))
+            print(yellow("  No saved test packages yet. Run the pipeline to create one."))
             pause_nav()
             return
 
@@ -663,57 +677,32 @@ def _clear_loaded_package(session: Session) -> None:
     pause_nav()
 
 
-_USAGE = """TanCat - generate Playwright pytest tests from a user story with your own LLM.
+_USAGE = """TanCat - generate Playwright tests from a user story with your own AI model.
 
-First run - paste this (it needs a local LLM on :8080; 'tancat check-llm' probes one):
-  tancat run --story "Add one item to the cart and check the badge shows 1" --url https://www.saucedemo.com --danger-zone
+Start here:
+  tancat          Open the interactive menu (recommended for a first run)
+  tancat ui       Open the browser interface
+  tancat doctor   Check this computer and show the exact fix for any problem
 
-  saucedemo.com is a public demo site, so it needs --danger-zone. A localhost,
-  staging, *-dev, *.test or *.local URL needs no flag; 'tancat run --help'
-  prints the exact allow-list generated from the code.
+Scripted and CI commands:
+  tancat run --help, tancat run-tests --help, tancat check-llm --help
+  tancat licence --help, tancat install-browser --help
 
-Usage:
-  tancat                     Start the interactive session (the default).
-  tancat run [options]       Generate tests headlessly (CI/script friendly).
-  tancat run-tests <DIR>     Run a generated package's tests; counts against the free limit.
-  tancat check-llm [options] Probe the configured LLM endpoint.
-  tancat ui [--port N]       Start the Streamlit UI (default port 8501, or TANCAT_UI_PORT).
-  tancat install-browser     Install the Chromium browser the generated tests drive.
-  tancat doctor              Check this machine, one line per check; --json for the installer.
-  tancat licence activate K  Activate your licence key on this machine (once).
-  tancat licence status      Show the licence and its update window.
-  tancat licence release     Release this machine from the key.
-  tancat config set update_check on|off   Turn the daily version check on or off.
-  tancat config set llm_headers "K:V;K2:V2"  Extra LLM headers (gateways that need one).
-  tancat update [--check]   Check for a newer version, or print the upgrade command.
-  tancat --help              Show this message.
-  tancat --version, -V       Version, commit, Python, platform and provider/model.
+More commands:
+  tancat run-tests <PACKAGE>     Run a generated package's tests (needs a Pro licence)
+  tancat check-llm [options]     Check that your model server answers
+  tancat licence activate <KEY>  Activate your licence key on this machine (once)
+  tancat licence status          Show the licence and its update window
+  tancat licence release         Release this machine from the key
+  tancat config set update_check on|off  Turn the daily version check on or off
+  tancat config set llm_headers "K:V;K2:V2"  Extra model request headers
+  tancat update [--check]        Check for a newer version, or show how to upgrade
+  tancat menu                    Open the interactive menu
+  tancat --version, -V           Version, Python and model information
+  tancat --help                  Show this message
 
-Run 'tancat run --help', 'tancat run-tests --help' or 'tancat check-llm --help' for the options.
-
-The interactive session walks through:
-  1. Configure LLM      pick your model connection, model address and model
-  2. Check LLM          probe the endpoint before generating
-  3. Enter User Story   paste a story or upload a file
-  4. Enter Target URLs  name the site(s) the generated tests will drive
-Then, all optional: Cookie banners, POM Mode (off by default), sign-in details,
-extra steps, Requirements to Test, Test Cases - and finally 'Generate tests' writes
-Playwright pytest tests, runs them, and reads the evidence.
-
-Evidence search and export (AI-028):
-  python -m cli.evidence_cli search --query "cart" --status failed
-  python -m cli.evidence_cli detail 3
-  python -m cli.evidence_cli export --format csv -o evidence.csv
-
-For the Streamlit UI: tancat ui   (the source-checkout launcher is bash launch_ui.sh)
-Docs: https://github.com/tancat-ai/tancat (README.md, docs/ci.md)
+Docs: https://tancat.dev/docs/
 """
-
-
-_PROVIDER_DEFAULTS_NOTE = (
-    "the saved setting - no run recorded yet; the precedence is --provider, then the saved "
-    "setting, then $LLM_PROVIDER, else the provider's default"
-)
 
 
 def _version() -> str:
@@ -782,71 +771,101 @@ def _last_run_provider_model() -> tuple[str, str] | None:
     return None
 
 
+def _platform_label() -> str:
+    """A short human platform label: Windows 11, or the usual platform string."""
+    if platform.system() == "Windows":
+        release = platform.release().split("-", 1)[0].strip()
+        return f"Windows {release}" if release else "Windows"
+    return platform.platform()
+
+
 def _version_info() -> str:
-    """Return the multi-line version block printed by ``tancat --version``.
+    """The multi-line version block printed by ``tancat --version``.
 
-    d-0132: a bug report needs the commit and the Python build, not only a version number.
-
-    t-1790: the provider and model are **the last run's** when a generated package records them -
-    a bug report is about the run that failed, not about a setting. With no run to report, the line
-    says plainly that it is showing the saved setting, and names the precedence that produced it.
+    The commit is shown only when it is known; a wheel built without one no longer
+    says ``(commit unknown)``. The model line uses the friendly provider label and
+    says plainly when the model has not been checked yet.
     """
+    from src.provider_config import PROVIDER_LABELS
+
     from .session import resolve_session_provider
 
+    commit = _commit()
+    first = f"tancat {_version()}" + (f" (commit {commit})" if commit and commit != "unknown" else "")
     last_run = _last_run_provider_model()
-    model = os.environ.get("LLM_MODEL", "").strip()
-    try:
-        provider = resolve_session_provider()
-    except ValueError:
-        provider = "unknown (set in the saved setting or $LLM_PROVIDER)"
-        provider_model = "(not set)"
-    else:
-        provider_model = get_provider_defaults(provider)[1] or "(not set)"
     if last_run is not None:
         run_provider, run_model = last_run
-        provider_line = f"Provider {run_provider}, model {run_model or '(not recorded)'} (the last run)"
+        label = PROVIDER_LABELS.get(run_provider, run_provider)
+        model_line = f"Model: {label}, model {run_model or '(not recorded)'} (the last run)"
     else:
-        provider_line = f"Provider {provider}, model {model or provider_model} ({_PROVIDER_DEFAULTS_NOTE})"
-    lines = [
-        f"tancat {_version()} (commit {_commit()})",
-        f"Python {platform.python_version()} on {platform.platform()}",
-        provider_line,
-    ]
-    return "\n".join(lines)
+        model = os.environ.get("LLM_MODEL", "").strip()
+        try:
+            provider = resolve_session_provider()
+        except ValueError:
+            model_line = "Model: not set up yet"
+        else:
+            label = PROVIDER_LABELS.get(provider, provider)
+            default_model = model or get_provider_defaults(provider)[1] or "(not set)"
+            model_line = f"Model: not checked yet ({label}, default model {default_model})"
+    return "\n".join(
+        [
+            first,
+            f"Python {platform.python_version()} on {_platform_label()}",
+            model_line,
+        ]
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
     """Build the product CLI parser: the ``run`` and ``check-llm`` subcommands."""
     parser = argparse.ArgumentParser(
         prog="tancat",
-        description="TanCat - generate Playwright pytest tests from a user story with your own LLM.",
+        description="TanCat - generate Playwright tests from a user story with your own AI model.",
         epilog="With no command, starts the interactive session. See 'tancat --help'.",
     )
-    subparsers = parser.add_subparsers(dest="command", metavar="{run,run-tests,check-llm,ui,install-browser}")
+    subparsers = parser.add_subparsers(
+        dest="command",
+        metavar="{run,run-tests,check-llm,ui,install-browser,doctor,licence,config,update,menu}",
+    )
     add_run_parser(subparsers)
     add_check_llm_parser(subparsers)
-    ui = subparsers.add_parser("ui", help="Start the Streamlit UI")
-    ui.add_argument("--port", type=int, default=None, help="Port to serve on (default 8501, or TANCAT_UI_PORT)")
-    subparsers.add_parser("install-browser", help="Install the Chromium browser for generated tests")
-    # t-1783: running a saved package headlessly. Before this, the CLI could generate tests
-    # but not execute them, so the run limit only ever met the UI.
+    ui = subparsers.add_parser("ui", help="Open the browser interface")
+    ui.add_argument("--port", type=int, default=None, help="Port to serve on (default 8501)")
+    install_browser = subparsers.add_parser(
+        "install-browser",
+        help="Install the Chromium browser that generated tests drive.",
+        description="Install the Chromium browser that generated tests drive.",
+    )
+    install_browser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="Show the raw Playwright download output.",
+    )
+    subparsers.add_parser("doctor", help="Check this computer and show the exact fix for any problem")
+    subparsers.add_parser("licence", help="Activate, show, or release the licence key on this machine")
+    subparsers.add_parser("config", help="Get or set a saved setting")
+    subparsers.add_parser("update", help="Check for a newer version, or show how to upgrade")
+    subparsers.add_parser(
+        "menu",
+        help="Open the interactive menu",
+        description="Open the interactive menu.",
+    )
+    # t-1783: running a saved package headlessly. Local headless commands need a Pro licence.
     from .run_tests import EXIT_CONFIG_ERROR as _RUN_TESTS_CONFIG_ERROR
-    from .run_tests import EXIT_REFUSED as _RUN_TESTS_REFUSED
     from .run_tests import build_parser as _run_tests_options
 
     subparsers.add_parser(
         "run-tests",
         parents=[_run_tests_options()],
-        help="Run a generated package's tests, counting the run",
+        help="Run a generated package's tests (needs a Pro licence)",
         description=(
-            "Run the tests in a generated package and record the run. "
-            "The run counts against the free-tier limit; Pro has no limit."
+            "Run the tests in a generated package and record the run. Requires a valid Pro licence; "
+            "Free keeps the interactive CLI and the browser UI."
         ),
         epilog=(
             f"Exit codes: 0 the tests passed, pytest's own code when they fail, "
-            f"{_RUN_TESTS_REFUSED} refused by the free-tier run limit, "
-            f"{_RUN_TESTS_CONFIG_ERROR} not a package. At the limit the run does not start, and the "
-            "reason names the date the next free run returns."
+            f"{_RUN_TESTS_CONFIG_ERROR} no Pro licence or not a package. "
+            "Nothing runs when the licence check refuses."
         ),
     )
     return parser
@@ -887,16 +906,40 @@ def _ui_command(parsed: argparse.Namespace) -> int:
         return 1
 
 
-def _install_browser_command() -> int:
+def _installed_chromium_locations() -> list[Path]:
+    """Playwright's own list of the Chromium files a generated test needs."""
+    from src import doctor
+
+    return list(doctor._playwright_browser_locations())
+
+
+def _install_browser_command(*, verbose: bool = False) -> int:
     """Install the Chromium build Playwright uses for generated tests."""
+    from src import doctor
+
+    locations = _installed_chromium_locations()
+    if locations and all(doctor._has_files(location) for location in locations):
+        print("Chromium is already installed. Nothing to do.")
+        return 0
     print("Installing the Chromium browser that generated tests drive.")
-    print("This downloads the build for the installed Playwright version; it does not change your project.")
+    print("This downloads about 460 MB and takes a few minutes. It does not change your project.")
     command = [sys.executable, "-m", "playwright", "install", "chromium"]
     try:
-        return subprocess.call(command)
+        if verbose:
+            rc = subprocess.call(command)
+        else:
+            rc = subprocess.call(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError as exc:
         print(f"ERROR: could not run the Playwright installer: {exc}", file=sys.stderr)
         return 1
+    if rc == 0:
+        print("Chromium is installed. Run 'tancat doctor' to check your setup.")
+    else:
+        print(
+            "ERROR: Chromium was not installed. Run 'tancat install-browser --verbose' for details.",
+            file=sys.stderr,
+        )
+    return rc
 
 
 def _run_interactive() -> int:
@@ -924,9 +967,22 @@ Usage:
   tancat licence release          Release this machine from the key.
   tancat licence --help           Show this message.
 
-The key is in your order email. Activation calls our licence relay once; after
+The key is in your order email. Activation calls our licence service once; after
 that the product reads the stored licence and works offline. It is checked
 again only when you install a new version.
+"""
+
+
+_CONFIG_HELP = """TanCat config - get or set a saved setting.
+
+Usage:
+  tancat config set update_check on|off
+  tancat config get update_check
+  tancat config set llm_headers "KEY:VALUE;KEY2:VALUE2"
+  tancat config get llm_headers
+  tancat config set jira_project_key PAY
+  tancat config get jira_project_key
+  tancat config --help
 """
 
 
@@ -948,7 +1004,7 @@ Exit code 0 when every check passes, 1 when any fails.
 
 def _print_free_usage() -> None:
     """Show the free-tier count in ``licence status`` before the cap bites."""
-    from src.usage_meter import UsageMeter, free_tier_limit_line, free_tier_line
+    from src.usage_meter import UsageMeter, free_tier_line
 
     summary = UsageMeter().summary()
     line = free_tier_line(summary)
@@ -956,9 +1012,6 @@ def _print_free_usage() -> None:
         return
     print()
     print(line)
-    limit_line = free_tier_limit_line(summary)
-    if limit_line:
-        print(limit_line)
 
 
 def _licence_command(argv: list[str]) -> int:
@@ -1001,9 +1054,13 @@ def _licence_command(argv: list[str]) -> int:
     if action == "status":
         state = entitlement.resolve()
         if state.problem:
-            print(f"Stored licence: could not be used - {state.problem}")
+            lower = state.problem.lower()
+            if "damaged or unreadable" in lower or "could not be read" in lower or "incomplete" in lower:
+                print("Stored licence: could not be used - the file is damaged or unreadable. Activate your key again.")
+            else:
+                print(f"Stored licence: could not be used - {state.problem}")
         if state.source == "none":
-            print("No licence in force: running as Free Community.")
+            print("No licence in force: running on the Free tier.")
             target = state.path or entitlement.default_licence_path()
             suffix = "(present, but could not be used)" if state.path else "(not present)"
             print(f"Licence file:  {target} {suffix}")
@@ -1066,7 +1123,7 @@ def _doctor_command(argv: list[str]) -> int:
         print(doctor.results_as_json(results))
     else:
         print("tancat doctor - checking this machine")
-        print("The model check tries 8080, 11434 and 1234, up to one second each.")
+        print("The model check looks for a local AI model, up to one second each.")
         print()
         results = doctor.run_checks()
         print(doctor.render(results, log_path=doctor.default_log_path(), header=False))
@@ -1106,6 +1163,10 @@ def _config_command(argv: list[str]) -> int:
         resolve_jira_project_key,
     )
     from src.settings_store import load_setting, save_setting
+
+    if argv and argv[0] in ("--help", "-h", "help"):
+        print(_CONFIG_HELP)
+        return 0
 
     if len(argv) >= 2 and argv[1] == JIRA_PROJECT_KEY_SETTING:
         # t-1970 (G4): the same setting the menu field and the UI field edit.
@@ -1179,6 +1240,15 @@ def _update_command(argv: list[str]) -> int:
     from src import version_check
     from src.licensing.entitlement import upgrade_check
 
+    if any(arg in ("--help", "-h", "help") for arg in argv):
+        print(
+            "TanCat update\n\n"
+            "Usage:\n"
+            "  tancat update --check   Check for a newer version\n"
+            "  tancat update           Show how to install the latest version"
+        )
+        return 0
+
     if "--check" in argv:
         result = version_check.check(force=True)
         if result.source == "off":
@@ -1201,18 +1271,16 @@ def _update_command(argv: list[str]) -> int:
     if not decision.allowed:
         print(f"ERROR: {decision.message}", file=sys.stderr)
         return 3
-    if decision.message:
+    if decision.message and decision.message != "No licence: running on the Free tier.":
         # The check could not be made: proceeding is the right answer, and the
         # buyer is told rather than left to wonder.
         print(decision.message)
+    print(f"You have TanCat {version_check.current_version()}.")
     if version_check.installed_windows_app():
-        print("A newer TanCat is available.")
         print(f"  {version_check.INSTALLER_UPDATE_LINE}")
         print("The setup upgrades TanCat in place and keeps your licence and settings.")
         return 0
-    print(f"Upgrade TanCat {version_check.current_version()} with:")
-    print(f"  {version_check.upgrade_command()}")
-    print("Then run 'tancat --version' to confirm.")
+    print(f"To upgrade with uv: {version_check.upgrade_command()}")
     return 0
 
 
@@ -1283,7 +1351,7 @@ def main(argv: list[str] | None = None) -> int:
     if parsed.command == "ui":
         return _ui_command(parsed)
     if parsed.command == "install-browser":
-        return _install_browser_command()
+        return _install_browser_command(verbose=bool(getattr(parsed, "verbose", False)))
     return _run_interactive()
 
 

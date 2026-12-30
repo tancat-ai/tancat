@@ -59,6 +59,14 @@ locators). `--consent-mode auto-dismiss|leave-as-is` overrides the saved `consen
 flag is omitted. The GitHub Action pins `--no-pom` when its `pom` input is false and pins
 `--consent-mode auto-dismiss`, so a runner's saved settings cannot change CI behaviour.
 
+### Fixed-input parity flags
+
+Two hidden-in-help flags exist for fixed-input parity runs and still work:
+`--skeleton-file PATH` reuses a recorded skeleton, and `--conditions-file PATH`
+reads a JSON list of fixed conditions (`[{id, text, expected, type?}]`) and skips
+spec analysis. Their environment equivalents are `TANCAT_PARITY_SKELETON_FILE`
+and `TANCAT_PARITY_CONDITIONS_FILE`.
+
 ## 2. GitHub Action
 
 ```yaml

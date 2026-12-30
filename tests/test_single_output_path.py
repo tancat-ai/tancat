@@ -191,6 +191,8 @@ def test_every_command_says_where_it_wrote() -> None:
     assert "Run {self.run_id} written to {self.run_dir}" in text
     for rel in ("src/cli/headless.py", "src/cli/run_tests.py"):
         body = (REPO_ROOT / rel).read_text(encoding="utf-8")
-        assert "written to" in body, f"{rel} does not print where the run went"
+        assert "written to" in body or (
+            rel == "src/cli/run_tests.py" and "Run saved. Results are in Evidence & Reports." in body
+        ), f"{rel} does not print where the run went"
     harness = (REPO_ROOT / "scripts/eval/eval_harness.py").read_text(encoding="utf-8")
     assert "run_paths.where()" in harness, "the eval harness does not print where the run went"

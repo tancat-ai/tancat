@@ -283,7 +283,7 @@ def scenario_menu_navigation(child: Any, snapshot_dir: Path) -> ScenarioResult:
         w.log("Initial menu", "<wait>")
 
         child.sendline("1")
-        child.expect(r"LLM|Provider|Configure|Select|Base URL", timeout=10.0)
+        child.expect(r"LLM|Provider|Configure|Select|Base URL|Model address", timeout=10.0)
         w.log("Select Configure LLM", "1<Enter>")
 
         child.sendline("q")
@@ -319,7 +319,7 @@ def scenario_provider_selection(child: Any, snapshot_dir: Path) -> ScenarioResul
         w.log("Select Configure LLM", "1<Enter>")
 
         child.sendline("1")
-        child.expect(r"Base URL|localhost", timeout=10.0)
+        child.expect(r"Model address|localhost", timeout=10.0)
         w.log("Select Ollama", "1<Enter>")
 
         child.sendline("")

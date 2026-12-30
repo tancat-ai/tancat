@@ -1,9 +1,8 @@
 """``tancat run-tests`` - execute a generated package, headlessly, and count the run.
 
-Why this exists (t-1783, pre-v1 rows A7/A21): ``UsageMeter().assert_run_allowed()`` had one
-call site, and the CLI had no way to execute a saved package at all, so a free install driven
-from the command line never touched the run limit and the paid tier's differentiator -
-unlimited runs - was bypassed by using the command line. Two must-pass rows could not be run.
+Local ``tancat run-tests`` is a Pro command (owner decision, j-0597): without a valid
+Pro licence it refuses with one plain sentence and exit code 2, before any test runs.
+Pro runs are recorded through the same run service as every other surface.
 
 This module adds no decision of its own. It resolves a package, calls
 :class:`src.pipeline_run_service.PipelineRunService` - the one place a run is allowed, executed
@@ -11,8 +10,8 @@ and recorded - and turns the outcome into an exit code:
 
 * ``0`` - pytest passed;
 * pytest's own non-zero code - the tests failed (the count still happened: the run executed);
-* ``3`` - the free-tier limit refused it, before anything ran, with the meter's own sentence;
-* ``2`` - the path given is not a package (nothing was run, nothing was counted).
+* ``2`` - the path is not a package, or this local command has no valid Pro licence
+  (nothing was run, nothing was counted).
 
 ``--test NAME`` narrows to one test the way ``pytest -k`` does, so a row can run a single case.
 """
@@ -46,13 +45,26 @@ def build_parser() -> argparse.ArgumentParser:
         "--test", default="", metavar="NAME", help="run only tests whose name contains NAME (pytest -k)"
     )
     parser.add_argument("--json", action="store_true", help="print one JSON object instead of the test output")
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="show the full pytest paths and the results database path",
+    )
     return parser
 
 
 def run(args: argparse.Namespace) -> int:
     """Execute a parsed ``tancat run-tests`` invocation. Returns the exit code."""
     from src.pipeline_run_service import PipelineRunService
-    from src.usage_meter import FreeTierLimitError
+    from src.usage_meter import FreeTierLimitError, ci_runs_refusal
+
+    refusal = ci_runs_refusal()
+    if refusal:
+        if bool(getattr(args, "json", False)):
+            print(json.dumps({"ok": False, "exit_code": EXIT_CONFIG_ERROR, "error": refusal}))
+        else:
+            print(f"ERROR: {refusal}", file=sys.stderr)
+        return EXIT_CONFIG_ERROR
 
     package = Path(args.package).expanduser()
     if not package.is_dir():
@@ -86,10 +98,8 @@ def run(args: argparse.Namespace) -> int:
     no_results = not result.run_result.results and result.run_result.total == 0
     if no_results:
         where = "No tests ran; package result unchanged (no results written)."
-    elif db_file.exists():
-        where = f"Run {run_id} results written to {db_path}" if run_id else f"Results written to {db_path}"
     else:
-        where = f"Results written to {db_path}"
+        where = "Run saved. Results are in Evidence & Reports."
     if args.json:
         print(
             json.dumps(
@@ -110,6 +120,20 @@ def run(args: argparse.Namespace) -> int:
             )
         )
     else:
-        print(result.display_output)
+        verbose = bool(getattr(args, "verbose", False))
+        display = result.display_output if verbose else _short_test_paths(result.display_output)
+        print(display)
         print(where)
+        if verbose:
+            if db_file.exists():
+                print(f"Results written to: {db_path}")
+            if run_id:
+                print(f"Run id: {run_id}")
     return result.return_code
+
+
+def _short_test_paths(text: str) -> str:
+    """Reduce long relative or absolute test paths to the package file name."""
+    import re
+
+    return re.sub(r"(?:[A-Za-z]:)?[^\s]*[\\/]([^\s\\/]+\.py::\S+)", r"\1", text)

@@ -162,11 +162,13 @@ def test_check_llm_without_a_key_says_which_variable_to_set(
 
     out = capsys.readouterr()
     assert code == EXIT_CONFIG_ERROR
-    assert "Traceback" not in out.err
-    errors = [line for line in out.err.strip().splitlines() if line.strip()]
-    assert len(errors) == 1, f"a missing key must be one sentence, not a report:\n{out.err}"
-    assert "OPENCODE_GO_API_KEY" in errors[0], errors[0]
-    assert errors[0].startswith("ERROR: ")
+    assert "Traceback" not in out.err + out.out
+    assert out.err == ""
+    payload = json.loads(out.out)
+    assert payload["ok"] is False
+    assert payload["exit_code"] == EXIT_CONFIG_ERROR
+    assert "OPENCODE_GO_API_KEY" in payload["error"]
+    assert payload["error"].startswith("No OpenCode Go API key was found.")
 
 
 def test_run_without_a_key_says_which_variable_to_set(capsys: pytest.CaptureFixture[str]) -> None:
@@ -192,7 +194,8 @@ def test_the_missing_endpoint_has_its_own_sentence(capsys: pytest.CaptureFixture
     code = check_llm_main(_check_llm_args("opencode-go"))
 
     assert code == EXIT_CONFIG_ERROR
-    assert "OPENCODE_GO_API_KEY" in capsys.readouterr().err
+    payload = json.loads(capsys.readouterr().out)
+    assert "OPENCODE_GO_API_KEY" in payload["error"]
 
 
 # ---------------------------------------------------------------------------

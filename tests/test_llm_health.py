@@ -267,26 +267,31 @@ def test_probe_sends_thinking_off_and_zero_temp() -> None:
 
 
 def test_render_report_happy() -> None:
-    from src.llm_health import check_llm, render_report
+    from src.llm_health import check_llm, render_details, render_report
 
     client = FakeLLMClient(model="Qwen/Qwen2.5-14B-Instruct", models=["Qwen/Qwen2.5-14B-Instruct"], probe_result="pong")
     result = check_llm(client, context_floor=0)
     report = render_report(result)
-    assert "✓" in report
-    assert "LLM OK" in report
-    assert "reachable: yes" in report
-    assert "responds : yes" in report
+    assert "is ready" in report
+    assert result.base_url in report
+    details = render_details(result)
+    assert "LLM OK" in details
+    assert "reachable: yes" in details
+    assert "responds : yes" in details
 
 
 def test_render_report_unreachable() -> None:
-    from src.llm_health import check_llm, render_report
+    from src.llm_health import check_llm, render_details, render_report
 
     client = FakeLLMClient(list_error=ConnectionError("x"), probe_error=ConnectionError("x"))
     result = check_llm(client, context_floor=0)
     report = render_report(result)
-    assert "✗" in report
-    assert "UNREACHABLE" in report
-    assert "reachable: no" in report
+    assert "Could not connect to the model server" in report
+    assert "Start your model server" in report
+    assert result.model_available is False
+    details = render_details(result)
+    assert "UNREACHABLE" in details
+    assert "reachable: no" in details
 
 
 def test_min_context_chars_known_and_unknown() -> None:
@@ -312,18 +317,18 @@ def test_build_client_returns_real_llmclient_type() -> None:
 
 
 def test_keyless_provider_reports_no_key_required() -> None:
-    from src.llm_health import check_llm, render_report
+    from src.llm_health import check_llm, render_details
 
     client = FakeLLMClient(provider="lm-studio", model="m", models=["m"])
     result = check_llm(client, context_floor=0)
 
     assert result.key_required is False
     assert result.key_ok is True
-    assert "ok (no key required)" in render_report(result)
+    assert "ok (no key required)" in render_details(result)
 
 
 def test_keyed_provider_success_reports_key_ok() -> None:
-    from src.llm_health import check_llm, render_report
+    from src.llm_health import check_llm, render_details
 
     client = FakeLLMClient(provider="openrouter", model="m", models=["m"], probe_result="pong")
     result = check_llm(client, context_floor=0)
@@ -331,14 +336,14 @@ def test_keyed_provider_success_reports_key_ok() -> None:
     assert result.key_required is True
     assert result.key_ok is True
     assert result.ok is True
-    report = render_report(result)
+    report = render_details(result)
     assert "key      : ok\n" in report
     assert "no key required" not in report
 
 
 def test_keyed_provider_auth_error_reports_key_invalid() -> None:
     """A rejected key must read as KEY INVALID, not as an unreachable endpoint."""
-    from src.llm_health import check_llm, render_report
+    from src.llm_health import check_llm, render_details, render_report
 
     auth_error = RuntimeError("HTTP 401 Unauthorized")
     client = FakeLLMClient(
@@ -353,14 +358,14 @@ def test_keyed_provider_auth_error_reports_key_invalid() -> None:
     assert result.key_ok is False
     assert result.ok is False
     assert "KEY INVALID" in result.headline
-    report = render_report(result)
-    assert "key      : INVALID" in report
-    assert "ok (no key required)" not in report
+    assert "rejected the API key" in render_report(result)
+    assert "key      : INVALID" in render_details(result)
+    assert "ok (no key required)" not in render_details(result)
 
 
 def test_keyed_provider_network_error_is_not_a_key_failure() -> None:
     """A genuine connection failure must not be blamed on the key."""
-    from src.llm_health import check_llm, render_report
+    from src.llm_health import check_llm, render_details, render_report
 
     client = FakeLLMClient(
         provider="openai-compatible",
@@ -373,4 +378,5 @@ def test_keyed_provider_network_error_is_not_a_key_failure() -> None:
     assert result.key_ok is True  # no evidence of a key problem
     assert result.key_verified is False  # but no keyed call completed either
     assert "UNREACHABLE" in result.headline
-    assert "unverified" in render_report(result)  # never claims "ok"
+    assert "unverified" in render_details(result)  # never claims "ok"
+    assert "Could not connect" in render_report(result)

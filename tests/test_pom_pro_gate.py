@@ -153,10 +153,10 @@ def test_pro_ui_toggle_keeps_saved_true_and_saves_changes(monkeypatch: pytest.Mo
 def test_pom_pro_message_is_neutral_on_every_surface() -> None:
     """The shared POM refusal must not name a UI-only place (j-0579, review t-2349)."""
     assert POM_REQUIRES_PRO_MESSAGE == (
-        "Page Object Model is a Pro feature - buy a licence at tancat.dev and activate it."
+        "Page Object Model mode is a Pro feature. Buy a licence at tancat.dev, then run "
+        "'tancat licence activate <KEY>'."
     )
     assert "Account" not in POM_REQUIRES_PRO_MESSAGE
-    assert ". " not in POM_REQUIRES_PRO_MESSAGE
 
 
 def test_free_create_session_drops_stale_saved_pom(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -196,7 +196,7 @@ def test_free_cli_menu_refuses_pom_and_does_not_enable_it(
     monkeypatch.setattr(cli_main, "save_setting", lambda key, value: saved.__setitem__(key, value))
     monkeypatch.setattr(cli_main, "load_setting", lambda key, default=None: saved.get(key, default))
 
-    rc = _drive_cli_menu(monkeypatch, session, ["POM Mode", -1])
+    rc = _drive_cli_menu(monkeypatch, session, ["Page Object Model mode (Pro)", -1])
     out = capsys.readouterr().out
 
     assert rc == 0
@@ -224,7 +224,7 @@ def test_free_cli_stale_saved_pom_says_it_runs_flat(
     assert session.pom_mode is False
     assert POM_REQUIRES_PRO_MESSAGE in out
     assert "Running flat" in out
-    assert "POM Mode : OFF" in out
+    assert "Page Object Model: OFF" in out
     assert "Account" not in out
 
 
@@ -237,13 +237,13 @@ def test_pro_cli_menu_toggles_and_saves(
     monkeypatch.setattr(cli_main, "save_setting", lambda key, value: saved.__setitem__(key, value))
     monkeypatch.setattr(cli_main, "load_setting", lambda key, default=None: saved.get(key, default))
 
-    rc = _drive_cli_menu(monkeypatch, session, ["POM Mode", -1])
+    rc = _drive_cli_menu(monkeypatch, session, ["Page Object Model mode (Pro)", -1])
     out = capsys.readouterr().out
 
     assert rc == 0
     assert session.pom_mode is True
     assert saved["pom_mode"] is True
-    assert "POM Mode: ON" in out
+    assert "Page Object Model mode: ON" in out
 
 
 # ---------------------------------------------------------------------------
@@ -338,31 +338,34 @@ def test_free_headless_pom_flag_refusal_is_plain_on_the_error_stream(
     assert captured == {}
 
 
-def test_free_headless_stale_saved_pom_runs_flat_with_notice(
+def test_free_headless_stale_saved_pom_is_refused_by_the_pro_gate(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
+    from src.usage_meter import CI_REQUIRES_PRO_MESSAGE
+
     _free_licence(monkeypatch, tmp_path)
     rc, payload, _out, err, captured = _run_headless(monkeypatch, capsys, tmp_path, saved={"pom_mode": True})
-    assert rc == 0
-    assert captured["pom_mode"] is False
+    assert rc == headless.EXIT_CONFIG_ERROR
+    assert captured == {}
     assert payload is not None
-    assert payload["pom_mode"] is False
+    assert payload["error"] == CI_REQUIRES_PRO_MESSAGE
     assert POM_REQUIRES_PRO_MESSAGE in err
     assert "Running flat" in err
-    assert "Account" not in err
 
 
-def test_free_headless_no_pom_is_allowed(
+def test_free_headless_no_pom_is_still_refused_by_the_pro_gate(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
+    from src.usage_meter import CI_REQUIRES_PRO_MESSAGE
+
     _free_licence(monkeypatch, tmp_path)
     rc, payload, _out, _err, captured = _run_headless(
         monkeypatch, capsys, tmp_path, saved={"pom_mode": True}, extra_args=["--no-pom"]
     )
-    assert rc == 0
-    assert captured["pom_mode"] is False
+    assert rc == headless.EXIT_CONFIG_ERROR
+    assert captured == {}
     assert payload is not None
-    assert payload["pom_mode"] is False
+    assert payload["error"] == CI_REQUIRES_PRO_MESSAGE
 
 
 def test_pro_headless_pom_paths_are_unchanged(

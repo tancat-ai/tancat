@@ -283,7 +283,7 @@ def _version(monkeypatch: pytest.MonkeyPatch, root: Path) -> str:
 def test_the_version_line_names_the_last_runs_provider(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     text = _version(monkeypatch, tmp_path / "root")
 
-    assert "Provider openai, model gpt-4o-mini" in text, text
+    assert "Model: OpenAI (cloud), model gpt-4o-mini" in text, text
     assert "the last run" in text
 
 
@@ -303,9 +303,9 @@ def test_the_version_line_says_when_it_is_showing_the_saved_setting(
     finally:
         reset_storage()
 
-    assert "saved setting" in text, text
+    assert "Model: not checked yet (OpenAI-Compatible (local), default model llama)" in text, text
     assert "the last run" not in text
-    assert "$LLM_PROVIDER" in text, "the line must name the precedence it followed"
+    assert "precedence" not in text
 
 
 # ---------------------------------------------------------------------------

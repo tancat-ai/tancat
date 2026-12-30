@@ -79,6 +79,10 @@ class Session:
     provider: str = ""
     provider_base_url: str = ""
     model_name: str = ""
+    # Model health for the state line: False = no server found/checked;
+    # True = checked and ready; None = configured but not checked yet.
+    model_checked: bool = False
+    model_available: bool | None = None
 
     # Target site
     starting_url: str = ""

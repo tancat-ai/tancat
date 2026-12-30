@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -392,6 +392,7 @@ async def run_pipeline(
     journey_steps: list[JourneyStep] | None = None,
     pom_mode: bool = False,
     prebuilt_skeleton: str | None = None,
+    on_stage: Callable[[str], None] | None = None,
 ) -> None:
     """Execute the full skeleton-first pipeline.
 
@@ -402,12 +403,17 @@ async def run_pipeline(
     if session is None:
         session = PipelineSessionState()
 
+    def _stage(name: str) -> None:
+        if on_stage is not None:
+            on_stage(name)
+
     # Last line of defence: a licence without the Pro ``pom`` claim never runs POM,
     # even when a stale saved setting reached this call.
     from src.usage_meter import pom_allowed
 
     pom_mode = bool(pom_mode) and pom_allowed()
 
+    _stage("reading the story...")
     client = LLMClient(provider=provider, model=model_name, base_url=provider_base_url)
 
     conditions = list(reviewed_conditions or [])
@@ -424,6 +430,7 @@ async def run_pipeline(
     else:
         conditions_text = criteria
 
+    _stage("building the tests...")
     generator = TestGenerator(client=client, model_name=model_name)
     orchestrator = TestOrchestrator(
         generator,
@@ -443,6 +450,7 @@ async def run_pipeline(
         prebuilt_skeleton=prebuilt_skeleton,
     )
     last_result = orchestrator.last_result
+    _stage("checking the tests...")
     final_code = await _recover_generated_code(final_code, generator=generator, session=session)
     if last_result is not None:
         last_result.final_code = final_code

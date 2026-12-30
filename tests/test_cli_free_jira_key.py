@@ -87,11 +87,10 @@ def _run_menu(
 
 def test_jira_pro_message_is_one_neutral_sentence() -> None:
     assert JIRA_REQUIRES_PRO_MESSAGE == (
-        "Jira Project Key is a Pro feature - buy a licence at tancat.dev and activate it."
+        "The Jira-ready Markdown report is a Pro feature. Buy a licence at tancat.dev to use it."
     )
     assert "Account" not in JIRA_REQUIRES_PRO_MESSAGE
     assert "Settings" not in JIRA_REQUIRES_PRO_MESSAGE
-    assert ". " not in JIRA_REQUIRES_PRO_MESSAGE
 
 
 def test_jira_key_allowed_reads_the_pro_claim_and_env_override(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -137,12 +136,12 @@ def test_free_cli_menu_hides_jira_item_and_shows_one_neutral_pro_note(
 
     assert rc == 0
     assert "Jira Project Key" not in seen[-1]
-    assert "Build Requirements" in seen[-1]
+    assert "Requirements to test" in seen[-1]
     assert "Build Living Test Plan" not in seen[-1]
     assert "Jira Project Key" not in "\n".join(f"[{i + 1}] {item}" for i, item in enumerate(seen[-1]))
     assert "Jira :" not in out
     assert "PAY" not in out
-    assert out.count(JIRA_REQUIRES_PRO_MESSAGE) == 1
+    assert JIRA_REQUIRES_PRO_MESSAGE not in out
     assert "Account" not in out
     assert "Settings" not in out
     assert (
@@ -219,4 +218,4 @@ def test_free_export_still_refuses_with_a_stale_saved_jira_key(monkeypatch: pyte
     )
     with pytest.raises(FreeTierLimitError) as caught:
         meter.assert_export_allowed("jira")
-    assert "The Jira-ready Markdown report requires a paid tier." in str(caught.value)
+    assert "The Jira-ready Markdown report is a Pro feature." in str(caught.value)

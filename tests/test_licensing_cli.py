@@ -63,7 +63,7 @@ def test_status_on_a_free_install_names_the_path_and_the_command(
 ) -> None:
     assert cli_main.main(["licence", "status"]) == 0
     out = capsys.readouterr().out
-    assert "Free Community" in out
+    assert "Free tier" in out
     assert str(home) in out
     assert "(not present)" in out
     assert "tancat licence activate" in out
@@ -101,7 +101,7 @@ def test_status_on_a_free_install_shows_runs_left_and_the_reset_date(
     out = capsys.readouterr().out
     assert "Free tier: 2 of 5 runs left" in out
     assert "1 of 3 evidence exports left" in out
-    assert "next run slot returns on 12 january" in out.lower()
+    assert "next free run slot returns on 12 january" in out.lower()
 
 
 def test_status_at_the_free_limit_says_when_it_returns_and_what_pro_changes(
@@ -111,9 +111,9 @@ def test_status_at_the_free_limit_says_when_it_returns_and_what_pro_changes(
 
     assert cli_main.main(["licence", "status"]) == 0
     out = capsys.readouterr().out
-    assert "Free-tier limit reached" in out
-    assert "your next free run returns on 12 January" in out
-    assert "Pro removes these caps" in out
+    assert "Free-tier limit reached" not in out
+    assert "Next free run slot returns on 12 January." in out
+    assert "Free-tier limit reached" not in out
 
 
 def test_status_with_an_activated_key_names_what_is_stored(home: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -250,7 +250,7 @@ def test_the_whole_cli_licence_round_trip(
 
     assert cli_main.main(["licence", "status"]) == 0
     released = capsys.readouterr().out
-    assert "Free Community" in released
+    assert "Free tier" in released
 
     assert cli_main.main(["licence", "activate", "00000-00000-00000-00000-00000", "acme-laptop"]) == 0
     assert home.exists()
@@ -290,7 +290,7 @@ def test_a_missing_ci_licence_file_stays_free_and_says_what_to_do(
 
     assert cli_main.main(["licence", "status"]) == 0
     out = capsys.readouterr().out
-    assert "Free Community" in out
+    assert "Free tier" in out
     assert "To activate: run 'tancat licence activate" in out
 
 

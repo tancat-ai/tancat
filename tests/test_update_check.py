@@ -206,7 +206,8 @@ def test_the_upgrade_inside_the_window_prints_the_command_and_does_not_shell_out
 
     assert cli_main.main(["update"]) == 0
     out = capsys.readouterr().out
-    assert "pip install --upgrade tancat" in out
+    assert "uv tool upgrade tancat" in out
+    assert "pip install" not in out
 
 
 # -- j-0306 follow-up: an unowned feed is an attack surface ------------------
@@ -549,7 +550,7 @@ def test_the_upgrade_for_a_windows_setup_install_prints_the_download_not_pip(
 
     assert cli_main.main(["update"]) == 0
     out = capsys.readouterr().out
-    assert "A newer TanCat is available." in out
+    assert "You have TanCat" in out
     assert V.INSTALLER_UPDATE_LINE in out
     assert "TanCat-Setup.exe" in out
     assert V.RELEASES_URL in out

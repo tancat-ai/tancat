@@ -10,7 +10,7 @@ The seven checks, one line each:
 
 - ``uv`` - present, and which version;
 - ``python`` - the interpreter running TanCat, and whether it is the uv tool install;
-- ``browser`` - whether Playwright can start the Chromium it installs: the paths come
+- ``browser`` - whether the Chromium files Playwright installs are present: the paths come
   from Playwright's own dry-run, never from a folder name (reported, never downloaded);
 - ``model`` - the local model endpoint, through :mod:`src.llm_discovery` rather than a
   second probe of the same three ports;
@@ -94,7 +94,10 @@ PORT_WALK = 10
 #: The instructions a fix line may name. A command, not a link.
 FIX_UV_WINDOWS = 'powershell -c "irm https://astral.sh/uv/install.ps1 | iex"'
 FIX_UV_POSIX = "curl -LsSf https://astral.sh/uv/install.sh | sh"
-FIX_WORKSPACE = "set TANCAT_WORKSPACE to a folder you can write to, then run 'tancat doctor' again"
+FIX_WORKSPACE = (
+    "Set the project folder in Settings, or set TANCAT_WORKSPACE to a folder you can write to, "
+    "then run 'tancat doctor' again."
+)
 
 
 @dataclass(frozen=True)
@@ -105,6 +108,7 @@ class CheckResult:
     ok: bool
     detail: str
     fix: str = ""
+    details: str = ""
 
     def as_dict(self) -> dict[str, object]:
         """The JSON shape the installer and CI read: check, ok, detail, fix."""
@@ -156,7 +160,7 @@ def check_python(facts: PythonFacts) -> CheckResult:
 
 
 def check_browser(locations: Sequence[Path]) -> CheckResult:
-    """Whether Playwright can start the Chromium it installs. Reported only; nothing is downloaded.
+    """Whether the Chromium files Playwright installs are present. Reported only; nothing is downloaded.
 
     *locations* are Playwright's own install locations, from its ``install --dry-run``.
     A folder that merely begins with ``chromium-`` is not enough: a headless test
@@ -178,18 +182,16 @@ def check_browser(locations: Sequence[Path]) -> CheckResult:
         names = ", ".join(location.name for location in missing)
         parent = missing[0].parent
         if len(missing) == 1:
-            detail = f"Playwright cannot start Chromium: {names} is missing from {parent}."
+            detail = f"Chromium browser files are missing: {names}."
         else:
-            detail = (
-                f"Playwright cannot start Chromium: {len(missing)} of its browser files are missing "
-                f"from {parent} ({names})."
-            )
-        return CheckResult("browser", False, detail, "tancat install-browser")
+            detail = f"Chromium browser files are missing: {len(missing)} of them ({names})."
+        return CheckResult("browser", False, detail, "tancat install-browser", f"folder: {parent}")
     build = next((location.name for location in locations if location.name.startswith("chromium-")), locations[0].name)
     return CheckResult(
         "browser",
         True,
-        f"Playwright can start Chromium ({build}; every file it installs is in {locations[0].parent}).",
+        "Chromium files are installed (not launched).",
+        details=f"{build} in {locations[0].parent}",
     )
 
 
@@ -225,8 +227,8 @@ def check_model(suggestion: Suggestion | None, provider: str = "") -> CheckResul
     return CheckResult(
         "model",
         False,
-        "No local model server answered on 8080, 11434 or 1234.",
-        "Start LM Studio, Ollama or llama.cpp, then run 'tancat doctor' again.",
+        "No local AI model answered.",
+        "Start LM Studio, Ollama or llama.cpp, or choose a cloud provider in Configure LLM, then run 'tancat doctor' again.",
     )
 
 
@@ -258,10 +260,18 @@ def check_licence(state: LicenceState, build: date | None = None) -> CheckResult
             return CheckResult(
                 "licence",
                 True,
-                "TanCat is running on the free tier (Free Community), with no licence key; "
+                "TanCat is running on the Free tier, with no licence key; "
                 "run 'tancat licence activate <KEY>' if you have one.",
             )
         problem = state.problem.strip().rstrip(".") or "the file could not be read"
+        lower = problem.lower()
+        if "damaged or unreadable" in lower or "could not be read" in lower or "incomplete" in lower:
+            return CheckResult(
+                "licence",
+                False,
+                "Licence file could not be read. Activate your key again.",
+                "tancat licence activate <KEY>",
+            )
         # The loader's sentence usually names the path already; prefix it only when
         # it does not, so the line never reads the same path twice.
         where = "" if str(state.path) in problem else f" at {state.path}"
@@ -310,7 +320,7 @@ def check_workspace(path: Path, write_probe: Callable[[Path], str] | None = None
         return CheckResult(
             "workspace",
             False,
-            f"The workspace folder {path} could not be created: {_plain_reason(exc)}.",
+            f"The files folder {path} could not be created: {_plain_reason(exc)}.",
             FIX_WORKSPACE,
         )
     reason = probe(path)
@@ -318,10 +328,10 @@ def check_workspace(path: Path, write_probe: Callable[[Path], str] | None = None
         return CheckResult(
             "workspace",
             False,
-            f"The workspace folder {path} is not writable: {reason}.",
+            f"The files folder {path} cannot be written to: {reason}.",
             FIX_WORKSPACE,
         )
-    return CheckResult("workspace", True, f"The workspace folder exists and is writable ({path}).")
+    return CheckResult("workspace", True, f"The files folder exists and can be written to ({path}).")
 
 
 def check_port(port: int, port_state: Callable[[int], str] | None = None) -> CheckResult:
@@ -638,6 +648,8 @@ def render(results: Sequence[CheckResult], *, log_path: Path | None = None, head
     for result in results:
         status = "OK" if result.ok else "FAIL"
         lines.append(f"{status:<4}  {result.check:<9}  {result.detail}")
+        if result.details:
+            lines.append(f"      {'details':<9}  {result.details}")
         if not result.ok and result.fix:
             lines.append(f"      {'fix':<9}  {result.fix}")
     passed = sum(1 for result in results if result.ok)

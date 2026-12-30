@@ -33,6 +33,7 @@ def _isolated_package_workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setenv("TANCAT_WORKSPACE", "default")
     monkeypatch.setenv("TANCAT_LICENCE_FILE", str(tmp_path / "no-licence.json"))
     monkeypatch.setenv("AITEST_ENFORCE_FREE_TIER", "1")
+    monkeypatch.setenv("AITEST_SELF_TEST", "1")
     monkeypatch.setenv("AITEST_FREE_TIER_RUNS", "50")
     for name in ("TEMP", "TMP", "TMPDIR"):
         monkeypatch.setenv(name, str(child_temp))

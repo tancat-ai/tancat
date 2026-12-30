@@ -91,7 +91,7 @@ def test_the_panel_shows_runs_left_and_the_reset_date(monkeypatch: pytest.Monkey
     captions = _text(sidebar, "caption")
     assert any("Free tier: 2 of 5 runs left" in text for text in captions), captions
     assert any("1 of 3 evidence exports left" in text for text in captions), captions
-    assert any("next run slot returns on 12 january" in text.lower() for text in captions), captions
+    assert any("next free run slot returns on 12 january" in text.lower() for text in captions), captions
     assert not _text(sidebar, "warning")
 
 
@@ -102,6 +102,7 @@ def test_at_the_limit_the_panel_says_when_it_returns_and_what_pro_changes(
 
     warnings = _text(sidebar, "warning")
     assert len(warnings) == 1, warnings
-    assert "your next free run returns on 12 January" in warnings[0]
-    assert "your next free export returns on 14 January" in warnings[0]
-    assert "Pro removes these caps" in warnings[0]
+    assert "your next free run returns on 12 january" in warnings[0].lower()
+    assert "your next free export returns on 14 january" in warnings[0].lower()
+    assert "Buy a licence at tancat.dev" in warnings[0]
+    assert "Page Object Model mode and CI runs" in warnings[0]

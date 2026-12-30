@@ -107,6 +107,7 @@ def test_each_execution_of_a_run_package_counts_towards_the_meter(
     monkeypatch.setenv("TANCAT_WORKSPACE", "default")
     monkeypatch.setenv("TANCAT_LICENCE_FILE", str(tmp_path / "no-licence.json"))
     monkeypatch.setenv("AITEST_ENFORCE_FREE_TIER", "1")
+    monkeypatch.setenv("AITEST_SELF_TEST", "1")
     monkeypatch.delenv("AITEST_FREE_TIER_RUNS", raising=False)
     for name in ("TEMP", "TMP", "TMPDIR"):
         monkeypatch.setenv(name, str(child_temp))

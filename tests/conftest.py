@@ -183,6 +183,21 @@ def _restore_llm_client_session() -> Iterator[None]:
 
 
 @pytest.fixture(autouse=True)
+def _isolated_settings_store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """t-2432: no test may see a provider or setting saved by an earlier test.
+
+    The settings store lives under the suite's shared temp data folder for the
+    whole session, so a sidebar/CLI test that selected ``opencode-go`` leaked
+    that provider into a later version-line test. Point every test at its own
+    settings file; tests that patch ``_settings_path`` themselves still win.
+    """
+    from src import settings_store
+
+    monkeypatch.setattr(settings_store, "_settings_path", lambda: tmp_path / "settings.enc")
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _isolated_usage_ledger(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """j-0311: the Free export cap is enforced, so no test may spend the real ledger.
 

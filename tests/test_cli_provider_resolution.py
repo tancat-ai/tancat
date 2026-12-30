@@ -138,6 +138,9 @@ def _check_llm(args: list[str], monkeypatch: pytest.MonkeyPatch) -> str:
     monkeypatch.setattr(health, "build_client", lambda *a, **k: object())
     monkeypatch.setattr(health, "check_llm", lambda client, requested_model=None: fake_result)
     monkeypatch.setattr(health, "render_report", lambda result: "REPORT")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "test-key")
+    if "--verbose" not in args:
+        args = [*args, "--verbose"]
 
     namespace: argparse.Namespace = build_parser().parse_args(args)
     assert headless.check_llm_main(namespace) == headless.EXIT_OK
