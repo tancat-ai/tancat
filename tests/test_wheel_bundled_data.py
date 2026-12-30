@@ -104,6 +104,17 @@ def test_the_docker_context_keeps_every_hatch_force_include_path() -> None:
     assert _docker_ignored("tests/test_wheel_bundled_data.py", patterns)
 
 
+def test_the_built_wheel_carries_the_licence_and_notice(built_wheel: Path) -> None:
+    with zipfile.ZipFile(built_wheel) as archive:
+        names = set(archive.namelist())
+        metadata_name = next(name for name in names if name.endswith(".dist-info/METADATA"))
+        metadata = archive.read(metadata_name).decode("utf-8")
+    assert any(name.endswith("/licenses/LICENSE") for name in names), "wheel is missing LICENSE"
+    assert any(name.endswith("/licenses/NOTICE") for name in names), "wheel is missing NOTICE"
+    assert "License-File: LICENSE" in metadata
+    assert "License-File: NOTICE" in metadata
+
+
 def test_the_built_wheel_carries_the_bundled_golden_keys_and_docs(built_wheel: Path) -> None:
     sources = sorted(DATASET.glob("eval-*.json"))
     assert [p.name for p in sources] == [

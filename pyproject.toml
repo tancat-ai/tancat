@@ -9,7 +9,7 @@ description = "AI-powered Playwright test generator using local LLMs (llama.cpp,
 readme = "README.md"
 authors = [{ name = "Cat Tan Operations Ltd", email = "hello@tancat.dev" }]
 license = "BUSL-1.1"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "NOTICE"]
 # Cap below 3.15: faiss-cpu (via milvus-lite) has cp314 wheels only, and uv
 # installs the newest allowed Python on a fresh machine. Without this cap a new
 # user gets Python 3.15 and uv tool install fails to resolve faiss-cpu.
@@ -166,8 +166,9 @@ artifacts = ["src/ui/assets/logo.png"]
 # The sdist must hold the product, not the machine that built it (j-0313). Without
 # this, hatchling packed scratch/ (2.5 GB), generated_tests/ and exported_tests/
 # into a 1.3 GB tarball - over PyPI's 100 MB per-file limit, so a release could
-# never publish. Only the wheel's packages, the docs a buyer needs and the files
-# the build itself reads are included.
+# never publish. Keep the wheel's packages, the public buyer docs, the files the
+# build itself reads and only the public scripts those docs reference; dev-only
+# scripts, captures, training helpers and the repository .gitignore stay out.
 [tool.hatch.build.targets.sdist]
 include = [
   "/src",
@@ -176,7 +177,12 @@ include = [
   "/docs/licenses",
   "/docs/rag_corpus/playwright",
   "/landing",
-  "/scripts",
+  "/scripts/eval/dataset",
+  "/scripts/installer",
+  "/scripts/maintenance/licence_record.py",
+  "/scripts/maintenance/make_landing_assets.py",
+  "/scripts/maintenance/vendor_ocr_models.py",
+  "/scripts/rag_ingest.py",
   "/pyproject.toml",
   "/uv.lock",
   "/README.md",
@@ -195,7 +201,26 @@ exclude = [
   "/screenshots",
   "/training_data",
   "/action/__pycache__",
+  "/scripts/archive",
+  "/scripts/debug",
+  "/scripts/eval/captures",
+  "/scripts/eval/captures_graph_final",
+  "/scripts/eval/captures_graph_v2",
+  "/scripts/eval/captures_linear_final",
+  "/scripts/eval/captures_linear_regenerated",
+  "/scripts/train_27b_qlora.py",
+  "/scripts/build_finetune_dataset.py",
+  "/scripts/export_27b_gguf.py",
+  "/scripts/fake_llm.py",
+  "/scripts/mock_server.py",
+  "/scripts/serve_mock_site.py",
+  "/.gitignore",
 ]
+
+# Hatchling force-includes the repository .gitignore in every sdist; the
+# hatch_build.py hook removes it so the public source archive carries no
+# developer-only ignore file.
+[tool.hatch.build.targets.sdist.hooks.custom]
 
 [tool.ruff]
 line-length = 120

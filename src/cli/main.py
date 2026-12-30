@@ -689,6 +689,7 @@ Scripted and CI commands:
   tancat licence --help, tancat install-browser --help
 
 More commands:
+  tancat run [options]           Generate tests headlessly (needs a Pro licence)
   tancat run-tests <PACKAGE>     Run a generated package's tests (needs a Pro licence)
   tancat check-llm [options]     Check that your model server answers
   tancat licence activate <KEY>  Activate your licence key on this machine (once)
