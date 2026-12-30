@@ -449,7 +449,7 @@ def add_run_parser(subparsers: Any) -> argparse.ArgumentParser:
     parser = subparsers.add_parser(
         "run",
         help="Generate tests headlessly from a story and a target URL (CI/script friendly)",
-        description="Headless AI test generation (the same pipeline the UI and menu use).",
+        description="Headless AI test generation (the same pipeline the UI and menu use). Requires a valid Pro licence.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=_RUN_EPILOG,
     )
@@ -461,7 +461,7 @@ def build_parser() -> argparse.ArgumentParser:
     """Standalone parser for ``tancat run`` (used by the shim and tests)."""
     parser = argparse.ArgumentParser(
         prog="tancat run",
-        description="Headless AI test generation (the same pipeline the UI and menu use).",
+        description="Headless AI test generation (the same pipeline the UI and menu use). Requires a valid Pro licence.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=_RUN_EPILOG,
     )
