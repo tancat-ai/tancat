@@ -26,6 +26,7 @@ Utility and automation scripts for the tancat-ai/tancat project.
 | `maintenance/cli_e2e_validation.py` | CLI pipeline syntax validation | Browser + LLM |
 | `maintenance/make_landing_assets.py` | Regenerate landing favicon/icons/OG card/previews/PDF + source fingerprint | Pillow + Chromium (OG card needs network) |
 | `maintenance/landing_assets_guard.py` | Fail when landing assets drift from their sources (CI + pre-commit) | Nothing - stdlib + git |
+| `maintenance/private_content_guard.py` | Blocking CI guard: fail on home paths, old handles, removed private paths, tracked docs/private files and developer-machine shapes | Nothing - stdlib + git |
 | `eval/eval_harness.py` | Eval harness — regression detection vs. golden keys | Nothing (static) / Browser (full) |
 | `eval/staging_uat.py` | Staging UAT leg for opencode-go `deepseek-v4.1-flash`: secret check, one-repeat e2e args, baseline record and drift classification | `OPENCODE_GO_API_KEY` for a live run; offline for checks |
 | `eval/learning_impact.py` | AI-059 sidecar metrics and controlled cold/warm store comparison | Nothing (metrics) / deterministic mock runner (baseline) |
@@ -289,12 +290,14 @@ These remain as specialized tools for specific scenarios:
 | `cli_e2e_validation.py` | CLI pipeline E2E with Python syntax validation |
 | `make_landing_assets.py` | Regenerate `landing/` favicon, icon set, OG card, previews and install PDF, and rewrite `docs/implementation/landing-asset-sources.json` |
 | `landing_assets_guard.py` | CI/pre-commit guard: fail when a landing source changed without a regeneration (stdlib-only) |
+| `private_content_guard.py` | Blocking CI guard: fail on private or developer-machine content in tracked files (stdlib + git) |
 
 ```bash
 python scripts/maintenance/project_sanitizer.py --check-only   # CI mode
 python scripts/maintenance/cli_e2e_validation.py --url <url>
 python scripts/maintenance/make_landing_assets.py              # after any landing/install copy or logo change
 python scripts/maintenance/landing_assets_guard.py --check     # CI + pre-commit freshness gate
+python scripts/maintenance/private_content_guard.py --check-private  # blocking private-content guard
 ```
 
 ---

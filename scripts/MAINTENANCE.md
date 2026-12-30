@@ -29,13 +29,13 @@ No scripts that only work when imported by another script.
 
 ### 3. Archive, don't delete
 
-After a debugging session, one-off scripts that served their purpose go to `scripts/archive/debug_scripts/`. The README documents why they were archived.
+After a debugging session, one-off scripts that served their purpose go to `scripts/archive/debug_scripts/`. The README documents why they were archived. Closed backlog history goes to the gitignored `docs/private/archive/`, not the repo; `BACKLOG.md` stays a short active table.
 
 **Trigger:** If a script is only relevant to a resolved bug (e.g. B-017), archive it.
 
 ### 4. Update `scripts/README.md` when adding new scripts
 
-Every new script gets a row in the quick reference table and a usage example.
+Every new script gets a row in the quick reference table and a usage example. The blocking private-content guard is `python scripts/maintenance/private_content_guard.py --check-private` (stdlib + git, no `uv sync`).
 
 ### 5. CI enforces smoke test health
 

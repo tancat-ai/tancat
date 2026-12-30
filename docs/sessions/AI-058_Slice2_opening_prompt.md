@@ -26,7 +26,7 @@ Slice 1 built the mechanism but nothing is wired end-to-end. Slice 2 makes the c
 
 ## Gotchas (hard-learned)
 
-- Pre-commit `ruff format` modifies files → commit aborts → re-`git add` + commit again. Full hook gate: ruff, format, mypy (**checks tests too** — any `VectorStoreBackend` fake must implement every protocol member incl. `find_negative`/`query_dedup_keys`), eval-accuracy (97.9%), kanban-freshness (run `python scripts/maintenance/kanban.py` when BACKLOG changes).
+- Pre-commit `ruff format` modifies files -> commit aborts -> re-`git add` + commit again. Full hook gate: ruff, format, mypy (**checks tests too** - any `VectorStoreBackend` fake must implement every protocol member incl. `find_negative`/`query_dedup_keys`), eval-accuracy (97.9%), secret scans. Update the active `BACKLOG.md` table when items change.
 - `classify_failure` regexes are literal (`timeouterror` + `waiting for`; "locator not found" separately). Test error fixtures must match (e.g. `"TimeoutError: Timeout 5000ms exceeded.\nwaiting for locator('…')"`).
 - Do NOT commit `docs/sessions/2026-08-28_ai058_slice1_handoff.md` or `AI-058_Slice2_opening_prompt.md` (handoff artifacts). The two older `AI-059*` session files are also untracked — leave them.
 
@@ -41,4 +41,4 @@ Slice 1 built the mechanism but nothing is wired end-to-end. Slice 2 makes the c
 
 ## When done
 
-Run the ship-it skill to commit + push. Update BACKLOG AI-058 (Slice 2 result + the measured `mean_pass_depth` delta) and CHANGELOG, regen kanban. Do NOT commit the handoff docs unless continuing into a follow-up.
+Run the ship-it skill to commit + push. Update the AI-058 row in the active `BACKLOG.md` table (Slice 2 result + the measured `mean_pass_depth` delta) and `CHANGELOG.md`. Do NOT commit the handoff docs unless continuing into a follow-up.

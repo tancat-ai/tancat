@@ -3,7 +3,6 @@
 # - ruff-format: code formatting
 # - mypy: type checking
 # - eval-accuracy: resolution accuracy gate
-# - kanban-freshness: kanban.html is current
 # - secret-scan: stdlib scan for hardcoded API keys (always runs)
 # - gitleaks: fuller secret scan when the gitleaks binary is installed
 #
@@ -52,15 +51,6 @@ repos:
         language: system
         files: ^docs/.*\.md$
         pass_filenames: false
-
-      - id: kanban-freshness
-        name: Kanban Freshness Check
-        description: Blocks commits when kanban.html is stale vs BACKLOG.md
-        # B-066: --all-extras (same reason as the eval-accuracy hook above).
-        entry: uv run --all-extras python scripts/maintenance/kanban.py --check
-        language: system
-        pass_filenames: false
-        always_run: true
 
       - id: landing-assets-freshness
         name: Landing Assets Freshness

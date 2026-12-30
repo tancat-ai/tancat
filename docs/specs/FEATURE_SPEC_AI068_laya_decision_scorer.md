@@ -328,7 +328,7 @@ term on the same element.
 - [ ] Update `CHANGELOG.md` `[Unreleased]`.
 - [ ] Update the **owner file only** (roadmap: AI-068; BACKLOG gets a one-line
       pointer). Verify shipped-ness against the code, not the doc.
-- [ ] `python scripts/maintenance/kanban.py`.
+- [ ] Update the active `BACKLOG.md` table row if AI-068 is not already listed.
 - [ ] Run the ship-it skill from the spike branch (ruff → mypy → pytest → CI).
 
 **If stopped:** record the failed gate and the numbers in AI-068's owner entry.

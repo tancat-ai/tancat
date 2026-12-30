@@ -354,14 +354,22 @@ def test_a_diff_opens_a_backlog_item_named_by_the_cell(tmp_path: Path) -> None:
     report.pending("live", "gate numbers", "a", "b")
     record_path = tmp_path / "2026-12-16-live.json"
     backlog = tmp_path / "BACKLOG.md"
-    backlog.write_text("# BACKLOG.md\n\n---\n\n## OLD item\n", encoding="utf-8")
+    backlog.write_text(
+        "# Active backlog\n\n"
+        "| ID | State | Area | One-line | Next step / link |\n"
+        "|---|---|---|---|---|\n"
+        "| B-113 | open | tests | old row | old link |\n",
+        encoding="utf-8",
+    )
     ids = gate.open_backlog_items(
         report, record_path=record_path, date="2026-12-16", run_id="run-1", backlog_path=backlog
     )
-    assert len(ids) == 1 and ids[0].startswith("B-")
+    assert ids == ["B-114"]
     text = backlog.read_text(encoding="utf-8")
+    assert "| B-114 | open | parity |" in text
     assert "streamlit json total" in text
     assert record_path.as_posix() in text
+    assert "## OLD" not in text
 
 
 def test_latest_gate_table_replaces_the_marked_block(tmp_path: Path) -> None:
@@ -522,7 +530,13 @@ def test_run_live_returns_1_and_opens_backlog_when_a_cell_differs(tmp_path: Path
     docs = tmp_path / "parity.md"
     docs.write_text("# Parity\n\n<!-- LIVE-GATE:START -->\nx\n<!-- LIVE-GATE:END -->\n", encoding="utf-8")
     backlog = tmp_path / "BACKLOG.md"
-    backlog.write_text("# BACKLOG.md\n\n---\n\n## OLD\n", encoding="utf-8")
+    backlog.write_text(
+        "# Active backlog\n\n"
+        "| ID | State | Area | One-line | Next step / link |\n"
+        "|---|---|---|---|---|\n"
+        "| B-113 | open | tests | old row | old link |\n",
+        encoding="utf-8",
+    )
     rc = gate.run_live(
         gate.build_parser().parse_args(["--live"]),
         runners={"headless_flat": runner},
@@ -539,6 +553,7 @@ def test_run_live_returns_1_and_opens_backlog_when_a_cell_differs(tmp_path: Path
     record = json.loads(next(gates.glob("*-live.json")).read_text(encoding="utf-8"))
     assert record["summary"]["unexpected_differences"] >= 1
     text = backlog.read_text(encoding="utf-8")
+    assert "| B-114 | open | parity |" in text
     assert "Live parity gate DIFF" in text
     assert "headless_flat exit zero iff green" in text
 

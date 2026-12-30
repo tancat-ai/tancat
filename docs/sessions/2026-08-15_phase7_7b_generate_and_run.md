@@ -46,7 +46,7 @@ Tests: +45 (cache-key 5, flaky-history 5, slash-commands 10, GitHub adapter 7 ag
 
 ## Housekeeping
 
-- BACKLOG top entry: 7a + 7b → complete; remaining = 7c (GitLab parity) + `learn` (fails fast until store-caching lands). CHANGELOG [Unreleased] 7b entry, kanban.html regenerated, scripts/README.md (selftest 25 gates + new `ci_slash_commands.py`).
+- BACKLOG top entry: 7a + 7b -> complete; remaining = 7c (GitLab parity) + `learn` (fails fast until store-caching lands). CHANGELOG [Unreleased] 7b entry, active backlog updated, scripts/README.md (selftest 25 gates + new `ci_slash_commands.py`).
 - History on main: `73b35e9` feature + four workflow-only fixes (`a2b2314` GITHUB_OUTPUT/action-state, `3f34abc` remove illegal `outputs:` key, `ddbeba4` sudo sabotage, `dbf1d67` cache-seeds-package-dir + efficiency + pre-commit ruff pin). The 7a squash offer (force-push) is still open — requires explicit permission per AGENTS.md.
 - **Tooling: pre-commit ruff pinned v0.15.4 → v0.16.0** (matches `ruff==0.16.0` in pyproject / what CI runs). The v0.15.4/v0.16.0 format disagreement on PEP-758 `except (A, B)` tuples fought every commit; aligned so the local gate matches the CI gate.
 
