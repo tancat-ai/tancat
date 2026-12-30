@@ -1,7 +1,7 @@
-"""t-2261: staging UAT workflow, secret skip, eval args and drift classification.
+"""t-2261: staging UAT workflow, OIDC token exchange, eval args and drift classification.
 
 No live paid model calls: the tests parse the workflow, build the eval command,
-exercise the secret-free skip path and classify fixture/mock results.
+exercise the token-free failure path and classify fixture/mock results.
 """
 
 from __future__ import annotations
@@ -115,7 +115,7 @@ def _recorded_baseline(tmp_path: Path, stories: list[dict[str, Any]] | None = No
     return staging_uat.record_baseline(run_dir, tmp_path / "baseline.json", mode="full")
 
 
-def test_workflow_shape_triggers_pinned_model_secret_and_bounds() -> None:
+def test_workflow_shape_triggers_pinned_model_oidc_and_bounds() -> None:
     doc = _workflow()
     triggers = _triggers(doc)
     assert "workflow_dispatch" in triggers
@@ -130,18 +130,44 @@ def test_workflow_shape_triggers_pinned_model_secret_and_bounds() -> None:
     assert env["STAGING_UAT_MODEL"] == MODEL
     assert env["STAGING_UAT_MODEL_URL"] == MODEL_URL
     assert env["STAGING_UAT_BASELINE"] == "fixtures/heldout_runs/2026-12-24-staging-uat/baseline.json"
-    assert doc["permissions"] == {"contents": "read"}
+    assert doc["permissions"] == {"contents": "read", "id-token": "write"}
 
     job = doc["jobs"]["staging-uat"]
     assert job["timeout-minutes"] == 60
-    assert "github.event.label.name == 'uat'" in str(job["if"])
+    job_if = str(job["if"])
+    assert "github.event_name != 'pull_request'" in job_if
+    assert "github.event.label.name == 'uat'" in job_if
+    # Fork PRs have no OIDC trust and must skip rather than fail.
+    assert "github.event.pull_request.head.repo.full_name == github.repository" in job_if
+
     steps = job["steps"]
+    oidc_step = next(step for step in steps if step.get("id") == "opencode-token")
+    assert oidc_step["env"]["CLIENT_ID"] == "${{ vars.OPENCODE_CLIENT_ID }}"
+    oidc_run = oidc_step["run"]
+    assert "https://opencode.ai/console" in oidc_run
+    assert '--oauth2-bearer "$ACTIONS_ID_TOKEN_REQUEST_TOKEN"' in oidc_run
+    assert "Staging UAT setup: set repository variable OPENCODE_CLIENT_ID" in oidc_run
+    assert '"$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$AUDIENCE"' in oidc_run
+    assert "https://opencode.ai/console/auth/oauth/token" in oidc_run
+    assert "grant_type=urn:ietf:params:oauth:grant-type:token-exchange" in oidc_run
+    assert "subject_token_type=urn:ietf:params:oauth:token-type:jwt" in oidc_run
+    assert "client_id=$CLIENT_ID" in oidc_run
+    assert "subject_token=$ID_TOKEN" in oidc_run
+    assert ".access_token" in oidc_run
+    assert 'echo "::add-mask::$ACCESS_TOKEN"' in oidc_run
+    assert 'echo "OPENCODE_GO_API_KEY=$ACCESS_TOKEN" >> "$GITHUB_ENV"' in oidc_run
+    assert "OPENCODE_CLIENT_ID" in oidc_run
+    # Every token value is masked before use, and nothing prints a token.
+    assert oidc_run.index("::add-mask::$ID_TOKEN") < oidc_run.index("subject_token=$ID_TOKEN")
+    assert oidc_run.index("::add-mask::$ACCESS_TOKEN") < oidc_run.index("$GITHUB_ENV")
+
     secret_step = next(step for step in steps if step.get("id") == "secret")
-    assert secret_step["env"]["OPENCODE_GO_API_KEY"] == "${{ secrets.OPENCODE_GO_API_KEY }}"
     assert "check-secret" in secret_step["run"]
+    assert "OPENCODE_GO_API_KEY" not in secret_step.get("env", {})
+
     eval_step = next(step for step in steps if step.get("id") == "uat")
     assert eval_step["timeout-minutes"] == 45
-    assert eval_step["env"]["OPENCODE_GO_API_KEY"] == "${{ secrets.OPENCODE_GO_API_KEY }}"
+    assert "OPENCODE_GO_API_KEY" not in eval_step.get("env", {})
     assert eval_step["env"]["OPENCODE_GO_BASE_URL"] == "${{ env.STAGING_UAT_MODEL_URL }}"
     assert "staging_uat.py run" in eval_step["run"]
     assert "--model-url" in eval_step["run"]
@@ -153,7 +179,10 @@ def test_workflow_shape_triggers_pinned_model_secret_and_bounds() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
     # The model is pinned once in the top-level env and referenced everywhere else.
     assert text.count(MODEL) == 1
-    # No run body receives the secret expression directly (env only), and no step echoes it.
+    # No stored secret is referenced; the token comes from the OIDC step.
+    assert "secrets." not in text
+    assert "OPENCODE_GO_API_KEY=${{" not in text
+    assert "Staging UAT skipped" not in text
     for step in steps:
         assert "secrets." not in str(step.get("run", ""))
     assert "echo $OPENCODE_GO_API_KEY" not in text
@@ -170,7 +199,7 @@ def test_pending_baseline_fixture_is_configuration_not_a_score() -> None:
     assert len(fixture["story_ids"]) == 9
 
 
-def test_check_secret_absent_skips_cleanly_without_printing_a_key(
+def test_check_secret_absent_reports_missing_token_without_printing_a_key(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
     monkeypatch.delenv("OPENCODE_GO_API_KEY", raising=False)
@@ -178,12 +207,13 @@ def test_check_secret_absent_skips_cleanly_without_printing_a_key(
     rc = staging_uat.main(["check-secret", "--github-output", str(github_output)])
     out = capsys.readouterr().out
     assert rc == 0
-    assert "Staging UAT skipped" in out
     assert "OPENCODE_GO_API_KEY is not configured" in out
+    assert "repository secret" not in out
+    assert "Staging UAT skipped" not in out
     assert "configured=false" in github_output.read_text(encoding="utf-8")
 
 
-def test_check_secret_present_and_run_without_secret_never_prints_the_key(
+def test_check_secret_present_and_run_without_token_fails_cleanly(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
     monkeypatch.setenv("OPENCODE_GO_API_KEY", "super-secret-value-123")
@@ -208,8 +238,9 @@ def test_check_secret_present_and_run_without_secret_never_prints_the_key(
         ]
     )
     out = capsys.readouterr().out
-    assert rc == 0
-    assert "Staging UAT skipped" in out
+    assert rc == 2
+    assert "OPENCODE_GO_API_KEY is not configured" in out
+    assert "Staging UAT skipped" not in out
     assert not (tmp_path / "ev").exists()
 
 
