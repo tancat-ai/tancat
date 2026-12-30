@@ -69,16 +69,12 @@ class ProbeResult:
             return ""
         where = endpoint or "the configured endpoint"
         if not self.finished:
-            return f"Still checking {where} (stopped after {self.budget:.1f}s). Reload in a moment."
+            return f"Checking your model server at {where}..."
         if self.error:
             return (
-                f"No model is configured yet: {where} did not answer. "
-                "Start your model server or check Provider Base URL below."
+                f"No model server answered at {where}. Start your model server or change Model address in the sidebar."
             )
-        return (
-            f"No model is configured yet: {where} listed no models. "
-            "Load a model there or check Provider Base URL below."
-        )
+        return f"No model was listed at {where}. Load a model there or change Model address in the sidebar."
 
 
 def probe_models(

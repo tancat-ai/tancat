@@ -55,25 +55,23 @@ def _app_test() -> Generator[AppTest]:
 
 
 class TestRunPipelineButton:
-    """Tests for the Run Intelligent Pipeline button in main content."""
+    """Tests for the Generate tests button in main content."""
 
     def test_run_pipeline_button_exists_in_main_content(self, _app_test: AppTest) -> None:
-        """Run Intelligent Pipeline button renders in main content area."""
+        """Generate tests button renders in main content area."""
         assert len(_app_test.button) >= 1, "Expected at least one button in main content"
         labels = [b.label for b in _app_test.button]
-        assert "Run Intelligent Pipeline" in labels, (
-            f"Expected 'Run Intelligent Pipeline' button in main content. Found: {labels}"
-        )
+        assert "Generate tests" in labels, f"Expected 'Generate tests' button in main content. Found: {labels}"
 
     def test_run_pipeline_button_is_primary(self, _app_test: AppTest) -> None:
-        """Run Intelligent Pipeline is the primary action button."""
-        run_btn = [b for b in _app_test.button if b.label == "Run Intelligent Pipeline"][0]
+        """Generate tests is the primary action button."""
+        run_btn = [b for b in _app_test.button if b.label == "Generate tests"][0]
         # Button is accessible in the element tree; verify its label is set
-        assert run_btn.label == "Run Intelligent Pipeline"
+        assert run_btn.label == "Generate tests"
 
     def test_run_pipeline_button_disabled_without_plan(self, _app_test: AppTest) -> None:
         """Run button is disabled when no plan is confirmed and requirements are empty."""
-        [b for b in _app_test.button if b.label == "Run Intelligent Pipeline"][0]
+        [b for b in _app_test.button if b.label == "Generate tests"][0]
         # With no requirements entered, run_disabled is False (line 301: bool(raw_requirements.strip()) is False)
         # so disabled=False when requirements are empty.
         # When requirements exist but plan_confirmed is False, button is disabled.

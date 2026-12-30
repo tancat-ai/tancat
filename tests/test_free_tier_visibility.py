@@ -91,7 +91,7 @@ def test_the_panel_shows_runs_left_and_the_reset_date(monkeypatch: pytest.Monkey
     captions = _text(sidebar, "caption")
     assert any("Free tier: 2 of 5 runs left" in text for text in captions), captions
     assert any("1 of 3 evidence exports left" in text for text in captions), captions
-    assert any("next run resets on 12 january" in text.lower() for text in captions), captions
+    assert any("next run slot returns on 12 january" in text.lower() for text in captions), captions
     assert not _text(sidebar, "warning")
 
 

@@ -218,7 +218,7 @@ class TestConsentMode:
 
     def test_consent_mode_has_two_implemented_options(self, at: AppTest) -> None:
         """Consent Handling should offer only the two implemented modes."""
-        consent_box = next(box for box in at.selectbox if box.label == "Consent Handling")
+        consent_box = next(box for box in at.selectbox if box.label == "Cookie banners")
         options = [str(o) for o in consent_box.options]
         expected = {"auto-dismiss", "leave-as-is"}
         actual = set(options)
@@ -226,7 +226,7 @@ class TestConsentMode:
 
     def test_consent_mode_defaults_to_auto_dismiss(self, at: AppTest) -> None:
         """Consent Handling should default to 'auto-dismiss'."""
-        consent_box = next(box for box in at.selectbox if box.label == "Consent Handling")
+        consent_box = next(box for box in at.selectbox if box.label == "Cookie banners")
         consent_value = consent_box.value  # type: ignore[attr-defined]
         assert consent_value == "auto-dismiss", f"Expected 'auto-dismiss', got '{consent_value}'"
 
@@ -297,8 +297,8 @@ class TestBaselineConfig:
             )
             at.run(timeout=APPTEST_TIMEOUT)
 
-            run_buttons = [b for b in at.button if b.label == "Run Intelligent Pipeline"]
-            assert run_buttons, "Run Intelligent Pipeline button missing"
+            run_buttons = [b for b in at.button if b.label == "Generate tests"]
+            assert run_buttons, "Generate tests button missing"
             assert run_buttons[0].disabled, "Run must stay disabled until the Living Test Plan is signed off"
 
 

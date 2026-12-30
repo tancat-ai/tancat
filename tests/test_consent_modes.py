@@ -269,16 +269,16 @@ def test_ui_consent_mode_persists_and_loads_leave_as_is() -> None:
         at = AppTest.from_file(APP_PATH, default_timeout=APPTEST_TIMEOUT)
         at.run(timeout=APPTEST_TIMEOUT)
         assert not at.exception, at.exception
-        box = next(box for box in at.selectbox if box.label == "Consent Handling")
+        box = next(box for box in at.selectbox if box.label == "Cookie banners")
         assert list(box.options) == ["auto-dismiss", "leave-as-is"]
         box.select("leave-as-is")
         at.run(timeout=APPTEST_TIMEOUT)
         assert not at.exception, at.exception
         assert store.get("consent_mode") == "leave-as-is"
-        assert next(box for box in at.selectbox if box.label == "Consent Handling").value == "leave-as-is"
+        assert next(box for box in at.selectbox if box.label == "Cookie banners").value == "leave-as-is"
         at.run(timeout=APPTEST_TIMEOUT)
         assert not at.exception, at.exception
-        assert next(box for box in at.selectbox if box.label == "Consent Handling").value == "leave-as-is"
+        assert next(box for box in at.selectbox if box.label == "Cookie banners").value == "leave-as-is"
 
 
 def _overlay_click_page(clicks: list[int]) -> Any:

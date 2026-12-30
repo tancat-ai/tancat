@@ -55,7 +55,7 @@ def test_pages_to_scrape_has_no_self_link_and_no_caption(monkeypatch: pytest.Mon
     subheaders = [call for call in fake.calls if call[0] == "subheader"]
     assert len(subheaders) == 1
     _, args, kwargs = subheaders[0]
-    assert args == ("Pages To Scrape",)
+    assert args == ("Pages to test",)
     assert kwargs["icon"] == ":material/language:"
     assert kwargs["anchor"] is False, "Streamlit's automatic heading self-link must be hidden"
 

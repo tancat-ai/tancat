@@ -77,17 +77,17 @@ def _parse_iso(value: str | None) -> datetime | None:
 
 
 _UPGRADE_PROMPT = (
-    "Pro removes the cap and adds the Jira-ready Markdown report, POM and CI runs; request a licence at tancat.dev."
+    "Pro removes the cap and adds the Jira-ready Markdown report, POM and CI runs; buy a licence at tancat.dev."
 )
 
 #: The one sentence every surface shows when POM mode is asked for on a licence
 #: without the Pro ``pom`` claim.
-POM_REQUIRES_PRO_MESSAGE = "Page Object Model is a Pro feature - request a licence key at tancat.dev and activate it."
+POM_REQUIRES_PRO_MESSAGE = "Page Object Model is a Pro feature - buy a licence at tancat.dev and activate it."
 
 #: The one sentence every surface shows for the Pro-only Jira project key.
 #: Neutral wording: the CLI menu and the UI show the same sentence, and it names
 #: no screen that only the browser UI has.
-JIRA_REQUIRES_PRO_MESSAGE = "Jira Project Key is a Pro feature - request a licence key at tancat.dev and activate it."
+JIRA_REQUIRES_PRO_MESSAGE = "Jira Project Key is a Pro feature - buy a licence at tancat.dev and activate it."
 
 
 def jira_key_allowed() -> bool:
@@ -575,17 +575,17 @@ def free_tier_line(summary: UsageSummary) -> str:
     """The one line that says how much free capacity is left, and when it returns."""
     if summary.runs_limit is None:
         return ""
-    remaining = f"Free tier: {summary.runs_remaining} of {summary.runs_limit} runs left this month"
+    remaining = f"Free tier: {summary.runs_remaining} of {summary.runs_limit} runs left in the last 30 days"
     if summary.exports_limit is not None:
         remaining += f"; {summary.exports_remaining} of {summary.exports_limit} evidence exports left"
     line = f"{remaining}."
     resets: list[str] = []
     run_day = _day_month(summary.next_run_free_at)
     if run_day:
-        resets.append(f"next run resets on {run_day}")
+        resets.append(f"next run slot returns on {run_day}")
     export_day = _day_month(summary.next_export_free_at)
     if export_day:
-        resets.append(f"next export resets on {export_day}")
+        resets.append(f"next export slot returns on {export_day}")
     if resets:
         joined = "; ".join(resets)
         line += " " + joined[:1].upper() + joined[1:] + "."

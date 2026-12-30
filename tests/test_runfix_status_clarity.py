@@ -138,7 +138,7 @@ def test_compare_runs_empty_state_names_run_and_fix_not_cli(tmp_path: Path, monk
     at.run(timeout=20)
     assert not at.exception, at.exception
     info = " ".join(str(item.value) for item in at.info)
-    assert "Run the suite from Run & Fix" in info
+    assert "Run a suite from Run & Fix" in info
     assert "tancat run-tests" not in info
 
 
@@ -231,7 +231,7 @@ def _status_text(at: AppTest) -> str:
 
 def test_sidebar_status_is_single_green_after_health_check_replaces_stale_probe() -> None:
     at = AppTest.from_function(_render_sidebar_status, default_timeout=20)
-    at.session_state["probe_finished"] = False  # stale "Still checking..." probe
+    at.session_state["probe_finished"] = False  # stale checking probe
     at.session_state["llm_health_report"] = "LLM OK - openai-local / llama"
     at.session_state["llm_health_ok"] = True
     at.session_state["llm_health_key"] = ("openai-local", "http://localhost:8080/v1", "llama")
@@ -239,7 +239,7 @@ def test_sidebar_status_is_single_green_after_health_check_replaces_stale_probe(
     assert not at.exception, at.exception
     text = _status_text(at)
     assert "LLM connected." in text
-    assert "Still checking" not in text
+    assert "Checking your model server" not in text
     assert not at.sidebar.warning
 
 
@@ -252,8 +252,8 @@ def test_sidebar_status_shows_failed_health_check_without_stale_probe() -> None:
     at.run(timeout=20)
     assert not at.exception, at.exception
     text = _status_text(at)
-    assert "LLM check failed - see details." in text
-    assert "Still checking" not in text
+    assert "Could not connect to the model server at http://localhost:8080/v1." in text
+    assert "Checking your model server" not in text
     assert not at.sidebar.success
 
 
@@ -266,7 +266,7 @@ def test_sidebar_status_hides_stale_health_check_after_key_changes() -> None:
     at.run(timeout=20)
     assert not at.exception, at.exception
     text = _status_text(at)
-    assert "Still checking" in text
+    assert "Checking your model server" in text
     assert "LLM connected" not in text
     assert at.session_state.get("llm_health_report") is None
 
@@ -277,16 +277,16 @@ def test_sidebar_status_keeps_one_probe_message_when_no_check() -> None:
     at.run(timeout=20)
     assert not at.exception, at.exception
     text = _status_text(at)
-    assert "Still checking" in text
-    assert "No model is configured yet" not in text
+    assert "Checking your model server" in text
+    assert "No model server answered" not in text
 
     at2 = AppTest.from_function(_render_sidebar_status, default_timeout=20)
     at2.session_state["probe_finished"] = True
     at2.run(timeout=20)
     assert not at2.exception, at2.exception
     text2 = _status_text(at2)
-    assert "No model is configured yet" in text2
-    assert "Still checking" not in text2
+    assert "No model was listed at http://localhost:8080/v1." in text2
+    assert "Checking your model server" not in text2
 
 
 def test_sidebar_status_is_silent_when_models_are_known() -> None:

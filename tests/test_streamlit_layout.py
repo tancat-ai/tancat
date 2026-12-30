@@ -14,7 +14,7 @@ omissions. Pages To Scrape (Starting URL, Additional URLs, Consent Handling)
 now lives on Test Generator; Settings and Saved Packages live on their pages.
 Main content verified:
 - Logo header, Pages To Scrape, Requirements input, Authentication expander
-- Run Intelligent Pipeline button (main content, not sidebar)
+- Generate tests button (main content, not sidebar)
 - No result tabs before the pipeline runs
 """
 
@@ -104,10 +104,10 @@ class TestSidebarWidgets:
     def test_consent_mode_selector_lives_on_generator_page(self, at: AppTest) -> None:
         """Consent Handling is main content now, not a sidebar widget."""
         main_selectboxes = [w.label for w in at.selectbox]
-        assert "Consent Handling" in main_selectboxes, (
-            f"Test Generator should have a Consent Handling selectbox. Got: {main_selectboxes}"
+        assert "Cookie banners" in main_selectboxes, (
+            f"Test Generator should have a Cookie banners selectbox. Got: {main_selectboxes}"
         )
-        assert "Consent Handling" not in [w.label for w in at.sidebar.selectbox]
+        assert "Cookie banners" not in [w.label for w in at.sidebar.selectbox]
 
     def test_sidebar_model_slot_switches_with_available_models(self) -> None:
         """With models offered, the model slot is Select Model + Model Name.
@@ -132,7 +132,7 @@ class TestSidebarInformationArchitecture:
     def test_sidebar_has_no_settings_or_saved_package_expanders(self, at: AppTest) -> None:
         assert not at.exception
         subheaders = [row.value for row in at.sidebar.subheader]
-        assert subheaders == ["Model", "Project & Workspace"], subheaders
+        assert subheaders == ["Model", "Project"], subheaders
         assert [box.label for box in at.sidebar.expander] == []
         for moved in ("Pages To Scrape", "Test Structure", "Advanced Settings", "Learning Data", "Saved Packages"):
             assert moved not in subheaders, f"{moved} should live on its page, not the sidebar"
@@ -198,7 +198,7 @@ class TestMainContent:
 
     def test_run_button_is_main_content_not_sidebar(self, at: AppTest) -> None:
         """The Run button lives in main content and is not duplicated into the sidebar."""
-        run_label = "Run Intelligent Pipeline"
+        run_label = "Generate tests"
         sidebar_labels = [b.label for b in at.sidebar.button]
         assert run_label not in sidebar_labels, f"Run button must not be in the sidebar. Got: {sidebar_labels}"
         main_labels = [b.label for b in at.button]
@@ -216,7 +216,7 @@ class TestMainContent:
         """
         assert len(at.expander) >= 1, "Auth expander should appear on load"
         labels = [e.label for e in at.expander]
-        assert any("auth" in label.lower() for label in labels), f"Expected auth expander. Got labels: {labels}"
+        assert any("sign-in" in label.lower() for label in labels), f"Expected sign-in expander. Got labels: {labels}"
 
     def test_no_results_tabs_on_load(self, at: AppTest) -> None:
         """Results tabs should not appear before running pipeline.

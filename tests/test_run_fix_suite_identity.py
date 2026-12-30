@@ -128,15 +128,15 @@ def test_render_shows_one_readable_line_and_a_collapsed_details_expander(tmp_pat
     captions = [c.value for c in at.caption]
     line = next(c for c in captions if c.startswith("Current suite:"))
     assert "double.package" in line
-    assert "20261223-140200-generate" in line
+    assert "20261223-140200-generate" not in line
     assert "23 Dec 2026" in line
     assert "2 tests" in line
-    assert "generated_tests" in line
+    assert "generated_tests" not in line
     assert str(package.resolve()) not in line, "the long path belongs in the expander"
 
     assert [box.label for box in at.expander] == ["Suite details"]
     assert at.expander[0].proto.expanded is False
-    assert [code.value for code in at.code] == [str(package.resolve())]
+    assert [code.value for code in at.code] == ["20261223-140200-generate", str(package.resolve())]
     copy = " ".join([c.value for c in at.caption] + [m.value for m in at.markdown] + [t.value for t in at.text])
     assert "Saved Packages" in copy
     assert "Test Generator" in copy

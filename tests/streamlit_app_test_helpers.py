@@ -5,7 +5,7 @@ The sidebar now holds only the current task and navigation:
 - ``src/ui/ui_sidebar.py`` - provider, "Check My LLM", project/workspace, compact account footer
 - the top of ``src/ui/streamlit_app.py`` - model fields, provider/check controls
 
-Pages To Scrape (Starting URL, Additional URLs, Consent Handling) live on the
+Pages to test (Starting URL, Additional URLs, Cookie banners) live on the
 Test Generator page. Page Object Model, OCR, learning and account controls live
 on the Settings page through ``st.navigation``. Saved Packages lives on Run & Fix.
 The helpers pin the *exact* set of widgets the first sidebar render produces,
@@ -29,7 +29,7 @@ Deliberately left OUT of the exact base inventory, with the reason:
    ``Select Model`` selectbox plus a ``Model Name`` text input; that pair has
    its own test.
 
-Note: the app's Run button (``Run Intelligent Pipeline``) is main content, not
+Note: the app's Run button (``Generate tests``) is main content, not
 sidebar, so it is asserted in the main-content tests, not in this inventory.
 """
 
@@ -47,7 +47,7 @@ APP_PATH = str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
 CHECK_LLM_BUTTON = "Check My LLM"
 OCR_BACKEND_SELECTBOX = "How PDFs are read"
 
-BASE_SELECTBOX_LABELS = frozenset({"LLM Provider"})
+BASE_SELECTBOX_LABELS = frozenset({"Model connection"})
 BASE_TEXT_AREA_LABELS: frozenset[str] = frozenset()
 BASE_TOGGLE_LABELS: frozenset[str] = frozenset()
 
@@ -76,7 +76,7 @@ def expected_selectbox_labels(*, with_models: bool = False) -> set[str]:
 def expected_text_input_labels(*, with_models: bool = False) -> set[str]:
     """The exact sidebar text_input label set for this build."""
     return {
-        "Provider Base URL",
+        "Model address",
         "Model Name" if with_models else "Model",
         "Project name",
     }

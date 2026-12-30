@@ -109,8 +109,8 @@ def test_a_fresh_install_draws_the_licence_panel_within_five_seconds(
             # full licence activation panel now lives on the Settings page's Account
             # section through st.navigation, not in a sidebar expander.
             warning = (
-                page.get_by_text("Still checking")
-                .or_(page.get_by_text("No model is configured yet"))
+                page.get_by_text("Checking your model server")
+                .or_(page.get_by_text("No model server answered"))
                 .or_(page.get_by_text("No answer from"))
             )
             warning.first.wait_for(timeout=int(WAIT_SECONDS * 1000))

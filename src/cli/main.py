@@ -987,7 +987,7 @@ def _licence_command(argv: list[str]) -> int:
             licence = result.activation
             print(f"Licence key:  {licence.masked_key}")
             print(f"Instance:     {licence.instance_name} ({licence.instance_id})")
-            print(f"Updates to:   {licence.window_end.isoformat() if licence.window_end else '(unknown)'}")
+            print(f"Updates included until: {licence.window_end.isoformat() if licence.window_end else '(unknown)'}")
             print()
             print("Nothing else to do: the product reads this machine's stored licence from now on.")
             return 0
@@ -1024,7 +1024,7 @@ def _licence_command(argv: list[str]) -> int:
         print(f"Tier:         {decision.tier}")
         if decision.kind in ("store", "expiry") and decision.message:
             print(f"Why:          {decision.message}")
-        print(f"Updates to:   {state.window_end.isoformat() if state.window_end else '(unknown)'}")
+        print(f"Updates included until: {state.window_end.isoformat() if state.window_end else '(unknown)'}")
         print(f"Last checked: {activation.last_checked or '(never since activation)'}")
         build = decision.release_date
         inside = state.window_end is None or (build is not None and build <= state.window_end)

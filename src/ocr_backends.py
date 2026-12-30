@@ -563,7 +563,7 @@ class UnlimitedOCRBackend(OcrBackend):
 
         if not torch.cuda.is_available():
             raise RuntimeError(
-                "The GPU OCR backend requires a GPU with CUDA or ROCm support. "
+                "Graphics-card OCR requires a graphics card with CUDA or ROCm support. "
                 "Install a GPU-compatible PyTorch build, or set "
                 "OCR_BACKEND=pymupdf for CPU-only PDF parsing."
             )
@@ -829,7 +829,7 @@ def _unavailable_line(name: str, source: str) -> str | None:
             return None
         return (
             f"OCR backend '{name}' requested {where} cannot run on this build: "
-            f"The GPU OCR backend (tier-3) needs a CUDA/ROCm GPU and the `transformers` package. "
+            f"Graphics-card OCR needs a compatible graphics card and the `transformers` package. "
             f"Choose CPU or Automatic in Settings. "
             f"Refusing instead of silently using a different engine."
         )

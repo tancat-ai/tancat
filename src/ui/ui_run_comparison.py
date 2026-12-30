@@ -399,7 +399,7 @@ class RunComparison:
         pass
 
     def render(self) -> None:
-        runs, root = list_active_runs()
+        runs, _root = list_active_runs()
         st.divider()
         st.subheader("Compare runs", icon=":material/compare_arrows:")
         st.caption(
@@ -407,7 +407,7 @@ class RunComparison:
         )
         if not runs:
             st.info(
-                f"No runs found under {root}. Run the suite from Run & Fix to create one.",
+                "No runs recorded yet. Run a suite from Run & Fix to create one.",
                 icon=":material/info:",
             )
             return

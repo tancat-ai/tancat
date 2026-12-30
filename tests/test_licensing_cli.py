@@ -101,7 +101,7 @@ def test_status_on_a_free_install_shows_runs_left_and_the_reset_date(
     out = capsys.readouterr().out
     assert "Free tier: 2 of 5 runs left" in out
     assert "1 of 3 evidence exports left" in out
-    assert "next run resets on 12 january" in out.lower()
+    assert "next run slot returns on 12 january" in out.lower()
 
 
 def test_status_at_the_free_limit_says_when_it_returns_and_what_pro_changes(
@@ -125,7 +125,7 @@ def test_status_with_an_activated_key_names_what_is_stored(home: Path, capsys: p
     assert "00000-...-00000" in out, "the key must be masked on screen"
     assert "00000-00000" not in out, "the middle of the key must not be printed"
     assert "lki_testinstance000000000000" in out
-    assert "Updates to:   2027-11-26" in out
+    assert "Updates included until: 2027-11-26" in out
     assert "Tier:         pro" in out
 
 
@@ -243,7 +243,7 @@ def test_the_whole_cli_licence_round_trip(
     assert cli_main.main(["licence", "status"]) == 0
     active = capsys.readouterr().out
     assert "Tier:         pro" in active
-    assert "Updates to:   2027-11-26" in active
+    assert "Updates included until: 2027-11-26" in active
 
     assert cli_main.main(["licence", "release"]) == 0
     assert not home.exists()
@@ -257,7 +257,7 @@ def test_the_whole_cli_licence_round_trip(
     assert cli_main.main(["licence", "status"]) == 0
     again = capsys.readouterr().out
     assert "Tier:         pro" in again
-    assert "Updates to:   2027-11-26" in again
+    assert "Updates included until: 2027-11-26" in again
 
 
 def test_a_copied_licence_file_works_for_ci_without_network(
@@ -275,7 +275,7 @@ def test_a_copied_licence_file_works_for_ci_without_network(
     out = capsys.readouterr().out
     assert "activated licence key" in out
     assert "Tier:         pro" in out
-    assert "Updates to:   2027-11-26" in out
+    assert "Updates included until: 2027-11-26" in out
 
 
 def test_a_missing_ci_licence_file_stays_free_and_says_what_to_do(

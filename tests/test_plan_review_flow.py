@@ -405,7 +405,7 @@ def test_save_and_sign_off_once_saves_and_builds_test_cases() -> None:
     assert not any("Generation is locked" in str(box.value) for box in at.warning)
     assert any("Confirm all remaining (2)" in str(button.label) for button in at.button)
     assert not any(box.label == "Test Table" for box in at.expander)
-    run_button = next(button for button in at.button if button.label == "Run Intelligent Pipeline")
+    run_button = next(button for button in at.button if button.label == "Generate tests")
     assert run_button.disabled, "Run must stay disabled until the test cases are confirmed"
 
 
@@ -444,7 +444,7 @@ def test_save_then_sign_off_once_each_leads_straight_to_test_cases() -> None:
     assert not any("Generation is locked" in str(box.value) for box in at.warning)
     assert not any("Expand Conditions into Test Rows" == button.label for button in at.button)
     assert any("Confirm all remaining (2)" in str(button.label) for button in at.button)
-    run_button = next(button for button in at.button if button.label == "Run Intelligent Pipeline")
+    run_button = next(button for button in at.button if button.label == "Generate tests")
     assert run_button.disabled, "Run must stay disabled until the test cases are confirmed"
 
 
@@ -469,14 +469,14 @@ def test_run_unlocks_only_after_the_test_cases_are_confirmed() -> None:
         plan_confirmed=True,
         test_table=_table(),
     )
-    run_button = next(button for button in at.button if button.label == "Run Intelligent Pipeline")
+    run_button = next(button for button in at.button if button.label == "Generate tests")
     assert run_button.disabled, "Run must stay disabled while the test cases are pending"
 
     at.session_state["test_table"] = _table(confirmed={"T01", "T02"})
     at.run(timeout=APPTEST_TIMEOUT)
 
     assert not at.exception
-    run_button = next(button for button in at.button if button.label == "Run Intelligent Pipeline")
+    run_button = next(button for button in at.button if button.label == "Generate tests")
     assert not run_button.disabled, "Run should unlock once every test case is confirmed"
 
 
@@ -488,7 +488,7 @@ def test_requirements_and_test_cases_names_intros_and_columns_are_plain() -> Non
     )
 
     assert not at.exception
-    assert [box.label for box in at.expander] == ["Requirements to Test", "Authentication (optional)"]
+    assert [box.label for box in at.expander] == ["Requirements to Test", "Sign-in details (optional)"]
     captions = [str(cap.value) for cap in at.caption]
     assert any(
         "Each row is one requirement - what must be tested. Tick Reviewed, then sign off." in text for text in captions

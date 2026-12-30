@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -24,6 +25,73 @@ from src.settings_store import load_setting
 from src.ui.ui_results import _handle_run_tests
 from src.ui.ui_sidebar import SETTING_CONSENT_MODE
 from src.url_utils import is_stateful_cart_checkout_path, normalize_url_path
+
+
+def _plural_tests(count: int) -> str:
+    """Return '1 test' or 'N tests' for customer-facing counts."""
+    return f"{count} test" if count == 1 else f"{count} tests"
+
+
+def _loaded_suite_start_url() -> str:
+    """Return the loaded suite's starting URL, for repairing a skipped test."""
+    manifest = st.session_state.get("loaded_package_manifest")
+    if isinstance(manifest, dict):
+        url = str(manifest.get("starting_url") or "").strip()
+        if url and url != "unknown":
+            return url
+    for raw in (st.session_state.get("loaded_package_root", ""), st.session_state.get("pipeline_saved_path", "")):
+        if not raw:
+            continue
+        path = Path(str(raw))
+        if path.is_file():
+            path = path.parent
+        for manifest_file in (path / "package_manifest.json", path.parent / "package_manifest.json"):
+            if not manifest_file.is_file():
+                continue
+            try:
+                data = json.loads(manifest_file.read_text(encoding="utf-8"))
+            except OSError, ValueError:
+                continue
+            url = str(data.get("starting_url") or "").strip()
+            if url and url != "unknown":
+                return url
+    return ""
+
+
+_PLACEHOLDER_SKIP_RE = re.compile(
+    r"unresolved placeholders for:\s*(.+?)\.\s*(\d+)\s+of\s+(\d+)\s+placeholders resolved",
+    re.IGNORECASE,
+)
+
+
+def _skip_display_copy(reason: str) -> tuple[str, str, str]:
+    """Return (reason sentence, unresolved-step line, resolved-count line)."""
+    cleaned = str(reason or "").strip()
+    if cleaned.lower().startswith("skipping:"):
+        cleaned = cleaned.split(":", 1)[1].strip()
+    match = _PLACEHOLDER_SKIP_RE.search(cleaned)
+    if match:
+        step = match.group(1).strip().strip("'\"")
+        resolved, total = match.group(2), match.group(3)
+        return (
+            f'TanCat could not match {resolved} of {total} steps: "{step}".',
+            f"Unresolved step: {step}",
+            f"Steps resolved: {resolved} of {total}.",
+        )
+    if "unresolved" in cleaned.lower():
+        return ("TanCat could not match a step on the page.", "", "")
+    return cleaned, "", ""
+
+
+def _plain_repair_error(error_message: str) -> str:
+    """Turn a raw failure string into one short customer-facing sentence."""
+    raw = str(error_message or "").strip()
+    if not raw:
+        return "Unknown"
+    if "TimeoutError" in raw or "Timeout 30000ms" in raw or "Timeout " in raw:
+        return "Timed out after 30 seconds waiting for the missing element."
+    cleaned = re.sub(r"^(?:E\s+)?(?:[A-Za-z_][A-Za-z0-9_.]*Error:\s*)+", "", raw).strip()
+    return humanize_error(cleaned)[:300] or "Unknown"
 
 
 def _parse_condition_refs_from_source(source: str) -> dict[str, str]:
@@ -334,7 +402,8 @@ def _render_skipped_tests_info(results: list[TestResult]) -> None:
         return
 
     st.subheader("Skipped tests", icon=":material/skip_next:")
-    st.caption(f"{len(skipped)} test(s) skipped. Open one to see the reason and capture a missing locator.")
+    opener = "it" if len(skipped) == 1 else "one"
+    st.caption(f"{_plural_tests(len(skipped))} skipped. Open {opener} to see why and record the missing element.")
 
     # Try to extract skip reasons from the test file source
     saved_path = st.session_state.get("pipeline_saved_path", "")
@@ -367,11 +436,18 @@ def _render_skipped_tests_info(results: list[TestResult]) -> None:
         except Exception:
             pass
 
+    fallback_url = _loaded_suite_start_url()
     for test in skipped:
         reason = skip_reasons.get(test.name, "Unresolved placeholder — element could not be located on the page")
+        reason_line, unresolved_step, resolved_line = _skip_display_copy(reason)
         is_unresolved = "unresolved" in reason.lower()
+        test_url = skip_urls.get(test.name, "") or fallback_url
+        if test_url:
+            skip_urls[test.name] = test_url
         with st.expander(test.name, icon=":material/skip_next:", expanded=False):
-            st.write(f"**Reason:** {reason}")
+            st.write(f"Reason: {reason_line}")
+            if resolved_line:
+                st.write(resolved_line)
             if is_unresolved:
                 st.info(
                     "This test contains steps that could not be mapped to elements on the page. "
@@ -402,16 +478,12 @@ def _render_skipped_tests_info(results: list[TestResult]) -> None:
                         st.write("**Test code before the skip point (for reference):**")
                         st.code("\n".join(code_context), language="python")
                 # Show the unresolved step explicitly so the user knows what to record
-                if "unresolved placeholders for:" in reason:
-                    unresolved_match = re.search(r"unresolved placeholders for: (.+)", reason)
-                    if unresolved_match:
-                        unresolved_text = unresolved_match.group(1)
-                        st.write("**Unresolved step to record:**")
-                        st.markdown(unresolved_text)
+                if unresolved_step:
+                    st.write(unresolved_step)
                 if all_previous_steps:
                     st.caption("Prior test steps will be replayed automatically to set up page state.")
                 if st.button(
-                    "Capture Locator",
+                    "Record the missing element",
                     key=f"fix_skip_{test.name}",
                     type="primary",
                     icon=":material/ads_click:",
@@ -419,7 +491,7 @@ def _render_skipped_tests_info(results: list[TestResult]) -> None:
                     st.session_state.skip_repair_test_name = test.name
                     st.session_state.skip_repair_line = line_num
                     st.session_state.skip_repair_file = saved_path
-                    st.session_state.skip_repair_url = skip_urls.get(test.name, "")
+                    st.session_state.skip_repair_url = test_url
                     st.session_state.skip_repair_steps = setup_steps
                     st.session_state.skip_repair_step_type = skip_step_types.get(test.name, "")
                     st.session_state.skip_repair_status = "browser_opening"
@@ -447,9 +519,10 @@ def _render_skip_repair_waiting() -> None:
         st.session_state.get("skip_repair_url", "")
         or st.session_state.get("starting_url", "")
         or st.session_state.get("last_starting_url", "")
+        or _loaded_suite_start_url()
     )
     steps_before = st.session_state.get("skip_repair_steps", [])
-    st.subheader("Capture locator for skipped test", icon=":material/ads_click:")
+    st.subheader("Record the missing element for skipped test", icon=":material/ads_click:")
 
     st.write(f"**Test:** `{test_name}`")
 
@@ -457,7 +530,7 @@ def _render_skip_repair_waiting() -> None:
         st.info(
             "The browser will open and automatically execute the prerequisite steps to set up the page state. "
             "Then you can click the element that was missing from the page. "
-            "The `pytest.skip()` line will be replaced with the captured locator.\n\n"
+            "The `pytest.skip()` line will be replaced with that element.\n\n"
             f"**Target URL:** {target_url}\n\n"
             "**Steps to be executed:**",
             icon=":material/info:",
@@ -467,14 +540,14 @@ def _render_skip_repair_waiting() -> None:
         st.info(
             "The browser will open at the page where this test got stuck. "
             "Click the element that was missing from the page. "
-            "The `pytest.skip()` line will be replaced with the captured locator.\n\n"
+            "The `pytest.skip()` line will be replaced with that element.\n\n"
             f"**Target URL:** {target_url}",
             icon=":material/info:",
         )
 
     fix_col, cancel_col = st.columns([1, 1])
     with fix_col:
-        if st.button("Open browser and click element", type="primary", icon=":material/open_in_new:"):
+        if st.button("Open browser and pick the element", type="primary", icon=":material/open_in_new:"):
             st.session_state.skip_repair_status = "browser_opening"
             st.rerun()
     with cancel_col:
@@ -489,6 +562,7 @@ def _render_skip_repair_capture() -> None:
         st.session_state.get("skip_repair_url", "")
         or st.session_state.get("starting_url", "")
         or st.session_state.get("last_starting_url", "")
+        or _loaded_suite_start_url()
     )
     target_url = normalize_url_path(raw_target_url)
     test_file = st.session_state.get("skip_repair_file", "")
@@ -496,9 +570,18 @@ def _render_skip_repair_capture() -> None:
     line_number = st.session_state.get("skip_repair_line", 1)
     steps_before = st.session_state.get("skip_repair_steps", [])
 
-    if not target_url or not test_file or not test_name:
+    if not target_url:
         st.session_state.skip_repair_status = "error"
-        st.session_state.skip_repair_message = "Missing target URL or test file path."
+        st.session_state.skip_repair_message = (
+            "No page URL is recorded for this test yet. Open the suite from Test Generator or add its "
+            "starting URL, then try again."
+        )
+        st.rerun()
+    if not test_file or not test_name:
+        st.session_state.skip_repair_status = "error"
+        st.session_state.skip_repair_message = (
+            "This test file is not loaded yet. Load the saved suite again, then try again."
+        )
         st.rerun()
 
     state_file = None
@@ -517,7 +600,7 @@ def _render_skip_repair_capture() -> None:
         if not state_file:
             setup_warnings.append(
                 "Could not save browser state — the cart may be empty. "
-                "You may need to manually add an item to the cart before capturing the locator."
+                "You may need to manually add an item to the cart before picking the missing element."
             )
         elif state_file and Path(state_file).exists():
             import os
@@ -547,7 +630,9 @@ def _render_skip_repair_capture() -> None:
         st.session_state.skip_repair_message = f"Codegen failed: {outcome.reason}"
     elif not outcome.captured or not outcome.locator:
         st.session_state.skip_repair_status = "error"
-        st.session_state.skip_repair_message = "No locator captured. The browser may have been closed without a click."
+        st.session_state.skip_repair_message = (
+            "No element was captured. The browser may have been closed without a click."
+        )
     else:
         replacement = outcome.locator
         step_type = st.session_state.get("skip_repair_step_type", "")
@@ -941,7 +1026,7 @@ def _run_setup_script(
 
 def _render_skip_repair_result() -> None:
     """Show the skip repair result."""
-    st.subheader("Capture locator result", icon=":material/ads_click:")
+    st.subheader("Missing element result", icon=":material/ads_click:")
 
     message = st.session_state.get("skip_repair_message", "")
     status = st.session_state.get("skip_repair_status")
@@ -1111,7 +1196,7 @@ class RunResultsDisplay:
             with st.expander(
                 "Pytest output",
                 icon=":material/terminal:",
-                expanded=run_result.errors > 0 or run_result.failed > 0,
+                expanded=False,
             ):
                 st.code(st.session_state.pipeline_run_output, language="text")
 
@@ -1171,7 +1256,7 @@ def _render_self_healing_results(report: HealingReport) -> None:
     if report.reverted > 0:
         st.caption(f"{report.reverted} patch(es) reverted because verification did not pass.")
     if report.learned > 0:
-        st.caption(f"{report.learned} corrected locator(s) written back to the RAG store (self-learning).")
+        st.caption(f"{report.learned} corrected element(s) saved for next time.")
 
     if report.patches:
         st.write("**Applied patches**")
@@ -1194,7 +1279,7 @@ def _render_self_healing_results(report: HealingReport) -> None:
         st.warning(
             f"{report.fixed} fixed, {report.remaining} test(s) still failing, "
             f"{report.reverted} reverted. Re-run tests to see current state, then use "
-            "'Fix Locator' for any remaining locator failures.",
+            "'Fix the missing element' for any remaining missing elements.",
             icon=":material/warning:",
         )
         col1, col2 = st.columns(2)
@@ -1356,10 +1441,10 @@ def _render_failed_tests_repair(results: list[TestResult], run_result: RunResult
             if has_locator_repair and detail is not None:
                 locator_col, action_col = st.columns([2, 1], vertical_alignment="bottom")
                 with locator_col:
-                    st.write(f"**Failed locator:** `{detail.raw_locator}`")
+                    st.write(f"**Missing element:** `{detail.raw_locator}`")
                 with action_col:
                     if st.button(
-                        "Fix Locator",
+                        "Fix the missing element",
                         key=f"repair_{result.name}",
                         type="primary",
                         icon=":material/build:",
@@ -1407,18 +1492,19 @@ def _render_repair_waiting_panel() -> None:
     step_label = st.session_state.get("repair_step_label", "")
     failure_url = st.session_state.get("repair_failure_url", "")
 
-    st.subheader("Locator repair", icon=":material/build:")
+    st.subheader("Fix the missing element", icon=":material/build:")
 
     locator_label = detail.raw_locator if detail and detail.raw_locator else "unknown"
     # B-041: show which test + which step is being repaired (previously the
     # panel only showed the locator + file, so the user had no idea where in
     # the test they were).
+    file_name = Path(str(test_file)).name or "unknown"
     st.write(f"**Test:** `{test_name}`")
-    st.write(f"**Failed locator:** `{locator_label}`")
+    st.write(f"**Missing element:** `{locator_label}`")
     if step_label:
         st.write(f"**Failed step:** `{step_label}`")
-    st.write(f"**Test file:** `{test_file}`")
-    st.write(f"**Error:** {detail.error_message[:300] if detail else 'Unknown'}")
+    st.write(f"**Test file:** `{file_name}` (in this suite)")
+    st.write(f"**Error:** {_plain_repair_error(detail.error_message if detail else '')}")
     if failure_url:
         st.info(
             f"The browser will open at the page where this step got stuck: `{failure_url}`",
@@ -1426,14 +1512,14 @@ def _render_repair_waiting_panel() -> None:
         )
     else:
         st.info(
-            "The browser will open at the test's starting URL. Click the element you want to use as the locator. "
+            "The browser will open at the test's starting page. Click the element you want TanCat to use instead. "
             "The test file will be updated automatically.",
             icon=":material/info:",
         )
 
     fix_col, cancel_col = st.columns([1, 1])
     with fix_col:
-        if st.button("Open browser and fix locator", type="primary", icon=":material/open_in_new:"):
+        if st.button("Open browser and pick the element", type="primary", icon=":material/open_in_new:"):
             st.session_state.repair_status = "browser_requested"
             st.rerun()
     with cancel_col:
@@ -1470,7 +1556,7 @@ def _render_repair_browser_session() -> None:
         st.session_state.repair_message = f"Codegen failed: {outcome.reason}"
     elif not outcome.captured or not outcome.locator:
         st.session_state.repair_status = "error"
-        st.session_state.repair_message = "No locator captured. The browser may have been closed without a click."
+        st.session_state.repair_message = "No element was captured. The browser may have been closed without a click."
     else:
         replacement = outcome.locator
         # B-041: use the real failing line when known so apply_patch's search
@@ -1511,8 +1597,8 @@ def _render_repair_browser_session() -> None:
             st.session_state.repair_revert_text = result.original_text
             st.session_state.repair_status = "patched"
             st.session_state.repair_message = (
-                f"Locator patched: `{replacement}`\n"
-                f"Changed line(s) in `{result.patch.test_file}`\n"
+                f"Element updated: `{replacement}`\n"
+                f"Changed line(s) in `{Path(str(result.patch.test_file)).name}`\n"
                 f"Verified by re-running `{st.session_state.get('repair_test_name', 'the test')}` - the test passed.\n"
                 f"{learned_line}"
             )
@@ -1532,7 +1618,7 @@ def _render_repair_browser_session() -> None:
 
 def _render_repair_result_panel() -> None:
     """Show the repair result (success or error) with actions."""
-    st.subheader("Locator repair result", icon=":material/build:")
+    st.subheader("Fix the missing element result", icon=":material/build:")
 
     message = st.session_state.get("repair_message", "")
     status = st.session_state.get("repair_status")

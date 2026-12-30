@@ -187,8 +187,13 @@ def render_llm_status_sidebar(
         if st.session_state.get("llm_health_ok"):
             st.sidebar.success("LLM connected.")
         else:
-            st.sidebar.error("LLM check failed - see details.")
-        st.sidebar.code(str(report), language=None)
+            endpoint = base_url or "the configured endpoint"
+            st.sidebar.error(
+                f"Could not connect to the model server at {endpoint}. "
+                "Start your model server, or change the Model address in the sidebar."
+            )
+            with st.sidebar.expander("Details", expanded=False):
+                st.code(str(report), language=None)
         return
     if available_models:
         return
@@ -216,6 +221,15 @@ def main() -> None:
         page_title="TanCat",
         page_icon=str(_LOGO),
         layout="wide",
+    )
+    # Keep the sidebar resize handle inside its pane: Streamlit places it 6px
+    # past the edge, which makes the sidebar report horizontal overflow.
+    st.markdown(
+        "<style>"
+        "[data-testid='stSidebar'] div[style*='col-resize'] { right: 0 !important; width: 4px !important; }"
+        "[data-testid='stSidebarResizeHandle'] { width: 100% !important; }"
+        "</style>",
+        unsafe_allow_html=True,
     )
     _init_session_state()
 
@@ -327,7 +341,7 @@ def main() -> None:
     sync_openai_api_key_to_env(provider, resolved_openai_api_key)
 
     provider_base_url = st.sidebar.text_input(
-        "Provider Base URL",
+        "Model address",
         value=_base_url_value,
         # Key includes the provider so switching providers resets the field —
         # Streamlit ignores `value` once a widget has session state (B-041).
@@ -422,7 +436,7 @@ def main() -> None:
     )
 
     st.sidebar.divider()
-    st.sidebar.subheader("Project & Workspace")
+    st.sidebar.subheader("Project")
     # Kept in the sidebar for the current task; Settings shows the same field
     # and the full storage paths, kept in step through the shared callback.
     SidebarConfig.render_project_field(
@@ -492,7 +506,7 @@ def _render_pages_to_scrape() -> None:
     if not st.session_state.get("additional_urls") and st.session_state.get("Additional URLs"):
         st.session_state.additional_urls = st.session_state.get("Additional URLs")
     with st.container(border=True):
-        st.subheader("Pages To Scrape", icon=":material/language:", anchor=False)
+        st.subheader("Pages to test", icon=":material/language:", anchor=False)
         start_col, consent_col = st.columns([2, 1])
         with start_col:
             base_url = st.text_input(
@@ -504,7 +518,7 @@ def _render_pages_to_scrape() -> None:
             _stored_consent = normalize_consent_mode(str(load_setting(SETTING_CONSENT_MODE, "") or ""))
             consent_options = list(CONSENT_MODES)
             consent_mode = st.selectbox(
-                "Consent Handling",
+                "Cookie banners",
                 consent_options,
                 index=consent_options.index(_stored_consent),
                 key="consent_mode",
@@ -928,7 +942,7 @@ def generator_page() -> None:
         st.caption("No test cases built: generation will use the requirements.")
     run_disabled = bool(raw_requirements.strip()) and (not bool(st.session_state.plan_confirmed) or not table_ready)
     if st.button(
-        "Run Intelligent Pipeline",
+        "Generate tests",
         type="primary",
         icon=":material/play_arrow:",
         disabled=run_disabled,
