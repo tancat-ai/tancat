@@ -404,25 +404,8 @@ class OpenAIProvider(LLMProvider):
         )
 
     def _detect_local_url(self, timeout: float = LOCAL_DETECT_TIMEOUT) -> str:
-        """Probe common local OpenAI-compatible ports and return the first responsive one.
-
-        Checks ports: 8080 and 9931 (llama.cpp; older launchers use 8080 and current
-        upstream defaults to 9931), 8000 (vLLM), 5000 (text-gen-webui).
-        Falls back to http://localhost:8080 if none respond.
-        """
-        import httpx
-
-        for port in self.LOCAL_DEFAULT_PORTS:
-            candidate = f"http://localhost:{port}/v1"
-            try:
-                resp = httpx.get(f"{candidate}/models", timeout=timeout)
-                if resp.status_code in (200, 401):
-                    # 200 = success, 401 = server up but wrong/missing key (OK for local)
-                    return candidate
-            except httpx.ConnectError, httpx.TimeoutException:
-                continue
-        # Default fallback
-        return f"http://localhost:{self.LOCAL_DEFAULT_PORTS[0]}/v1"
+        """Probe common local OpenAI-compatible ports and return the first responsive one."""
+        return detect_local_url(timeout=timeout)
 
     def get_loaded_model(self, timeout: int = 5) -> str | None:
         """Return the first model ID available via /v1/models.
@@ -737,7 +720,29 @@ __all__ = [
     "get_provider",
     "create_provider_from_env",
     "auto_detect_provider",
+    "detect_local_url",
 ]
+
+
+def detect_local_url(timeout: float = LOCAL_DETECT_TIMEOUT) -> str:
+    """Probe local OpenAI-compatible ports and return the first responsive base URL.
+
+    Checks ports in ``OpenAIProvider.LOCAL_DEFAULT_PORTS`` order: 8080, 9931 (llama.cpp;
+    older launchers use 8080 and current upstream defaults to 9931), 8000 (vLLM),
+    5000 (text-gen-webui). Falls back to ``http://localhost:8080/v1`` when none answer.
+    """
+    import httpx
+
+    for port in OpenAIProvider.LOCAL_DEFAULT_PORTS:
+        candidate = f"http://localhost:{port}/v1"
+        try:
+            resp = httpx.get(f"{candidate}/models", timeout=timeout)
+            if resp.status_code in (200, 401):
+                # 200 = success, 401 = server up but wrong/missing key (OK for local)
+                return candidate
+        except httpx.ConnectError, httpx.TimeoutException:
+            continue
+    return f"http://localhost:{OpenAIProvider.LOCAL_DEFAULT_PORTS[0]}/v1"
 
 
 def auto_detect_provider() -> LLMProvider:

@@ -153,6 +153,7 @@ class HealthCheckResult:
     sample_output: str = ""
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    default_local_probe: bool = False
 
     @property
     def ok(self) -> bool:
@@ -413,9 +414,11 @@ def render_report(result: HealthCheckResult) -> str:
         model = result.requested_model or "(provider default)"
         return f"The model server at {where} is ready ({result.provider}, model {model})."
     if not result.reachable:
+        if getattr(result, "default_local_probe", False):
+            where = "http://localhost:8080 or http://localhost:9931"
         return (
             f"Could not connect to the model server at {where}.\n"
-            "Start your model server, or change the model address in Configure LLM, then run "
+            "Start your model server, or set the model address with --llm-base-url or in Configure LLM, then run "
             "'tancat check-llm' again."
         )
     if not result.key_ok:

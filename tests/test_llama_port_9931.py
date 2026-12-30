@@ -16,6 +16,7 @@ import httpx
 import pytest
 
 from src import doctor
+from src.cli import headless
 from src.cli import main as cli_main
 from src.cli.session import Session, resolve_connection
 from src.llm_discovery import LOCAL_ENDPOINTS, LocalEndpoint, Suggestion, discover_local_endpoint
@@ -169,6 +170,231 @@ def test_cli_first_run_offers_llama_on_9931(
     assert session.provider_base_url == LLAMA_9931
     assert session.model_name == "Qwen3-27B"
     assert f"Found llama.cpp at {LLAMA_9931} - using it." in capsys.readouterr().out
+
+
+def _clear_connection_sources(monkeypatch: pytest.MonkeyPatch) -> None:
+    import src.cli.session as session_mod
+    import src.settings_store as store
+
+    for name in ("LLM_PROVIDER", "OPENAI_BASE_URL", "OPENAI_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(session_mod, "load_setting", lambda key, default=None: default)
+    monkeypatch.setattr(store, "load_setting", lambda key, default=None: default)
+
+
+def _fake_ports(monkeypatch: pytest.MonkeyPatch, up_ports: set[int]) -> list[str]:
+    """Make the real probe see fake HTTP answers on loopback; never mock the probe itself."""
+    calls: list[str] = []
+
+    class _Reply:
+        def __init__(self) -> None:
+            self.status_code = 200
+
+    def fake_get(url: str, timeout: float | None = None) -> Any:
+        calls.append(url)
+        port = int(url.split("/")[2].split(":")[1])
+        if port in up_ports:
+            return _Reply()
+        raise httpx.ConnectError("refused")
+
+    monkeypatch.setattr(httpx, "get", fake_get)
+    return calls
+
+
+def _run_check_llm(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], flags: Sequence[str] = (), *, ok: bool = True
+) -> tuple[int, str, str]:
+    import src.llm_health as health
+    from src.llm_health import HealthCheckResult
+
+    seen = ""
+
+    def fake_check(client: Any, requested_model: str | None = None) -> HealthCheckResult:
+        nonlocal seen
+        seen = client.base_url
+        return HealthCheckResult(
+            provider=client.provider_name,
+            base_url=client.base_url,
+            requested_model=requested_model or client.model,
+            reachable=ok,
+            key_ok=True,
+            model_available=ok,
+            capability_ok=ok,
+        )
+
+    monkeypatch.setattr(health, "check_llm", fake_check)
+    rc = headless.check_llm_main(cli_main.build_parser().parse_args(["check-llm", *flags]))
+    return rc, seen, capsys.readouterr().out
+
+
+def _run_headless(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    flags: Sequence[str] = (),
+) -> tuple[int, str]:
+    package = tmp_path / "pkg"
+    package.mkdir(exist_ok=True)
+    test_file = package / "test_demo.py"
+    test_file.write_text("def test_demo(page):\n    pass\n", encoding="utf-8")
+    captured = ""
+
+    async def fake_pipeline(**kwargs: Any) -> None:
+        nonlocal captured
+        captured = str(kwargs["base_url"])
+        session = kwargs["session"]
+        session.set("pipeline_saved_path", str(test_file))
+        session.set("pipeline_results", "def test_demo(page):\n    pass\n")
+        session.set("pipeline_conditions", [])
+
+    monkeypatch.setattr(headless, "_apply_extra_headers", lambda flags: "")
+    monkeypatch.setattr(headless, "_license_usage_section", lambda: {})
+    monkeypatch.setattr(headless, "init_storage", lambda root=None, workspace="default": None)
+    monkeypatch.setattr(headless, "_write_reports", lambda *a, **k: headless.WrittenReports())
+    monkeypatch.setattr(headless, "_run_pipeline_async", fake_pipeline)
+    monkeypatch.setenv("AITEST_SELF_TEST", "1")
+    rc = headless.main(["--story", "story", "--url", "http://localhost:8781/", "--workspace", "ws", "--json", *flags])
+    capsys.readouterr()
+    return rc, captured
+
+
+@pytest.mark.parametrize(
+    ("up_ports", "expected_url", "expected_calls"),
+    [
+        (
+            {9931},
+            "http://localhost:9931/v1",
+            ["http://localhost:8080/v1/models", "http://localhost:9931/v1/models"],
+        ),
+        ({8080}, "http://localhost:8080/v1", ["http://localhost:8080/v1/models"]),
+        ({8080, 9931}, "http://localhost:8080/v1", ["http://localhost:8080/v1/models"]),
+    ],
+)
+def test_headless_check_llm_probes_default_openai_local_port(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    up_ports: set[int],
+    expected_url: str,
+    expected_calls: list[str],
+) -> None:
+    _clear_connection_sources(monkeypatch)
+    calls = _fake_ports(monkeypatch, up_ports)
+
+    rc, used, _out = _run_check_llm(monkeypatch, capsys)
+
+    assert rc == 0
+    assert used == expected_url
+    assert calls == expected_calls
+
+
+@pytest.mark.parametrize(
+    ("up_ports", "expected_url", "expected_calls"),
+    [
+        (
+            {9931},
+            "http://localhost:9931/v1",
+            ["http://localhost:8080/v1/models", "http://localhost:9931/v1/models"],
+        ),
+        ({8080}, "http://localhost:8080/v1", ["http://localhost:8080/v1/models"]),
+        ({8080, 9931}, "http://localhost:8080/v1", ["http://localhost:8080/v1/models"]),
+    ],
+)
+def test_headless_run_probes_default_openai_local_port(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    up_ports: set[int],
+    expected_url: str,
+    expected_calls: list[str],
+) -> None:
+    _clear_connection_sources(monkeypatch)
+    calls = _fake_ports(monkeypatch, up_ports)
+
+    rc, used = _run_headless(monkeypatch, capsys, tmp_path)
+
+    assert rc == 0
+    assert used == expected_url
+    assert calls == expected_calls
+
+
+@pytest.mark.parametrize("source", ["flag", "saved", "env"])
+def test_headless_keeps_explicit_base_url_from_flag_saved_or_env(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    source: str,
+) -> None:
+    explicit = "http://127.0.0.1:9931/v1"
+    flags: list[str] = []
+    _clear_connection_sources(monkeypatch)
+    if source == "flag":
+        flags = ["--provider", "openai-local", "--llm-base-url", explicit]
+    elif source == "saved":
+        import src.cli.session as session_mod
+
+        monkeypatch.setattr(
+            session_mod,
+            "load_setting",
+            lambda key, default=None: explicit if key == "provider_base_url" else default,
+        )
+    else:
+        monkeypatch.setenv("OPENAI_BASE_URL", explicit)
+    calls = _fake_ports(monkeypatch, {8080, 9931})
+
+    rc, check_used, _out = _run_check_llm(monkeypatch, capsys, flags)
+    run_rc, run_used = _run_headless(monkeypatch, capsys, tmp_path, flags)
+
+    assert rc == 0
+    assert run_rc == 0
+    assert check_used == explicit
+    assert run_used == explicit
+    assert calls == [], "an explicit base URL must not trigger the default-port probe"
+
+
+def test_headless_no_server_falls_back_to_8080_and_error_names_both_ports(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _clear_connection_sources(monkeypatch)
+    calls = _fake_ports(monkeypatch, set())
+
+    rc, used, out = _run_check_llm(monkeypatch, capsys, ok=False)
+
+    assert rc == 1
+    assert used == "http://localhost:8080/v1"
+    assert calls == [
+        "http://localhost:8080/v1/models",
+        "http://localhost:9931/v1/models",
+        "http://localhost:8000/v1/models",
+        "http://localhost:5000/v1/models",
+    ]
+    assert "Could not connect to the model server at http://localhost:8080 or http://localhost:9931." in out
+    assert "set the model address with --llm-base-url or in Configure LLM" in out
+
+
+def test_headless_run_no_server_falls_back_to_8080(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    _clear_connection_sources(monkeypatch)
+    calls = _fake_ports(monkeypatch, set())
+
+    rc, used = _run_headless(monkeypatch, capsys, tmp_path)
+
+    assert rc == 0
+    assert used == "http://localhost:8080/v1"
+    assert calls == [
+        "http://localhost:8080/v1/models",
+        "http://localhost:9931/v1/models",
+        "http://localhost:8000/v1/models",
+        "http://localhost:5000/v1/models",
+    ]
+
+
+def test_check_llm_help_names_both_ports(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        cli_main.build_parser().parse_args(["check-llm", "--help"])
+    printed = " ".join(capsys.readouterr().out.split())
+    assert "http://localhost:8080 then http://localhost:9931" in printed
+    assert "when no base URL is set" in printed
 
 
 def test_docs_and_landing_say_llama_cpp_defaults_to_9931_and_probes_both_ports() -> None:
