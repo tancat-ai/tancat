@@ -1,6 +1,6 @@
-# Contributing to AI Playwright Test Generator
+# Contributing to TanCat
 
-Thank you for your interest in contributing! This document explains how to get involved, what we expect from contributors, and how to get your changes accepted.
+Thank you for your interest in contributing to TanCat! This document explains how to get involved, what we expect from contributors, and how to get your changes accepted.
 
 ---
 
@@ -27,22 +27,22 @@ By participating you agree to abide by its terms. Please be respectful and const
 
 ## How to Report a Bug
 
-1. **Search existing issues first** — your bug may already be reported.
-2. If not, open a [Bug Report issue](https://github.com/tancat-ai/tancat/issues/new?template=bug_report.md).
+1. **Search existing issues first** - your bug may already be reported.
+2. If not, open a [Bug Report issue](https://github.com/tancat-ai/tancat/issues/new?template=bug_report.yml).
 3. Include:
    - A clear, descriptive title
    - Steps to reproduce the problem
    - What you expected to happen vs. what actually happened
-   - Your OS, Python version, and Ollama model in use
+   - Your OS, Python version, and LLM provider and model in use
    - Any relevant error output or screenshots
 
 ---
 
 ## How to Request a Feature
 
-1. Open a [Feature Request issue](https://github.com/tancat-ai/tancat/issues/new?template=feature_request.md).
+1. Open a [Feature Request issue](https://github.com/tancat-ai/tancat/issues/new?template=feature_request.yml).
 2. Describe the problem you are trying to solve, not just the solution you have in mind.
-3. If you plan to implement it yourself, say so — we will prioritise reviewing it.
+3. If you plan to implement it yourself, say so - we will prioritise reviewing it.
 
 ---
 
@@ -106,12 +106,12 @@ It is stdlib-only plus git, so it needs no `uv sync`.
 
 ## Development Setup
 
-**Requirements:** Python 3.14, [uv](https://github.com/astral-sh/uv), Git, Ollama
+**Requirements:** Python 3.14, [uv](https://github.com/astral-sh/uv), Git, and a model endpoint (llama.cpp, Ollama, LM Studio, or a cloud provider)
 
 ```bash
 # 1. Fork and clone
-git clone https://github.com/<your-username>/tancat-ai/tancat
-cd tancat-ai/tancat
+git clone https://github.com/<your-username>/tancat.git
+cd tancat
 
 # 2. Install dependencies with the PDF reader and CPU OCR (do NOT use pip)
 uv sync --extra pdf --extra ocr
@@ -121,14 +121,15 @@ source .venv/Scripts/activate   # Windows (Git Bash)
 source .venv/bin/activate        # macOS / Linux
 
 # 4. Install Playwright browsers
-playwright install chromium
+uv run playwright install chromium
 
 # 5. Configure environment
 cp .env.example .env
-# Edit .env — set OLLAMA_TIMEOUT=300 and your preferred OLLAMA_MODEL
+# Edit .env if needed. The default provider is openai-local on
+# http://127.0.0.1:8080/v1; set OLLAMA_TIMEOUT=300 for Ollama.
 ```
 
-> ⚠️ **Always use `uv add <package>` to add dependencies. Never use `pip install` directly** —
+> **Always use `uv add <package>` to add dependencies. Never use `pip install` directly.**
 > `pip` is not on PATH in this project's virtual environment.
 
 ---
@@ -202,7 +203,7 @@ torch hold together.
 3. **Run the quality checks** before pushing:
    ```bash
    bash fix.sh          # ruff lint + ruff format + mypy
-   pytest tests/ -v     # unit tests — must be green
+   pytest tests/ -v     # unit tests - must be green
    ```
 
    Before pushing, run `python scripts/maintenance/sync_and_refresh.py`. It fetches and merges `origin/main` and regenerates the local 3D map (gitignored, built on demand). It stages and commits nothing; run the tests, then commit.
@@ -234,10 +235,10 @@ This project enforces the following non-negotiable rules:
 
 | Rule | Detail |
 |------|--------|
-| **Package manager** | `uv add` only — never `pip install` |
-| **Type hints** | All functions must have full type annotations — no exceptions |
-| **Test format** | Generated tests use pytest sync format (`def test_...`) — never `async def` |
-| **Testable helpers** | Logic goes in `src/<module>.py` — never directly in `streamlit_app.py` |
+| **Package manager** | `uv add` only - never `pip install` |
+| **Type hints** | All functions must have full type annotations - no exceptions |
+| **Test format** | Generated tests use pytest sync format (`def test_...`) - never `async def` |
+| **Testable helpers** | Logic goes in `src/<module>.py` - never directly in `streamlit_app.py` |
 | **Linting** | `ruff check` must pass cleanly |
 | **Type checking** | `mypy` must pass cleanly |
 | **Tests** | `pytest tests/ -v` must be green before any commit |
@@ -253,7 +254,7 @@ If you are adding a new `src/` module:
 
 1. Create `src/<module_name>.py` with full type annotations
 2. Create `tests/test_<module_name>.py` with unit tests
-3. Import into `streamlit_app.py` if needed — never define logic there directly
+3. Import into `streamlit_app.py` if needed - never define logic there directly
 4. Run `ruff check src/<module_name>.py` and `mypy src/<module_name>.py`
 5. Ensure all Playwright imports are at module level (not inside function bodies)
 
@@ -267,7 +268,7 @@ A page may put `shipped` or `available` in its status line only if the same
 section carries a marker naming the test that proves it:
 
 ```markdown
-> **Status:** shipped — Phase 7 (... your feature ...)
+> **Status:** shipped - Phase 7 (... your feature ...)
 
 <!-- shipped-check: tests/test_ci_report.py::test_report_main_writes_comment_payload -->
 ```
@@ -320,13 +321,13 @@ Update prompt rules to require evidence_tracker methods
 ```
 
 Do not use:
-- Conventional Commits format (`feat:`, `fix:` prefixes) — not required here
-- Backtick characters in the message — they cause rendering issues
+- Conventional Commits format (`feat:`, `fix:` prefixes) - not required here
+- Backtick characters in the message - they cause rendering issues
 - Generic messages like "fix bug" or "update code"
 
 ---
 
 ## Questions?
 
-Open a [Discussion](https://github.com/tancat-ai/tancat/discussions)
-for anything that does not fit a bug report or feature request.
+Open an [issue](https://github.com/tancat-ai/tancat/issues/new/choose) for anything
+that does not fit a bug report or feature request.
