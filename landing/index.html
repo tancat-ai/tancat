@@ -96,7 +96,7 @@
     For testers who do not write automation
   </div>
   <h1 class="text-4xl sm:text-6xl font-extrabold tracking-tight text-white leading-[1.08]">Testing that <span class="text-amber-400">keeps up</span><br class="hidden sm:inline"/> with AI-written code.</h1>
-  <p class="mt-4 text-base sm:text-lg text-slate-400 font-normal leading-relaxed max-w-2xl mx-auto">TanCat turns your user story into Playwright tests you can run, without writing Playwright: you review the plan in plain English, and the evidence report shows what each test actually checked. You keep, add or drop what it found before anything runs, then it runs them in a real browser and leaves the screenshots, logs and reports behind. The repetitive work goes; your judgement stays.</p>
+  <p class="mt-4 text-base sm:text-lg text-slate-400 font-normal leading-relaxed max-w-2xl mx-auto">TanCat turns your user story into Playwright tests you can run, without writing Playwright: you review the requirements and test cases in plain English, and the evidence report shows what each test actually checked. You keep, add or drop what it found before anything runs, then it runs them in a real browser and leaves the screenshots, logs and reports behind. The repetitive work goes; your judgement stays.</p>
   <div class="mt-8 flex flex-wrap items-center justify-center gap-4">
     <a class="px-6 py-3.5 rounded-xl font-semibold text-sm text-slate-950 bg-gradient-to-r from-amber-400 via-amber-300 to-amber-500 hover:brightness-110 active:scale-95 transition-all flex items-center gap-2" href="https://github.com/tancat-ai/tancat/releases/latest/download/TanCat-Setup.exe" rel="noopener noreferrer">Download for Windows <svg class="w-4 h-4" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"></path></svg></a>
     <a class="px-6 py-3.5 rounded-xl font-semibold text-sm text-slate-300 bg-slate-900/90 border border-slate-800 hover:border-slate-600 hover:text-white hover:bg-slate-800/80 transition-all flex items-center gap-2.5" href="#see-it-work"><span class="w-5 h-5 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-xs text-amber-400">&#9654;</span> See it work</a>
@@ -105,7 +105,7 @@
 </div>
 <div class="mt-16 text-center" id="see-it-work">
   <h2 class="text-2xl sm:text-3xl font-extrabold text-white">See it work</h2>
-  <p class="text-slate-400 text-sm mt-2">The loop in four real screens: the requirement, the plan you review, the run, the evidence.</p>
+  <p class="text-slate-400 text-sm mt-2">The loop in four real screens: the story, the requirements and test cases, the run, the evidence.</p>
 </div>
 <div class="mt-6 relative">
 <div class="absolute -inset-1.5 bg-gradient-to-r from-amber-500/40 via-neonViolet/30 to-cyberBlue/40 rounded-3xl blur-xl opacity-70"></div>
@@ -125,24 +125,24 @@
     </div>
   </div>
   <div class="relative w-full overflow-hidden bg-slate-950">
-    <img alt="TanCat walkthrough, step 1 of 4: paste the story and press Run Intelligent Pipeline." class="block w-full h-auto" id="flow-image" src="walk_1.png"/>
+    <img alt="TanCat walkthrough, step 1 of 4: paste the story and its acceptance criteria, then build and sign off the requirements to test." class="block w-full h-auto" id="flow-image" src="walk_1.png"/>
   </div>
   <div class="border-t border-slate-800 bg-slate-950/60 px-4 sm:px-5 py-4">
     <ol class="space-y-4 max-w-4xl" id="flow-captions-ui">
       <li class="flow-caption" data-step="0">
         <div class="text-xs font-mono text-amber-400">Step 1 of 4</div>
         <h3 class="text-base font-bold text-white mt-1">The requirement</h3>
-        <p class="text-sm text-slate-400 mt-1 leading-relaxed">You paste the story and its acceptance criteria, then press <code class="text-amber-300 font-mono text-xs">Run Intelligent Pipeline</code>. That is the whole input: no framework to set up and no syntax to learn.</p>
+        <p class="text-sm text-slate-400 mt-1 leading-relaxed">You paste the story and its acceptance criteria, then build and sign off the requirements to test. Press <code class="text-amber-300 font-mono text-xs">Run Intelligent Pipeline</code> to generate the tests.</p>
       </li>
       <li class="flow-caption" hidden data-step="1">
         <div class="text-xs font-mono text-amber-400">Step 2 of 4</div>
-        <h3 class="text-base font-bold text-white mt-1">The plan you review</h3>
+        <h3 class="text-base font-bold text-white mt-1">The requirements and test cases you review</h3>
         <p class="text-sm text-slate-400 mt-1 leading-relaxed">TanCat derives the requirements and opens <strong class="text-slate-200">Requirements to Test</strong>. Review and sign them off, then confirm the test cases.</p>
       </li>
       <li class="flow-caption" hidden data-step="2">
         <div class="text-xs font-mono text-amber-400">Step 3 of 4</div>
         <h3 class="text-base font-bold text-white mt-1">The run</h3>
-        <p class="text-sm text-slate-400 mt-1 leading-relaxed">On <strong class="text-slate-200">Run &amp; Fix</strong>, Final Code is the pytest file it wrote, with the base URL and one test per condition, and the run happens here in a real browser.</p>
+        <p class="text-sm text-slate-400 mt-1 leading-relaxed">On <strong class="text-slate-200">Run &amp; Fix</strong>, Final Code is the pytest file it wrote, with the base URL and one test per test case, and the run happens here in a real browser.</p>
       </li>
       <li class="flow-caption" hidden data-step="3">
         <div class="text-xs font-mono text-amber-400">Step 4 of 4</div>
@@ -177,30 +177,30 @@
 <section class="py-20 border-t border-slate-800/80 bg-midnight relative" id="plan-gate">
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 <div class="text-center max-w-3xl mx-auto mb-12">
-  <span class="text-xs font-mono text-amber-400 tracking-wider uppercase font-semibold">The plan gate</span>
-  <h2 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">You review the plan before anything runs.</h2>
-  <p class="text-slate-400 text-sm mt-3">TanCat derives the conditions from the requirement and the live page. You decide which of them become tests. That review is the product, not a settings screen.</p>
+  <span class="text-xs font-mono text-amber-400 tracking-wider uppercase font-semibold">The review gate</span>
+  <h2 class="text-3xl sm:text-4xl font-extrabold text-white mt-2">You review the requirements and test cases before anything runs.</h2>
+  <p class="text-slate-400 text-sm mt-3">TanCat derives the requirements and builds the test cases. You decide which of them become tests. That review is the product, not a settings screen.</p>
 </div>
 <div class="grid grid-cols-1 lg:grid-cols-6 gap-6">
   <div class="lg:col-span-2 bg-cardbg rounded-2xl p-7 border border-slate-800">
     <div class="text-xs font-mono text-amber-400 uppercase tracking-widest">Keep</div>
     <h3 class="text-lg font-bold text-white mt-2">What it derived right</h3>
-    <p class="text-slate-400 text-xs mt-2.5 leading-relaxed">Every condition read out of the requirement sits on the plan as a step you can read. The ones that are what you would have picked stay exactly as they are.</p>
+    <p class="text-slate-400 text-xs mt-2.5 leading-relaxed">Every requirement read out of the story sits in Requirements to Test as a row you can read. The ones that are what you would have picked stay exactly as they are.</p>
   </div>
   <div class="lg:col-span-2 bg-cardbg rounded-2xl p-7 border border-slate-800">
     <div class="text-xs font-mono text-cyberBlue uppercase tracking-widest">Add</div>
     <h3 class="text-lg font-bold text-white mt-2">What it missed</h3>
-    <p class="text-slate-400 text-xs mt-2.5 leading-relaxed">A case the model did not derive is written on the plan, in your words, before anything runs. You are not editing generated code to add it.</p>
+    <p class="text-slate-400 text-xs mt-2.5 leading-relaxed">A test case the model did not derive is written in Test Cases, in your words, before anything runs. You are not editing generated code to add it.</p>
   </div>
   <div class="lg:col-span-2 bg-cardbg rounded-2xl p-7 border border-slate-800">
     <div class="text-xs font-mono text-emerald-400 uppercase tracking-widest">Drop</div>
     <h3 class="text-lg font-bold text-white mt-2">What does not belong</h3>
-    <p class="text-slate-400 text-xs mt-2.5 leading-relaxed">A condition that is wrong or out of scope comes off the plan before it costs a run, and before it reaches a reader who would have to work out why it was there.</p>
+    <p class="text-slate-400 text-xs mt-2.5 leading-relaxed">A requirement or test case that is wrong or out of scope comes off the list before it costs a run, and before it reaches a reader who would have to work out why it was there.</p>
   </div>
 </div>
 <div class="max-w-3xl mx-auto mt-10 text-center">
   <p class="text-slate-300 text-sm leading-relaxed">The bar we build to: a tester reads the derived tests and says <span class="text-amber-300">&ldquo;most of these are what I would have picked&rdquo;</span>, changes the rest, and signs it off.</p>
-  <p class="text-slate-400 text-xs mt-4 leading-relaxed">Conditions are matched against real elements on the page and scored. Where a match cannot be made, the step is reported as a skip, never as a guess, so a step it could not ground is not counted as a pass.</p>
+  <p class="text-slate-400 text-xs mt-4 leading-relaxed">Steps from the test cases are matched against real elements on the page and scored. Where a match cannot be made, the step is reported as a skip, never as a guess, so a step it could not ground is not counted as a pass.</p>
   <p class="text-slate-400 text-xs mt-6 leading-relaxed">If you want to ask a question before you buy, write to <a class="text-amber-300 hover:underline" href="mailto:hello@tancat.dev">hello@tancat.dev</a>. It reaches the person who builds it.</p>
 </div>
 </div>
@@ -227,8 +227,8 @@
   </div>
   <div class="relative bg-cardbg border border-slate-800 p-6 rounded-2xl hover:border-emerald-400/40 transition-all group">
     <div class="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono font-bold flex items-center justify-center mb-4">3</div>
-    <h3 class="text-base font-semibold text-white group-hover:text-emerald-300 transition-colors">One test per condition</h3>
-    <p class="text-xs text-slate-400 mt-2 leading-relaxed">What comes out is an ordinary pytest file, one test per condition on the plan, which you can read, edit, keep and run where your tests already run. Export it and it is a normal file in your repository.</p>
+    <h3 class="text-base font-semibold text-white group-hover:text-emerald-300 transition-colors">One test per confirmed test case</h3>
+    <p class="text-xs text-slate-400 mt-2 leading-relaxed">What comes out is an ordinary pytest file, one test per confirmed test case, which you can read, edit, keep and run where your tests already run. Export it and it is a normal file in your repository.</p>
     <div class="mt-4 text-xs font-mono bg-emerald-950/20 p-2.5 rounded-lg border border-emerald-800/40"><span class="block text-emerald-400/80">def test_login_opens_confirm_modal()</span><span class="block text-slate-400 mt-1">test_login.py</span></div>
   </div>
 </div>
@@ -258,7 +258,7 @@
 </div>
 <div class="max-w-3xl mx-auto mt-10 rounded-2xl border border-slate-800 bg-midnight p-6">
   <h3 class="text-sm font-bold text-white">What the evidence does not prove</h3>
-  <p class="text-slate-400 text-xs mt-2 leading-relaxed">A green run is evidence for the conditions on the plan, in the browser that ran them. It is not proof that the feature is correct, and it says nothing about what nobody asked. We do not put a coverage figure on it.</p>
+  <p class="text-slate-400 text-xs mt-2 leading-relaxed">A green run is evidence for the test cases, in the browser that ran them. It is not proof that the feature is correct, and it says nothing about what nobody asked. We do not put a coverage figure on it.</p>
 </div>
 </div>
 </section>
@@ -320,7 +320,7 @@
 <div class="mt-10 rounded-3xl border border-emerald-500/30 bg-gradient-to-br from-cardbg to-slate-950 p-8 sm:p-12 shadow-2xl relative" id="egress-audit">
 <div class="max-w-2xl">
   <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-mono mb-4"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Egress Audit Verified (Automated CI Gate)</div>
-  <h2 class="text-2xl sm:text-3xl font-bold text-white leading-snug">The runtime makes outbound calls only to <span class="text-emerald-400">your LLM endpoint</span> and <span class="text-amber-400">your own target site</span>.</h2>
+  <h2 class="text-2xl sm:text-3xl font-bold text-white leading-snug">The runtime makes outbound calls to <span class="text-emerald-400">your LLM endpoint</span>, <span class="text-amber-400">your target site</span>, our licence service when you activate a key or install an update, and pypi.org for the optional daily version check.</h2>
   <p class="text-slate-400 text-sm mt-4 leading-relaxed">A scan in CI fails the build on any new outbound call site, and the published audit lists every one of them.</p>
   <div class="mt-6">
     <a class="px-5 py-2.5 rounded-xl font-medium text-xs text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 inline-flex items-center gap-2 transition-all" href="trust.html#egress">Read the audit, the topology and the caveats <span aria-hidden="true">&rarr;</span></a>
@@ -424,7 +424,7 @@
       ui: {
         frames: ["walk_1.png", "walk_2.png", "walk_3.png", "walk_4.png"],
         alts: [
-          "TanCat walkthrough, step 1 of 4: paste the story and press Run Intelligent Pipeline.",
+          "TanCat walkthrough, step 1 of 4: paste the story and its acceptance criteria, then build and sign off the requirements to test.",
           "TanCat walkthrough, step 2 of 4: the Requirements to Test table appears so each requirement can be reviewed and signed off.",
           "TanCat walkthrough, step 3 of 4: the Run and Fix page shows the generated pytest file.",
           "TanCat walkthrough, step 4 of 4: Evidence and Reports shows the pack overview, trend and coverage."

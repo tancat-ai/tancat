@@ -100,3 +100,22 @@ def test_documented_action_mode_default_matches_action_yml_and_entrypoint() -> N
     table_defaults = re.findall(r"^\| `([a-z-]+)` \(default\) \|", ci_doc, re.MULTILINE)
     assert table_defaults == [action_default], f"docs/ci.md mode default disagrees with action.yml: {table_defaults}"
     assert "`generate-and-run` (default)" not in ci_doc, "docs/ci.md still calls generate-and-run the default"
+
+
+def test_user_docs_use_plain_egress_and_label_copy() -> None:
+    docs = ROOT / "docs" / "user"
+    what_is = " ".join(_text(docs / "getting-started" / "what-is-tancat.md").split())
+    assert "talks only to" not in what_is.lower()
+    assert "our licence service when you activate a key or install an update" in what_is
+    assert "pypi.org for the optional daily version check" in what_is
+    config = _text(docs / "getting-started" / "configure-llm.md")
+    support = _text(docs / "guides" / "support.md")
+    assert "**Check My LLM**" in config and "**Check LLM**" not in config
+    assert "**Check My LLM**" in support and "**Check LLM**" not in support
+    licensing = _text(docs / "reference" / "licensing.md")
+    assert "DRM" not in licensing and "RAG / flow-memory" not in licensing
+    assert "A licence key tells TanCat what your plan allows." in licensing
+    admin = _text(docs / "reference" / "administrator-setup.md")
+    assert "Documents\\TanCat\\runs\\<run-id>\\package\\" in admin
+    assert "Documents\\TanCat\\generated_tests\\" not in admin
+    assert "not edited in Settings" in admin

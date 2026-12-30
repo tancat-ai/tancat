@@ -437,11 +437,13 @@ class TestSettingsPage:
                 "shared or offline machine",
                 "run_results.sqlite",
                 "rag_store.db",
-                "generated_tests",
+                "Documents\\TanCat\\runs\\<run-id>\\package\\",
                 "Documents\\TanCat",
                 "%LOCALAPPDATA%\\TanCat",
             ):
                 assert detail in text, detail
+            assert "Saved tests | `Documents\\TanCat\\generated_tests\\`" not in text
+            assert "Documents\\TanCat\\shop\\generated_tests\\" not in text
             assert "reference/administrator-setup.md" in (root / "mkdocs.yml").read_text(encoding="utf-8")
             assert "reference/administrator-setup.md" in (root / "docs/user/index.md").read_text(encoding="utf-8")
         finally:

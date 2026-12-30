@@ -447,7 +447,8 @@ def test_public_python_requirement_names_python_314_without_plus() -> None:
         assert "Python 3.14+" not in text, f"{relative} still says Python 3.14+"
         assert "Python 3.14" in text, f"{relative} does not name Python 3.14"
     install = _read(REPO_ROOT / "docs/user/getting-started/install.md")
-    assert 'requires-python = ">=3.14,<3.15"' in install
+    assert 'requires-python = ">=3.14,<3.15"' not in install, "install still shows pyproject jargon"
+    assert "Python 3.14 is required (3.15 is not supported yet)." in install
 
 
 def test_the_bootstrap_pins_the_tool_environment_to_python_314() -> None:

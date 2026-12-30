@@ -43,7 +43,10 @@ def test_a_hesitant_reader_meets_the_address_before_the_plans() -> None:
 def test_the_home_page_keeps_the_claim_and_the_trust_page_carries_the_detail() -> None:
     """The claim and the result stay; the topology and the caveats live on /trust."""
     html = INDEX.read_text(encoding="utf-8")
-    assert "outbound calls only to" in html, "the home page no longer states the claim"
+    assert "The runtime makes outbound calls to" in html, "the home page no longer states the claim"
+    assert "our licence service when you activate a key or install an update" in html
+    assert "pypi.org for the optional daily version check" in html
+    assert "outbound calls only to" not in html, "the home page row still claims only two destinations"
     assert "A scan in CI fails the build on any new outbound call site" in html
     assert 'href="trust.html#egress"' in html, "the home page does not link the detail"
     for moved in ("BOUNDED EGRESS TOPOLOGY", "No background calls to PyPI"):
@@ -51,8 +54,20 @@ def test_the_home_page_keeps_the_claim_and_the_trust_page_carries_the_detail() -
 
     trust = TRUST.read_text(encoding="utf-8")
     assert 'id="egress"' in trust, "the trust page has no anchor for the home page link"
-    assert "No background calls to PyPI" in trust, "the caveats were lost in the move"
+    assert "No background calls to PyPI" not in trust, "the trust page still denies the daily PyPI check"
+    assert "our licence service" in trust and "pypi.org" in trust
+    assert "Product runtime: LLM, target, licence service, optional update check" in trust
     assert re.search(r"Egress-audited / localhost / private IP", trust), "the topology was lost in the move"
+
+
+def test_pricing_uses_the_self_serve_checkout_and_plain_wording() -> None:
+    pricing = (LANDING / "pricing.html").read_text(encoding="utf-8")
+    assert 'id="buy-pro"' in pricing and "Buy Pro" in pricing
+    assert "Request a licence" not in pricing, "the old manual request link is back beside Buy Pro"
+    assert "Need a custom or enterprise arrangement, or have a question before buying?" in pricing
+    assert "We&rsquo;ll send a licence" not in pricing and "We'll send a licence" not in pricing
+    assert "remembers your site&rsquo;s DOM" not in pricing, "the pricing card uses DOM jargon"
+    assert "bounded egress" not in pricing.lower(), "the pricing card uses egress jargon"
 
 
 def test_every_relative_link_on_the_trust_page_resolves() -> None:
@@ -63,3 +78,15 @@ def test_every_relative_link_on_the_trust_page_resolves() -> None:
     assert relative, "the trust page has no relative links to check"
     missing = [h for h in relative if not (LANDING / h.split("#")[0]).exists()]
     assert missing == [], f"dead links on the trust page: {missing}"
+
+
+def test_landing_walkthrough_and_review_copy_match_the_current_flow() -> None:
+    html = INDEX.read_text(encoding="utf-8")
+    assert (
+        "You paste the story and its acceptance criteria, then build and sign off the requirements to test. Press"
+        in html
+    )
+    assert "one test per condition" not in html
+    assert "condition" not in html.lower()
+    assert "Living Test Plan" not in html
+    assert "The plan gate" not in html

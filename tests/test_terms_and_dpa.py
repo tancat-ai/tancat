@@ -155,7 +155,9 @@ def test_the_page_title_matches_what_it_says() -> None:
 def test_the_dpa_states_our_role_and_the_only_personal_data_we_handle() -> None:
     page = _text(DPA)
     assert "you are the controller and we are not a processor" in page, "the roles are not stated"
-    assert "runs on your own machine and sends us nothing" in page, "the reason for the role is missing"
+    assert "runs on your own machine and we never receive that data" in page, "the reason for the role is missing"
+    assert "our licence service when you activate a key or install an update" in page
+    assert "the optional daily version check" in page
     assert "name, email address and licence details" in page, "the purchase record is not listed"
     assert "content of an email you send us" in page, "the support email is not listed"
     assert "no telemetry" in page, "the page does not rule out telemetry"

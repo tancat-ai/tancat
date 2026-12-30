@@ -258,8 +258,11 @@ def test_user_docs_describe_the_state_and_visible_artefacts_split() -> None:
     for text in (install, evidence, pipeline, landing):
         assert "Documents\\TanCat" in text
         assert "%LOCALAPPDATA%\\TanCat" in text
-    assert "TANCAT_ARTEFACTS_ROOT" in install
-    assert "TANCAT_STORAGE_ROOT" in install
+    admin = (root / "docs" / "user" / "reference" / "administrator-setup.md").read_text(encoding="utf-8")
+    assert "TANCAT_ARTEFACTS_ROOT" in admin
+    assert "TANCAT_STORAGE_ROOT" in admin
+    assert "TANCAT_ARTEFACTS_ROOT" not in install, "install duplicates the Administrator setup variable table"
+    assert "administrator-setup.md" in install
     assert "TANCAT_ARTEFACTS_ROOT" in evidence
     assert "not moved" in evidence or "left untouched" in install
 
