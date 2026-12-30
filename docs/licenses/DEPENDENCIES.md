@@ -348,7 +348,7 @@ completeness. TanCat itself is described at the top of this file. Sorted by name
 | psutil | 7.2.2 | BSD-3-Clause | https://github.com/giampaolo/psutil |
 | ptyprocess | 0.7.0 | ISC License (ISCL) | https://github.com/pexpect/ptyprocess |
 | pure-eval | 0.2.3 | MIT; MIT License | http://github.com/alexmojaki/pure_eval |
-| pyarrow | 24.0.0 | Apache-2.0 | https://arrow.apache.org/ |
+| pyarrow | 26.0.1 | Apache-2.0 | https://arrow.apache.org/ |
 | pyclipper | 1.4.0 | MIT; MIT License | https://github.com/fonttools/pyclipper |
 | pycparser | 3.0 | BSD-3-Clause | https://github.com/eliben/pycparser |
 | pydantic | 2.13.5 | MIT | https://github.com/pydantic/pydantic |
