@@ -56,12 +56,12 @@ The learned store was positive-only and ingested ONLY passed steps → it can on
 - `python -m mypy src/ cli/` — AND the pre-commit mypy checks `tests/` too: **any `VectorStoreBackend` fake must implement every protocol member** (`find_negative`, `query_dedup_keys`…) — the 3 fakes in `tests/test_learning_impact.py`, `tests/test_rag_retriever.py`, `tests/test_rag_store.py` were already updated for Slice 1.
 - `python -m pytest tests/ -q` (currently **2886 passed**)
 - `python scripts/eval/eval_harness.py run --mode static --min-accuracy 79` (baseline **97.9%**)
-- `python scripts/maintenance/kanban.py` whenever `BACKLOG.md` changes (pre-commit `kanban-freshness` gate aborts the commit otherwise).
+- Update the active table in `BACKLOG.md` whenever an item opens, changes or closes.
 
 ## 6. Gotchas (learned the hard way this session)
 
 - **Pre-commit `ruff format` modifies files → commit aborts** ("files were modified by this hook"). Re-`git add` the files and commit again.
-- Pre-commit hooks are the full gate: ruff, format, mypy (incl. tests), eval-accuracy (97.9%), kanban-freshness. Each failure `git commit` exits 1 with the failing hook in the log.
+- Pre-commit hooks are the full gate: ruff, format, mypy (incl. tests), eval-accuracy (97.9%), secret scans. Each failure `git commit` exits 1 with the failing hook in the log.
 - `classify_failure` regexes are literal: the timeout path needs `timeouterror` (case-insensitive) AND `waiting for`; "locator not found" is regex'd separately. Test fixture errors must match realistically (e.g. `"TimeoutError: Timeout 5000ms exceeded.\nwaiting for locator('…')"`).
 - Dedup invariant is **one row per `(action, description, site_hash)` per polarity** — the same physical selector in both stores is the "conflict" case the recency rule handles.
 - The `TANCAT_RAG_SCOPE` (AI-061) and `AITEST_STORAGE_ROOT` env vars control scope/static store — mocks run on `localhost:8785` (ecommerce) / `8786` (banking) locally, `:8781` inside the eval harness.

@@ -59,18 +59,18 @@ gitignored `docs/private/` directory and are never committed. A blocking CI
 job, **Private Content Guard**, runs:
 
 ```bash
-python scripts/maintenance/kanban.py --check-private
+python scripts/maintenance/private_content_guard.py --check-private
 ```
 
-It reads the committed public tree, never `docs/private/`, and fails with the
-file, line and match when it finds:
+It reads the committed public tree via `git ls-files` and never reads the
+contents of `docs/private/`. It fails with the file, line and match when it finds:
 
 - local user-profile paths (Windows and macOS home paths; Linux home paths in
   fixture or evidence files) in tracked text files, including root docs,
   notebooks, tests and source;
 - old personal-handle repository links;
 - the removed private ops files and any reference to their paths;
-- content from `docs/private/` in `kanban.html`;
+- a tracked file under `docs/private/` (the private directory must stay untracked and gitignored);
 - an absolute Windows, macOS or Linux home path in a tracked fixture, evidence
   file or committed run output (`fixtures/`, `docs/`, `exported_tests/`,
   `generated_tests/`, `screenshots/`, `evidence/`, `training_data/`,
@@ -97,12 +97,10 @@ It cannot see:
 Run it locally before a release-shaped change:
 
 ```bash
-python scripts/maintenance/kanban.py --check-private
+python scripts/maintenance/private_content_guard.py --check-private
 ```
 
-`--check` keeps the board-only private check and the freshness comparison; it
-does not run the machine scan, so a pre-commit hook is not blocked by the
-historical findings the CI guard is there to surface.
+It is stdlib-only plus git, so it needs no `uv sync`.
 
 ---
 

@@ -73,7 +73,7 @@ small follow-up, worth logging to BACKLOG as a low-priority item next session.
 - `docs/plans/ROADMAP_ROADTO_PRODUCTION.md`: AI-052 ship row in Session
   Tracking, Phase 7 checklist ticked (done since 2026-08-15), "Last updated"
   bumped to 2026-08-23.
-- `kanban.html` regenerated from BACKLOG; committed together.
+- Active backlog updated; committed together.
 - `CHANGELOG.md`: no entry — S1–S5 entries already present under [Unreleased].
 
 ## AI-052 scoreboard (final)

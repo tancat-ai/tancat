@@ -259,13 +259,13 @@ changes resolution quality — compare to baseline.
    :8080) — record before/after pass rates.
 2. Re-run eval harness `--mode full --regenerate`; if resolution accuracy moved,
    `eval_harness.py compare` then `baseline --save` only on verified improvement.
-3. Update `BACKLOG.md` AI-052 → ✅ with per-session commit refs; add AI-051 note if
-   the login `to_have_url` failure (sibling, post-login URL assert) is still open.
-4. Update `docs/plans/ROADMAP_ROADTO_PRODUCTION.md` — add AI-051/AI-052 entries (they
-   were missing from the roadmap), bump "Last updated", fix Phase 7 stale checkboxes.
-5. `python scripts/maintenance/kanban.py` to regenerate `kanban.html`.
+3. Update the active table in `BACKLOG.md` with per-session commit refs; add an
+   AI-051 row if the login `to_have_url` failure is still open.
+4. Update `docs/private/ROADMAP_ROADTO_PRODUCTION.md` - add AI-051/AI-052 entries
+   (they were missing), bump "Last updated", fix Phase 7 stale checkboxes.
+5. No board regeneration: the kanban board is retired; `BACKLOG.md` is the table.
 6. Session record: `docs/sessions/2026-MM-DD_ai052_observed_transitions.md`.
-7. Commit `BACKLOG.md` + `kanban.html` together.
+7. Commit the `BACKLOG.md` row with the change.
 
 **Gates:** smoke, pytest, eval static + full, ruff, mypy, verify_production both sites.
 **Definition of done:** ship-it checklist green; no open `_LocatorNotFoundError`

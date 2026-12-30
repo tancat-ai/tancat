@@ -271,7 +271,7 @@ Nothing sends telemetry, update checks, or PyPI/uv calls at runtime (verified by
 - License machinery: vendor-side `scripts/license_gen.py` + runtime validation, fully offline, with an end-to-end license test.
 - No new outbound-HTTP call sites introduced by Part 1 (audit gate enforces).
 - Open questions §9 grilled and resolved (folded into the spec body or recorded as decisions).
-- Session docs in `docs/sessions/` per phase; kanban regenerated.
+- Session docs in `docs/sessions/` per phase; active `BACKLOG.md` table updated.
 
 ---
 

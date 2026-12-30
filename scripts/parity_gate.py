@@ -22,8 +22,9 @@ the local model server's ~36 GB VRAM, one server at a time:
 
 It records rows at fixtures/parity/gates/<UTC-date>-live.json, keeps run
 artefacts under scratch/parity/<run-id>/, updates the Latest live gate table in
-docs/parity.md, and opens a BACKLOG item named by each DIFF cell. Exit 0 when
-there is no unexpected difference, 1 when one or more DIFF rows exist.
+docs/parity.md, and adds an open row to the active table in BACKLOG.md named by
+each DIFF cell. Exit 0 when there is no unexpected difference, 1 when one or
+more DIFF rows exist.
 """
 
 from __future__ import annotations
@@ -1391,6 +1392,14 @@ def update_docs_latest_gate(docs_path: Path, record: Mapping[str, Any]) -> None:
         docs_path.write_text(text.rstrip() + suffix, encoding="utf-8")
 
 
+_BACKLOG_HEADER = "| ID | State | Area | One-line | Next step / link |\n|---|---|---|---|---|\n"
+
+
+def _backlog_cell(value: object) -> str:
+    """One table cell: collapse whitespace and escape pipes."""
+    return " ".join(str(value).split()).replace("|", "\\|")
+
+
 def _next_backlog_id(backlog_text: str) -> int:
     import re
 
@@ -1399,30 +1408,26 @@ def _next_backlog_id(backlog_text: str) -> int:
 
 
 def open_backlog_items(report: Report, *, record_path: Path, date: str, run_id: str, backlog_path: Path) -> list[str]:
-    """Append one BACKLOG.md item per DIFF, named by the cell (axis/artefact)."""
+    """Add one open row to the active BACKLOG.md table per DIFF, named by the cell."""
     if not report.failures:
         return []
-    text = backlog_path.read_text(encoding="utf-8") if backlog_path.is_file() else "# BACKLOG.md\n\n---\n"
+    text = backlog_path.read_text(encoding="utf-8") if backlog_path.is_file() else ""
     next_id = _next_backlog_id(text)
     opened: list[str] = []
-    blocks: list[str] = []
+    rows: list[str] = []
     for row in report.failures:
         item_id = f"B-{next_id:03d}"
         next_id += 1
         name = f"{row.axis}/{row.artefact}"
         opened.append(item_id)
-        blocks.append(
-            f"## [NEW] {item_id} - Live parity gate DIFF: {name}\n\n"
-            f"**Status:** new - opened by `scripts/parity_gate.py --live` run `{run_id}` on {date}.\n"
-            f"**Cell:** `{name}` expected `{row.expected}` got `{row.actual}`.\n"
-            f"**Rows record:** `{record_path.as_posix()}`.\n\n---\n"
-        )
-    marker = "---\n"
-    if marker in text:
-        head, tail = text.split(marker, 1)
-        new_text = head + marker + "\n" + "".join(blocks) + tail
+        one_line = f"Live parity gate DIFF: {name} (expected {row.expected}, got {row.actual})"
+        link = f"run {run_id} on {date}; rows `{record_path.as_posix()}`"
+        rows.append(f"| {item_id} | open | parity | {_backlog_cell(one_line)} | {_backlog_cell(link)} |\n")
+    if "| ID | State | Area | One-line | Next step / link |" in text:
+        new_text = text.rstrip() + "\n" + "".join(rows)
     else:
-        new_text = text.rstrip() + "\n\n" + "".join(blocks)
+        prefix = text.rstrip() + "\n\n" if text.strip() else "# Active backlog\n\n"
+        new_text = prefix + _BACKLOG_HEADER + "".join(rows)
     backlog_path.write_text(new_text, encoding="utf-8")
     return opened
 
