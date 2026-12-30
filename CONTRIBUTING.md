@@ -329,5 +329,5 @@ Do not use:
 
 ## Questions?
 
-Open a [Discussion](https://github.com/tancat-ai/tancat/discussions)
-for anything that does not fit a bug report or feature request.
+Open an [issue](https://github.com/tancat-ai/tancat/issues/new/choose) for anything
+that does not fit a bug report or feature request.
