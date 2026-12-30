@@ -191,7 +191,7 @@ class CliDriver:
 
 NAV_STEPS: list[dict[str, Any]] = [
     # 1. Configure LLM -> OpenAI-Compatible (local) -> default URL + model
-    dict(prompt="Enter selection:", choice="Configure LLM", expect="LLM Configuration", timeout=30),
+    dict(prompt="Enter selection:", choice="Configure LLM", expect="Model settings", timeout=30),
     dict(prompt="Enter selection:", choice="OpenAI-Compatible (local)", expect="Base URL", timeout=30),
     # With a model server the next prompt is "Select model"; without one it is
     # "Model name". Either is the product's model step, so accept both.
@@ -227,21 +227,21 @@ NAV_STEPS: list[dict[str, Any]] = [
         expect="Enter selection:",
         timeout=30,
     ),
-    # 8. Consent Mode -> auto-dismiss
-    dict(prompt="Enter selection:", choice="Consent Mode", expect="Enter selection:", timeout=30),
+    # 8. Cookie banners -> auto-dismiss
+    dict(prompt="Enter selection:", choice="Cookie banners", expect="Enter selection:", timeout=30),
     dict(send="1", expect="Consent mode set", timeout=30),
     dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
     # 9. POM Mode -> refused on Free (Pro feature, locked off)
     dict(prompt="Enter selection:", choice="POM Mode", expect="Page Object Model is a Pro feature", timeout=30),
     dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
-    # 10. Configure Authentication (credentials)
-    dict(prompt="Enter selection:", choice="Authentication", expect="Authentication (optional)", timeout=30),
+    # 10. Configure Sign-in details (credentials)
+    dict(prompt="Enter selection:", choice="Sign-in details", expect="Sign-in details (optional)", timeout=30),
     dict(prompt="Enter selection:", choice="Configure credentials", expect="Profile label", timeout=30),
     dict(prompt="Profile label", send="Test user", expect="Username:", timeout=30),
     dict(prompt="Username:", send="demo", expect="Password:", timeout=30),
-    dict(prompt="Password:", send="secret", expect="✓ Credential profile", timeout=30),
-    # 11. Configure Journey (navigate + scrape steps)
-    dict(prompt="Enter selection:", choice="Journey", expect="Journey Builder (optional)", timeout=30),
+    dict(prompt="Password:", send="secret", expect="✓ Sign-in details configured", timeout=30),
+    # 11. Configure Extra steps (navigate + scrape steps)
+    dict(prompt="Enter selection:", choice="Extra steps", expect="Extra steps (optional)", timeout=30),
     dict(prompt="Enter selection:", choice="Build journey steps", expect="Define the steps", timeout=30),
     dict(prompt="Enter selection:", choice="Add step", expect="navigate", timeout=30),
     dict(prompt="Enter selection:", choice="navigate", expect="Description for this navigate step", timeout=30),
@@ -255,7 +255,9 @@ NAV_STEPS: list[dict[str, Any]] = [
     dict(prompt="Enter selection:", choice="Add step", expect="scrape", timeout=30),
     dict(prompt="Enter selection:", choice="scrape", expect="Description for this scrape step", timeout=30),
     dict(prompt="Description for this scrape step", send="Capture products", expect="✓ Added scrape step", timeout=30),
-    dict(prompt="Enter selection:", choice="Done building", expect="✓ Journey configured with 2 step(s)", timeout=30),
+    dict(
+        prompt="Enter selection:", choice="Done building", expect="✓ Extra steps configured with 2 step(s)", timeout=30
+    ),
     # 12. Quit
     dict(
         prompt="Enter selection:",
@@ -269,7 +271,7 @@ NAV_STEPS: list[dict[str, Any]] = [
 
 FULL_STEPS: list[dict[str, Any]] = [
     # LLM config
-    dict(prompt="Enter selection:", choice="Configure LLM", expect="LLM Configuration", timeout=30),
+    dict(prompt="Enter selection:", choice="Configure LLM", expect="Model settings", timeout=30),
     dict(prompt="Enter selection:", choice="OpenAI-Compatible (local)", expect="Base URL", timeout=30),
     dict(send="", expect_any=["Select model", "Model name"], timeout=60),
     dict(send="", expect="✓ Provider: openai-local", timeout=30),
@@ -286,24 +288,24 @@ FULL_STEPS: list[dict[str, Any]] = [
         timeout=30,
     ),
     # Consent / POM
-    dict(prompt="Enter selection:", choice="Consent Mode", expect="Enter selection:", timeout=30),
+    dict(prompt="Enter selection:", choice="Cookie banners", expect="Enter selection:", timeout=30),
     dict(send="1", expect="Consent mode set", timeout=30),
     dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
     dict(prompt="Enter selection:", choice="POM Mode", expect="Page Object Model is a Pro feature", timeout=30),
     dict(prompt="Press Enter to continue...", send="", expect="Enter selection:", timeout=30),
-    # Auth skip / Journey skip
-    dict(prompt="Enter selection:", choice="Authentication", expect="Authentication (optional)", timeout=30),
+    # Auth skip / Extra steps skip
+    dict(prompt="Enter selection:", choice="Sign-in details", expect="Sign-in details (optional)", timeout=30),
     dict(
         prompt="Enter selection:",
         choice="Skip (no authentication needed)",
         expect="Skipping authentication setup.",
         timeout=30,
     ),
-    dict(prompt="Enter selection:", choice="Journey", expect="Journey Builder (optional)", timeout=30),
+    dict(prompt="Enter selection:", choice="Extra steps", expect="Extra steps (optional)", timeout=30),
     dict(
         prompt="Enter selection:",
         choice="Skip (use static URL scraping)",
-        expect="Skipping journey builder",
+        expect="Skipping extra steps",
         timeout=30,
     ),
     # Build Requirements -> sign off
@@ -313,11 +315,16 @@ FULL_STEPS: list[dict[str, Any]] = [
     dict(prompt="Sign-off notes", send="", expect="Requirements signed off.", timeout=30),
     # Build Test Cases -> confirm
     dict(prompt="Enter selection:", choice="Build Test Cases", expect="Confirm all test cases", timeout=900),
-    dict(prompt="Enter selection:", choice="Confirm all test cases", expect="All test cases confirmed.", timeout=30),
-    # Run Intelligent Pipeline (LLM + scrape + generation)
     dict(
         prompt="Enter selection:",
-        choice="Run Intelligent Pipeline",
+        choice="Confirm all test cases",
+        expect="All test cases confirmed in bulk. Generation unlocked.",
+        timeout=30,
+    ),
+    # Generate tests (LLM + scrape + generation)
+    dict(
+        prompt="Enter selection:",
+        choice="Generate tests",
         expect_any=["✓ Tests saved to:", "✗ Pipeline failed", "Pipeline failed", "All placeholders resolved"],
         timeout=1800,
     ),
@@ -343,7 +350,7 @@ FULL_STEPS: list[dict[str, Any]] = [
     dict(prompt="Enter selection:", choice="View Reports", expect="Local report (", timeout=30),
     dict(prompt="Enter selection:", choice="Local report", expect="Opening report", timeout=30),
     dict(send=None, expect="Enter selection:", timeout=30),  # preview ends, no input
-    # Diagnostics / bug report / repair / self-heal
+    # Diagnostics / bug report / missing element fix / self-heal
     dict(prompt="Enter selection:", choice="View Failure Diagnostics", expect="Failure Diagnostics", timeout=30),
     dict(
         prompt="Enter selection:",
@@ -353,7 +360,7 @@ FULL_STEPS: list[dict[str, Any]] = [
     ),
     dict(
         prompt="Enter selection:",
-        choice="Repair Locator",
+        choice="Fix the missing element",
         expect_any=["No locator failures found", "Which failure to repair?"],
         timeout=60,
     ),
