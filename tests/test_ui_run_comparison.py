@@ -336,14 +336,14 @@ def test_active_runs_come_from_custom_artefacts_root_and_ledger_result_wins(
     assert other.site == "example.org"
 
 
-def test_empty_picker_names_the_active_folder(_isolated_storage_root: Path) -> None:
+def test_empty_picker_has_no_raw_path_and_names_run_and_fix(_isolated_storage_root: Path) -> None:
     at = AppTest.from_function(_render_compare, default_timeout=30)
     at.run(timeout=30)
 
     assert not at.exception, at.exception
     infos = " ".join(str(item.value) for item in at.info)
-    assert str(_isolated_storage_root) in infos, infos
-    assert "Run the suite from Run & Fix" in infos
+    assert infos == "No runs recorded yet. Run a suite from Run & Fix to create one."
+    assert str(_isolated_storage_root) not in infos
     assert "tancat run-tests" not in infos
 
 

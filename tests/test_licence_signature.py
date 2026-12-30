@@ -76,7 +76,7 @@ def test_one_edited_character_is_refused(tmp_path: Path) -> None:
 
     assert loaded is None
     assert problem == activation.FILE_MESSAGES[activation.UNVERIFIED]
-    assert "cannot be verified" in problem
+    assert "could not be verified" in problem
     assert "activate the key" in problem.lower()
 
 
