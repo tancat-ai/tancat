@@ -2,14 +2,16 @@
 
 Configuration record for the staging UAT route (`.github/workflows/staging-uat.yml`).
 This is **not a measured leg yet**: `baseline.json` is marked `pending`, and no paid
-model call was made when the route was added on 2026-12-24.
+model call was made when the route was added on 2026-12-24. The OIDC exchange and
+`.access_token` / Go-endpoint compatibility are also unverified live until the first
+workflow dispatch.
 
 | Field | Value |
 |---|---|
 | Provider | `opencode-go` |
 | Model | `deepseek-v4.1-flash` (pinned in `STAGING_UAT_MODEL`) |
 | Endpoint | `https://opencode.ai/inference/go/openai/v1` |
-| Secret | repository secret `OPENCODE_GO_API_KEY` (never printed) |
+| Authentication | GitHub OIDC token exchange; repository secret `OPENCODE_CLIENT_ID` (OpenCode Console service-account OIDC setup, `API > Service accounts > Tancat CI`); masked short-lived `OPENCODE_GO_API_KEY` exported for the run (never printed) |
 | Eval | `scripts/eval/eval_harness.py run --mode e2e --repeats 1` via `scripts/eval/staging_uat.py` |
 | Trigger run | `mode=smoke`, story `eval-007` only |
 | Weekly / release-candidate | `mode=full`, all 9 stories in `scripts/eval/dataset` |
@@ -19,8 +21,9 @@ model call was made when the route was added on 2026-12-24.
 
 ## Recording the first baseline
 
-1. Dispatch **Staging UAT** with `mode=full` after the repository secret
-   `OPENCODE_GO_API_KEY` is set.
+1. Dispatch **Staging UAT** with `mode=full` after repository secret
+   `OPENCODE_CLIENT_ID` is set and the OpenCode Console service-account OIDC setup is
+   in place.
 2. Read the run report and evidence artifact. A healthy full run ends as
    `BASELINE PENDING` (or a drift status once a baseline exists).
 3. Record it deliberately and commit the result:

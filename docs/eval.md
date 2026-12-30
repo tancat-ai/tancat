@@ -255,16 +255,31 @@ It targets only `scripts/eval/dataset` (public mock/eval sites), never customer
 data, and runs one repeat.
 
 - Triggers: `workflow_dispatch` with `mode=smoke` (default) or `mode=full`; a
-  weekly `schedule` (Monday 06:00 UTC) runs `full`; a pull request carrying the
-  `uat` label runs `smoke`.
+  weekly `schedule` (Monday 06:00 UTC) runs `full`; a pull request from this
+  repository carrying the `uat` label runs `smoke`. Pull requests from forks skip
+  the job safely because they have no OIDC trust for this repository.
 - One model variable: workflow env `STAGING_UAT_MODEL: deepseek-v4.1-flash` and
   `STAGING_UAT_MODEL_URL: https://opencode.ai/inference/go/openai/v1` (the
   `STAGING_UAT_PROVIDER` is `opencode-go`). The model name is not repeated in
   the steps.
-- Secret: repository secret `OPENCODE_GO_API_KEY`, passed only as an env var and
-  never printed or put in a command line. If the secret is absent the secret
-  check prints `Staging UAT skipped: repository secret OPENCODE_GO_API_KEY is not
-  configured.` and the run ends green with no model call.
+- Authentication: GitHub OIDC, not a stored API key. The workflow has
+  `id-token: write` (plus `contents: read`) and reads repository secret
+  `OPENCODE_CLIENT_ID` (encrypted and masked by GitHub) for the OpenCode OAuth
+  client id; if the secret is empty the step fails with a plain setup message.
+  The client id comes from the OpenCode Console service-account OIDC setup
+  (`OpenCode Console > API > Service accounts > Tancat CI`). It requests a GitHub
+  OIDC token with audience `https://opencode.ai/console`, exchanges it at
+  `https://opencode.ai/console/auth/oauth/token` (`grant_type=urn:ietf:params:oauth:grant-type:token-exchange`,
+  `subject_token_type=urn:ietf:params:oauth:token-type:jwt`), masks the
+  short-lived access token with `::add-mask::`, and exports it as
+  `OPENCODE_GO_API_KEY` through `GITHUB_ENV` for the check and eval steps. The
+  access token is never printed or stored as a repository secret. The OIDC
+  exchange itself, the `.access_token` response field, and using that token
+  against the Go endpoint are unverified live until the first workflow dispatch;
+  configure the OpenCode Console service account and set repository secret
+  `OPENCODE_CLIENT_ID` before dispatch. The command
+  `scripts/eval/staging_uat.py check-secret` confirms the exported env is
+  present; `run` fails if it is missing.
 - Bounds: one repeat (`--repeats 1`), `smoke` runs only `eval-007` (1 story), and
   `full` runs all 9 stories. The script caps wall time at 600 s for `smoke` and
   2700 s for `full`; the workflow bounds the eval step at 45 min and the job at
@@ -291,7 +306,9 @@ fixture is marked `baseline_status: pending`; that is configuration, not a
 score.
 
 **Recording a baseline (human, after looking).** Dispatch `mode=full` once the
-secret exists, review the report and evidence, then commit the recorded fixture:
+OpenCode Console service-account OIDC setup is in place and repository secret
+`OPENCODE_CLIENT_ID` is set, review the report and evidence, then commit the
+recorded fixture:
 
 ```
 python scripts/eval/staging_uat.py record-baseline \

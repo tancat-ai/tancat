@@ -9,7 +9,8 @@ and compares the result with a committed baseline so a provider-side model
 update is flagged clearly without failing on score variation alone.
 
 Only public mock/eval sites in ``scripts/eval/dataset`` are targeted. The API
-key comes only from ``OPENCODE_GO_API_KEY``; this script never prints it.
+key comes only from ``OPENCODE_GO_API_KEY`` (the workflow exports the short-lived
+token from its GitHub OIDC exchange); this script never prints it.
 """
 
 from __future__ import annotations
@@ -581,12 +582,12 @@ def _write_step_summary(lines: list[str]) -> None:
 
 
 def check_secret(github_output: str | None = None) -> int:
-    """Report whether the repository secret is present; never print its value."""
+    """Report whether OPENCODE_GO_API_KEY is present; never print its value."""
     configured = bool(os.environ.get(SECRET_ENV, "").strip())
     if configured:
-        message = "Staging UAT secret check: OPENCODE_GO_API_KEY is configured (value not shown)."
+        message = "Staging UAT token check: OPENCODE_GO_API_KEY is configured (value not shown)."
     else:
-        message = "Staging UAT skipped: repository secret OPENCODE_GO_API_KEY is not configured."
+        message = "Staging UAT token check: OPENCODE_GO_API_KEY is not configured (value not shown)."
     print(message)
     _write_github_output(github_output, {"configured": "true" if configured else "false"})
     return 0
@@ -721,8 +722,8 @@ def record_baseline(
 def run_staging_uat(args: argparse.Namespace) -> int:
     """Run one staging UAT leg, then compare it with the recorded baseline."""
     if not os.environ.get(SECRET_ENV, "").strip():
-        print("Staging UAT skipped: repository secret OPENCODE_GO_API_KEY is not configured.")
-        return 0
+        print("Staging UAT error: OPENCODE_GO_API_KEY is not configured (value not shown).")
+        return 2
     try:
         mode = normalize_mode(args.mode)
     except ValueError as exc:

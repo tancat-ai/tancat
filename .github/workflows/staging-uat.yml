@@ -5,8 +5,8 @@ name: Staging UAT (opencode-go)
 # eval-007 only; the weekly schedule and a full dispatch cover all 9 public
 # mock/eval stories. A score change on the same code and model name is flagged
 # as a possible model update (exit 0), never failed; a crash, missed condition
-# or false-positive jump fails. No customer data and no repository secret value
-# is printed.
+# or false-positive jump fails. Authentication is a short-lived token from the
+# GitHub OIDC exchange; no customer data and no token value is printed.
 
 on:
   workflow_dispatch:
@@ -26,6 +26,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: staging-uat-${{ github.ref }}
@@ -40,7 +41,11 @@ env:
 jobs:
   staging-uat:
     name: Staging UAT (${{ github.event_name }})
-    if: github.event_name != 'pull_request' || github.event.label.name == 'uat'
+    # Fork PRs have no OIDC trust for this repository: skip them safely
+    # instead of failing the token exchange.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.label.name == 'uat' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
@@ -62,16 +67,56 @@ jobs:
       - name: Install dependencies
         run: uv sync --frozen
 
-      - name: Check the opencode-go secret
-        id: secret
+      - name: Exchange GitHub OIDC token for an opencode-go token
+        id: opencode-token
         env:
-          OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
+          CLIENT_ID: ${{ secrets.OPENCODE_CLIENT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLIENT_ID:-}" ]; then
+            echo "::error::Staging UAT setup: set repository secret OPENCODE_CLIENT_ID to the OpenCode OAuth client id from OpenCode Console > API > Service accounts > Tancat CI."
+            exit 1
+          fi
+          if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] || [ -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]; then
+            echo "::error::Staging UAT setup: GitHub OIDC request variables are missing (id-token: write permission required)."
+            exit 1
+          fi
+          AUDIENCE="https://opencode.ai/console"
+          ID_TOKEN="$(curl --silent --show-error --fail \
+            --oauth2-bearer "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$AUDIENCE" | jq -r '.value // empty')"
+          if [ -z "$ID_TOKEN" ]; then
+            echo "::error::GitHub OIDC did not return a token for audience $AUDIENCE."
+            exit 1
+          fi
+          echo "::add-mask::$ID_TOKEN"
+          ACCESS_TOKEN="$(curl --silent --show-error --fail \
+            --request POST "https://opencode.ai/console/auth/oauth/token" \
+            --header "Content-Type: application/x-www-form-urlencoded" \
+            --data-urlencode "grant_type=urn:ietf:params:oauth:grant-type:token-exchange" \
+            --data-urlencode "subject_token_type=urn:ietf:params:oauth:token-type:jwt" \
+            --data-urlencode "client_id=$CLIENT_ID" \
+            --data-urlencode "subject_token=$ID_TOKEN" | jq -r '.access_token // empty')"
+          if [ -z "$ACCESS_TOKEN" ]; then
+            echo "::error::OpenCode did not return an access token for the GitHub OIDC token exchange."
+            exit 1
+          fi
+          echo "::add-mask::$ACCESS_TOKEN"
+          echo "OPENCODE_GO_API_KEY=$ACCESS_TOKEN" >> "$GITHUB_ENV"
+
+      - name: Check the opencode-go token
+        id: secret
         run: |
           uv run python scripts/eval/staging_uat.py check-secret --github-output "$GITHUB_OUTPUT"
 
+      - name: Require the opencode-go token
+        if: steps.secret.outputs.configured != 'true'
+        run: |
+          echo "::error::Staging UAT cannot run: the GitHub OIDC exchange did not export OPENCODE_GO_API_KEY."
+          exit 1
+
       - name: Resolve staging UAT mode
         id: mode
-        if: steps.secret.outputs.configured == 'true'
         run: |
           if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
             MODE="full"
@@ -87,10 +132,8 @@ jobs:
 
       - name: Run staging UAT e2e eval and drift check
         id: uat
-        if: steps.secret.outputs.configured == 'true'
         timeout-minutes: 45
         env:
-          OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
           OPENCODE_GO_BASE_URL: ${{ env.STAGING_UAT_MODEL_URL }}
           OPENCODE_GO_MODEL: ${{ env.STAGING_UAT_MODEL }}
           LLM_PROVIDER: ${{ env.STAGING_UAT_PROVIDER }}
@@ -117,9 +160,3 @@ jobs:
             staging_uat.sqlite
             staging_uat_evidence/
           retention-days: 14
-
-      - name: Say when the secret is absent
-        if: steps.secret.outputs.configured != 'true'
-        run: |
-          echo "Staging UAT skipped: repository secret OPENCODE_GO_API_KEY is not configured."
-          echo "Staging UAT skipped: repository secret OPENCODE_GO_API_KEY is not configured." >> "$GITHUB_STEP_SUMMARY"
