@@ -90,8 +90,9 @@ def test_suite_heatmap_and_coverage_labels_are_plain_words() -> None:
     html = generate_suite_heatmap(evidence_dir=FIXTURE_EVIDENCE, page_url=PRODUCTS)
     assert "Partial (fallback)" not in html
     assert "Assertion" not in html
-    assert "Go to page" in html
+    assert "Direct page opens:" in html
     assert "Check" in html
+    assert "Steps by result:" in html
     assert "Partial pass:" in html
     assert "1 circle shown" in html
 

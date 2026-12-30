@@ -18,7 +18,7 @@ import plotly.graph_objects as go
 
 from src.evidence_image import embed_preview_data_uri
 from src.evidence_loader import effective_test_status, is_failed_step
-from src.report_builder import EVIDENCE_FONT_FAMILY, escape_html, json_for_script
+from src.report_builder import PAGE_FONT_FAMILY, escape_html, json_for_script
 
 
 def _normalise_url(url: str) -> str:
@@ -253,7 +253,7 @@ def story_level_label(level: str) -> str:
 #: not "all tests passing".
 _CONFIDENCE_LEVEL_LABELS: dict[str, str] = {
     "tester_confirmed": "Tester Confirmed",
-    "ai_covered_unreviewed": "Passed (Not Yet Reviewed)",
+    "ai_covered_unreviewed": "Passed, not yet reviewed",
     "partial_pending": "Partially Covered",
     "gap_open_question": "Has Failures / Gaps",
     "skipped_not_covered": "Skipped (Not Covered)",
@@ -270,65 +270,97 @@ _CONFIDENCE_LEVEL_EXPLANATIONS: dict[str, str] = {
 }
 
 
-def build_confidence_heatmap(stories: list[StoryConfidence]) -> go.Figure:
-    """Build a Plotly treemap for story confidence (one block per story).
+def _text_color_on(background: str) -> str:
+    """Return a readable text colour for a confidence block fill.
 
-    d-0342: a single red block gave no clue what it was. Each block now carries
-    its story, counts, and status, and the hover names what it is in plain
-    words. d-0343: the hover tooltip is dark with light text (it used to be
-    white text on a white box). d-0340: the chart uses the page font.
+    The block fills are light pastel or medium green; white on pale green is
+    unreadable (j-0589). Pick dark ink or near-white by WCAG contrast so every
+    block label stays readable.
+    """
+    raw = str(background or "").strip()
+    if not raw.startswith("#") or len(raw) not in (4, 7):
+        return "#f8fafc"
+
+    def _luminance(value: str) -> float:
+        digits = value[1:]
+        if len(digits) == 3:
+            digits = "".join(ch * 2 for ch in digits)
+        try:
+            r, g, b = (int(digits[i : i + 2], 16) / 255.0 for i in (0, 2, 4))
+        except ValueError:
+            return 0.0
+
+        def channel(part: float) -> float:
+            return part / 12.92 if part <= 0.03928 else ((part + 0.055) / 1.055) ** 2.4
+
+        return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+
+    def _contrast(a: str, b: str) -> float:
+        high, low = sorted((_luminance(a), _luminance(b)), reverse=True)
+        return (high + 0.05) / (low + 0.05)
+
+    candidates = ("#0b1220", "#f8fafc")
+    return max(candidates, key=lambda colour: _contrast(raw, colour))
+
+
+def build_confidence_heatmap(stories: list[StoryConfidence], *, show_guide: bool = True) -> go.Figure:
+    """Build a flat Plotly treemap for story confidence (one block per story).
+
+    j-0589: the old two-level treemap put a white parent label on pale green
+    and overlapped the title with light annotation text. Now each story is one
+    flat readable block; its status and test counts are part of the block, the
+    text colour is chosen by contrast, and the explanation sits in its own
+    space above the block. Empty input shows a plain readable message.
     """
     if not stories:
         fig = go.Figure()
-        fig.update_layout(title="No coverage data available")
+        fig.add_annotation(
+            text="No story coverage data yet.",
+            xref="paper",
+            yref="paper",
+            x=0.5,
+            y=0.5,
+            xanchor="center",
+            yanchor="middle",
+            showarrow=False,
+            font={"size": 15, "color": "#e6edf5", "family": PAGE_FONT_FAMILY},
+        )
+        fig.update_layout(
+            margin={"t": 25, "l": 25, "r": 25, "b": 25},
+            height=200,
+            font={"family": PAGE_FONT_FAMILY, "color": "#e6edf5"},
+            paper_bgcolor="#0b0f14",
+            plot_bgcolor="#0b0f14",
+        )
         return fig
 
-    # Map internal level names to plain-English labels for display.
     labels: list[str] = []
     ids: list[str] = []
     parents: list[str] = []
     values: list[float] = []
     colors: list[str] = []
     texts: list[str] = []
+    text_colors: list[str] = []
     customdata: list[list[str]] = []
 
-    seen_levels: dict[str, float] = {}
-    level_colors: dict[str, str] = {}
-    for level_index, s in enumerate(stories):
-        label = story_level_label(s.level)
-        parent_id = f"status-{s.level}"
-        if parent_id not in seen_levels:
-            seen_levels[parent_id] = 0.0
-            level_colors[parent_id] = s.color
-            labels.append(label)
-            ids.append(parent_id)
-            parents.append("")
-            values.append(0.0)
-            colors.append(s.color)
-            texts.append(f"<b>{escape_html(label)}</b>")
-            customdata.append(
-                [
-                    f"Story status: {label}",
-                    _CONFIDENCE_LEVEL_EXPLANATIONS.get(s.level, ""),
-                ]
-            )
-        parent_index = ids.index(parent_id)
-        values[parent_index] += 1.0
-        seen_levels[parent_id] += 1.0
-
-        story_text = s.story_ref if s.story_ref != "unknown" else "(No story ref)"
-        counts_text = f"{s.passed_conditions} passed, {s.failed_conditions} failed, {s.skipped_conditions} skipped"
-        labels.append(story_text)
-        ids.append(f"story-{level_index}")
-        parents.append(parent_id)
+    for index, story in enumerate(stories):
+        status_label = story_level_label(story.level)
+        story_ref = story.story_ref if story.story_ref != "unknown" else "(No story ref)"
+        counts_text = (
+            f"{story.passed_conditions} passed, {story.failed_conditions} failed, {story.skipped_conditions} skipped"
+        )
+        labels.append(f"{story_ref} - {status_label}")
+        ids.append(f"story-{index}")
+        parents.append("")
         values.append(1.0)
-        colors.append(s.color)
-        texts.append(f"<b>{escape_html(story_text)}</b><br>{escape_html(counts_text)}")
+        colors.append(story.color)
+        texts.append(f"<b>{escape_html(story_ref)}</b><br>{escape_html(counts_text)}<br>{escape_html(status_label)}")
+        text_colors.append(_text_color_on(story.color))
         customdata.append(
             [
-                f"Story {story_text} - {label}",
-                f"{s.total_conditions_with_evidence} tests: {counts_text}. "
-                + _CONFIDENCE_LEVEL_EXPLANATIONS.get(s.level, ""),
+                f"Story {story_ref} - {status_label}",
+                f"{story.total_conditions_with_evidence} tests: {counts_text}. "
+                + _CONFIDENCE_LEVEL_EXPLANATIONS.get(story.level, ""),
             ]
         )
 
@@ -343,43 +375,180 @@ def build_confidence_heatmap(stories: list[StoryConfidence]) -> go.Figure:
             customdata=customdata,
             hovertemplate="<b>%{customdata[0]}</b><br>%{customdata[1]}<extra></extra>",
             branchvalues="total",
-            marker={"colors": colors, "line": {"width": 1, "color": "#0d0f14"}},
+            marker={"colors": colors, "line": {"width": 1, "color": "#334155"}},
             tiling={"pad": 3},
+            textposition="middle center",
+            textfont={"family": PAGE_FONT_FAMILY, "size": 16, "color": text_colors},
         )
     )
 
     fig.update_layout(
-        title={"text": "Story Coverage Overview", "font": {"family": EVIDENCE_FONT_FAMILY}},
-        margin={"t": 130, "l": 25, "r": 25, "b": 25},
-        font={"family": EVIDENCE_FONT_FAMILY, "color": "#e2e8f0"},
+        margin={"t": 145 if show_guide else 20, "l": 20, "r": 20, "b": 20},
+        height=340 if show_guide else 260,
+        font={"family": PAGE_FONT_FAMILY, "color": "#e6edf5"},
+        paper_bgcolor="#0b0f14",
+        plot_bgcolor="#0b0f14",
         hoverlabel={
             "bgcolor": "#111827",
             "bordercolor": "#4b5563",
-            "font": {"size": 13, "color": "#F9FAFB", "family": EVIDENCE_FONT_FAMILY},
+            "font": {"size": 13, "color": "#F9FAFB", "family": PAGE_FONT_FAMILY},
         },
     )
 
-    fig.add_annotation(
-        text=(
-            "<b>How to read:</b> one coloured block = one user story.<br>"
-            "Red = at least one of its tests failed (a gap). Grey = only skipped (not covered).<br>"
-            "Green = confirmed by a tester in the test plan. Pale green = passed, not reviewed yet."
-        ),
-        xref="paper",
-        yref="paper",
-        x=0,
-        y=1.06,
-        yanchor="bottom",
-        showarrow=False,
-        font={"size": 12, "color": "#cbd5e1", "family": EVIDENCE_FONT_FAMILY},
-        align="left",
-    )
+    if show_guide:
+        fig.add_annotation(
+            text=(
+                "<b>Story Coverage Overview</b><br>"
+                "How to read: one coloured block = one user story. "
+                "Pale green = passed, not yet reviewed. "
+                "Dark green = confirmed by a tester in the test plan.<br>"
+                "Pink = has failures. Grey = only skipped. Amber = partly covered."
+            ),
+            xref="paper",
+            yref="paper",
+            x=0,
+            y=1.04,
+            yanchor="bottom",
+            showarrow=False,
+            font={"size": 13, "color": "#e6edf5", "family": PAGE_FONT_FAMILY},
+            align="left",
+        )
     return fig
 
 
 # ---------------------------------------------------------------------------
 # Tier 3: Per-URL Suite Heatmap (moved from evidence_report.py)
 # ---------------------------------------------------------------------------
+
+
+_WIDE_TEXT_TAGS = frozenset({"h1", "h2", "h3", "h4", "h5", "h6", "p", "li", "label", "caption", "legend", "td", "th"})
+
+
+def _clamp_pct(value: float) -> float:
+    return max(0.0, min(100.0, value))
+
+
+def _marker_pct_for_step(
+    step: dict[str, Any],
+    element: dict[str, Any],
+    viewport_pct: dict[str, Any],
+) -> dict[str, float]:
+    """Return the percentage point to draw a step marker on.
+
+    A block-level heading or paragraph spans the full page width, so its box
+    centre is blank space far from the text. A check on the order-confirmation
+    heading was drawn at the middle of the page instead of on the words
+    (j-0589). For a wide text element, place the marker on the estimated text
+    run; when the sidecar recorded the exact text rectangle (``text_pct``),
+    use that. Buttons, links, fields and compact elements keep their measured
+    centre.
+
+    The returned point stays inside the element's own box, so the live
+    alignment check still hits the claimed element.
+    """
+    x_raw = viewport_pct.get("x")
+    y_raw = viewport_pct.get("y")
+    if not isinstance(x_raw, (int, float)) or not isinstance(y_raw, (int, float)):
+        return {"x": float(x_raw or 0.0), "y": float(y_raw or 0.0)}
+    # Keep the recorded value untouched for the common case: legacy pixel
+    # payloads must stay out of range so the artifact validator flags them.
+    base = {"x": float(x_raw), "y": float(y_raw)}
+
+    raw_text_pct = element.get("text_pct")
+    if isinstance(raw_text_pct, dict):
+        tx = raw_text_pct.get("x")
+        ty = raw_text_pct.get("y")
+        if isinstance(tx, (int, float)) and isinstance(ty, (int, float)):
+            return {"x": _clamp_pct(float(tx)), "y": _clamp_pct(float(ty))}
+
+    tag = str(element.get("tag") or "").strip().lower()
+    if tag not in _WIDE_TEXT_TAGS:
+        return base
+    bbox = element.get("bbox")
+    if not isinstance(bbox, dict):
+        return base
+    width = bbox.get("width")
+    height = bbox.get("height")
+    doc_width = element.get("doc_width")
+    if not (
+        isinstance(width, (int, float))
+        and isinstance(height, (int, float))
+        and isinstance(doc_width, (int, float))
+        and float(width) > 0
+        and float(height) > 0
+        and float(doc_width) > 0
+    ):
+        return base
+    bw, bh, dw = float(width), float(height), float(doc_width)
+    # Only a wide, text-height element has the full-width-centre problem.
+    if bw < 0.5 * dw or bw < 4.0 * bh:
+        return base
+    raw_result = step.get("result")
+    result: dict[str, Any] = raw_result if isinstance(raw_result, dict) else {}
+    raw_text = result.get("matched_text") or element.get("text") or ""
+    text = " ".join(str(raw_text).split()) if isinstance(raw_text, str) else ""
+    if not text:
+        return base
+    left_px = (base["x"] / 100.0 * dw) - (bw / 2.0)
+    # A glyph is roughly 0.42 of the line height wide; clamp to the box.
+    text_px = min(bw, max(bh, len(text) * bh * 0.42))
+    cx_px = max(0.0, min(dw, left_px + (text_px / 2.0)))
+    return {"x": _clamp_pct(cx_px / dw * 100.0), "y": base["y"]}
+
+
+def _sidecar_touched_urls(sidecar: dict[str, Any]) -> set[str]:
+    """Return every normalised URL a test sidecar shows the test reached."""
+    urls: set[str] = set()
+    page_block = sidecar.get("page")
+    if isinstance(page_block, dict):
+        page_url = _normalise_url(str(page_block.get("url") or ""))
+        if page_url:
+            urls.add(page_url)
+    steps = sidecar.get("steps")
+    if isinstance(steps, list):
+        for step in steps:
+            if not isinstance(step, dict):
+                continue
+            for key in ("url", "frame_url"):
+                value = _normalise_url(str(step.get(key) or ""))
+                if value:
+                    urls.add(value)
+            element = step.get("element")
+            if isinstance(element, dict):
+                value = _normalise_url(str(element.get("measured_url") or ""))
+                if value:
+                    urls.add(value)
+            if "navigate" in str(step.get("type") or "").lower():
+                value = _normalise_url(str(step.get("value") or ""))
+                if value:
+                    urls.add(value)
+    return urls
+
+
+def tests_reaching_url(
+    evidence_dir: Path,
+    page_url: str,
+    sidecar_paths: Sequence[Path] | None = None,
+) -> dict[str, str]:
+    """Map each test that reached *page_url* to its honest test status."""
+    target = _normalise_url(page_url)
+    reached: dict[str, str] = {}
+    if not target or not evidence_dir.exists():
+        return reached
+    for sidecar_path in _scoped_sidecar_paths(evidence_dir, sidecar_paths):
+        sidecar = _safe_read_json(sidecar_path)
+        if not sidecar:
+            continue
+        if target not in _sidecar_touched_urls(sidecar):
+            continue
+        test_block = sidecar.get("test")
+        test: dict[str, Any] = test_block if isinstance(test_block, dict) else {}
+        name = str(test.get("name") or "")
+        if not name:
+            continue
+        steps = sidecar.get("steps")
+        reached[name] = effective_test_status(test, steps if isinstance(steps, list) else [])
+    return reached
 
 
 def _extract_step_points_by_url(
@@ -515,12 +684,13 @@ def _extract_step_points_by_url(
             y = viewport_pct.get("y")
             if isinstance(x, (int, float)) and isinstance(y, (int, float)):
                 placed = True
+                marker_pct = _marker_pct_for_step(step, element, viewport_pct)
                 _add_point(
                     page_url,
                     {
                         "type": step_type,
-                        "x": float(x),
-                        "y": float(y),
+                        "x": marker_pct["x"],
+                        "y": marker_pct["y"],
                         "run_count": run_count,
                         "status": status,
                         "locator": str(step.get("locator") or ""),
@@ -697,6 +867,7 @@ def _aggregate_points(points: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "x": point["x"],
                 "y": point["y"],
                 "statuses": [],
+                "types": set(),
                 "locators": set(),
                 "labels": set(),
                 "element_ids": set(),
@@ -706,6 +877,8 @@ def _aggregate_points(points: list[dict[str, Any]]) -> list[dict[str, Any]]:
             }
             aggregated[key] = elem
         elem["statuses"].append(point.get("status", "passed"))
+        if point.get("type"):
+            elem["types"].add(str(point.get("type")))
         if locator:
             elem["locators"].add(locator)
         if point.get("label"):
@@ -730,6 +903,7 @@ def _aggregate_points(points: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "x": elem["x"],
                 "y": elem["y"],
                 "statuses": list(elem["statuses"]),
+                "types": sorted(str(kind) for kind in elem["types"]),
                 "locators": list(elem["locators"])[:3],
                 "labels": list(elem["labels"])[:3],
                 "element_ids": list(elem["element_ids"]),
@@ -834,9 +1008,9 @@ def _outcome_list_html(unlocated: list[dict[str, Any]]) -> str:
         "<div class='heatmap-outcomes' style='border:1px solid #fecaca;background:#fef2f2;"
         "border-radius:8px;padding:8px 12px;margin-bottom:10px;color:#7f1d1d;'>"
         "<div style='font-weight:600;margin-bottom:2px;'>"
-        f"Checks with no element position ({len(unlocated)})</div>"
+        f"Steps with no position on the screenshot ({len(unlocated)})</div>"
         "<div style='font-size:11px;color:#7f1d1d;margin-bottom:4px;'>"
-        "These checks failed or were skipped before an element could be located, so they cannot be "
+        "These steps failed or were skipped before an element could be found, so they cannot be "
         "drawn as a circle on the screenshot:</div>"
         "<ul style='margin:0 0 0 18px;padding:0;font-size:12px;'>" + "".join(items) + "</ul></div>"
     )
@@ -870,6 +1044,12 @@ _HEATMAP_BLOCK_JS = """
     return STATUS_COLORS[status] || "#999";
   }}
 
+  function actionLabel(kind) {{
+    const labels = {{ click: "Click", fill: "Fill", assertion: "Check", navigate: "Navigate", wait: "Wait" }};
+    const key = String(kind || "").toLowerCase();
+    return labels[key] || String(kind || "Step");
+  }}
+
   function renderTable() {{
     const filtered = currentFilter === "all"
       ? aggregated
@@ -879,12 +1059,14 @@ _HEATMAP_BLOCK_JS = """
       const locator = elem.locators[0] || "-";
       const element = `${{elem.tags[0] || 'element'}}${{elem.element_ids[0] ? '#' + elem.element_ids[0] : ''}}`;
       const labels = (elem.labels || []).join(", ") || "-";
+      const actions = (elem.types || []).map(actionLabel).join(", ") || "Step";
       const testsTitle = (elem.tests || []).join(", ");
       return `
         <tr style="border-bottom:1px solid #f0f0f0;cursor:pointer;" data-element-idx="${{idx}}" title="${{escapeHtml(testsTitle)}}">
           <td style="padding:6px;">${{Number(elem.x).toFixed(1)}}%, ${{Number(elem.y).toFixed(1)}}%</td>
           <td style="padding:6px;color:${{dominantColor}};font-weight:600;">${{element}}</td>
           <td style="padding:6px;font-size:11px;">${{escapeHtml(locator)}}</td>
+          <td style="padding:6px;">${{escapeHtml(actions)}}</td>
           <td style="padding:6px;">${{escapeHtml(labels)}}</td>
           <td style="padding:6px;text-align:center;">${{elem.test_count}}</td>
           <td style="padding:6px;text-align:center;">${{elem.total}}</td>
@@ -892,6 +1074,7 @@ _HEATMAP_BLOCK_JS = """
           <td style="padding:6px;text-align:center;color:${{STATUS_COLORS.after_failure}};">${{elem.after_failure}}</td>
           <td style="padding:6px;text-align:center;color:${{STATUS_COLORS.partial_pass}};">${{elem.partial_pass}}</td>
           <td style="padding:6px;text-align:center;color:${{STATUS_COLORS.failed}};">${{elem.failed}}</td>
+          <td style="padding:6px;text-align:center;color:${{STATUS_COLORS.skipped}};">${{elem.skipped}}</td>
         </tr>
       `;
     }}).join("");
@@ -937,8 +1120,9 @@ _HEATMAP_BLOCK_JS = """
 
       const locator = elem.locators[0] || "N/A";
       const labels = elem.labels.join(", ") || "N/A";
+      const actions = (elem.types || []).map(actionLabel).join(", ") || "N/A";
       const tests = (elem.tests || []).join(", ") || "N/A";
-      const tooltip = `Circle for ${{escapeHtml(locator)}}\nWhat was checked: ${{escapeHtml(labels)}}\nTests that used it: ${{elem.test_count}}\nChecks on it: ${{elem.total}} (passed ${{elem.passed}}, after failure ${{elem.after_failure}}, failed ${{elem.failed}}, partial ${{elem.partial_pass}})\nTest names: ${{escapeHtml(tests)}}`;
+      const tooltip = `Circle for ${{escapeHtml(locator)}}\nAction: ${{escapeHtml(actions)}}\nStep label: ${{escapeHtml(labels)}}\nTests that used it: ${{elem.test_count}}\nSteps on it: ${{elem.total}} (passed ${{elem.passed}}, after failure ${{elem.after_failure}}, failed ${{elem.failed}}, partial ${{elem.partial_pass}}, skipped ${{elem.skipped}})\nTest names: ${{escapeHtml(tests)}}`;
 
       out.push(`
         <g class="point-group" style="cursor:pointer;pointer-events:auto;" data-element-idx="${{idx}}">
@@ -1036,9 +1220,9 @@ def generate_suite_heatmap(
     - Points are drawn on the frame of the layout they were measured on; a page
       whose tests saw two document layouts gets one block per layout, so no
       layout is dropped.
-    - Failed/skipped checks with no measurable element are an UNLOCATED point
+    - Failed/skipped element steps with no measurable element are an UNLOCATED point
       on the page they ran on: they are counted in the summary and listed in a
-      visible "Checks with no element position" box, so Failed/Skipped cannot
+      visible "Steps with no position on the screenshot" box, so Failed/Skipped cannot
       read 0 for a failed or skipped run.
     - A circle's number is the number of TESTS that hit the element (not raw
       hits); its colour is the dominant outcome.
@@ -1061,12 +1245,26 @@ def generate_suite_heatmap(
     target_norm = _normalise_url(page_url)
     all_points: list[dict[str, Any]] = []
     frames: list[dict[str, Any]] = []
+    reached_outcomes: dict[str, str] = {}
 
     for sidecar_path in _scoped_sidecar_paths(evidence_dir, sidecar_paths):
         sidecar = _safe_read_json(sidecar_path)
         if not sidecar:
             continue
         points_by_url, frames_by_url = _extract_step_points_by_url(sidecar)
+        touched = (
+            target_norm in _sidecar_touched_urls(sidecar)
+            or target_norm in points_by_url
+            or target_norm in frames_by_url
+        )
+        if touched:
+            test_block = sidecar.get("test")
+            test: dict[str, Any] = test_block if isinstance(test_block, dict) else {}
+            name = str(test.get("name") or "")
+            if name and name not in reached_outcomes:
+                steps_raw = sidecar.get("steps")
+                steps_list = steps_raw if isinstance(steps_raw, list) else []
+                reached_outcomes[name] = effective_test_status(test, steps_list)
         current_points = points_by_url.get(target_norm, [])
         if not current_points:
             continue
@@ -1090,13 +1288,9 @@ def generate_suite_heatmap(
         status = str(point.get("status", "passed"))
         status_counts[status] = status_counts.get(status, 0) + 1
 
-    # Test outcomes for the tests that have at least one point on this page.
-    test_outcomes: dict[str, str] = {}
-    for point in all_points:
-        name = str(point.get("test_name") or "")
-        test_status = str(point.get("test_status") or "")
-        if name and test_status and name not in test_outcomes:
-            test_outcomes[name] = test_status
+    # Test outcomes for every test that reached this page (by step URL, frame
+    # URL, click navigation or page URL), not only tests with a circle here.
+    test_outcomes = reached_outcomes
     tp = sum(1 for s in test_outcomes.values() if s == "passed")
     tf = sum(1 for s in test_outcomes.values() if s == "failed")
     ts = sum(1 for s in test_outcomes.values() if s == "skipped")
@@ -1132,7 +1326,7 @@ def generate_suite_heatmap(
         block_parts.append(
             f"""
   <div class="suite-heatmap-layout" id="suite-layout-{block_id}" data-layout="{escape_html(layout_label)}" style="margin-top:12px;">
-    <div style="font-weight:600;font-size:13px;margin-bottom:6px;">Screenshot {idx + 1} of {len(blocks)} - {escape_html(height_text)} - {len(block["points"])} checks recorded, {len(aggregated)} {circle_word} shown</div>
+    <div style="font-weight:600;font-size:13px;margin-bottom:6px;">Screenshot {idx + 1} of {len(blocks)} - {escape_html(height_text)} - {len(block["points"])} click, fill and check steps, {len(aggregated)} {circle_word} shown</div>
     <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
       <button class="heatmap-filter-btn" data-filter="all" style="padding:4px 12px;border:1px solid #ddd;border-radius:16px;background:#fff;cursor:pointer;font-size:12px;">All</button>
       <button class="heatmap-filter-btn" data-filter="passed" style="padding:4px 12px;border:1px solid #1D9E75;border-radius:16px;background:#1D9E75;color:#fff;cursor:pointer;font-size:12px;">Passed</button>
@@ -1146,20 +1340,22 @@ def generate_suite_heatmap(
     </div>
     <div id="element-details-{block_id}" style="margin-top:12px;border-top:1px solid #eee;padding-top:10px;">
       <div style="font-weight:600;margin-bottom:2px;">Elements on this screenshot (click a circle to highlight its row; hover a row to highlight its circle)</div>
-      <div style="font-size:11px;color:#6b7280;margin-bottom:8px;">A check is one step in one test. Tests = how many different tests used the element. Checks = how many times it was checked.</div>
+      <div style="font-size:11px;color:#6b7280;margin-bottom:8px;">A step is one action or check in one test. Each row is one element. Action = Click, Fill or Check. Tests = how many different tests used the element. Steps = how many steps used it.</div>
       <table style="width:100%;border-collapse:collapse;font-size:12px;">
         <thead>
           <tr style="border-bottom:2px solid #eee;text-align:left;">
             <th style="padding:6px;">Position on page</th>
             <th style="padding:6px;">Element</th>
             <th style="padding:6px;">Locator</th>
-            <th style="padding:6px;">What was checked</th>
+            <th style="padding:6px;">Action</th>
+            <th style="padding:6px;">Step label</th>
             <th style="padding:6px;">Tests</th>
-            <th style="padding:6px;">Checks</th>
+            <th style="padding:6px;">Steps</th>
             <th style="padding:6px;">Passed</th>
             <th style="padding:6px;">After failure</th>
             <th style="padding:6px;">Partial pass</th>
             <th style="padding:6px;">Failed</th>
+            <th style="padding:6px;">Skipped</th>
           </tr>
         </thead>
         <tbody class="element-table-body" id="element-table-body-{block_id}">
@@ -1170,9 +1366,7 @@ def generate_suite_heatmap(
   </div>"""
         )
 
-    arrivals_html = (
-        f"<span>Opened this page: {len(arrivals)} times (once per test that navigated here)</span>" if arrivals else ""
-    )
+    arrivals_html = f"<span><strong>Direct page opens:</strong> {len(arrivals)}</span>"
     unlocated_html = _outcome_list_html(unlocated)
     blocks_html = "".join(block_parts)
     payload_script = (
@@ -1183,14 +1377,14 @@ def generate_suite_heatmap(
     )
 
     return f"""
-<div class="suite-heatmap" id="suite-heat-{instance}" style="border:1px solid #e6e6e6;border-radius:10px;padding:14px;background:#fff;color:#111827;font-family:{EVIDENCE_FONT_FAMILY};">
-  <div style="font-weight:600;margin-bottom:10px;">Suite Heatmap - Per-URL Element Coverage</div>
+<div class="suite-heatmap" id="suite-heat-{instance}" style="border:1px solid #e6e6e6;border-radius:10px;padding:14px;background:#fff;color:#111827;font-family:{PAGE_FONT_FAMILY};">
+  <div style="font-weight:600;margin-bottom:10px;">Suite Heatmap - Steps on This Page</div>
   <div style="color:#6b7280;font-size:12px;margin:-6px 0 10px 0;">{safe_url}</div>
 {payload_script}
 
   <div class="heatmap-summary" style="display:flex;gap:15px;margin-bottom:12px;font-size:13px;flex-wrap:wrap;align-items:center;">
-    <span><strong>Checks recorded:</strong> {len(non_arrival)} ({len(located)} shown as circles, {len(unlocated)} with no element position)</span>
-    <span>Checks by result:
+    <span><strong>Click, fill and check steps:</strong> {len(non_arrival)} ({len(located)} shown as circles, {len(unlocated)} with no circle)</span>
+    <span>Steps by result:
       <span style="color:{_STATUS_COLORS["passed"]};font-weight:700;">Passed: {status_counts.get("passed", 0)}</span>
       <span style="color:{_STATUS_COLORS["partial_pass"]};font-weight:700;">Partial pass: {status_counts.get("partial_pass", 0)}</span>
       <span style="color:{_STATUS_COLORS["failed"]};font-weight:700;">Failed: {status_counts.get("failed", 0)}</span>
@@ -1198,7 +1392,7 @@ def generate_suite_heatmap(
       <span style="color:{_STATUS_COLORS["after_failure"]};font-weight:700;">After failure: {status_counts.get("after_failure", 0)}</span>
     </span>
     {arrivals_html}
-    <span><strong>Tests on this page:</strong> {len(test_outcomes)} (passed {tp}, failed {tf}, skipped {ts})</span>
+    <span><strong>Tests that reached this page:</strong> {len(test_outcomes)} (passed {tp}, failed {tf}, skipped {ts})</span>
   </div>
 
   {unlocated_html}
@@ -1211,11 +1405,8 @@ def generate_suite_heatmap(
     <span style="color:{_STATUS_COLORS["partial_pass"]};font-weight:700;">● Partial pass</span>
     <span style="color:{_STATUS_COLORS["failed"]};font-weight:700;">● Failed</span>
     <span style="color:{_STATUS_COLORS["after_failure"]};font-weight:700;">● After failure</span>
-    <span style="color:{_EVIDENCE_STEP_COLORS["navigate"]};font-weight:700;">● Go to page</span>
-    <span style="color:{_EVIDENCE_STEP_COLORS["fill"]};font-weight:700;">● Fill</span>
-    <span style="color:{_EVIDENCE_STEP_COLORS["click"]};font-weight:700;">● Click</span>
-    <span style="color:{_EVIDENCE_STEP_COLORS["assertion"]};font-weight:700;">● Check</span>
-    <span><strong>A circle's number</strong> = how many different tests used that element (a test that checked it several times still counts once); colour = result</span>
+    <span style="color:{_STATUS_COLORS["skipped"]};font-weight:700;">&#9679; Skipped</span>
+    <span><strong>A circle</strong> marks one element used by a click, fill, or check. <strong>The number</strong> is how many different tests used it; <strong>the colour</strong> is the result. Direct page opens are counted above and are not drawn as circles.</span>
   </div>
 </div>
 """

@@ -35,6 +35,7 @@ from src.heatmap_utils import (
     _normalise_url,
     build_story_confidence,
     generate_suite_heatmap,
+    tests_reaching_url,
 )
 
 #: Statuses the heatmap / gantt colour maps understand.
@@ -426,14 +427,15 @@ def validate_suite_heatmap(evidence_dir: Path, page_url: str) -> list[ArtifactIs
             )
 
     total_match = re.search(
-        r"<strong>Checks recorded:</strong> (\d+) \((\d+) shown as circles, (\d+) with no element position\)", html
+        r"<strong>Click, fill and check steps:</strong> (\d+) \((\d+) shown as circles, (\d+) with no circle\)",
+        html,
     )
     if total_match and int(total_match.group(1)) != len(non_arrival):
         issues.append(
             ArtifactIssue(
                 artifact="heatmap",
                 severity="error",
-                message=f"rendered checks recorded {total_match.group(1)} != payload checks {len(non_arrival)}",
+                message=f"rendered click, fill and check steps {total_match.group(1)} != payload steps {len(non_arrival)}",
             )
         )
     if total_match and int(total_match.group(2)) != len(plotted):
@@ -453,19 +455,16 @@ def validate_suite_heatmap(evidence_dir: Path, page_url: str) -> list[ArtifactIs
             )
         )
 
-    tests_summary = re.search(r"Tests on this page:</strong> (\d+) \(passed (\d+), failed (\d+), skipped (\d+)\)", html)
+    tests_summary = re.search(
+        r"Tests that reached this page:</strong> (\d+) \(passed (\d+), failed (\d+), skipped (\d+)\)", html
+    )
     if tests_summary:
-        test_outcomes: dict[str, str] = {}
-        for point in points:
-            name = str(point.get("test_name") or "")
-            test_status = str(point.get("test_status") or "")
-            if name and test_status and name not in test_outcomes:
-                test_outcomes[name] = test_status
+        reached = tests_reaching_url(evidence_dir, page_url)
         expected_tests = (
-            len(test_outcomes),
-            sum(1 for v in test_outcomes.values() if v == "passed"),
-            sum(1 for v in test_outcomes.values() if v == "failed"),
-            sum(1 for v in test_outcomes.values() if v == "skipped"),
+            len(reached),
+            sum(1 for v in reached.values() if v == "passed"),
+            sum(1 for v in reached.values() if v == "failed"),
+            sum(1 for v in reached.values() if v == "skipped"),
         )
         got_tests = tuple(int(tests_summary.group(i)) for i in range(1, 5))
         if got_tests != expected_tests:
@@ -473,21 +472,37 @@ def validate_suite_heatmap(evidence_dir: Path, page_url: str) -> list[ArtifactIs
                 ArtifactIssue(
                     artifact="heatmap",
                     severity="error",
-                    message=f"rendered test outcomes {got_tests} != sidecar outcomes {expected_tests} for {page_url!r}",
+                    message=f"rendered reached tests {got_tests} != sidecar tests {expected_tests} for {page_url!r}",
+                    context={"url": page_url},
+                )
+            )
+
+    direct_match = re.search(r"Direct page opens:</strong> (\d+)", html)
+    if direct_match:
+        expected_direct = sum(1 for p in points if p.get("arrival"))
+        if int(direct_match.group(1)) != expected_direct:
+            issues.append(
+                ArtifactIssue(
+                    artifact="heatmap",
+                    severity="error",
+                    message=(
+                        f"rendered direct page open count {direct_match.group(1)} != payload arrivals "
+                        f"{expected_direct} for {page_url!r}"
+                    ),
                     context={"url": page_url},
                 )
             )
 
     # Unlocated points must be visible in the outcome list, not silently counted.
     if unlocated_payload:
-        header = f"Checks with no element position ({len(unlocated_payload)})"
+        header = f"Steps with no position on the screenshot ({len(unlocated_payload)})"
         if header not in html:
             issues.append(
                 ArtifactIssue(
                     artifact="heatmap",
                     severity="error",
                     message=(
-                        f"{len(unlocated_payload)} failed/skipped/failed-to-locate check(s) for {page_url!r} "
+                        f"{len(unlocated_payload)} failed/skipped/failed-to-locate step(s) for {page_url!r} "
                         "are not listed in the outcome box"
                     ),
                     context={"url": page_url},

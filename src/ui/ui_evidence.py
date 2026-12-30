@@ -369,6 +369,56 @@ def coverage_ring(
     return labels, values, colors, caption
 
 
+def story_overview_explanation(stories: list[Any]) -> str:
+    """Plain sentence explaining what the story coverage blocks show.
+
+    The owner could see a green block with S01 and counts but not what it
+    meant (j-0589). This says how many tests the story has, their result, and
+    what the block colour and label mean.
+    """
+    if not stories:
+        return ""
+    if len(stories) > 1:
+        test_total = sum(len(story.tests) for story in stories)
+        word = "test" if test_total == 1 else "tests"
+        return (
+            f"This overview has {len(stories)} stories and {test_total} {word}. "
+            "Each block is one story and shows the tests that passed, failed, or were skipped."
+        )
+    story = stories[0]
+    ref = story.story_ref if story.story_ref != "unknown" else "This story"
+    test_count = int(story.total_conditions_with_evidence or 0) or len(story.tests)
+    if test_count == 0:
+        return (
+            f"Story {ref} has no recorded tests yet."
+            if ref != "This story"
+            else "This story has no recorded tests yet."
+        )
+    word = "test" if test_count == 1 else "tests"
+    counts = f"{story.passed_conditions} passed, {story.failed_conditions} failed, {story.skipped_conditions} skipped"
+    label = story_level_label(story.level)
+    reasons = {
+        "ai_covered_unreviewed": (
+            "No test failed, but a tester has not reviewed it in the test plan yet, "
+            'so its block is pale green and reads "Passed, not yet reviewed".'
+        ),
+        "gap_open_question": ('At least one test failed, so its block is pink and reads "Has Failures / Gaps".'),
+        "skipped_not_covered": (
+            'Only skipped tests were recorded, so its block is grey and reads "Skipped (Not Covered)".'
+        ),
+        "tester_confirmed": (
+            'A tester confirmed it in the test plan, so its block is dark green and reads "Tester Confirmed".'
+        ),
+        "partial_pending": (
+            'Some tests have results and some do not, so its block is amber and reads "Partially Covered".'
+        ),
+        "not_in_scope": "It is out of scope.",
+    }
+    reason = reasons.get(str(story.level), f'Its status is "{label}".')
+    subject = f"Story {ref}" if ref != "This story" else "This story"
+    return f"{subject} has {test_count} {word}: {counts}. {reason}"
+
+
 class EvidenceViewer:
     """Renders the redesigned evidence viewer section."""
 
@@ -752,14 +802,15 @@ class EvidenceViewer:
     # ── Suite Heatmap tab ─────────────────────────────────────────────────
 
     def _render_suite_heatmap(self, evidence_dir: Path | None) -> None:
-        """Per-URL element coverage across the whole suite (the Tier 3 heatmap)."""
+        """Where test steps ran on each page across the suite (the Tier 3 heatmap)."""
         st.subheader("Suite heatmap", icon=":material/photo_library:")
         st.caption(
-            "Where on the page the tests worked. The number in a circle is how many tests used that "
-            "element; the colour is the result. Steps that ran after an earlier failure are marked "
-            "After failure in amber and are not counted as Passed. A failed or skipped check that "
-            "never found its element is listed at the top. If tests saw the page at different "
-            "heights, each height is shown on its own screenshot."
+            "Where the test steps ran on this page. Each circle marks an element that a test clicked, "
+            "filled, or checked. The number in a circle is how many different tests used that element; "
+            "the colour is the result. A page can be reached without a circle, so this is not page "
+            "coverage. Steps that ran after an earlier failure are marked After failure and are not "
+            "counted as Passed. If tests saw the page at different heights, each height has its own "
+            "screenshot."
         )
 
         if evidence_dir is None:
@@ -882,11 +933,7 @@ class EvidenceViewer:
     # ── Coverage Heatmap tab ─────────────────────────────────────────────
 
     def _render_coverage_heatmap(self, evidence_dir: Path | None) -> None:
-        st.subheader("Coverage heatmap", icon=":material/timeline:")
-        st.caption(
-            "Each story is marked by what its tests showed: passed, failed, or skipped. "
-            "A story is the user story its tests belong to."
-        )
+        st.subheader("Story coverage overview", icon=":material/timeline:")
 
         if evidence_dir is None:
             st.info(
@@ -910,6 +957,10 @@ class EvidenceViewer:
 
         total = len(stories)
         counts = story_level_counts(stories)
+        if total == 1:
+            st.caption("Each block is one story. This run has one story, so the chart has one block.")
+        else:
+            st.caption(f"Each block is one story. This run has {total} stories.")
         if test_plan_state is None:
             m1, m3, m4, m5 = st.columns(4)
         else:
@@ -917,22 +968,15 @@ class EvidenceViewer:
             m2.metric("Tester confirmed", counts["confirmed"], border=True)
         m1.metric("Total stories", total, border=True)
         m3.metric("Has failures", counts["gaps"], border=True)
-        m4.metric("Passed, not reviewed", counts["unreviewed"], border=True)
+        m4.metric("Passed, not yet reviewed", counts["unreviewed"], border=True)
         m5.metric("Skipped, not covered", counts["skipped"], border=True)
 
-        test_total = sum(len(story.tests) for story in stories)
-        test_word = "test" if test_total == 1 else "tests"
-        if total == 1:
-            st.caption(
-                f"Small run: {test_total} {test_word} in one story, so the map shows one block. "
-                "The list under it names each test and its result."
-            )
+        st.markdown(story_overview_explanation(stories))
         st.caption(
-            "Colour key: dark green = tester confirmed; pale green = passed, not reviewed; "
-            "red = has failures; grey = only skipped. Each block is one story; "
-            "the list under it names its tests."
+            "Colour key: dark green = tester confirmed; pale green = passed, not yet reviewed; "
+            "pink = has failures; grey = only skipped; amber = partly covered."
         )
-        fig = build_confidence_heatmap(stories)
+        fig = build_confidence_heatmap(stories, show_guide=False)
         st.plotly_chart(fig, use_container_width=True)
 
         for story in stories:
