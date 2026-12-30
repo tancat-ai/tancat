@@ -38,7 +38,7 @@ See the [egress audit](security/egress-audit.md), [privacy policy](../landing/pr
 
 State and artefacts have two roots by default:
 
-- **State** stays in `%LOCALAPPDATA%\TanCat` on Windows, or the XDG data folder off Windows: encrypted settings and provider keys, `licence.json`, `last_run.json`, `doctor.log`, `update_check.json`, and the per-workspace `<workspace>/evidence/` folder holding `run_results.sqlite`, `rag_store.db`, `flow_memory.json` and `.usage_ledger.json`.
+- **State** stays in `%LOCALAPPDATA%\TanCat` on Windows, or the XDG data folder off Windows: encrypted settings and provider keys, `licence.json`, `last_run.json`, `doctor.log`, `update_check.json`, and the evidence folder at `<state>/<workspace>/evidence/` for a named workspace (`<state>/evidence/` for the default), holding `run_results.sqlite`, `rag_store.db`, `flow_memory.json` and `.usage_ledger.json`.
 - **Artefacts** default to the visible `Documents\TanCat` folder on Windows and `~/TanCat` elsewhere. A named workspace sits under `<workspace>/`. One workspace holds `runs/<run-id>/` and the legacy `generated_tests/` folder.
 
 One run lives at `<artefacts>/<workspace>/runs/<run-id>/`:
@@ -59,7 +59,7 @@ The workspace may never sit inside the published `landing/` folder.
 The production pipeline is linear. `src/orchestrator.py` runs `run_pipeline()` through these stages:
 
 1. **Analysis and planning.** `src/spec_analyzer.py` turns the story into structured requirements (`src/test_plan.py`). The UI and interactive CLI let the operator review and sign off requirements, then build and confirm test cases (`src/test_table.py`) before generation.
-2. **Skeleton generation.** `src/test_generator.py` asks the LLM for one sync pytest function per confirmed case, with typed `{{ACTION:description}}` placeholders where locators belong. `src/skeleton_validator.py` rejects real selectors in the skeleton. Real locators are never sent to the LLM.
+2. **Skeleton generation.** `src/test_generator.py` asks the LLM for one sync pytest function per confirmed case, with typed `{{ACTION:description}}` placeholders where locators belong. `src/skeleton_validator.py` rejects real selectors in the skeleton. The skeleton prompt carries no real locators; later resolution and repair prompts may receive scraped candidate selectors and the failing test code (sections 4 and 6).
 3. **Semantic scraping.** `src/scraper.py` opens target pages and combines BeautifulSoup HTML parsing, the CDP `Accessibility.getFullAXTree` tree via `src/accessibility_enricher.py`, and `aria_snapshot(boxes=True)` for names, roles, values, placeholders, visibility and boxes. `src/vision_enricher.py` and `src/element_enricher.py` add optional visual and contextual metadata. `src/journey_scraper.py` follows interaction paths in a subprocess-backed Playwright session; `src/stateful_scraper.py` handles authenticated state.
 4. **Placeholder resolution.** `src/placeholder_orchestrator.py` resolves each placeholder against real scraped elements. `src/element_matcher.py` runs the matching passes, `src/placeholder_resolver.py` scores intent, semantics and structure, `src/semantic_candidate_ranker.py` breaks close ties with the LLM, and `src/locator_builder.py` builds the selector. A weak match is never forced: the placeholder is replaced by an explicit `pytest.skip`. See [placeholders and skips](user/guides/skips.md).
 5. **Prerequisite injection.** `src/prerequisite_injector.py` detects dependency chains in resolved journeys (for example, login before add to cart) and injects prerequisite steps.
@@ -99,7 +99,7 @@ The deferred CI development reference also carries an adaptation engine in `acti
 
 ## 7. RAG and learned flow store
 
-Learning is local and site-scoped. `src/rag_store.py` is a Milvus Lite vector store at `<state>/<workspace>/evidence/rag_store.db`. `src/rag_retriever.py` feeds matching patterns into placeholder scoring; it is advisory and never blocks generation.
+Learning is local and site-scoped. `src/rag_store.py` is a Milvus Lite vector store at `<state>/<workspace>/evidence/rag_store.db` for a named workspace (`<state>/evidence/rag_store.db` for the default). `src/rag_retriever.py` feeds matching patterns into placeholder scoring; it is advisory and never blocks generation.
 `src/rag_bundled.py` seeds a bundled pack of golden patterns and Playwright documentation on first generation, guarded by an idempotent marker in the evidence folder.
 
 - **What is learned.** `src/rag_learn.py` learns locator patterns from passing evidence steps only, plus contrastive negatives from failed steps. Learned locators are tagged with a one-way site hash. A named project sets both the workspace and the RAG scope `scope:<project>` (`src/project.py`), so learning follows a project across a new host or port; an unset project keeps the legacy `host[:port]` identity and `default` workspace.
@@ -120,7 +120,7 @@ A key is activated once through the relay, checked again only when a new version
 | Local headless `tancat run` and `tancat run-tests` | - | Yes |
 | Runs and evidence exports (rolling 30 days) | 5 runs, 3 exports | Unlimited |
 
-Gates read this one entitlement layer: `src/usage_meter.py` counts executions from the ledger and exports from `.usage_ledger.json`, blocks new runs or non-core exports at the free cap, and exposes `pom_allowed()`, `jira_key_allowed()`, `ci_runs_allowed()` and `ci_runs_refusal()`.
+Gates read this one entitlement layer: `src/usage_meter.py` counts executions from the ledger and exports from `.usage_ledger.json`, blocks new runs at the 5-run cap and CSV/NDJSON/JUnit evidence exports at the 3-export cap, and `assert_export_allowed` refuses the Jira-ready Markdown report on Free outright; it also exposes `pom_allowed()`, `jira_key_allowed()`, `ci_runs_allowed()` and `ci_runs_refusal()`.
 `PipelineRunService` refuses a run, `src/evidence_export.py` refuses an export, `src/pipeline_report_service.py` omits the Jira-ready report, and `src/cli/headless.py` and `src/cli/run_tests.py` refuse local headless commands with exit code 2 when Pro is absent.
 `AITEST_FREE_TIER_RUNS`, `AITEST_FREE_TIER_EXPORTS` and `AITEST_TIERS_JSON` tune limits or claims; `AITEST_ENFORCE_FREE_TIER=0` is the self-hoster override. See [licensing and tiers](user/reference/licensing.md).
 
@@ -133,7 +133,7 @@ The explicit `openai-local` default address remains `http://localhost:8080`. Cur
 
 ## 10. Install, update and diagnostics
 
-`scripts/installer/bootstrap.ps1` is the Windows installer bootstrap used by `TanCat-Setup.exe` (`scripts/installer/tancat.iss`): per-user install, Start menu shortcut, user PATH entry, and `uv tool install --python 3.14 "tancat[pdf,ocr]"`, then `tancat doctor`. It logs under `%LOCALAPPDATA%\TanCat\logs`.
+`scripts/installer/bootstrap.ps1` is the Windows installer bootstrap used by `TanCat-Setup.exe` (`scripts/installer/tancat.iss`): per-user install, Start menu shortcut, user PATH entry, `uv tool install --python 3.14 "tancat[pdf,ocr]"`, `tancat install-browser`, then start or reuse `tancat ui` on a free port and open the browser. It logs under `%LOCALAPPDATA%\TanCat\logs`. `tancat doctor` is a separate diagnostic command the user can run afterwards.
 The uninstaller stops the app, removes only what it installed, and asks before deleting `%LOCALAPPDATA%\TanCat`; the default is to keep licence and settings, and it never deletes workspaces or artefacts. See [installer notes](../scripts/installer/README.md) and [install](user/getting-started/install.md).
 
 `src/doctor.py` runs seven checks (uv, python, browser, model, licence, workspace, ui-port), each `OK` or `FAIL` with a fix, and returns 0 only when all pass. `tancat install-browser` installs the Chromium build matching the installed Playwright.
@@ -145,7 +145,7 @@ State from the earlier data folder is migrated once at start-up by `src/secure_c
 `src/cli/main.py` dispatches `tancat` (interactive menu) and the explicit subcommands `run`, `run-tests`, `check-llm`, `ui`, `install-browser`, plus the pre-argparse `licence`, `config`, `update` and `doctor` handlers.
 The interactive CLI and Streamlit UI share saved settings, project workspace and learning through `src/cli/session.py`, `src/settings_store.py` and `src/project.py`.
 
-`tancat run` is generate-only headless (`src/cli/headless.py`): staging-safe URL allow-list by default, `--danger-zone` or `--allowed-domains` to extend, SSRF guard always underneath, `--workspace`, `--json`, `--pom`/`--no-pom`, `--consent-mode`, provider flags and an optional story file.
+`tancat run` is generate-only headless (`src/cli/headless.py`): staging-safe URL allow-list by default, `--danger-zone` or `--allowed-domains` to extend, SSRF guard always underneath, `--workspace`, `--json`, `--pom`/`--no-pom`, `--consent-mode`, provider flags and `--story` (inline story text or a markdown file path).
 Exit codes are 0 success, 1 generation failure, 2 configuration or Pro refusal. Ignore-file parsing lives in `src/ci_ignore.py`: it validates entries and `tancat run` loads and counts them (`ignores loaded: N`); matching is not implemented, so nothing calls it on a run's results and an ignored failure still fails.
 `tancat run-tests <package>` runs a saved package through the same run service; exit codes are 0, pytest's own non-zero code, 2 for configuration or Pro refusal, and 3 for a free-tier limit refusal.
 
@@ -176,7 +176,7 @@ For generated call-flow diagrams, run `graphify update .` locally; the output is
 
 ## 14. Cross-cutting invariants
 
-- No real locator is sent to the LLM; placeholders are resolved from the real page.
+- Skeleton prompts never carry real locators; placeholder resolution and repair may send scraped candidate selectors and failing test code to the LLM, and every generated selector comes from a scraped element or a verified repair.
 - A weak match is a skip, not a guessed selector. A navigation needs a known destination.
 - Evidence and screenshots never persist typed secrets; redaction runs before capture.
 - Staging URL allow-list and SSRF guard protect target access; the four outbound destinations above are the egress boundary.
