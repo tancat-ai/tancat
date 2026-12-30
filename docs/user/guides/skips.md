@@ -56,7 +56,7 @@ the test skipped.
 The UI surfaces the same fact before you run anything. In the Test Generator
 screen you see:
 
-> ⚠️ Some placeholders were unresolved and were converted into explicit pytest skips.
+> Some placeholders were unresolved and were converted into explicit pytest skips.
 
 and the unresolved placeholder tokens are listed underneath.
 

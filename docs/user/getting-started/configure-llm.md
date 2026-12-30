@@ -103,9 +103,9 @@ OPENAI_COMPATIBLE_MODEL=meta-llama/Llama-3.3-70B-Instruct-Turbo
 
 ## Check the endpoint before you write a story
 
-Both the UI sidebar and the CLI have a **Check LLM** action. It reaches the
-endpoint, verifies the key if one is needed, checks that the model is listed, and
-sends one tiny completion. A healthy endpoint prints:
+In the UI sidebar, press **Check My LLM**; in the CLI, run `tancat check-llm`.
+The check reaches the endpoint, verifies the key if one is needed, checks that
+the model is listed, and sends one tiny completion. A healthy endpoint prints:
 
 ```
 ✓ LLM OK — openai-local / Qwen/Qwen2.5-14B-Instruct is reachable and responsive.

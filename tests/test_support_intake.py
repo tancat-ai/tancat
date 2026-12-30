@@ -49,7 +49,7 @@ def test_the_support_page_covers_the_required_guidance() -> None:
         "failing test name",
         "run id",
         "doctor` output",
-        "redacted evidence sidecar",
+        "redacted evidence file",
         "two working days",
         "monday to friday",
         "uk business hours",

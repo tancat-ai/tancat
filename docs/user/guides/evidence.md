@@ -10,16 +10,16 @@ audit rather than something you take on trust.
 
 ## What is captured
 
-For each test, a JSON **sidecar** records:
+For each test, a JSON **evidence file** records:
 
-- the test name, its `condition_ref` and `story_ref`, status and duration;
+- the test name, the requirement and story it came from, status and duration;
 - the page each step ran on;
 - every step - type, label, locator, value, and the element it matched;
 - the screenshot file for that step;
 - the result of the step: passed/failed, elapsed time, run count;
 - a run history (total / passed / failed) across re-runs.
 
-A trimmed sidecar looks like this:
+A trimmed evidence file looks like this:
 
 ```json
 {
@@ -57,13 +57,13 @@ and Linux). A run package has this shape, with a named workspace adding `<worksp
 
 ```
 Documents\TanCat\
-└── runs\<run-id>\
-    ├── package\                                # the pytest file, pages, manifests and reports
-    ├── evidence\
-    │   ├── test_<name>[chromium].evidence.json     # one sidecar per test
-    │   └── test_<name>[chromium]_<n>_<type>_<ts>.png  # one screenshot per step
-    ├── report\junit.xml
-    └── logs\run.log
+`-- runs\<run-id>\
+    |-- package\                                # the pytest file, pages, manifests and reports
+    |-- evidence\
+    |   |-- test_<name>[chromium].evidence.json     # one evidence file per test
+    |   `-- test_<name>[chromium]_<n>_<type>_<ts>.png  # one screenshot per step
+    |-- report\junit.xml
+    `-- logs\run.log
 ```
 
 Older flat packages are not moved by this release: any legacy flat package already under a

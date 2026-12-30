@@ -22,7 +22,7 @@ passing test you can read and trust.
 
 - [How the pipeline works](guides/pipeline.md) - the stages, in plain words.
 - [Placeholders, resolution and skips](guides/skips.md) - why an unresolved criterion skips instead of passing.
-- [Evidence and reports](guides/evidence.md) - sidecars, screenshots, heat maps, Gantt, HTML.
+- [Evidence and reports](guides/evidence.md) - evidence files, screenshots, heat maps, timelines, HTML.
 - [CLI and CI](guides/cli-and-ci.md) - the interactive CLI, headless commands, CI setup and GitHub Actions.
 - [Support and troubleshooting](guides/support.md) - run `tancat doctor`, what to send, reply times, refunds and security.
 

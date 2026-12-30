@@ -53,6 +53,7 @@ footer{margin-top:56px;padding-top:20px;border-top:1px solid #1e293b;font:12px u
 .topo-cyan{color:#22d3ee;font-weight:600}
 .topo-emerald{color:#34d399;font-weight:600}
 .topo-foot{margin-top:12px;border-top:1px solid #1e293b;padding-top:10px;text-align:center;color:#fb7185}
+.topo-pair + .topo-pair{margin-top:8px}
 </style>
 </head>
 <body>
@@ -77,21 +78,25 @@ footer{margin-top:56px;padding-top:20px;border-top:1px solid #1e293b;font:12px u
 </div>
 
 <h2 id="egress">What leaves your machine</h2>
-<p>Every outbound call site in the product runtime is audited, and a scan in CI fails the build if a new one appears. The runtime makes outbound calls only to <strong>your LLM endpoint</strong> and <strong>your own target site</strong>. This is the topology the audit describes, and the caveats that go with it.</p>
+<p>Every outbound call site in the product runtime is audited, and a scan in CI fails the build if a new one appears. The runtime makes outbound calls to <strong>your LLM endpoint</strong>, <strong>your own target site</strong>, <strong>our licence service</strong> when you activate a key or install an update, and <strong>pypi.org</strong> for the optional daily version check. This is the topology the audit describes, and the caveats that go with it.</p>
 
-<div class="topo" role="img" aria-label="Bounded egress topology: the TanCat engine on your host, with audited links to your local LLM and the target application's DOM, and no other product runtime egress.">
-  <div class="topo-head"><span>Bounded egress topology</span><span class="topo-ok">Isolated</span></div>
+<div class="topo" role="img" aria-label="Bounded egress topology: the TanCat engine on your host, with audited links to your LLM endpoint, your target site, our licence service and the optional daily version check.">
+  <div class="topo-head"><span>Bounded egress topology</span><span class="topo-ok">Audited</span></div>
   <div class="topo-engine">TanCat engine (your host)</div>
   <div class="topo-arrow">Egress-audited / localhost / private IP</div>
   <div class="topo-pair">
-    <div class="topo-box"><span class="topo-label">In-perimeter</span><span class="topo-cyan">Local LLM</span></div>
-    <div class="topo-box"><span class="topo-label">In-perimeter</span><span class="topo-emerald">Target app DOM</span></div>
+    <div class="topo-box"><span class="topo-label">Your choice</span><span class="topo-cyan">LLM endpoint</span></div>
+    <div class="topo-box"><span class="topo-label">Your site</span><span class="topo-emerald">Target site</span></div>
   </div>
-  <div class="topo-foot">Product runtime egress: LLM + target only</div>
+  <div class="topo-pair">
+    <div class="topo-box"><span class="topo-label">Activation / update</span><span class="topo-cyan">Licence service</span></div>
+    <div class="topo-box"><span class="topo-label">Optional, daily</span><span class="topo-emerald">pypi.org version check</span></div>
+  </div>
+  <div class="topo-foot">Product runtime: LLM, target, licence service, optional update check</div>
 </div>
 
 <div class="card">
-<p><strong>The caveats.</strong> No background calls to PyPI and no tracking beacons. Two optional pieces download model files the first time they run: the document-retrieval embedder, and a GPU OCR backend that is off by default and that we have not tested on GPU hardware. Both can be pre-loaded, so an air-gapped machine runs offline with no first-run download. Nothing else leaves your machines. A scan in CI fails the build if a new outbound call site appears. Model traffic goes only to the endpoint you configure, and requests to your target site are checked, so a test cannot be pointed at cloud metadata or link-local addresses.</p>
+<p><strong>The caveats.</strong> It makes no tracking or analytics calls; the only other automatic call is the optional daily version check to pypi.org described above. Two optional pieces download model files the first time they run: the document-retrieval embedder, and a GPU OCR backend that is off by default and that we have not tested on GPU hardware. Both can be pre-loaded, so an offline (air-gapped) machine runs with no first-run download. Nothing else leaves your machines. A scan in CI fails the build if a new outbound call site appears. Model traffic goes only to the endpoint you configure, and requests to your target site are checked, so a test cannot be pointed at cloud metadata or link-local addresses.</p>
 <p>The audit itself is in the public repository: <a href="https://github.com/tancat-ai/tancat/blob/main/docs/security/egress-audit.md" rel="noopener noreferrer" target="_blank">published egress audit</a>, and the <a href="https://github.com/tancat-ai/tancat/blob/main/SECURITY.md" rel="noopener noreferrer" target="_blank">security policy</a> sits beside it.</p>
 </div>
 

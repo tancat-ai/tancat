@@ -102,16 +102,15 @@ Run Results: ✅ 6 passed, 0 failed, 0 errors, 0 skipped in 24.5s
 ```
 
 The counts and time depend on the story and the site; the format is the point.
-Each passing test also writes an evidence sidecar - see
+Each passing test also writes an evidence record (a JSON file beside the test) - see
 [Evidence and reports](../guides/evidence.md).
 
-!!! tip "Learned answers follow the project"
-    The UI and the interactive CLI share one set of learned locators per
-    project, so a second run of the same project resolves faster. The
-    interactive CLI reads the project you named in the UI automatically; for any
-    other command, set
-    `TANCAT_WORKSPACE=<project> TANCAT_RAG_SCOPE=<project>` - see
-    [Install](install.md#share-a-project-between-the-ui-and-the-cli).
+!!! tip "Learned locators follow the project"
+    Learned locators follow the project: the UI and the interactive CLI share one
+    set of learned locators per project, so a second run of the same project
+    resolves faster. The interactive CLI reads the project you named in the UI
+    automatically. For a headless command, see
+    [Share a project between the UI and the CLI](install.md#share-a-project-between-the-ui-and-the-cli).
 
 ## The CLI
 

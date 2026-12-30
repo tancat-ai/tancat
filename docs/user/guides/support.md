@@ -33,7 +33,7 @@ Include as much of this as applies to your problem:
 - If a run failed, the failing test name and the run id. The run id is the folder
   name under `Documents\TanCat\runs\` on Windows (`~/TanCat/runs/` elsewhere).
 - The text of `tancat doctor` output.
-- Optional: one redacted evidence sidecar or screenshot for the failing step. For
+- Optional: one redacted evidence file or screenshot for the failing step. For
   a self-heal problem, `adaptation.json` is useful too. A full package is a last
   resort; if we need one, we will ask for one failing test and explain how to
   redact it.
@@ -56,7 +56,7 @@ customer data.
 
 - **Start here:** run `tancat doctor` and read the fix below any `FAIL` line, as
   described in [Run tancat doctor first](#run-tancat-doctor-first).
-- **Model unreachable:** check the endpoint with **Check LLM** / `tancat check-llm`.
+- **Model unreachable:** check the endpoint with **Check My LLM** in the UI or `tancat check-llm` in the CLI.
   The check names the part that failed - unreachable, invalid key, missing model or
   an empty response. See
   [Check the endpoint before you write a story](../getting-started/configure-llm.md#check-the-endpoint-before-you-write-a-story).

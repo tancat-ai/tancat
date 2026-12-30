@@ -18,14 +18,13 @@ own files.
 |---|---|
 | App data: settings, learned locators and run history | `%LOCALAPPDATA%\TanCat\` - run history is `evidence\run_results.sqlite` and learned locators are `evidence\rag_store.db` |
 | Licence file | `%LOCALAPPDATA%\TanCat\licence.json`, unless `TANCAT_LICENCE_FILE` is set |
-| Saved tests | `Documents\TanCat\generated_tests\` |
+| Saved test packages | `Documents\TanCat\runs\<run-id>\package\` |
 | Run reports and evidence | `Documents\TanCat\runs\<run-id>\` |
 
-A named project adds `<project>\` under the app-data and saved-files folders. For example the saved tests
-for project `shop` are in `Documents\TanCat\shop\generated_tests\`.
+A named project adds `<project>\` under the app-data and saved-files folders. For example the saved test packages
+for project `shop` are in `Documents\TanCat\shop\runs\<run-id>\package\`.
 
-You can move these folders with environment variables set before TanCat starts.
-They cannot be edited in the Settings page:
+These folder overrides are set with environment variables before TanCat starts; they are not edited in Settings:
 
 - `TANCAT_ARTEFACTS_ROOT` moves only saved tests and run reports (the Documents
   side).
