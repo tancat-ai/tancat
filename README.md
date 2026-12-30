@@ -54,7 +54,7 @@ Executable pytest file (sync format, ready to run)
 - **Streamlit UI** - primary interface for non-technical QA testers
 - **Interactive CLI** - numbered terminal menu for the same story-to-test workflow
 - **Evidence Tracking** - annotated screenshots, Gantt timelines, heat maps
-- **Multi-Format Reports** - local Markdown, Jira-ready Markdown, or standalone HTML
+- **Multi-Format Reports** - local Markdown, standalone HTML, or Jira-ready Markdown (Pro)
 
 ## Quick Start
 
@@ -205,7 +205,7 @@ list of variables.
 
 TanCat makes outbound calls to your configured LLM endpoint, your target site, our licence
 service when you activate a key or install an update, and pypi.org for the optional daily
-version check. The version check sends nothing about you and can be turned off in Settings.
+version check. The version check sends nothing about you and can be turned off with `tancat config set update_check off`.
 There is no telemetry. With a local or self-hosted model, stories, page content and generated
 tests stay on your network. See the [egress audit](docs/security/egress-audit.md) for the
 published record.
