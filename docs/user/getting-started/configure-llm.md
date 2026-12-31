@@ -8,11 +8,11 @@ TanCat does not ship a model. You point it at one. Everything else - generation,
 resolution, self-healing - runs through that endpoint.
 
 The default provider is **`openai-local`**: an OpenAI-compatible server. TanCat's
-explicit default address is `http://127.0.0.1:8080/v1`, which existing llama.cpp
-launchers use. Current llama.cpp releases default to port 9931, so on first start
-TanCat probes both `http://127.0.0.1:8080` and `http://127.0.0.1:9931` (plus
-Ollama on `11434` and LM Studio on `1234`). Set `LLM_PROVIDER` in `.env` to use
-anything else.
+explicit default address is `http://localhost:8080`. Auto-detection starts at
+`:8080` then `:9931` and uses the `/v1` form (for example
+`http://localhost:8080/v1`). On first start TanCat probes `:8080` then `:9931`
+(plus Ollama on `:11434` and LM Studio on `:1234`). Set `LLM_PROVIDER` in `.env`
+to use anything else.
 
 ```bash
 cp .env.example .env
@@ -22,7 +22,7 @@ cp .env.example .env
 
 | Provider | `LLM_PROVIDER` | Base URL | Model |
 |---|---|---|---|
-| llama.cpp / vLLM (default) | `openai-local` | `OPENAI_BASE_URL` (`http://127.0.0.1:8080/v1`; current llama.cpp defaults to `9931`, and TanCat probes both `8080` and `9931`) | `OPENAI_MODEL` |
+| llama.cpp / vLLM (default) | `openai-local` | `OPENAI_BASE_URL` (`http://localhost:8080`; current llama.cpp defaults to `9931`; auto-detection starts at `:8080` then `:9931` and uses the `/v1` form, for example `http://localhost:8080/v1`) | `OPENAI_MODEL` |
 | Ollama | `ollama` | `OLLAMA_BASE_URL` (`http://localhost:11434`) | `OLLAMA_MODEL` |
 | LM Studio | `lm-studio` | `LM_STUDIO_BASE_URL` (`http://localhost:1234`) | `LM_STUDIO_MODEL` (optional, auto-detected) |
 | OpenAI (cloud) | `openai` | `OPENAI_BASE_URL` | `OPENAI_MODEL` |
@@ -31,9 +31,8 @@ cp .env.example .env
 
 ## llama.cpp (the default)
 
-Current llama.cpp releases default to port 9931. TanCat probes both 9931 and the
-older 8080 on first start, so start the server on either port and point TanCat at
-the same one:
+Current llama.cpp releases default to port 9931. TanCat probes 8080 then 9931 on
+first start, so start the server on either port and point TanCat at the same one:
 
 ```bash
 llama-server -m model.gguf --host 127.0.0.1 --port 9931
@@ -46,9 +45,10 @@ OPENAI_MODEL=Qwen/Qwen2.5-14B-Instruct
 ```
 
 The older port still works: with `--port 8080`, set
-`OPENAI_BASE_URL=http://127.0.0.1:8080/v1` to match. Keep `--host 127.0.0.1` for
-local-only access. A larger context window helps - skeleton generation for a long
-story benefits from 32k tokens or more.
+`OPENAI_BASE_URL=http://127.0.0.1:8080/v1` to match. TanCat's explicit default
+address stays 8080. Keep `--host 127.0.0.1` for local-only access. A larger
+context window helps - skeleton generation for a long story benefits from 32k
+tokens or more.
 
 ## Ollama
 

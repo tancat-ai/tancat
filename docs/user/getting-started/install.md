@@ -11,7 +11,7 @@ description: Install TanCat - Python 3.14, uv tool install or uv sync, the Chrom
 | Python 3.14 | Python 3.14 is required (3.15 is not supported yet). |
 | [uv](https://docs.astral.sh/uv/) | The package manager. TanCat uses `uv sync`, not `pip`. |
 | Chromium (Playwright) | The browser the generated tests run in. |
-| An LLM endpoint | llama.cpp, Ollama, LM Studio, or a cloud provider. Current llama.cpp defaults to port 9931; TanCat probes both 9931 and 8080. See [Configure your LLM](configure-llm.md). |
+| An LLM endpoint | llama.cpp, Ollama, LM Studio, or a cloud provider. Current llama.cpp defaults to port 9931; TanCat probes 8080 then 9931. See [Configure your LLM](configure-llm.md). |
 | Docker (optional) | Only if you want the container image. |
 
 ## Install the tool
