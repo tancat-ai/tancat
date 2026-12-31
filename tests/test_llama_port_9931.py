@@ -405,7 +405,7 @@ def test_docs_and_landing_say_llama_cpp_defaults_to_9931_and_probes_both_ports()
     env_example = (ROOT / ".env.example").read_text(encoding="utf-8")
     landing = (ROOT / "landing" / "index.html").read_text(encoding="utf-8")
 
-    assert "9931" in readme and "8080" in readme and "probes" in readme
+    assert "configure-llm.md" in readme and "9931" not in readme and "8080" not in readme
     assert "explicit default address is `http://localhost:8080`" in configure
     assert "`:8080` then `:9931`" in configure
     assert "port 9931" in configure and "9931" in configure and "8080" in configure
