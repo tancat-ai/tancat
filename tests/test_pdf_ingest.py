@@ -2,8 +2,8 @@
 
 Reader layer (2026-10-01): pypdfium2 + pdfplumber replaced PyMuPDF.  The
 reader-dependent tests use fake pdfplumber pages/documents so they run without a
-real PDF writer; the integration tests use the real LV docs in
-``docs/rag_corpus/lv_docs/``.
+real PDF writer; the integration tests use the synthetic sample PDFs in
+``docs/rag_corpus/sample_docs/``.
 
 Covers:
 - Heading detection and deduplication
@@ -299,10 +299,10 @@ class TestExtractHeadings:
 class TestExtractPageTextWithHeadings:
     def test_injects_heading_markers(self) -> None:
         result = _extract_page_text_with_headings(
-            "Hello\nWelcome to LV=\nSome content",
-            [(25.0, "Welcome to LV=")],
+            "Hello\nWelcome to Northwind\nSome content",
+            [(25.0, "Welcome to Northwind")],
         )
-        assert "## Welcome to LV=" in result
+        assert "## Welcome to Northwind" in result
 
     def test_no_headings_is_identity(self) -> None:
         assert _extract_page_text_with_headings("plain text", []) == "plain text"
@@ -343,18 +343,18 @@ class TestExtractTablesPage:
 class TestIngestPdf:
     def test_real_tcs_pdf(self) -> None:
         _require_pdf_reader()
-        path = Path("docs/rag_corpus/lv_docs/35880-2023-car-tc.pdf")
+        path = Path("docs/rag_corpus/sample_docs/sample_policy_wording.pdf")
         if not path.exists():
             pytest.skip("PDF not available")
         chunks = ingest_pdf(path)
         assert len(chunks) > 0
         assert all(isinstance(c, DocChunk) for c in chunks)
-        assert all(c.source == "35880-2023-car-tc.pdf" for c in chunks)
+        assert all(c.source == "sample_policy_wording.pdf" for c in chunks)
         assert any("Your insurance policy" in c.heading_path for c in chunks)
 
     def test_real_ipid_pdf(self) -> None:
         _require_pdf_reader()
-        path = Path("docs/rag_corpus/lv_docs/0042748-2025-car-ipid.pdf")
+        path = Path("docs/rag_corpus/sample_docs/sample_ipid.pdf")
         if not path.exists():
             pytest.skip("PDF not available")
         chunks = ingest_pdf(path)
@@ -363,7 +363,7 @@ class TestIngestPdf:
 
     def test_real_cover_limits_pdf(self) -> None:
         _require_pdf_reader()
-        path = Path("docs/rag_corpus/lv_docs/40383-2025-Cover-and-limits-v4-1.pdf")
+        path = Path("docs/rag_corpus/sample_docs/sample_cover_limits.pdf")
         if not path.exists():
             pytest.skip("PDF not available")
         chunks = ingest_pdf(path)
@@ -375,7 +375,7 @@ class TestIngestPdf:
 
     def test_contains_insurance_terms(self) -> None:
         _require_pdf_reader()
-        path = Path("docs/rag_corpus/lv_docs/35880-2023-car-tc.pdf")
+        path = Path("docs/rag_corpus/sample_docs/sample_policy_wording.pdf")
         if not path.exists():
             pytest.skip("PDF not available")
         chunks = ingest_pdf(path)
@@ -392,23 +392,23 @@ class TestIngestPdf:
 class TestIngestPdfDirectory:
     def test_all_pdfs(self) -> None:
         _require_pdf_reader()
-        directory = Path("docs/rag_corpus/lv_docs")
+        directory = Path("docs/rag_corpus/sample_docs")
         if not directory.exists():
             pytest.skip("Directory not available")
         chunks = ingest_pdf_directory(directory)
         assert len(chunks) > 0
         sources = {c.source for c in chunks}
-        assert "35880-2023-car-tc.pdf" in sources
-        assert "0042748-2025-car-ipid.pdf" in sources
-        assert "40383-2025-Cover-and-limits-v4-1.pdf" in sources
+        assert "sample_policy_wording.pdf" in sources
+        assert "sample_ipid.pdf" in sources
+        assert "sample_cover_limits.pdf" in sources
 
-    def test_lv_docs_no_pages_skipped_regression(self) -> None:
-        """CI regression guard: the LV docs have native text, so 0 pages skipped.
+    def test_sample_docs_no_pages_skipped_regression(self) -> None:
+        """CI regression guard: the sample docs have native text, so 0 pages skipped.
 
         ``skipped`` means the page was NOT checked (no OCR engine); ``empty``
-        means it was checked and found blank.  The LV docs must lose no page.
+        means it was checked and found blank.  The sample docs must lose no page.
         """
-        directory = Path("docs/rag_corpus/lv_docs")
+        directory = Path("docs/rag_corpus/sample_docs")
         if not directory.exists():
             pytest.skip("Directory not available")
         _require_pdf_reader()
@@ -418,7 +418,7 @@ class TestIngestPdfDirectory:
         report: list[tuple[str, int, str, str]] = []
         ingest_pdf_directory(directory, ocr_fallback=backend.parse_page, page_report=report)
         skipped = [(src, page, reason) for src, page, outcome, reason in report if outcome == "skipped"]
-        assert skipped == [], f"LV docs skipped pages (not checked — regression): {skipped}"
+        assert skipped == [], f"sample docs skipped pages (not checked - regression): {skipped}"
         assert len(report) > 0
 
     def test_empty_directory(self, tmp_path: Path) -> None:
@@ -462,8 +462,8 @@ class TestDocChunkKey:
     def test_different_source_different_key_even_with_identical_text(self) -> None:
         from src.pdf_ingest import doc_chunk_key
 
-        a = DocChunk(text="Same body text here", source="35880-2023-car-tc.pdf", heading_path="Cover")
-        b = DocChunk(text="Same body text here", source="40383-2025-Cover-and-limits-v4-1.pdf", heading_path="Cover")
+        a = DocChunk(text="Same body text here", source="sample_policy_wording.pdf", heading_path="Cover")
+        b = DocChunk(text="Same body text here", source="sample_cover_limits.pdf", heading_path="Cover")
         assert doc_chunk_key(a) != doc_chunk_key(b)
 
     def test_different_text_different_key_same_source(self) -> None:

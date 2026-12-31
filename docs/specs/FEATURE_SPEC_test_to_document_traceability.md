@@ -296,11 +296,14 @@ Future work (owned by roadmap §16 "Future improvement", not this spec):
   → eval harness.
 - **New modules** (`source_refs` / citation verifier) go in `src/` with full type
   hints, unit tests, and `markdown_docs` entries per AGENTS.md §9.
-- **Validation fixtures:** the LV corpus's `cover-and-limits` PDF contains exactly
-  one large graphic (524×218) among 99 logos/icons — the canonical in-repo fixture
-  for the ⚠ unresolved path. The LV docs are all-text (zero full-page scans), so
-  Phase 2's per-page OCR wiring **needs a scanned-PDF test fixture** (committed or
-  generated, e.g. a photographed policy page) or the OCR wiring ships unverified.
+- **Validation fixtures:** the former LV corpus's `cover-and-limits` PDF contained
+  exactly one large graphic (524×218) among 99 logos/icons — the canonical in-repo
+  fixture for the ⚠ unresolved path. That corpus was removed from the public tree on
+  2026-12-31 (see `docs/rag_corpus/README.md`); the synthetic sample PDFs are plain text
+  and do not replace the graphic fixture. The LV docs were all-text (zero full-page
+  scans), so Phase 2's per-page OCR wiring **needs a scanned-PDF test fixture**
+  (committed or generated, e.g. a photographed policy page) or the OCR wiring ships
+  unverified.
 
 ---
 

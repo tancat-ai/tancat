@@ -216,22 +216,22 @@ def _preflight(config: E2EConfig) -> dict[str, Any]:
 
 def _fake_rag_preparer(golden: dict[str, Any], config: E2EConfig) -> dict[str, Any]:
     profile = eval_e2e.story_rag_profile(golden)
-    if profile == "lv_docs":
+    if profile == "sample_docs":
         return {
-            "profile": "lv_docs",
+            "profile": "sample_docs",
             "documents_ingested": True,
             "golden": 114,
             "docs": 80,
             "learned": 0,
             "total": 194,
-            "rag_store": "bundled+lv_docs:114 golden + 80 docs",
+            "rag_store": "bundled+sample_docs:114 golden + 80 docs",
             "seed_status": "seeded",
             "seed_golden": 114,
             "seed_docs": 35,
-            "lv_md_chunks": 4,
-            "lv_pdf_chunks": 41,
-            "lv_chunks_added": 45,
-            "lv_chunks_skipped": 0,
+            "sample_md_chunks": 4,
+            "sample_pdf_chunks": 41,
+            "sample_chunks_added": 45,
+            "sample_chunks_skipped": 0,
             "rag_enabled": True,
         }
     return {
@@ -245,10 +245,10 @@ def _fake_rag_preparer(golden: dict[str, Any], config: E2EConfig) -> dict[str, A
         "seed_status": "seeded",
         "seed_golden": 114,
         "seed_docs": 35,
-        "lv_md_chunks": 0,
-        "lv_pdf_chunks": 0,
-        "lv_chunks_added": 0,
-        "lv_chunks_skipped": 0,
+        "sample_md_chunks": 0,
+        "sample_pdf_chunks": 0,
+        "sample_chunks_added": 0,
+        "sample_chunks_skipped": 0,
         "rag_enabled": True,
     }
 
@@ -942,7 +942,7 @@ def test_prepare_story_rag_default_seeds_bundled_only() -> None:
         return {"status": "seeded", "golden": 113, "docs": 35}
 
     def should_not_load(_path: Path) -> list[Any]:
-        raise AssertionError("LV docs must not be loaded for a no-document story")
+        raise AssertionError("sample docs must not be loaded for a no-document story")
 
     info = eval_e2e.prepare_story_rag(
         _golden(),
@@ -957,12 +957,12 @@ def test_prepare_story_rag_default_seeds_bundled_only() -> None:
     assert info["golden"] == 113 and info["docs"] == 35
     assert info["seed_status"] == "seeded"
     assert info["rag_store"] == "bundled:113 golden + 35 docs"
-    assert info["lv_md_chunks"] == 0 and info["lv_pdf_chunks"] == 0
+    assert info["sample_md_chunks"] == 0 and info["sample_pdf_chunks"] == 0
     assert store.added == []
     assert isinstance(info["rag_enabled"], bool)
 
 
-def test_prepare_story_rag_eval_005_ingests_lv_pdf_and_markdown_through_product_path(
+def test_prepare_story_rag_eval_005_ingests_sample_pdf_and_markdown_through_product_path(
     tmp_path: Path,
 ) -> None:
     golden = {**_golden(), "id": "eval-005", "site": "lv_insurance"}
@@ -982,23 +982,23 @@ def test_prepare_story_rag_eval_005_ingests_lv_pdf_and_markdown_through_product_
         calls.append(("pdf", Path(path)))
         return ["policy-pdf-1", "policy-pdf-2"]
 
-    lv_dir = tmp_path / "lv_docs"
+    sample_dir = tmp_path / "sample_docs"
     info = eval_e2e.prepare_story_rag(
         golden,
         store=store,
         seed_fn=fake_seed,
         load_markdown_fn=fake_load_md,
         ingest_pdf_fn=fake_ingest_pdf,
-        lv_docs_dir=lv_dir,
+        sample_docs_dir=sample_dir,
     )
-    assert calls == [("markdown", lv_dir), ("pdf", lv_dir)]
+    assert calls == [("markdown", sample_dir), ("pdf", sample_dir)]
     assert store.added == ["certificate-md", "schedule-md", "policy-pdf-1", "policy-pdf-2"]
-    assert info["profile"] == "lv_docs"
+    assert info["profile"] == "sample_docs"
     assert info["documents_ingested"] is True
     assert info["golden"] == 114 and info["docs"] == 39
-    assert info["lv_md_chunks"] == 2 and info["lv_pdf_chunks"] == 2
-    assert info["lv_chunks_added"] == 4 and info["lv_chunks_skipped"] == 0
-    assert info["rag_store"] == "bundled+lv_docs:114 golden + 39 docs"
+    assert info["sample_md_chunks"] == 2 and info["sample_pdf_chunks"] == 2
+    assert info["sample_chunks_added"] == 4 and info["sample_chunks_skipped"] == 0
+    assert info["rag_store"] == "bundled+sample_docs:114 golden + 39 docs"
 
 
 def test_e2e_records_measured_rag_store_and_doc_chunk_retrieval_for_eval_005(
@@ -1076,7 +1076,7 @@ def test_e2e_records_measured_rag_store_and_doc_chunk_retrieval_for_eval_005(
     assert all(other["rag_store"] == rag_store for other in rows)
     assert rag_store != "declared-stale"
     assert "bundled:114 golden + 35 docs" in rag_store
-    assert "bundled+lv_docs:114 golden + 80 docs" in rag_store
+    assert "bundled+sample_docs:114 golden + 80 docs" in rag_store
     assert "eval-005" in rag_store
 
     settings = json.loads(row["run_settings"])
@@ -1086,9 +1086,9 @@ def test_e2e_records_measured_rag_store_and_doc_chunk_retrieval_for_eval_005(
     prep = settings["rag_prep"]
     assert prep["eval-900"]["profile"] == "bundled"
     assert prep["eval-900"]["documents_ingested"] is False
-    assert prep["eval-005"]["profile"] == "lv_docs"
+    assert prep["eval-005"]["profile"] == "sample_docs"
     assert prep["eval-005"]["documents_ingested"] is True
-    assert prep["eval-005"]["rag_store"] == "bundled+lv_docs:114 golden + 80 docs"
+    assert prep["eval-005"]["rag_store"] == "bundled+sample_docs:114 golden + 80 docs"
     assert prep["eval-005"]["doc_chunks_retrieved"] == 1
     assert prep["eval-005"]["doc_retrieved"] is True
     assert prep["eval-900"]["doc_chunks_retrieved"] == 0
@@ -1102,7 +1102,7 @@ def test_e2e_records_measured_rag_store_and_doc_chunk_retrieval_for_eval_005(
     assert evidence is not None
     rag_005 = json.loads((evidence / "e2e" / "eval-005" / "rag.json").read_text(encoding="utf-8"))
     rag_900 = json.loads((evidence / "e2e" / "eval-900" / "rag.json").read_text(encoding="utf-8"))
-    assert rag_005["profile"] == "lv_docs"
+    assert rag_005["profile"] == "sample_docs"
     assert rag_005["doc_chunks_retrieved"] == 1
     assert rag_005["doc_retrieved"] is True
     assert rag_900["profile"] == "bundled"

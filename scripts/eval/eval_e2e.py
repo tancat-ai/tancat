@@ -48,9 +48,9 @@ logger = logging.getLogger(__name__)
 DEFAULT_E2E_REPEATS = 3
 DEFAULT_PROVIDER = "openai-local"
 DEFAULT_MODEL_URL = "http://127.0.0.1:8080/v1"
-LV_DOCS_STORY_ID = "eval-005"
-LV_DOCS_SITE = "lv_insurance"
-LV_DOCS_DIR = _PROJECT_ROOT / "docs" / "rag_corpus" / "lv_docs"
+SAMPLE_DOCS_STORY_ID = "eval-005"
+SAMPLE_DOCS_SITE = "lv_insurance"
+SAMPLE_DOCS_DIR = _PROJECT_ROOT / "docs" / "rag_corpus" / "sample_docs"
 E2E_OK = "ok"
 E2E_MODEL_UNAVAILABLE = "model_unavailable"
 E2E_GENERATION_ERROR = "generation_error"
@@ -335,13 +335,14 @@ def default_executor(package_dir: Path, config: E2EConfig) -> Any:
 def story_rag_profile(golden: dict[str, Any]) -> str:
     """Which customer's RAG store this story models.
 
-    ``bundled`` = no documents fed (fresh install); ``lv_docs`` = the
-    document-fed eval-005 (lv_insurance) customer whose LV docs are ingested.
+    ``bundled`` = no documents fed (fresh install); ``sample_docs`` = the
+    document-fed eval-005 (lv_insurance) customer whose project-authored sample
+    documents are ingested.
     """
     story_id = str(golden.get("id") or "").strip()
     site = str(golden.get("site") or "").strip().lower()
-    if story_id == LV_DOCS_STORY_ID or site == LV_DOCS_SITE:
-        return "lv_docs"
+    if story_id == SAMPLE_DOCS_STORY_ID or site == SAMPLE_DOCS_SITE:
+        return "sample_docs"
     return "bundled"
 
 
@@ -353,14 +354,14 @@ def prepare_story_rag(
     seed_fn: Callable[..., Any] | None = None,
     load_markdown_fn: Callable[[Path], list[Any]] | None = None,
     ingest_pdf_fn: Callable[[Path], list[Any]] | None = None,
-    lv_docs_dir: Path | None = None,
+    sample_docs_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Prepare one isolated story's RAG store like the matching customer.
 
     Every story gets the product's fresh-install bundled seed (golden patterns
-    + Playwright docs via ``ensure_bundled_seeded``). Only the lv_docs profile
-    (eval-005) additionally ingests ``docs/rag_corpus/lv_docs`` through the
-    product's ingestion functions (markdown ``load_docs`` + PDF
+    + Playwright docs via ``ensure_bundled_seeded``). Only the sample_docs
+    profile (eval-005) additionally ingests ``docs/rag_corpus/sample_docs``
+    through the product's ingestion functions (markdown ``load_docs`` + PDF
     ``ingest_pdf_directory``) and adds those chunks to the same store.
 
     Fetched counts are measured from the store after preparation and returned;
@@ -382,44 +383,44 @@ def prepare_story_rag(
     seed_golden = int(seed_payload.get("golden", 0) or 0)
     seed_docs = int(seed_payload.get("docs", 0) or 0)
 
-    lv_md_chunks: list[Any] = []
-    lv_pdf_chunks: list[Any] = []
-    lv_added = 0
-    lv_skipped = 0
-    if profile == "lv_docs":
-        docs_dir = Path(lv_docs_dir) if lv_docs_dir is not None else LV_DOCS_DIR
+    sample_md_chunks: list[Any] = []
+    sample_pdf_chunks: list[Any] = []
+    sample_added = 0
+    sample_skipped = 0
+    if profile == "sample_docs":
+        docs_dir = Path(sample_docs_dir) if sample_docs_dir is not None else SAMPLE_DOCS_DIR
         if load_markdown_fn is not None:
-            lv_md_chunks = list(load_markdown_fn(docs_dir))
+            sample_md_chunks = list(load_markdown_fn(docs_dir))
         else:
             from src.rag_bundled import load_docs
 
-            lv_md_chunks = list(load_docs(docs_dir))
+            sample_md_chunks = list(load_docs(docs_dir))
         if ingest_pdf_fn is not None:
-            lv_pdf_chunks = list(ingest_pdf_fn(docs_dir))
+            sample_pdf_chunks = list(ingest_pdf_fn(docs_dir))
         else:
             from src.pdf_ingest import ingest_pdf_directory
 
-            lv_pdf_chunks = list(ingest_pdf_directory(docs_dir))
-        lv_chunks = lv_md_chunks + lv_pdf_chunks
-        if lv_chunks:
-            add_result = store.add_docs(lv_chunks)
+            sample_pdf_chunks = list(ingest_pdf_directory(docs_dir))
+        sample_chunks = sample_md_chunks + sample_pdf_chunks
+        if sample_chunks:
+            add_result = store.add_docs(sample_chunks)
             if isinstance(add_result, tuple) and len(add_result) >= 2:
-                lv_added = int(add_result[0] or 0)
-                lv_skipped = int(add_result[1] or 0)
+                sample_added = int(add_result[0] or 0)
+                sample_skipped = int(add_result[1] or 0)
             elif isinstance(add_result, int):
-                lv_added = add_result
+                sample_added = add_result
 
     counts = store.counts_by_type() or {}
     golden_count = int(counts.get("golden", 0) or 0)
     docs_count = int(counts.get("doc", 0) or 0)
     learned_count = int(counts.get("learned", 0) or 0)
     total = int(counts.get("total", golden_count + docs_count + learned_count) or 0)
-    label = "bundled+lv_docs" if profile == "lv_docs" else "bundled"
+    label = "bundled+sample_docs" if profile == "sample_docs" else "bundled"
     from src.orchestrator import rag_enabled_by_config
 
     return {
         "profile": profile,
-        "documents_ingested": profile == "lv_docs",
+        "documents_ingested": profile == "sample_docs",
         "golden": golden_count,
         "docs": docs_count,
         "learned": learned_count,
@@ -428,10 +429,10 @@ def prepare_story_rag(
         "seed_status": seed_status,
         "seed_golden": seed_golden,
         "seed_docs": seed_docs,
-        "lv_md_chunks": len(lv_md_chunks),
-        "lv_pdf_chunks": len(lv_pdf_chunks),
-        "lv_chunks_added": lv_added,
-        "lv_chunks_skipped": lv_skipped,
+        "sample_md_chunks": len(sample_md_chunks),
+        "sample_pdf_chunks": len(sample_pdf_chunks),
+        "sample_chunks_added": sample_added,
+        "sample_chunks_skipped": sample_skipped,
         "rag_enabled": bool(rag_enabled_by_config()),
     }
 

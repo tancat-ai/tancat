@@ -101,7 +101,7 @@ def test_the_docker_context_keeps_every_hatch_force_include_path() -> None:
     missing = [relpath for relpath in required if _docker_ignored(relpath, patterns)]
     assert not missing, f"Docker build context excludes hatchling force-include files: {missing}"
     assert _docker_ignored("docs/user/guides/install.md", patterns)
-    assert _docker_ignored("docs/rag_corpus/lv_docs/lv_underwriting_guide.md", patterns)
+    assert _docker_ignored("docs/rag_corpus/sample_docs/sample_underwriting_guide.md", patterns)
     assert _docker_ignored("tests/test_wheel_bundled_data.py", patterns)
 
 

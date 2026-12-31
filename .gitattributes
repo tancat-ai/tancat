@@ -17,6 +17,10 @@ src/data/ocr/* -text
 # per line. eol=lf pins the blob and the checkout to the same bytes.
 fixtures/heldout_runs/**/excerpts/* text eol=lf
 
+# Synthetic sample PDFs are binary fixtures: keep their bytes exact on every
+# checkout, so no EOL conversion can shift the PDF cross-reference offsets.
+docs/rag_corpus/sample_docs/*.pdf -text
+
 # Installer payloads ship inside TanCat-Setup.exe, so their bytes decide the installer's
 # hash. A CRLF checkout and an LF checkout of the same commit must produce the same
 # installer; without this they did not (2,104,011 vs 2,103,990 bytes, d-0212, t-1669).
