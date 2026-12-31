@@ -1,4 +1,4 @@
-"""j-0601: current llama.cpp defaults to port 9931; TanCat probes both 9931 and 8080.
+"""j-0601: current llama.cpp defaults to port 9931; TanCat probes 8080 then 9931.
 
 Upstream llama.cpp changed its default ``--port`` from 8080 to 9931 (2026). Existing
 launchers pass ``--port 8080`` and keep working, so discovery, local provider probes,
@@ -406,11 +406,12 @@ def test_docs_and_landing_say_llama_cpp_defaults_to_9931_and_probes_both_ports()
     landing = (ROOT / "landing" / "index.html").read_text(encoding="utf-8")
 
     assert "configure-llm.md" in readme and "9931" not in readme and "8080" not in readme
-    assert "probes both `http://127.0.0.1:8080` and `http://127.0.0.1:9931`" in configure
+    assert "explicit default address is `http://localhost:8080`" in configure
+    assert "`:8080` then `:9931`" in configure
     assert "port 9931" in configure and "9931" in configure and "8080" in configure
-    assert "http://127.0.0.1:9931" in first_run and "http://127.0.0.1:8080" in first_run
+    assert "`http://127.0.0.1:8080` then" in first_run and "http://127.0.0.1:9931" in first_run
     assert "four" in first_run
-    assert "defaults to port 9931" in install and "probes both 9931 and 8080" in install
+    assert "defaults to port 9931" in install and "probes 8080 then 9931" in install
     assert "localhost:8080 and :9931" in env_example
     assert "current llama.cpp defaults to port 9931" in landing
     assert "probes both 9931 and 8080" in landing

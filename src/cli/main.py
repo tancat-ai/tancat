@@ -887,6 +887,11 @@ def _ui_command(parsed: argparse.Namespace) -> int:
         return 1
     print(f"Starting the TanCat UI on http://localhost:{port}")
     print("Open that address when Streamlit is ready; press Ctrl+C to stop.")
+    # The Streamlit config ships beside the app (src/ui/.streamlit/config.toml,
+    # force-included in the wheel). Streamlit reads the .streamlit folder next
+    # to the main script after the cwd and home folders, so the installed app
+    # gets toolbarMode=minimal and the TanCat theme without a copy in the
+    # user's home or a dependency on the source tree.
     command = [
         sys.executable,
         "-m",
