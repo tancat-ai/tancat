@@ -1,7 +1,7 @@
 # Dead code found by vulture at its highest confidence, as of 2026-11-06.
 #
 # WHAT THIS IS: the baseline `tests/test_shipped_claims.py::test_no_new_dead_code_outside_the_baseline`
-# compares against. The scan runs `uv run --with vulture vulture src --min-confidence 100`
+# compares against. The scan runs `uv run --with vulture==2.16 vulture src --min-confidence 100`
 # (vulture 2.16) and fails on anything NOT on this list. A key is
 # `path: enclosing_scope: finding`, so the same message in a different function or
 # class does not collapse onto an existing entry.
