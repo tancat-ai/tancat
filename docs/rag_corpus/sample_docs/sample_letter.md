@@ -29,7 +29,7 @@ anything needs changing.
 
 ## What has changed
 
-Additional premium £12.50
+Additional premium GBP 12.50
 including insurance premium tax.
 
 Car

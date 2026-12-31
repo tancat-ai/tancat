@@ -20,13 +20,13 @@ Northwind Motor Insurance products used in TanCat's tests.
 | Scheme | Description | Premium Adjustment | Key Features |
 |--------|-------------|-------------------|--------------|
 | Standard | Base level cover | Baseline | Roadside assistance included |
-| Premier | Enhanced cover | +£100/year | European cover, courtesy car |
+| Premier | Enhanced cover | +GBP 100/year | European cover, courtesy car |
 
 ## 3. Rating Factors
 
 ### 3.1 Base Premium
 
-The annual premium starts from a base rate of £450, adjusted by the factors
+The annual premium starts from a base rate of GBP 450, adjusted by the factors
 below.
 
 ### 3.2 Vehicle Factors

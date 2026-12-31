@@ -19,7 +19,7 @@ Ingests knowledge sources into the RAG vector store:
    placeholder → selector mappings (6 datasets, incl. mock sites).
 2. **Playwright documentation** from ``docs/rag_corpus/playwright/`` —
    curated markdown files chunked by heading.
-3. **PDF domain docs** from ``docs/rag_corpus/sample_docs/`` — synthetic
+3. **PDF domain docs** from ``docs/rag_corpus/sample_docs/`` - synthetic
    sample policy PDFs owned by the project, parsed with pdfplumber and chunked
    by heading.
 

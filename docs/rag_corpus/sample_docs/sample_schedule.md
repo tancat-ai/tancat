@@ -35,7 +35,7 @@ Estimated yearly mileage of 6,000
 
 ## Excesses
 
-Compulsory excess: £150
-Voluntary excess: £100
-Windscreen repair excess: £10
-Windscreen replacement excess: £90
+Compulsory excess: GBP 150
+Voluntary excess: GBP 100
+Windscreen repair excess: GBP 10
+Windscreen replacement excess: GBP 90
