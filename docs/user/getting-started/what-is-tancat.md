@@ -34,8 +34,10 @@ it cannot see. TanCat splits the job:
    a typed placeholder where a locator belongs, for example
    `{{CLICK:Add to cart for Blue Top}}`.
 2. **Resolution.** TanCat scrapes the page, scores the real elements against the
-   placeholder, and replaces the placeholder with the best selector. The page
-   structure is never injected into the prompt.
+   placeholder, and replaces the placeholder with the best selector. Selectors
+   are matched locally from the scraped DOM. Scraped candidate records and
+   element lists go to the configured model only during placeholder resolution,
+   self-healing and optional vision enrichment.
 
 The split is what makes the selectors real. See
 [How the pipeline works](../guides/pipeline.md) and
