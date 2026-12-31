@@ -162,7 +162,11 @@ artifacts = ["src/ui/assets/logo.png"]
 [tool.hatch.build.targets.wheel.force-include]
 "scripts/eval/dataset" = "scripts/eval/dataset"
 "docs/rag_corpus/playwright" = "docs/rag_corpus/playwright"
-
+# Streamlit reads the .streamlit folder next to the main script after the
+# cwd and home folders (file_util.get_main_script_streamlit_file_path).
+# Shipping the config beside the installed app makes tancat ui apply it
+# without relying on the source tree or writing into the user's home.
+".streamlit/config.toml" = "src/ui/.streamlit/config.toml"
 # The sdist must hold the product, not the machine that built it (j-0313). Without
 # this, hatchling packed scratch/ (2.5 GB), generated_tests/ and exported_tests/
 # into a 1.3 GB tarball - over PyPI's 100 MB per-file limit, so a release could
@@ -187,6 +191,7 @@ include = [
   "/README.md",
   "/LICENSE",
   "/NOTICE",
+  "/.streamlit/config.toml",
 ]
 exclude = [
   "/scratch",
