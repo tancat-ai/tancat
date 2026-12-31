@@ -66,7 +66,7 @@ optional vision enrichment.
 
 - Python 3.14 (3.15 is not supported yet)
 - [uv](https://github.com/astral-sh/uv) (package manager)
-- A model to point it at: llama.cpp (current default port `:9931`; TanCat probes `:8080` then `:9931`), Ollama, LM Studio, or a cloud endpoint you configure
+- A local model such as llama.cpp, Ollama or LM Studio, or a cloud endpoint you configure
 
 ### Install and run
 
@@ -138,36 +138,20 @@ file and the store describe the same pattern, the stored row is kept, so a newer
 
 ## Connect your LLM
 
-On a first start with no provider saved or set in the environment, TanCat probes
-loopback for a local model: llama.cpp on `:8080` then `:9931` (current llama.cpp
-defaults to `:9931`; existing `--port 8080` launchers keep working), Ollama on
-`:11434` and LM Studio on `:1234`. If one answers, TanCat offers it; otherwise it
-points you at the configure page. `tancat check-llm` and `tancat run` also probe
-`:8080` then `:9931` when no base URL is set.
-
-The default provider is `openai-local` at `http://localhost:8080`. Auto-detection starts at
-`:8080` then `:9931` and uses the `/v1` form (for example `http://localhost:8080/v1`). Pick
+On a first start with no provider saved or set in the environment, TanCat looks for a local
+model and offers what it finds; if none answers, it points you to the configure page. Pick
 the provider in the Streamlit sidebar or the CLI "Configure LLM" menu. The supported
 providers are: Ollama, LM Studio, OpenAI-compatible (local), OpenAI (cloud), **Azure
-OpenAI**, OpenAI-compatible (cloud), and OpenRouter. Local providers need no key. Cloud
-providers need a key; the app stores it in memory for the session unless you save it
-encrypted.
+OpenAI**, OpenAI-compatible (cloud), and OpenRouter.
 
-Every provider is configured with **base URL + model + key**. For a generic endpoint the
-model is whatever the endpoint serves; for Azure OpenAI the "model" is your deployment name.
+Every provider is configured with **base URL + model + key**. See
+[configure your LLM](https://github.com/tancat-ai/tancat/blob/main/docs/user/getting-started/configure-llm.md)
+for setup detail.
 
 ### llama.cpp
 
-Current upstream llama.cpp defaults to port 9931, and TanCat probes 8080 then 9931 on a
-first start. Start llama.cpp on either port:
-
-```bash
-llama-server -m model.gguf --host 127.0.0.1 --port 9931
-```
-
-Set `LLM_PROVIDER=openai-local` and `OPENAI_BASE_URL=http://127.0.0.1:9931/v1` in `.env`
-if you need to pin them. The older port still works: with `--port 8080`, set
-`OPENAI_BASE_URL=http://127.0.0.1:8080/v1`; TanCat's explicit default address stays 8080.
+See [configure your LLM](https://github.com/tancat-ai/tancat/blob/main/docs/user/getting-started/configure-llm.md)
+for the ports TanCat checks, probe order and how to pin an address.
 
 ### Azure OpenAI
 
