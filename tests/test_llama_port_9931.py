@@ -413,6 +413,7 @@ def test_docs_and_landing_say_llama_cpp_defaults_to_9931_and_probes_both_ports()
     assert "four" in first_run
     assert "defaults to port 9931" in install and "probes 8080 then 9931" in install
     assert "localhost:8080 and :9931" in env_example
-    assert "current llama.cpp defaults to port 9931" in landing
-    assert "probes both 9931 and 8080" in landing
-    assert "llama.cpp @ localhost:9931 or 8080" in landing
+    assert "9931" not in landing and "8080" not in landing
+    assert "OpenAI-compatible endpoint is all it needs." in landing
+    assert "llama.cpp, Ollama, or LM Studio" in landing
+    assert "Swap models at any time by changing the endpoint." in landing
