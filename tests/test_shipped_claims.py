@@ -28,7 +28,7 @@ the subsection that proved it.
 ## The companion scan, and what it is NOT
 
 `test_no_new_dead_code_outside_the_baseline` runs vulture at ``--min-confidence
-100`` (vulture 2.16, via ``uv run --with vulture``; no package added) and fails on
+100`` (pinned vulture 2.16, via ``uv run --with vulture==2.16``; no package added) and fails on
 anything not on ``scripts/dead_code_baseline.txt``; a baseline entry with no
 current finding is also a failure (staleness). Keys carry the enclosing scope
 (``path: Class.method: finding``) so the same message in a new class cannot
@@ -61,7 +61,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import check_shipped_claims as shipped  # noqa: E402
 
 BASELINE = ROOT / "scripts" / "dead_code_baseline.txt"
-VULTURE_COMMAND = ["uv", "run", "--with", "vulture", "vulture", "src", "--min-confidence", "100"]
+#: Pinned to the version the baseline was recorded with, matching PINNED_VULTURE.
+VULTURE_COMMAND = ["uv", "run", "--with", "vulture==2.16", "vulture", "src", "--min-confidence", "100"]
 SCOPE_RE = re.compile(r"^(?P<indent>\s*)(?:async\s+)?(?:def|class)\s+(?P<name>\w+)")
 GOOD = "tests/test_ci_report.py::test_report_main_writes_comment_payload"
 

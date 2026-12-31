@@ -7,10 +7,10 @@ description: Your first TanCat run - one user story end to end, from paste to ge
 !!! tip "If you have not chosen a model yet"
 
     On a fresh install TanCat looks for a local model server before it shows the
-    settings: llama.cpp on `http://127.0.0.1:9931` (current llama.cpp defaults to
-    port 9931) or `http://127.0.0.1:8080` (older setups and TanCat's launcher),
-    Ollama on `http://127.0.0.1:11434`, and LM Studio on `http://127.0.0.1:1234`,
-    one second each. If one answers, the sidebar offers it - "Use it" saves the
+    settings: llama.cpp on `http://127.0.0.1:8080` then
+    `http://127.0.0.1:9931` (current llama.cpp defaults to port 9931), Ollama on
+    `http://127.0.0.1:11434`, and LM Studio on `http://127.0.0.1:1234`, one
+    second each. If one answers, the sidebar offers it - "Use it" saves the
     provider, base URL and model, and the settings form is already correct. The CLI
     does the same at startup: if a local model answers it prints
     "Found ... - using it." and uses it; if none answers it says so once and points
