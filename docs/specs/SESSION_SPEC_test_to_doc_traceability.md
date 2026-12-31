@@ -165,13 +165,15 @@ The AI-055 ingestion work that traceability builds on (all built + tested this s
 - **Ingestion quality summary** in `src/rag_bundled.py` + `scripts/rag_ingest.py`.
 - **Cause-differentiated skip warning** (`no_engine` / `ocr_no_text` / `ocr_failed`)
   with the install fix (`uv sync --extra ocr`) + docs link.
-- **CI regression test** (`test_lv_docs_no_pages_skipped_regression`) - the durable form
-  of the ingestion tracking.
+- **CI regression test** (`test_sample_docs_no_pages_skipped_regression`; named
+  `test_lv_docs_no_pages_skipped_regression` until the LV= corpus was removed from the
+  public tree on 2026-12-31) - the durable form of the ingestion tracking.
 - **Dedup-key source-in-hash guarantee** tests (two different docs with identical text
   never dedup against each other).
 - Full gate green: 2960 tests pass, ruff clean, mypy clean, eval static 79%+.
 
-**The end-to-end verification (LV docs):** the 3 LV car-insurance PDFs (38,712 + 8,688
+**The end-to-end verification (LV docs, since removed from the public tree on
+2026-12-31):** the 3 LV car-insurance PDFs (38,712 + 8,688
 + 21,702 text chars, **zero full-page scans**, 100 images in cover-and-limits of which
 99 are small logos/icons + 1 big 524x218 graphic) all ingest as "fully ingested" -> 66
 chunks. **The OCR tier had nothing new to add on these docs** (they're all text) - the

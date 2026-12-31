@@ -1,11 +1,11 @@
 """No personal data in the RAG corpus, and none of the class that slipped in (t-1436).
 
-Three documents in ``docs/rag_corpus/lv_docs`` were named ``*_redacted.md`` and were
-not: a real person's car-insurance schedule, amendment letter and certificate, each
-carrying an email address, telephone numbers and postcodes, in a public repository.
-They are synthetic now, and named ``*_synthetic.md`` - a file called "redacted" in a
-public repository tells a reader the opposite of what is true. This test refuses the
-whole class rather than those three strings:
+Three documents in the former ``docs/rag_corpus/lv_docs`` directory were once named
+``*_redacted.md`` and were not: a real person's car-insurance schedule, amendment
+letter and certificate, each carrying an email address, telephone numbers and
+postcodes, in a public repository. They were made synthetic and renamed, and the
+whole LV= directory was later removed from the public tree (2026-12-31). This test
+refuses the whole class across ``docs/rag_corpus`` rather than those three strings:
 
 - an **email address** must be at a reserved domain (``example.com``, ``.org``,
   ``.net`` - RFC 2606);
@@ -13,9 +13,9 @@ whole class rather than those three strings:
 - a **UK postcode** must be one of the reserved examples (``SW1A 1AA``,
   ``EC1A 1BB``).
 
-The only other allowance is the corporate contact details printed inside the three
-insurer PDFs, which are the insurer's own published documents (a switchboard, a data
-protection mailbox, a registered-office postcode) and are public, not personal.
+The corpus now holds only authored sample documents and Playwright documentation, so
+there is no third-party published-document allowance. The only allowance is the
+reserved example values above.
 
 A failure names the **file** and the **kind** only - the value is never printed, so a
 red build cannot republish what it caught.
@@ -55,24 +55,6 @@ DRAMA_NUMBER = re.compile(r"^01632960\d{3}$")
 #: Reserved example postcodes.
 ALLOWED_POSTCODES = {"SW1A1AA", "EC1A1BB"}
 
-#: The insurer's published corporate details, read from the three PDFs already in
-#: the corpus. Public company contact details, not personal data.
-PUBLISHED_CORPORATE = {
-    "gifeedback@lv.co.uk",
-    "gidataprotection@lv.co.uk",
-    "03306785111",
-    "03301239970",
-    "03301239973",
-    "03301239974",
-    "03306785550",
-    "03306785590",
-    "03306785555",
-    "08000234567",
-    "+441202880354",
-    "BH12AT",
-    "GU11DB",
-}
-
 
 def _normalise(value: str) -> str:
     return re.sub(r"[\s-]+", "", value).lower()
@@ -85,30 +67,23 @@ def corpus_files() -> list[Path]:
     return sorted(ROOT / name for name in result.stdout.split() if name.strip())
 
 
-def personal_data_problems(text: str, *, allow_published_corporate: bool = False) -> list[str]:
-    """The kinds of personal data in *text* that are not reserved examples.
-
-    *allow_published_corporate* is for the insurer's own PDFs only: those carry a
-    switchboard, a data-protection mailbox and a registered-office postcode, all
-    printed in a published document. An authored page gets no such allowance - a
-    real postcode in a Markdown file is exactly what this test exists to catch.
-    """
-    allowed = PUBLISHED_CORPORATE if allow_published_corporate else set()
+def personal_data_problems(text: str) -> list[str]:
+    """The kinds of personal data in *text* that are not reserved examples."""
     problems: list[str] = []
 
     for value in EMAIL.findall(text):
         domain = value.rsplit("@", 1)[-1].lower()
-        if domain not in ALLOWED_EMAIL_DOMAINS and _normalise(value) not in allowed:
+        if domain not in ALLOWED_EMAIL_DOMAINS:
             problems.append("email address")
 
     for value in PHONE.findall(text):
         digits = _normalise(value)
-        if not DRAMA_NUMBER.match(digits) and digits not in allowed:
+        if not DRAMA_NUMBER.match(digits):
             problems.append("phone number")
 
     for value in POSTCODE.findall(text):
         compact = _normalise(value).upper()
-        if compact not in ALLOWED_POSTCODES and compact not in allowed:
+        if compact not in ALLOWED_POSTCODES:
             problems.append("postcode")
 
     return problems
@@ -131,7 +106,7 @@ def test_no_personal_data_in_the_corpus_text() -> None:
 
 
 def test_no_personal_data_in_the_corpus_pdfs() -> None:
-    """The three insurer PDFs: corporate contact details only, and they are public."""
+    """The synthetic sample PDFs carry no personal data."""
     pdfplumber = pytest.importorskip("pdfplumber", reason="pdfplumber is in the [pdf] extra")
     files = [path for path in corpus_files() if path.suffix.lower() == ".pdf"]
     assert len(files) >= 3, f"the scan found only {len(files)} PDFs - it is not seeing the corpus"
@@ -140,7 +115,7 @@ def test_no_personal_data_in_the_corpus_pdfs() -> None:
     for path in files:
         with pdfplumber.open(path) as document:
             text = " ".join((page.extract_text() or "") for page in document.pages)
-        for kind in personal_data_problems(text, allow_published_corporate=True):
+        for kind in personal_data_problems(text):
             problems.append(f"{path.relative_to(ROOT).as_posix()}: {kind}")
 
     assert problems == [], _report(problems)
@@ -148,22 +123,22 @@ def test_no_personal_data_in_the_corpus_pdfs() -> None:
 
 def test_the_synthetic_documents_say_they_are_synthetic() -> None:
     """A reader (and the next agent) must not mistake the sample for a real policy."""
-    for name in ("schedule_synthetic.md", "letter_synthetic.md", "certificate_synthetic.md"):
-        text = (CORPUS / "lv_docs" / name).read_text(encoding="utf-8")
+    for name in ("sample_schedule.md", "sample_letter.md", "sample_certificate.md"):
+        text = (CORPUS / "sample_docs" / name).read_text(encoding="utf-8")
         assert "Synthetic example document" in text, f"{name} does not declare itself synthetic"
 
 
 def test_the_synthetic_documents_keep_the_sections_ingestion_exercises() -> None:
     """Same shape as before: the corpus still tests 'personal documents'."""
-    schedule = (CORPUS / "lv_docs" / "schedule_synthetic.md").read_text(encoding="utf-8")
+    schedule = (CORPUS / "sample_docs" / "sample_schedule.md").read_text(encoding="utf-8")
     for marker in ("Policy No.", "Insured from:", "Registration number:", "Cover:", "Excesses"):
         assert marker in schedule, f"the schedule lost its {marker!r} section"
 
-    letter = (CORPUS / "lv_docs" / "letter_synthetic.md").read_text(encoding="utf-8")
+    letter = (CORPUS / "sample_docs" / "sample_letter.md").read_text(encoding="utf-8")
     for marker in ("Policy number", "Effective start date", "Additional premium", "Registration"):
         assert marker in letter, f"the letter lost its {marker!r} section"
 
-    certificate = (CORPUS / "lv_docs" / "certificate_synthetic.md").read_text(encoding="utf-8")
+    certificate = (CORPUS / "sample_docs" / "sample_certificate.md").read_text(encoding="utf-8")
     for marker in ("Certificate Number", "Registration mark", "Date of expiry", "Limitations as to use"):
         assert marker in certificate, f"the certificate lost its {marker!r} section"
 

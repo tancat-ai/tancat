@@ -84,17 +84,27 @@ the product's own `ensure_bundled_seeded()` (the orchestrator's first-run seed):
 golden patterns plus the Playwright docs from `docs/rag_corpus/playwright/`. Nothing else
 is ingested.
 - **Document-fed customer (eval-005 / lv_insurance):** after the same bundled seed, the
-LV documents in `docs/rag_corpus/lv_docs/` are ingested through the product's own
-ingestion functions: Markdown via `src.rag_bundled.load_docs` (`chunk_markdown_file`) and
-PDFs via `src.pdf_ingest.ingest_pdf_directory` (the functions `scripts/rag_ingest.py
---pdfs --docs` uses), added to the same isolated store with `RAGStore.add_docs`. No
-network or OCR fallback is needed; the LV PDFs carry native text.
+synthetic sample documents in `docs/rag_corpus/sample_docs/` are ingested through the
+product's own ingestion functions: Markdown via `src.rag_bundled.load_docs`
+(`chunk_markdown_file`) and PDFs via `src.pdf_ingest.ingest_pdf_directory` (the same
+functions `scripts/rag_ingest.py --pdfs --docs` uses), added to the same isolated store
+with `RAGStore.add_docs`. No network or OCR fallback is needed; the sample PDFs carry
+native text.
+
+Until 2026-12-31 this profile ingested `docs/rag_corpus/lv_docs/`: three real LV=
+car-insurance PDFs and four synthetic documents built around them. The owner decided
+these were third-party documents the project should not distribute from the public tree.
+They were removed on 2026-12-31 and archived privately (outside git);
+`docs/rag_corpus/sample_docs/` is the project-owned synthetic set that keeps the
+document-fed coverage. The recorded baseline legs below were measured with the removed
+corpus, so their historical store strings say `bundled+lv_docs` and cannot be
+reproduced from this tree.
 
 Counts are measured from the store after seeding/ingestion, not taken from flags. The
 leg's `rag_store` column and `run_settings.rag_store` carry the actual value, e.g.
 `bundled:<g> golden + <d> docs` for a no-document leg or
-`bundled+lv_docs:<g> golden + <d> docs` for eval-005 (mixed legs group by store string with
-their story ids). Per-story details live in `run_settings.rag_prep` and evidence
+`bundled+sample_docs:<g> golden + <d> docs` for eval-005 (mixed legs group by store string
+with their story ids). Per-story details live in `run_settings.rag_prep` and evidence
 `e2e/<story>/rag.json`. A `--rag-store` passed on the command line is recorded only as
 `rag_store_declared`, never as the measured value.
 
@@ -178,8 +188,9 @@ errors, and 7 false positives (11.3%). Tests passed median 48 (range 46..48), fa
 median 2 (range 2..4); the only repeat-to-repeat variation was eval-002's test outcomes
 from a site ad overlay. Median generation time 1047.50 s and execution time 608.86 s;
 about 28-29 min wall per repeat (1686.15-1730.30 s wall sum), 1h25m40s overall. RAG:
-eval-005 was `bundled+lv_docs:114 golden + 130 docs` with 9 doc chunks retrieved; every
-other story was `bundled:114 golden + 35 docs` with 0. `e2e-compare
+eval-005 ran on the now-removed LV= document corpus (`bundled+lv_docs:114 golden + 130
+docs` at the time; see RAG preparation for the 2026-12-31 removal) with 9 doc chunks
+retrieved; every other story was `bundled:114 golden + 35 docs` with 0. `e2e-compare
 e2e-2026-12-18-baseline e2e-2026-12-18-baseline` returned 0 (`COMPARABLE: same dataset
 9:f618e7b1155f of 114 placeholders`, no regressions) - a validity/self-compare check,
 not a delta against an earlier baseline.
@@ -218,9 +229,10 @@ stories / 62 conditions / 114 placeholders ran in every repeat and all 27 story-
 `e2e_status: ok`. Every repeat: 62/62 conditions covered, 102/114 placeholders correct
 (89.5%), 62 tests generated and executed, 0 skipped, 0 errors, and 7 false positives
 (11.3%; 8 in r3). Tests passed median 48 (48..49), failed median 14 (13..14). Median
-generation 1124.65 s and execution 689.47 s; 1h34m28s overall. RAG: eval-005
-`bundled+lv_docs:99 golden + 130 docs`, every other story `bundled:99 golden + 35 docs`
-(the deduplicated bundled pack).
+generation 1124.65 s and execution 689.47 s; 1h34m28s overall. RAG: eval-005 ran on the
+now-removed LV= document corpus (`bundled+lv_docs:99 golden + 130 docs` at the time; see
+RAG preparation for the 2026-12-31 removal), every other story `bundled:99 golden + 35
+docs` (the deduplicated bundled pack).
 
 Per-story baseline (identical across all three repeats unless noted; all `e2e_status: ok`):
 

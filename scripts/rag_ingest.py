@@ -19,8 +19,9 @@ Ingests knowledge sources into the RAG vector store:
    placeholder → selector mappings (6 datasets, incl. mock sites).
 2. **Playwright documentation** from ``docs/rag_corpus/playwright/`` —
    curated markdown files chunked by heading.
-3. **PDF domain docs** from ``docs/rag_corpus/lv_docs/`` — insurance
-   policy PDFs parsed with PyMuPDF and chunked by heading.
+3. **PDF domain docs** from ``docs/rag_corpus/sample_docs/`` - synthetic
+   sample policy PDFs owned by the project, parsed with pdfplumber and chunked
+   by heading.
 
 ``--bundled`` seeds exactly the pack that ships with the product and is
 also run automatically on the first generation run (see
@@ -271,7 +272,7 @@ def _run(argv: list[str] | None = None) -> dict[str, object]:
     parser.add_argument(
         "--pdfs",
         action="store_true",
-        help="Ingest PDF domain docs from docs/rag_corpus/lv_docs/ (rebuilds the store)",
+        help="Ingest PDF domain docs from docs/rag_corpus/sample_docs/ (rebuilds the store)",
     )
     parser.add_argument(
         "--bundled",
@@ -355,7 +356,7 @@ def _run(argv: list[str] | None = None) -> dict[str, object]:
     repo_root = Path(__file__).resolve().parent.parent
     dataset_dir = repo_root / "scripts" / "eval" / "dataset"
     docs_dir = repo_root / "docs" / "rag_corpus" / "playwright"
-    pdfs_dir = repo_root / "docs" / "rag_corpus" / "lv_docs"
+    pdfs_dir = repo_root / "docs" / "rag_corpus" / "sample_docs"
 
     result: dict[str, object] = {}
 

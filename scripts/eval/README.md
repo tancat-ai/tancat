@@ -162,9 +162,9 @@ evidence tracker -> `PipelineRunService` execution). Manual/pre-release only; ne
 real local model and browser and records in the same `eval_runs`/`eval_criteria` tables
 under `run_group` + `repeat_group`. Baseline is its own (not the static one); compare with
 `e2e-compare`. RAG preparation mirrors customers: default stories get the bundled seed,
-and eval-005 also ingests `docs/rag_corpus/lv_docs`; the measured store and doc-chunk
-retrieval are recorded on the leg. Full details, metrics, repeatability and known current
-failures: `docs/eval.md`.
+and eval-005 also ingests the project-owned synthetic sample documents in
+`docs/rag_corpus/sample_docs`; the measured store and doc-chunk retrieval are recorded on
+the leg. Full details, metrics, repeatability and known current failures: `docs/eval.md`.
 
 ---
 

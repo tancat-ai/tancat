@@ -55,7 +55,7 @@ Private `_`-helpers — the module's real logic (6 items). Grouped under the pub
 | `"skipped"` | Page was **NOT checked** at all (no OCR engine available) | `"no_engine"` |
 
 The distinction between `"empty"` and `"skipped"` matters for the CI regression
-test (`test_lv_docs_no_pages_skipped_regression`): it asserts 0 `"skipped"`
+test (`test_sample_docs_no_pages_skipped_regression`): it asserts 0 `"skipped"`
 (0 pages not checked) while allowing `"empty"` pages. A blank page is checked
 (OCR ran) → `"empty"`. A lost content page (no engine) → `"skipped"` → test
 goes red.
