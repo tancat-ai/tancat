@@ -346,10 +346,11 @@ def test_run_live_hands_one_skeleton_to_every_leg_and_records_rows(tmp_path: Pat
     assert not backlog.exists(), "a clean run must not open a BACKLOG item"
 
 
-def test_a_diff_opens_a_backlog_item_named_by_the_cell(tmp_path: Path) -> None:
+def test_a_diff_records_one_summary_backlog_row(tmp_path: Path) -> None:
     gate = _load_gate()
     report = gate.Report()
     report.add("live", "streamlit json total", 4, 3)
+    report.add("live", "menu package", 1, 2)
     report.allowed("live", "example", "a", "b")
     report.pending("live", "gate numbers", "a", "b")
     record_path = tmp_path / "2026-12-16-live.json"
@@ -366,10 +367,52 @@ def test_a_diff_opens_a_backlog_item_named_by_the_cell(tmp_path: Path) -> None:
     )
     assert ids == ["B-114"]
     text = backlog.read_text(encoding="utf-8")
+    assert text.count("| B-114 | open | parity |") == 1
+    assert (
+        f"Live parity gate run run-1 (2026-12-16): 2 unexpected differences of 4 comparisons, "
+        f"1 allowed, 1 pending; full DIFF rows in {record_path.as_posix()}"
+    ) in text
+    assert _BACKLOG_SUMMARY_NEXT_STEP_TEXT in text
+    assert "Live parity gate DIFF" not in text
+    assert "streamlit json total" not in text
+    assert "menu package" not in text
+    assert "| B-113 | open | tests | old row | old link |" in text
+
+
+_BACKLOG_SUMMARY_NEXT_STEP_TEXT = "rerun after the differences are fixed; see docs/parity.md"
+
+
+def test_existing_summary_row_is_updated_not_duplicated(tmp_path: Path) -> None:
+    gate = _load_gate()
+    report = gate.Report()
+    report.add("live", "ci_action package", 1, 2)
+    report.allowed("live", "example", "a", "b")
+    report.pending("live", "gate numbers", "a", "b")
+    record_path = tmp_path / "2027-01-01-live.json"
+    backlog = tmp_path / "BACKLOG.md"
+    backlog.write_text(
+        "# Active backlog\n\n"
+        "| ID | State | Area | One-line | Next step / link |\n"
+        "|---|---|---|---|---|\n"
+        "| B-113 | open | tests | old row | old link |\n"
+        "| B-114 | open | parity | Live parity gate run run-1 (2026-12-16): 9 unexpected differences of 9 comparisons, 0 allowed, 0 pending; full DIFF rows in old/live.json | old link |\n",
+        encoding="utf-8",
+    )
+    ids = gate.open_backlog_items(
+        report, record_path=record_path, date="2027-01-01", run_id="run-2", backlog_path=backlog
+    )
+    assert ids == ["B-114"]
+    text = backlog.read_text(encoding="utf-8")
+    assert text.count("Live parity gate run ") == 1
     assert "| B-114 | open | parity |" in text
-    assert "streamlit json total" in text
+    assert (
+        "Live parity gate run run-2 (2027-01-01): 1 unexpected difference of 3 comparisons, 1 allowed, 1 pending"
+        in text
+    )
     assert record_path.as_posix() in text
-    assert "## OLD" not in text
+    assert "run-1" not in text
+    assert "| B-115 |" not in text
+    assert "| B-113 | open | tests | old row | old link |" in text
 
 
 def test_latest_gate_table_replaces_the_marked_block(tmp_path: Path) -> None:
@@ -554,9 +597,12 @@ def test_run_live_returns_1_and_opens_backlog_when_a_cell_differs(tmp_path: Path
     record = json.loads(next(gates.glob("*-live.json")).read_text(encoding="utf-8"))
     assert record["summary"]["unexpected_differences"] >= 1
     text = backlog.read_text(encoding="utf-8")
-    assert "| B-114 | open | parity |" in text
-    assert "Live parity gate DIFF" in text
-    assert "headless_flat exit zero iff green" in text
+    assert text.count("| B-114 | open | parity |") == 1
+    assert "Live parity gate run " in text
+    assert record["run_id"] in text
+    assert "Live parity gate DIFF" not in text
+    assert "headless_flat exit zero iff green" not in text
+    assert record["summary"]["unexpected_differences"] >= 1
 
 
 # ---------------------------------------------------------------------------

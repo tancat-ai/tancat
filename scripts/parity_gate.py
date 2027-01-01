@@ -22,9 +22,9 @@ the local model server's ~36 GB VRAM, one server at a time:
 
 It records rows at fixtures/parity/gates/<UTC-date>-live.json, keeps run
 artefacts under scratch/parity/<run-id>/, updates the Latest live gate table in
-docs/parity.md, and adds an open row to the active table in BACKLOG.md named by
-each DIFF cell. Exit 0 when there is no unexpected difference, 1 when one or
-more DIFF rows exist.
+docs/parity.md, and records ONE open summary row in BACKLOG.md for a failing run
+(updating any existing live-parity summary row), never one row per DIFF cell.
+Exit 0 when there is no unexpected difference, 1 when one or more DIFF rows exist.
 """
 
 from __future__ import annotations
@@ -1407,29 +1407,67 @@ def _next_backlog_id(backlog_text: str) -> int:
     return (max(found) + 1) if found else 1
 
 
+_BACKLOG_SUMMARY_PREFIX = "Live parity gate run "
+_BACKLOG_SUMMARY_NEXT_STEP = "rerun after the differences are fixed; see docs/parity.md"
+
+
+def _backlog_summary_row(report: Report, item_id: str, *, record_path: Path, date: str, run_id: str) -> str:
+    """One summary row for a failing live-parity run; the DIFF rows stay in the record."""
+    unexpected = len(report.failures)
+    comparisons = len(report.rows)
+    allowed = sum(1 for row in report.rows if row.verdict == ALLOWED)
+    pending = sum(1 for row in report.rows if row.verdict == PENDING)
+    noun = "difference" if unexpected == 1 else "differences"
+    one_line = (
+        f"Live parity gate run {run_id} ({date}): {unexpected} unexpected {noun} of "
+        f"{comparisons} comparisons, {allowed} allowed, {pending} pending; full DIFF rows in "
+        f"{record_path.as_posix()}"
+    )
+    return f"| {item_id} | open | parity | {_backlog_cell(one_line)} | {_backlog_cell(_BACKLOG_SUMMARY_NEXT_STEP)} |\n"
+
+
+def _backlog_summary_indexes(lines: list[str]) -> list[int]:
+    """Return indexes of live-parity summary rows (area parity + summary wording)."""
+    indexes: list[int] = []
+    for index, line in enumerate(lines):
+        if not (line.startswith("| ") and line.endswith(" |")):
+            continue
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        if len(cells) == 5 and cells[2] == "parity" and cells[3].startswith(_BACKLOG_SUMMARY_PREFIX):
+            indexes.append(index)
+    return indexes
+
+
 def open_backlog_items(report: Report, *, record_path: Path, date: str, run_id: str, backlog_path: Path) -> list[str]:
-    """Add one open row to the active BACKLOG.md table per DIFF, named by the cell."""
+    """Record ONE open summary row for a failing live run; update an existing summary row."""
     if not report.failures:
         return []
     text = backlog_path.read_text(encoding="utf-8") if backlog_path.is_file() else ""
-    next_id = _next_backlog_id(text)
-    opened: list[str] = []
-    rows: list[str] = []
-    for row in report.failures:
-        item_id = f"B-{next_id:03d}"
-        next_id += 1
-        name = f"{row.axis}/{row.artefact}"
-        opened.append(item_id)
-        one_line = f"Live parity gate DIFF: {name} (expected {row.expected}, got {row.actual})"
-        link = f"run {run_id} on {date}; rows `{record_path.as_posix()}`"
-        rows.append(f"| {item_id} | open | parity | {_backlog_cell(one_line)} | {_backlog_cell(link)} |\n")
+    lines = text.splitlines()
+    summary_indexes = _backlog_summary_indexes(lines)
+    if summary_indexes:
+        update_index = summary_indexes[0]
+        item_id = lines[update_index].strip("|").split("|")[0].strip()
+        row = _backlog_summary_row(report, item_id, record_path=record_path, date=date, run_id=run_id)
+        out: list[str] = []
+        for index, line in enumerate(lines):
+            if index == update_index:
+                out.append(row.rstrip("\n"))
+            elif index in summary_indexes:
+                continue
+            else:
+                out.append(line)
+        backlog_path.write_text("\n".join(out) + "\n", encoding="utf-8")
+        return [item_id]
+    item_id = f"B-{_next_backlog_id(text):03d}"
+    row = _backlog_summary_row(report, item_id, record_path=record_path, date=date, run_id=run_id)
     if "| ID | State | Area | One-line | Next step / link |" in text:
-        new_text = text.rstrip() + "\n" + "".join(rows)
+        new_text = text.rstrip() + "\n" + row
     else:
         prefix = text.rstrip() + "\n\n" if text.strip() else "# Active backlog\n\n"
-        new_text = prefix + _BACKLOG_HEADER + "".join(rows)
+        new_text = prefix + _BACKLOG_HEADER + row
     backlog_path.write_text(new_text, encoding="utf-8")
-    return opened
+    return [item_id]
 
 
 # ---------------------------------------------------------------------------
