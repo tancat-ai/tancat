@@ -124,6 +124,32 @@ MUST NOT be compared:
   `%USERPROFILE%/llama.ccp config/launch_qwen3.8.ps1` (add `-Rocm` on this machine; set
   `PARITY_LLM_LAUNCHER` to name another launcher in the record).
 
+### Generation parity (story -> requirements -> plan -> skeleton) - added 2027-01-01
+
+The live gate freezes one skeleton, so it never compares the generation stage. `tests/test_generation_parity.py`
+closes that gap deterministically: one plain unnumbered story and one local mock site run through the five
+legs (headless flat, headless POM, Streamlit service layer with `PipelineRunService`, CLI menu through
+`src/cli/pipeline_runner`, CI action through `action/entrypoint.sh`) against the canned model in
+`scripts/fake_llm.py` with request recording. It compares the ordered model requests (every payload field:
+model, system/user messages, stream, temperature, max_tokens, chat_template_kwargs) and the outputs
+(requirements rows, plan projection, skeleton code, stable package facts; flat test source byte-for-byte,
+POM layout allowed). The Action has no criteria input while UI/menu parse the plain story into `1. <story>`;
+the test asserts that exact input-shape difference in the analyzer user message and requires every other
+field to match. The test-table path is excluded: headless/CI have no table, and confirmed `Txx` rows add
+`TestTableExpander` calls; it is a UI/menu-only variant. Paths, run ids, timing, progress text, response
+metadata and resolution-stage requests are noise.
+
+The prompt guard is `tests/test_prompt_builder.py::test_shared_generation_prompts_match_golden_hashes`, with
+SHA-256 hashes in `tests/fixtures/generation_prompts_golden.json`: the LLMClient default system prompt,
+SpecAnalyzer and TestTableExpander system prompts, and both PromptBuilder skeleton templates. A failure names
+the changed prompt; update the golden only for a deliberate change and explain why.
+
+This is deterministic and not in the live gate because a real model cannot give identical answers twice.
+First proven 2027-01-01. Inspect or rerun when changing `src/prompt_builder.py`, `src/llm_client.py`,
+`src/orchestrator.py`, `src/spec_analyzer.py`, `src/test_table.py`, `src/test_generator.py`,
+`src/ui_pipeline.py`, `src/cli/headless.py`, `src/cli/pipeline_runner.py`, `action/entrypoint.sh` or
+the canned responses in `scripts/fake_llm.py`.
+
 ### CI surface - facts and deliberate differences (j-0452)
 
 The CI action's run now goes through `PipelineRunService` (`action/run_package.py`, called by

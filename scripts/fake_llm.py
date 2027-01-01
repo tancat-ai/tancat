@@ -249,12 +249,31 @@ class FakeLLMHandler(BaseHTTPRequestHandler):
             return
         self._send_json({"error": {"message": f"not found: {self.path}"}}, status=404)
 
+    def _record_request(self, body_text: str) -> None:
+        """Append this chat request to the owning server's recorder, when enabled."""
+        server = self.server
+        requests = getattr(server, "recorded_requests", None)
+        if requests is None:
+            return
+        try:
+            body: Any = json.loads(body_text)
+        except json.JSONDecodeError:
+            body = body_text
+        record = {"path": self.path, "body": body}
+        lock = getattr(server, "requests_lock", None)
+        if lock is not None:
+            with lock:
+                requests.append(record)
+        else:
+            requests.append(record)
+
     def do_POST(self) -> None:  # noqa: N802 (http.server API)
         if self.path not in ("/v1/chat/completions", "/chat/completions"):
             self._send_json({"error": {"message": f"not found: {self.path}"}}, status=404)
             return
         length = int(self.headers.get("Content-Length", 0))
         body_text = self.rfile.read(length).decode("utf-8", errors="replace")
+        self._record_request(body_text)
         content = self._select_response(body_text)
         self._send_json(
             {
@@ -270,7 +289,22 @@ class FakeLLMHandler(BaseHTTPRequestHandler):
 
     def _select_response(self, body_text: str) -> str:
         """Pick the canned response for the pipeline call being made."""
-        is_ecommerce = "ecommerce" in body_text or "add them to my cart" in body_text or "cart" in body_text.lower()
+        # Detect the ecommerce story from the USER text only. The SpecAnalyzer
+        # system prompt itself mentions "add to cart" / "cart" in its splitting
+        # rules, so a whole-body substring check made the generic canned
+        # responses unreachable for every non-ecommerce story.
+        try:
+            parsed = json.loads(body_text)
+        except json.JSONDecodeError:
+            parsed = {}
+        messages = parsed.get("messages") if isinstance(parsed, dict) else None
+        user_text = "\n".join(
+            str(message.get("content", ""))
+            for message in (messages or [])
+            if isinstance(message, dict) and message.get("role") == "user"
+        )
+        lowered_user = user_text.lower()
+        is_ecommerce = "ecommerce" in lowered_user or "add them to my cart" in lowered_user
         if "QA Test Analyst" in body_text:
             return json.dumps(ECOMMERCE_CONDITIONS if is_ecommerce else GENERIC_CONDITIONS)
         target = _find_target_url(body_text)
@@ -302,16 +336,40 @@ class FakeLLMHandler(BaseHTTPRequestHandler):
 
 
 class FakeLLMServer:
-    """Threading HTTP server that fakes an OpenAI-compatible LLM endpoint."""
+    """Threading HTTP server that fakes an OpenAI-compatible LLM endpoint.
 
-    def __init__(self, port: int = 0) -> None:
+    ``record_requests=True`` keeps every ``POST /chat/completions`` request as
+    ``{"path": ..., "body": <parsed JSON>}`` in arrival order, so a test can
+    compare the exact model request fields across callers. Recording is off by
+    default so existing callers keep their old behaviour.
+    """
+
+    def __init__(self, port: int = 0, *, record_requests: bool = False) -> None:
         self._httpd = ThreadingHTTPServer(("127.0.0.1", port), FakeLLMHandler)
+        self._httpd.recorded_requests = [] if record_requests else None  # type: ignore[attr-defined]
+        self._httpd.requests_lock = threading.Lock()  # type: ignore[attr-defined]
         self._thread = threading.Thread(target=self._httpd.serve_forever, daemon=True)
 
     @property
     def url(self) -> str:
         # We always bind "127.0.0.1" explicitly — no need to unpack server_address.
         return f"http://127.0.0.1:{self._httpd.server_address[1]}"
+
+    @property
+    def requests(self) -> list[dict[str, Any]]:
+        """Recorded chat-completion requests, in order (empty when recording is off)."""
+        recorded = getattr(self._httpd, "recorded_requests", None)
+        if recorded is None:
+            return []
+        with self._httpd.requests_lock:  # type: ignore[attr-defined]
+            return list(recorded)
+
+    def clear_requests(self) -> None:
+        """Drop recorded requests so the next leg starts from an empty trace."""
+        recorded = getattr(self._httpd, "recorded_requests", None)
+        if recorded is not None:
+            with self._httpd.requests_lock:  # type: ignore[attr-defined]
+                recorded.clear()
 
     def __enter__(self) -> FakeLLMServer:
         self.start()

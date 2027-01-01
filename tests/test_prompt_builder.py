@@ -273,3 +273,66 @@ def test_utils_prompts_carry_the_specificity_rule() -> None:
     assert "SPECIFICITY" in single
     template = get_skeleton_prompt_template()
     assert "SPECIFICITY" in template
+
+
+# ---------------------------------------------------------------------------
+# Golden guard: shared generation prompts must not drift by accident
+# ---------------------------------------------------------------------------
+
+
+def _shared_generation_prompts() -> dict[str, str]:
+    """Every shared prompt used between story input and skeleton generation."""
+    from src.llm_client import LLMClient
+    from src.spec_analyzer import SpecAnalyzer
+    from src.test_table import TestTableExpander
+
+    single = build_single_condition_prompt(
+        user_story=STORY,
+        conditions_block="- [TC-01] Create account\n- [TC-02] Select Car Insurance",
+        known_urls_block=URLS,
+        target_condition_ref="TC-01",
+        target_condition_text="Create account",
+        target_condition_expected="Account created",
+    )
+    skeleton = build_skeleton_prompt(
+        user_story=STORY,
+        conditions=CONDITIONS,
+        known_urls_block=URLS,
+        expected_count=3,
+    )
+    return {
+        "llm_client_default_system_prompt": LLMClient.DEFAULT_SYSTEM_INSTRUCTION,
+        "spec_analyzer_system_prompt": SpecAnalyzer.SYSTEM_PROMPT,
+        "test_table_expander_system_prompt": TestTableExpander.SYSTEM_PROMPT,
+        "skeleton_generation_prompt": _render(skeleton).text,
+        "single_condition_generation_prompt": _render(single).text,
+    }
+
+
+def test_shared_generation_prompts_match_golden_hashes() -> None:
+    """Fail on any unintended change to the shared generation prompts.
+
+    The golden hashes live in ``tests/fixtures/generation_prompts_golden.json``.
+    A prompt change is allowed, but it must be deliberate: update the hash and
+    explain why in the commit.
+    """
+    import hashlib
+    import json
+    from pathlib import Path
+
+    golden_path = Path(__file__).resolve().parent / "fixtures" / "generation_prompts_golden.json"
+    golden = json.loads(golden_path.read_text(encoding="utf-8"))["prompts"]
+    actual = {
+        name: hashlib.sha256(text.encode("utf-8")).hexdigest() for name, text in _shared_generation_prompts().items()
+    }
+    assert set(actual) == set(golden), (
+        f"generation prompt golden keys changed: expected {sorted(golden)}, got {sorted(actual)}"
+    )
+    changed = [name for name in sorted(golden) if actual[name] != golden[name]]
+    if changed:
+        details = "\n".join(f"  {name}: expected {golden[name]}, got {actual[name]}" for name in changed)
+        raise AssertionError(
+            "A shared generation prompt changed. If this change is intentional, update "
+            "tests/fixtures/generation_prompts_golden.json and explain why in the commit; "
+            "otherwise revert the prompt change.\n" + details
+        )
