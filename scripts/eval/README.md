@@ -403,12 +403,12 @@ element.
 
 | Metric | Value |
 |--------|-------|
-| Stories | 8 |
-| Placeholders | 96 |
-| Resolution accuracy (static — CI gate) | **94.8%** (91/96) |
+| Stories | 9 |
+| Placeholders | 97 |
+| Resolution accuracy (static - CI gate) | **93.8%** (91/97) |
 
 Per-story (static, RAG-off frozen dumps): saucedemo 18/20, automationexercise 7/8,
-demoqa 8/8, theinternet 7/7, lv_insurance 24/24, ecommerce 14/16 (88%), banking 13/13,
+demoqa 8/8, theinternet 7/7, lv_insurance 24/25, ecommerce 14/16 (88%), banking 13/13,
 banking-eval-008 0/0 (no captured code → counted as 0).
 
 The static figure fell from 97.9% (94/96) to 94.8% (91/96) after three goldens
@@ -424,8 +424,15 @@ every case: the figures recover when the captures are regenerated. The **live he
 gate is the one that improves** (+2 on both kept runs: 81/113 -> 83/113 and
 85/113 -> 87/113).
 
+The baseline was refreshed again after t-1185 added the eval-005 date-of-birth
+golden (24 -> 25 placeholders in eval-005). The frozen static capture has no
+`#dob` call, so the static run records 91/97 (93.8%) and eval-005 24/25. This is
+the same stale-capture precedent as the B-101 baseline refresh above: the
+baseline records the corrected goldens, while the frozen captures await a
+separate regeneration.
+
 Baseline file: `scripts/eval/baseline.json` (refreshed from a static run against the
-corrected goldens).
+corrected goldens and the t-1185 date-of-birth golden).
 
 To refresh scraped data: `python scripts/eval/eval_resolver.py --mode pipeline`
 
