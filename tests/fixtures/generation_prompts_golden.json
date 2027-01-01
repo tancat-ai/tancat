@@ -1,0 +1,11 @@
+{
+  "description": "Golden SHA-256 hashes of the shared generation prompts. If one of these changes intentionally, update the hash and state why in the commit.",
+  "hash": "sha256",
+  "prompts": {
+    "llm_client_default_system_prompt": "62c338ee2c22d285cdc655b2dbab0d489c50dc027698f302523c58c8fc921688",
+    "spec_analyzer_system_prompt": "2d06cda7a0fbcc77e0edadd146d3cb21e88eb6213651bcb5c9f173a8d6378c22",
+    "test_table_expander_system_prompt": "6426cef6426777882365a03d285489c5b17cc74c357c8a475ef4ccdcdf597354",
+    "skeleton_generation_prompt": "343c1f294a887a5214e53f36b14b827c385332411bb2b0e4da212acf573a8030",
+    "single_condition_generation_prompt": "150d2b2154bac0d6ea121b83f228a245df0b1b86dc3998e8d676ed3a7fb9b98a"
+  }
+}
