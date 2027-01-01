@@ -253,7 +253,14 @@ pre-v1 checklist (`docs/private/PRE_V1_CHECKS.md`, not part of this public repo)
 <!-- LIVE-GATE:START -->
 | Field | Value |
 |---|---|
-| Status | Not run yet - run `python scripts/parity_gate.py --live` with the local model server up |
+| Date (UTC) | 2027-01-01 |
+| Run id | 20270101T130156Z |
+| Base commit | 816ff395975e |
+| Model / provider | Qwen3.8-27B-UD-Q4_K_XL (GGUF) / openai-local |
+| Backend / launcher | llama.cpp / launch_qwen3.8.ps1 (Vulkan) |
+| Wall time | 242.5 s |
+| Result | 140 unexpected difference(s) of 326 comparisons |
+| Rows record | `fixtures/parity/gates/2027-01-01-live.json` |
 <!-- LIVE-GATE:END -->
 
 ## Adding a comparison
