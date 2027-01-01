@@ -16,7 +16,7 @@ Usage:
 Requires an LLM on :8080 (or :1234) for the ``full`` pass and a reachable
 ``https://automationexercise.com/``. Exit code is non-zero if any step fails.
 
-Full output is logged to scripts/archive/cli_snapshots/cli_walkthrough_<ts>.log
+Full output is logged to scratch/cli_snapshots/cli_walkthrough_<ts>.log
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SNAPSHOT_DIR = REPO_ROOT / "scripts" / "archive" / "cli_snapshots"
+SNAPSHOT_DIR = REPO_ROOT / "scratch" / "cli_snapshots"
 CLI_CMD = [sys.executable, "-u", "-m", "cli.main"]
 
 # ── User story used by the full pass (2 criteria → fast LLM calls) ─────────

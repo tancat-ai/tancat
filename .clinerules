@@ -10,8 +10,7 @@
 - **Memory Bank**: Files at project root. Use native file writing (not MCP tools).
 
 ## Debugging
-- **Preferred**: `notebooks/debug_pipeline.ipynb` for placeholder/scraper issues.
-- **Fallback**: `scripts/debug/debug_pipeline.py`.
+- **Preferred**: `scripts/debug.py` or `scripts/debug/debug_pipeline.py` for placeholder/scraper issues.
 - **E2E**: `scripts/uat/uat_automationexercise.py` after placeholder fixes.
 
 ## Terminal Rules

@@ -447,10 +447,12 @@ class TestKnownLimits:
 class TestTheScopeReport:
     """t-1376: counts are measured, never hardcoded, and absent directories are not claimed."""
 
-    def test_the_report_counts_what_is_there(self) -> None:
-        lines = "\n".join(shipped.scope_report(ROOT, "docs"))
+    def test_the_report_counts_what_is_there(self, tmp_path: Path) -> None:
+        (tmp_path / "docs" / "plans").mkdir(parents=True)
+        (tmp_path / "docs" / "plans" / "note.md").write_text("> **Status:** planned\n", encoding="utf-8")
+        lines = "\n".join(shipped.scope_report(tmp_path, "docs"))
         plans = next(line for line in lines.splitlines() if "plans/" in line)
-        assert "page(s)" in plans and "status line(s)" in plans
+        assert "1 page(s)" in plans and "1 status line(s)" in plans
         assert "design records" in plans
 
     def test_an_absent_directory_is_not_reported(self, tmp_path: Path) -> None:

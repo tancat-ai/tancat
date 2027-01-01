@@ -302,18 +302,6 @@ python scripts/maintenance/private_content_guard.py --check-private  # blocking 
 
 ---
 
-## archive/
-
-Archived scripts from previous debugging sessions. Not executed, kept for reference.
-
-| Folder | Contents |
-|--------|----------|
-| `archive/debug_scripts/` | One-off debug scripts, old comparison tools, POM debug scripts |
-| `archive/cli_snapshots/` | Terminal output snapshots from CLI debugging sessions |
-| `archive/misc/` | One-time migration scripts, old result files |
-
----
-
 *Last updated: 2026-07-15*
 
 ## ci_action_selftest.py — Local Docker Self-Test for the CI Action

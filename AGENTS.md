@@ -67,7 +67,6 @@ tests/                       # Unit tests FOR the tool
 generated_tests/             # OUTPUT — tests produced by the tool
 docs/                        # Documentation hub
 scripts/                     # Utility and UAT scripts
-notebooks/                   # Interactive debugging notebooks
 ```
 
 Full directory tree: see `docs/reference/agents_archive.md` §4.
@@ -301,7 +300,7 @@ step ids and evidence paths. Do not copy a score into it, and do not create a th
 
 ### Script maintenance
 - Scripts live in `scripts/` — new scripts go in root, targeted tools in `scripts/debug/`
-- One-off debug scripts → archive to `scripts/archive/debug_scripts/`
+- One-off debug scripts that served their purpose move to the gitignored `docs/private/moved-from-public-<date>/` archive (copy first; never commit `docs/private/`); active scratch stays in `scratch/`
 - Update `scripts/README.md` when adding new scripts
 - CI runs `smoke.py` on every push (Gate 0) — keeps resolver/parsing checks enforced
 

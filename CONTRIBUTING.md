@@ -67,14 +67,13 @@ contents of `docs/private/`. It fails with the file, line and match when it find
 
 - local user-profile paths (Windows and macOS home paths; Linux home paths in
   fixture or evidence files) in tracked text files, including root docs,
-  notebooks, tests and source;
+  tests and source;
 - old personal-handle repository links;
 - the removed private ops files and any reference to their paths;
 - a tracked file under `docs/private/` (the private directory must stay untracked and gitignored);
 - an absolute Windows, macOS or Linux home path in a tracked fixture, evidence
   file or committed run output (`fixtures/`, `docs/`, `exported_tests/`,
-  `generated_tests/`, `screenshots/`, `evidence/`, `training_data/`,
-  `scripts/archive/`);
+  `generated_tests/`, `screenshots/`, `evidence/`);
 - an XML/HTML `hostname` attribute;
 - the current user's name (derived from the environment at check time) or the
   current machine name in run output;
