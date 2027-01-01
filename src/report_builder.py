@@ -10,6 +10,7 @@ alternative locators, available page elements, and screenshot paths).
 
 from __future__ import annotations
 
+import ast
 import html as _html
 import json
 import re
@@ -98,12 +99,37 @@ _EVIDENCE_MARKER_RE = re.compile(
 _TEST_DEF_RE = re.compile(r"^def\s+(test_[A-Za-z0-9_]+)\s*\(", re.MULTILINE)
 
 
+def _module_criteria_map(code: str) -> dict[str, dict[str, str]]:
+    """Read the pipeline's module-level ``EVIDENCE_CRITERIA`` mapping safely."""
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return {}
+    for node in tree.body:
+        if not isinstance(node, ast.Assign):
+            continue
+        if not any(isinstance(target, ast.Name) and target.id == "EVIDENCE_CRITERIA" for target in node.targets):
+            continue
+        try:
+            value = ast.literal_eval(node.value)
+        except ValueError, SyntaxError:
+            return {}
+        if not isinstance(value, dict):
+            return {}
+        result: dict[str, dict[str, str]] = {}
+        for key, entry in value.items():
+            if isinstance(entry, dict):
+                result[str(key)] = {str(k): str(v) for k, v in entry.items() if isinstance(v, str)}
+        return result
+    return {}
+
+
 def _source_test_metadata(package_dir: str | Path) -> dict[str, dict[str, str]]:
-    """Read condition_ref/story_ref/file from test source decorators.
+    """Read condition_ref/story_ref/criterion/file from test source.
 
     Generation-time reports and packages without a sidecar can still know the
-    real condition and story each test declares. Returns a map keyed by the
-    base test name (pytest's parameter suffix stripped).
+    real condition, story and criterion each test declares. Returns a map keyed
+    by the base test name (pytest's parameter suffix stripped).
     """
     metadata: dict[str, dict[str, str]] = {}
     package = Path(package_dir)
@@ -114,6 +140,7 @@ def _source_test_metadata(package_dir: str | Path) -> dict[str, dict[str, str]]:
             code = path.read_text(encoding="utf-8")
         except OSError:
             continue
+        criteria_map = _module_criteria_map(code)
         refs: dict[str, tuple[str, str]] = {}
         for match in _EVIDENCE_MARKER_RE.finditer(code):
             args = match.group("args")
@@ -126,9 +153,11 @@ def _source_test_metadata(package_dir: str | Path) -> dict[str, dict[str, str]]:
             rel = path.name
         for name in _TEST_DEF_RE.findall(code):
             condition_ref, story_ref = refs.get(name, ("", ""))
+            criterion = str((criteria_map.get(condition_ref) or {}).get("criterion") or "")
             metadata[_normalise_test_name(name)] = {
                 "condition_ref": condition_ref,
                 "story_ref": story_ref,
+                "criterion": criterion,
                 "test_file": rel,
             }
     return metadata
@@ -325,7 +354,7 @@ def build_report_dicts(
         results.append(
             {
                 "test_name": description,
-                "criterion": str(evidence_test.get("criterion") or description),
+                "criterion": str(evidence_test.get("criterion") or source_info.get("criterion") or description),
                 "condition_ref": condition_ref,
                 # t-1804: the generated test itself - a stable pytest node name and its file.
                 "test_id": test_id,

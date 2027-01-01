@@ -122,7 +122,9 @@ MUST NOT be compared:
   under `scratch/parity/<run-id>/`, gitignored). It is not a per-PR job: roughly 15-25 minutes and
   ~36 GB VRAM for the local 27B model. Documented launcher:
   `%USERPROFILE%/llama.ccp config/launch_qwen3.8.ps1` (add `-Rocm` on this machine; set
-  `PARITY_LLM_LAUNCHER` to name another launcher in the record).
+  `PARITY_LLM_LAUNCHER` to name another launcher in the record). Axis 3 timing is recorded as
+  allowed rows and never fails: wall duration and JUnit suite time are read from the run's
+  `run.json` `outcome.duration_s`, and Jira's per-test sum may differ.
 
 ### Generation parity (story -> requirements -> plan -> skeleton) - added 2027-01-01
 

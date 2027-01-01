@@ -306,3 +306,38 @@ def test_write_run_artifacts_rejects_an_async_generated_test(tmp_path: Path) -> 
         writer.write_run_artifacts(run_result=run_result, story_text="Checkout flow")
 
     assert list(tmp_path.iterdir()) == []
+
+
+def test_flat_package_without_page_objects_has_no_pages_dir(tmp_path: Path) -> None:
+    """A flat package with no page objects stays one test file, no pages/ (j-0617)."""
+    writer = PipelineArtifactWriter(output_dir=str(tmp_path))
+    run_result = PipelineRunResult(
+        skeleton_code="",
+        final_code="from playwright.sync_api import Page\n\ndef test_flat(page: Page):\n    pass\n",
+        pages_to_scrape=["https://example.com/"],
+        scraped_pages={"https://example.com/": []},
+        pom_mode=False,
+    )
+
+    artifact_set = writer.write_run_artifacts(run_result=run_result, story_text="Flat flow")
+    package_dir = Path(artifact_set.test_file_path).parent
+
+    assert not (package_dir / "pages").exists()
+    assert artifact_set.page_object_paths == []
+
+
+def test_pom_package_keeps_pages_dir_even_without_page_objects(tmp_path: Path) -> None:
+    """POM keeps the pages/ layout; only flat without page objects drops it."""
+    writer = PipelineArtifactWriter(output_dir=str(tmp_path))
+    run_result = PipelineRunResult(
+        skeleton_code="",
+        final_code="from playwright.sync_api import Page\n\ndef test_pom(page: Page):\n    pass\n",
+        pages_to_scrape=["https://example.com/"],
+        scraped_pages={"https://example.com/": []},
+        pom_mode=True,
+    )
+
+    artifact_set = writer.write_run_artifacts(run_result=run_result, story_text="POM flow")
+    package_dir = Path(artifact_set.test_file_path).parent
+
+    assert (package_dir / "pages" / "__init__.py").is_file()

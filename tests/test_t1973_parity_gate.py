@@ -214,16 +214,23 @@ def test_ci_leg_runs_entrypoint_with_inputs_and_parity_seam(tmp_path: Path, monk
         )
         return SimpleNamespace(returncode=1, stdout="out", stderr="err")
 
+    git_root = tmp_path / "Git"
+    (git_root / "bin").mkdir(parents=True)
+    (git_root / "usr" / "bin").mkdir(parents=True)
+    fake_bash = git_root / "bin" / "bash.exe"
+    fake_bash.write_text("", encoding="utf-8")
+    monkeypatch.setenv("PARITY_BASH", str(fake_bash))
     monkeypatch.setattr(gate.subprocess, "run", fake_subprocess_run)
-    monkeypatch.setattr(gate.shutil, "which", lambda name: f"/usr/bin/{name}")
     leg = gate.run_ci_leg(ctx)
     env = calls["env"]
-    assert calls["cmd"][0] == "bash"
+    assert calls["cmd"][0] == str(fake_bash)
     assert env["INPUT_MODE"] == "generate-and-run"
-    assert env["INPUT_STORY"] == str(ctx.story_file)
+    assert env["GITHUB_WORKSPACE"] == gate.REPO_ROOT.resolve().as_posix()
+    assert env["INPUT_STORY"] == ctx.story_file.resolve().as_posix()
     assert env["INPUT_ADAPT"] == "false"
-    assert env["TANCAT_PARITY_SKELETON_FILE"] == str(ctx.skeleton_file)
-    assert env["TANCAT_PARITY_CONDITIONS_FILE"] == str(ctx.conditions_file)
+    assert env["TANCAT_PARITY_SKELETON_FILE"] == ctx.skeleton_file.resolve().as_posix()
+    assert env["TANCAT_PARITY_CONDITIONS_FILE"] == ctx.conditions_file.resolve().as_posix()
+    assert str(git_root / "usr" / "bin") in env["PATH"]
     assert leg.exit_code == 1
     assert set(leg.formats) == {"markdown", "json", "html"}
     assert (leg.package_dir / "test_a.py").is_file()
@@ -232,6 +239,161 @@ def test_ci_leg_runs_entrypoint_with_inputs_and_parity_seam(tmp_path: Path, monk
     assert leg.evidence_dir.is_dir(), "copied CI evidence was not at the resolver path (d-0362)"
     assert (leg.evidence_dir / "test_a.evidence.json").is_file()
     assert not (PROJECT_ROOT / env["INPUT_WORKSPACE"]).exists(), "the ignored CI scratch workspace was left behind"
+
+
+def test_ci_bash_resolution_skips_windows_wsl_stub(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    gate = _load_gate()
+    git_root = tmp_path / "Git"
+    (git_root / "bin").mkdir(parents=True)
+    (git_root / "usr" / "bin").mkdir(parents=True)
+    fake_bash = git_root / "bin" / "bash.exe"
+    fake_bash.write_text("", encoding="utf-8")
+    monkeypatch.delenv("PARITY_BASH", raising=False)
+    monkeypatch.setattr(gate, "_ci_bash_candidates", lambda: [fake_bash])
+    monkeypatch.setattr(gate.shutil, "which", lambda name: "C:/Windows/System32/bash.exe")
+    assert gate._resolve_ci_bash() == fake_bash
+    assert gate._git_usr_bin(fake_bash) == git_root / "usr" / "bin"
+
+    # The WSL-stub refusal must be exercised on every OS, not skipped on Linux.
+    monkeypatch.setattr(gate, "_ci_bash_candidates", lambda: [])
+    monkeypatch.setattr(gate.os, "name", "nt")
+    with pytest.raises(RuntimeError, match="Git Bash is required"):
+        gate._resolve_ci_bash()
+
+
+def test_menu_leg_saves_stdout_stderr_and_error_note(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    gate = _load_gate()
+    ctx = _ctx(tmp_path, gate)
+
+    async def fake_menu_pipeline(session: Any, *, prebuilt_skeleton: str | None = None) -> None:
+        print("menu stdout marker")
+        print("menu stderr marker", file=sys.stderr)
+        session.pipeline_error = "Could not use your model server at http://127.0.0.1:8080."
+        session.pipeline_saved_path = ""
+
+    monkeypatch.setattr("src.cli.pipeline_runner.run_pipeline", fake_menu_pipeline)
+    monkeypatch.setattr("src.cli.pipeline_runner.run_generated_tests", lambda session, rerun_failed=False: None)
+    monkeypatch.setattr("src.cli.pipeline_runner.generate_reports", lambda session: None)
+    leg = gate.run_menu_leg(ctx)
+    assert leg.note == "Could not use your model server at http://127.0.0.1:8080."
+    assert "menu stdout marker" in (leg.work_dir / "menu.out").read_text(encoding="utf-8")
+    assert "menu stderr marker" in (leg.work_dir / "menu.err").read_text(encoding="utf-8")
+
+
+def test_live_record_includes_leg_notes(tmp_path: Path) -> None:
+    gate = _load_gate()
+    leg = gate.LegResult(
+        name="menu",
+        surface="cli_menu",
+        mode="flat",
+        work_dir=tmp_path,
+        package_dir=tmp_path / "missing",
+        evidence_dir=tmp_path / "missing-evidence",
+        exit_code=1,
+        note="Could not use your model server",
+    )
+    record = gate.build_live_record(
+        run_id="r1",
+        date="2027-01-01",
+        base_commit="abc",
+        model_name="m",
+        provider="openai-local",
+        model_info={"base_url": "http://127.0.0.1:9999", "backend": "llama.cpp", "launcher": "x", "models": ["m"]},
+        wall_time_s=1.0,
+        report=gate.Report(),
+        legs=[leg],
+    )
+    assert record["legs"] == [
+        {
+            "name": "menu",
+            "surface": "cli_menu",
+            "mode": "flat",
+            "exit_code": 1,
+            "note": "Could not use your model server",
+        }
+    ]
+
+
+def test_leg_run_duration_reads_outcome_duration(tmp_path: Path) -> None:
+    gate = _load_gate()
+    package = tmp_path / "runs" / "r1" / "package"
+    package.mkdir(parents=True)
+    (package.parent / "run.json").write_text(
+        json.dumps({"run_id": "r1", "duration_s": 1.0, "outcome": {"duration_s": 12.34}}),
+        encoding="utf-8",
+    )
+    leg = gate.LegResult(
+        name="leg",
+        surface="headless",
+        mode="flat",
+        work_dir=tmp_path,
+        package_dir=package,
+        evidence_dir=package.parent / "evidence",
+    )
+    assert gate._leg_run_duration(leg) == 12.34
+
+
+def test_timing_rows_are_allowed_not_differences(tmp_path: Path) -> None:
+    gate = _load_gate()
+    check = _load_check()
+    ctx = _ctx(tmp_path, gate)
+    leg = _fake_leg(gate, check, "headless_flat", "headless", "flat", ctx)
+    report = gate.Report()
+    gate.check_leg_s_formats(leg, report)
+    timing_rows = [r for r in report.rows if "duration" in r.artefact or "suite time" in r.artefact]
+    assert timing_rows
+    assert all(r.verdict == "allowed" for r in timing_rows)
+    assert not [r for r in report.failures if "duration" in r.artefact or "suite time" in r.artefact]
+
+
+def test_csv_verdict_is_compared_to_run_level_verdict(tmp_path: Path) -> None:
+    gate = _load_gate()
+    package = tmp_path / "package"
+    evidence = tmp_path / "evidence"
+    package.mkdir()
+    evidence.mkdir()
+    sidecar = {
+        "schema_version": "1.0",
+        "test": {
+            "name": "test_a",
+            "condition_ref": "TC-01",
+            "story_ref": "S01",
+            "status": "passed",
+            "duration_s": 1.0,
+            "criterion": "Open the Products page.",
+            "verification": {"label": "verified by element"},
+            "verdict": {"status": "passed", "label": "passed"},
+        },
+        "steps": [],
+    }
+    sidecar_path = evidence / "test_a.evidence.json"
+    sidecar_path.write_text(json.dumps(sidecar), encoding="utf-8")
+    csv_path = package / "report_evidence.csv"
+    csv_path.write_text(
+        "test_name,test_id,test_file,status,duration_s,condition_ref,story_ref,step_count,step_types,criterion,reason,verdict,page_url,sidecar_path\n"
+        "test_a,test_a,test_a.py,passed,1.0,TC-01,S01,0,,Open the Products page.,,passed,,../evidence/test_a.evidence.json\n",
+        encoding="utf-8",
+    )
+    leg = gate.LegResult(
+        name="streamlit",
+        surface="streamlit",
+        mode="flat",
+        work_dir=tmp_path,
+        package_dir=package,
+        evidence_dir=evidence,
+        formats={"csv": csv_path},
+    )
+    report = gate.Report()
+    gate.check_leg_s_formats(leg, report)
+    assert not report.failures, report.failures
+
+    csv_path.write_text(
+        csv_path.read_text(encoding="utf-8").replace(",passed,,../evidence", ",verified by element,,../evidence"),
+        encoding="utf-8",
+    )
+    bad_report = gate.Report()
+    gate.check_leg_s_formats(leg, bad_report)
+    assert any("csv test_a facts" in r.artefact for r in bad_report.failures)
 
 
 # ---------------------------------------------------------------------------
@@ -337,6 +499,13 @@ def test_run_live_hands_one_skeleton_to_every_leg_and_records_rows(tmp_path: Pat
     assert record["provider"] == "openai-local"
     assert record["model_server"]["backend"] == "llama.cpp"
     assert record["model_server"]["launcher"] == "test-launcher"
+    assert [leg["name"] for leg in record["legs"]] == [
+        "headless_flat",
+        "headless_pom",
+        "streamlit",
+        "menu",
+        "ci_action",
+    ]
     assert record["summary"]["unexpected_differences"] == 0
     axes = {row["axis"] for row in record["rows"]}
     assert {"live", "must-not"} <= axes
