@@ -509,7 +509,7 @@ def _ci_runner_env(workspace: Path, site_url: str, fake_url: str, capture_file: 
             "PYTHONPATH": str(REPO_ROOT) + os.pathsep + env.get("PYTHONPATH", ""),
         }
     )
-    venv_bin = str(Path(sys.executable).resolve().parent)
+    venv_bin = str(Path(sys.executable).parent)
     env["PATH"] = str(shim_dir) + os.pathsep + venv_bin + os.pathsep + env.get("PATH", "")
     return env
 
@@ -534,7 +534,7 @@ def _run_ci_action_leg(
     runner_path.write_text(_CI_CAPTURE_RUNNER.format(repo_root=str(REPO_ROOT)), encoding="utf-8")
     shim = shim_dir / "tancat"
     shim.write_text(
-        f'#!/usr/bin/env bash\nexec "{Path(sys.executable).resolve().as_posix()}" "{runner_path.as_posix()}" "$@"\n',
+        f'#!/usr/bin/env bash\nexec "{Path(sys.executable).as_posix()}" "{runner_path.as_posix()}" "$@"\n',
         encoding="utf-8",
     )
     shim.chmod(0o755)
@@ -552,9 +552,15 @@ def _run_ci_action_leg(
         check=False,
         timeout=180,
     )
+    generate_err = workspace / "parity-ci" / "results" / "generate.err"
+    generate_err_text = (
+        generate_err.read_text(encoding="utf-8", errors="replace")[-4000:] if generate_err.is_file() else "(missing)"
+    )
     assert completed.returncode == 0, (
         f"ci_action: entrypoint exited {completed.returncode}\n"
-        f"stdout:\n{completed.stdout[-2000:]}\nstderr:\n{completed.stderr[-2000:]}"
+        f"stdout:\n{completed.stdout[-2000:]}\n"
+        f"stderr:\n{completed.stderr[-2000:]}\n"
+        f"generate.err:\n{generate_err_text}"
     )
     assert capture_file.is_file(), "ci_action: the tancat shim did not capture the pipeline session"
     captured = json.loads(capture_file.read_text(encoding="utf-8"))

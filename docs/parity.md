@@ -145,8 +145,9 @@ the changed prompt; update the golden only for a deliberate change and explain w
 
 This is deterministic and not in the live gate because a real model cannot give identical answers twice.
 First proven 2027-01-01. Inspect or rerun when changing `src/prompt_builder.py`, `src/llm_client.py`,
-`src/orchestrator.py`, `src/ui_pipeline.py`, `src/cli/headless.py`, `src/cli/pipeline_runner.py`,
-`action/entrypoint.sh` or the canned responses in `scripts/fake_llm.py`.
+`src/orchestrator.py`, `src/spec_analyzer.py`, `src/test_table.py`, `src/test_generator.py`,
+`src/ui_pipeline.py`, `src/cli/headless.py`, `src/cli/pipeline_runner.py`, `action/entrypoint.sh` or
+the canned responses in `scripts/fake_llm.py`.
 
 ### CI surface - facts and deliberate differences (j-0452)
 
