@@ -172,6 +172,7 @@ def test_documented_parenthetical_label_matches_advertised_gguf_path() -> None:
 
     models = ["/models/unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q4_K_XL_v2.gguf"]
     assert _model_key("Qwen3.8-27B-UD-Q4_K_XL (GGUF)") == "qwen3.8-27b-ud-q4_k_xl"
+    assert _model_key("Qwen3.8-27B-UD-Q4_K_XL (Q4)") != _model_key("Qwen3.8-27B-UD-Q4_K_XL (Q8)")
     assert _model_matches("Qwen3.8-27B-UD-Q4_K_XL (GGUF)", models, provider="openai-local") is True
     client = FakeLLMClient(
         provider="openai-local",

@@ -202,13 +202,13 @@ def _model_key(name: str) -> str:
     """Normalise a model name or path for comparison.
 
     Lower-cases, treats backslashes as separators, drops directories, removes a
-    trailing human label in parentheses (``Qwen3.8-27B-UD-Q4_K_XL (GGUF)``) and
+    trailing ``(GGUF)`` format label (``Qwen3.8-27B-UD-Q4_K_XL (GGUF)``) and
     strips a known model file extension, so
     ``C:\\models\\Qwen3.8-27B-UD-Q4_K_XL_v2.gguf`` becomes
     ``qwen3.8-27b-ud-q4_k_xl_v2``.
     """
     key = name.strip().replace("\\", "/").rsplit("/", 1)[-1].lower()
-    without_label = re.sub(r"\s*\([^()]*\)\s*$", "", key).strip()
+    without_label = re.sub(r"\s*\(gguf\)\s*$", "", key).strip()
     if without_label:
         key = without_label
     for ext in (".gguf", ".bin", ".safetensors", ".pt"):

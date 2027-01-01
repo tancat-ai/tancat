@@ -250,11 +250,15 @@ def test_ci_bash_resolution_skips_windows_wsl_stub(tmp_path: Path, monkeypatch: 
     fake_bash.write_text("", encoding="utf-8")
     monkeypatch.delenv("PARITY_BASH", raising=False)
     monkeypatch.setattr(gate, "_ci_bash_candidates", lambda: [fake_bash])
-    monkeypatch.setattr(gate.shutil, "which", lambda name: r"C:\Windows\System32\bash.exe")
-    if gate.os.name != "nt":
-        pytest.skip("Windows WSL-stub resolution only applies on Windows")
+    monkeypatch.setattr(gate.shutil, "which", lambda name: "C:/Windows/System32/bash.exe")
     assert gate._resolve_ci_bash() == fake_bash
     assert gate._git_usr_bin(fake_bash) == git_root / "usr" / "bin"
+
+    # The WSL-stub refusal must be exercised on every OS, not skipped on Linux.
+    monkeypatch.setattr(gate, "_ci_bash_candidates", lambda: [])
+    monkeypatch.setattr(gate.os, "name", "nt")
+    with pytest.raises(RuntimeError, match="Git Bash is required"):
+        gate._resolve_ci_bash()
 
 
 def test_menu_leg_saves_stdout_stderr_and_error_note(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
