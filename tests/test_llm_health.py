@@ -166,6 +166,24 @@ def test_substring_model_name_matches_advertised_path() -> None:
     assert result.ok is True
 
 
+def test_documented_parenthetical_label_matches_advertised_gguf_path() -> None:
+    """The documented label '... (GGUF)' must match the served GGUF path (j-0617)."""
+    from src.llm_health import _model_key, _model_matches, check_llm
+
+    models = ["/models/unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q4_K_XL_v2.gguf"]
+    assert _model_key("Qwen3.8-27B-UD-Q4_K_XL (GGUF)") == "qwen3.8-27b-ud-q4_k_xl"
+    assert _model_matches("Qwen3.8-27B-UD-Q4_K_XL (GGUF)", models, provider="openai-local") is True
+    client = FakeLLMClient(
+        provider="openai-local",
+        model="Qwen3.8-27B-UD-Q4_K_XL (GGUF)",
+        models=models,
+        probe_result="pong",
+    )
+    result = check_llm(client, context_floor=0)
+    assert result.model_available is True
+    assert result.ok is True
+
+
 def test_unrelated_model_still_not_available() -> None:
     """The looser match must not turn a wrong model into a pass."""
     from src.llm_health import check_llm

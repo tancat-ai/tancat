@@ -493,6 +493,14 @@ def _truth_tests(
             verdict = str(verification["label"])
         else:
             verdict = status
+        run_verdict = ""
+        raw_verdict = test.get("verdict")
+        if isinstance(raw_verdict, dict):
+            run_verdict = str(raw_verdict.get("label") or raw_verdict.get("status") or "")
+        elif raw_verdict:
+            run_verdict = str(raw_verdict)
+        if not run_verdict:
+            run_verdict = verdict
         steps = [s for s in sidecar.get("steps", []) or [] if isinstance(s, dict)]
         tests[name] = {
             "status": status,
@@ -508,6 +516,7 @@ def _truth_tests(
             "failure_reason": reason,
             "failure_note": str(failed.get("failure_note") or ""),
             "verdict": verdict,
+            "run_verdict": run_verdict,
             "page_url": str((sidecar.get("page") or {}).get("url") or ""),
         }
     return tests

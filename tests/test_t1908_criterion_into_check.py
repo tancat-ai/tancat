@@ -354,6 +354,36 @@ class TestEvidenceCarriesTheCriterion:
         assert refs.criterion == CONDITION.text
         assert refs.expected == CONDITION.expected
 
+    def test_existing_mismatched_marker_ref_is_mapped_by_position(self) -> None:
+        """A prebuilt skeleton marker TC-01 maps to condition TC-001's criterion (j-0617)."""
+        import ast
+
+        from src.orchestrator import TestOrchestrator
+        from src.spec_analyzer import TestCondition
+
+        condition = TestCondition(
+            id="TC-001",
+            type="happy_path",
+            text="Open the Products page and verify the product list shows Blue Top.",
+            expected="Meets acceptance criteria.",
+            source="parity_gate_fixed",
+        )
+        code = (
+            '@pytest.mark.evidence(condition_ref="TC-01", story_ref="S01")\n'
+            "def test_01_products(page, evidence_tracker):\n"
+            "    pass\n"
+        )
+        out = TestOrchestrator._inject_evidence_markers(code, [condition])
+        criteria_map = None
+        for node in ast.parse(out).body:
+            if isinstance(node, ast.Assign):
+                for target in node.targets:
+                    if isinstance(target, ast.Name) and target.id == "EVIDENCE_CRITERIA":
+                        criteria_map = ast.literal_eval(node.value)
+        assert criteria_map is not None
+        assert criteria_map["TC-01"]["criterion"] == condition.text
+        assert criteria_map["TC-001"]["criterion"] == condition.text
+
     def test_evidence_markers_inject_the_criterion_mapping_and_assembler_keeps_it(self) -> None:
         from src.test_structure_assembler import rebuild_test_structure
 

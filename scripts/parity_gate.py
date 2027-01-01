@@ -568,16 +568,23 @@ def run_menu_leg(ctx: LiveContext) -> LegResult:
         session.pipeline_conditions = conditions
         session.test_plan = TestPlan.from_conditions(story_ref="S01", sprint="parity", conditions=conditions)
         session.plan_confirmed = True
-        buffer = io.StringIO()
-        with contextlib.redirect_stdout(buffer):
-            asyncio.run(
-                pipeline_runner.run_pipeline(
-                    session,
-                    prebuilt_skeleton=ctx.skeleton_file.read_text(encoding="utf-8"),
+        stdout_buffer = io.StringIO()
+        stderr_buffer = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(stdout_buffer), contextlib.redirect_stderr(stderr_buffer):
+                asyncio.run(
+                    pipeline_runner.run_pipeline(
+                        session,
+                        prebuilt_skeleton=ctx.skeleton_file.read_text(encoding="utf-8"),
+                    )
                 )
-            )
-            pipeline_runner.run_generated_tests(session)
-            pipeline_runner.generate_reports(session)
+                pipeline_runner.run_generated_tests(session)
+                pipeline_runner.generate_reports(session)
+        finally:
+            # Keep the leg's own output: the gate used to discard it, so a preflight
+            # failure left no trace beside the empty leg folder (j-0617).
+            (leg_root / "menu.out").write_text(stdout_buffer.getvalue(), encoding="utf-8")
+            (leg_root / "menu.err").write_text(stderr_buffer.getvalue(), encoding="utf-8")
         if not session.pipeline_saved_path:
             return LegResult(
                 name="menu",
@@ -614,18 +621,68 @@ def run_menu_leg(ctx: LiveContext) -> LegResult:
         )
 
 
+def _ci_bash_candidates() -> list[Path]:
+    """Git Bash locations on Windows, in preference order."""
+    if os.name != "nt":
+        return []
+    return [
+        Path("C:/Program Files/Git/bin/bash.exe"),
+        Path("C:/Program Files/Git/usr/bin/bash.exe"),
+        Path("C:/Program Files (x86)/Git/bin/bash.exe"),
+        Path("C:/Program Files (x86)/Git/usr/bin/bash.exe"),
+    ]
+
+
+def _resolve_ci_bash() -> Path:
+    """Find a real Bash for action/entrypoint.sh (never the Windows WSL stub)."""
+    override = os.environ.get("PARITY_BASH", "").strip()
+    if override:
+        candidate = Path(override)
+        if not candidate.is_file():
+            raise RuntimeError(f"PARITY_BASH does not point to a file: {override}")
+        return candidate
+    for candidate in _ci_bash_candidates():
+        if candidate.is_file():
+            return candidate
+    found = shutil.which("bash")
+    if found:
+        found_path = Path(found)
+        parts = {part.lower() for part in found_path.parts}
+        if os.name != "nt" or not ({"system32", "windowsapps"} & parts):
+            return found_path
+    raise RuntimeError(
+        "Git Bash is required to run action/entrypoint.sh for the CI leg; "
+        "install Git for Windows or set PARITY_BASH to its bash.exe"
+    )
+
+
+def _git_usr_bin(bash_path: Path) -> Path | None:
+    """The Git installation's usr/bin directory, when *bash_path* lives in one."""
+    parent = bash_path.parent
+    candidates = [parent]
+    if parent.name.lower() == "bin":
+        candidates.extend([parent.parent, parent.parent.parent])
+    else:
+        candidates.extend([parent.parent, parent.parent.parent, parent.parent.parent.parent])
+    for base in candidates:
+        candidate = base / "usr" / "bin"
+        if candidate.is_dir():
+            return candidate
+    return None
+
+
 def run_ci_leg(ctx: LiveContext) -> LegResult:
     """CI action: action/entrypoint.sh generate-and-run with INPUT_* env."""
     leg_dir = ctx.scratch_run / "legs" / "ci_action"
     leg_dir.mkdir(parents=True, exist_ok=True)
-    ws_name = f".ai-test-workspace/parity-gate-{ctx.run_id}"
+    ws_name = f".ai-test-workspace/parity-gate-{ctx.run_id}".replace("\\", "/")
     workspace_root = REPO_ROOT
     env = os.environ.copy()
     env.update(
         {
-            "GITHUB_WORKSPACE": str(workspace_root),
+            "GITHUB_WORKSPACE": Path(workspace_root).resolve().as_posix(),
             "INPUT_MODE": "generate-and-run",
-            "INPUT_STORY": str(ctx.story_file),
+            "INPUT_STORY": ctx.story_file.resolve().as_posix(),
             "INPUT_URL": ctx.site_url,
             "INPUT_WORKSPACE": ws_name,
             "INPUT_PROVIDER": ctx.provider,
@@ -635,8 +692,8 @@ def run_ci_leg(ctx: LiveContext) -> LegResult:
             "INPUT_CACHE": "false",
             "INPUT_COMMENT": "false",
             "INPUT_ADAPT": "false",
-            "TANCAT_PARITY_SKELETON_FILE": str(ctx.skeleton_file),
-            "TANCAT_PARITY_CONDITIONS_FILE": str(ctx.conditions_file),
+            "TANCAT_PARITY_SKELETON_FILE": ctx.skeleton_file.resolve().as_posix(),
+            "TANCAT_PARITY_CONDITIONS_FILE": ctx.conditions_file.resolve().as_posix(),
             "AITEST_ENFORCE_FREE_TIER": "0",
         }
     )
@@ -650,12 +707,16 @@ def run_ci_leg(ctx: LiveContext) -> LegResult:
     )
     with contextlib.suppress(OSError):
         os.chmod(shim, 0o755)
-    env["PATH"] = str(shim_dir) + os.pathsep + venv_bin + os.pathsep + env.get("PATH", "")
+    bash_path = _resolve_ci_bash()
+    path_parts = [str(shim_dir), venv_bin]
+    git_usr_bin = _git_usr_bin(bash_path)
+    if git_usr_bin is not None:
+        path_parts.append(str(git_usr_bin))
+    path_parts.append(env.get("PATH", ""))
+    env["PATH"] = os.pathsep.join(part for part in path_parts if part)
     entrypoint = REPO_ROOT / "action" / "entrypoint.sh"
-    if shutil.which("bash") is None:
-        raise RuntimeError("bash is required to run action/entrypoint.sh for the CI leg")
     proc = subprocess.run(
-        ["bash", str(entrypoint)],
+        [str(bash_path), entrypoint.as_posix()],
         cwd=str(workspace_root),
         env=env,
         capture_output=True,
@@ -958,7 +1019,12 @@ def _leg_run_duration(leg: LegResult) -> float:
     if not run_json.is_file():
         return 0.0
     try:
-        return float(json.loads(run_json.read_text(encoding="utf-8")).get("duration_s") or 0.0)
+        data = json.loads(run_json.read_text(encoding="utf-8"))
+        outcome = data.get("outcome") if isinstance(data, dict) else None
+        duration = outcome.get("duration_s") if isinstance(outcome, dict) else None
+        if duration is None and isinstance(data, dict):
+            duration = data.get("duration_s")
+        return float(duration or 0.0)
     except OSError, TypeError, ValueError:
         return 0.0
 
@@ -992,18 +1058,20 @@ def check_leg_s_formats(leg: LegResult, report: Report) -> dict[str, dict[str, A
             _totals_subset(got.get("totals")),
         )
         if fmt in ("markdown", "json", "jira"):
-            report.add(
+            report.allowed(
                 "live",
                 f"{leg.name} {fmt} wall duration",
-                truth_totals["wall_duration_s"],
-                (got.get("totals") or {}).get("wall_duration_s"),
+                "timing not compared (docs/parity.md Axis 3)",
+                f"outcome.duration_s={truth_totals['wall_duration_s']}s, "
+                f"report={(got.get('totals') or {}).get('wall_duration_s')}s",
             )
         if fmt == "junit":
-            report.add(
+            report.allowed(
                 "live",
                 f"{leg.name} junit suite time",
-                truth_totals["wall_duration_s"],
-                (got.get("totals") or {}).get("suite_time_s"),
+                "timing not compared (docs/parity.md Axis 3)",
+                f"outcome.duration_s={truth_totals['wall_duration_s']}s, "
+                f"suite={(got.get('totals') or {}).get('suite_time_s')}s",
             )
         if fmt == "html":
             report.add("live", f"{leg.name} html lists every test", truth_totals["total"], len(got.get("tests") or {}))
@@ -1051,10 +1119,18 @@ def check_leg_s_formats(leg: LegResult, report: Report) -> dict[str, dict[str, A
             if not fields:
                 continue
             actual_test = _lookup_format_test(fmt, got, base, expected)
+            expected_test = expected
+            if fmt == "csv":
+                # CSV exports the run-level verdict (src/evidence_export.py:_verdict_for),
+                # not the generation-time verification strength recorded in sidecar.verification.
+                expected_test = {
+                    **expected,
+                    "verdict": expected.get("run_verdict") or expected.get("verdict"),
+                }
             report.add(
                 "live",
                 f"{leg.name} {fmt} {base} facts",
-                _format_fact_dict(fmt, expected, fields),
+                _format_fact_dict(fmt, expected_test, fields),
                 _format_fact_dict(fmt, actual_test, fields),
             )
     return extracted
@@ -1332,9 +1408,10 @@ def build_live_record(
     model_info: dict[str, Any],
     wall_time_s: float,
     report: Report,
+    legs: list[LegResult] | None = None,
 ) -> dict[str, Any]:
     failures = report.failures
-    return {
+    record: dict[str, Any] = {
         "run_id": run_id,
         "date": date,
         "base_commit": base_commit,
@@ -1357,6 +1434,18 @@ def build_live_record(
             "pending": sum(1 for r in report.rows if r.verdict == PENDING),
         },
     }
+    if legs is not None:
+        record["legs"] = [
+            {
+                "name": leg.name,
+                "surface": leg.surface,
+                "mode": leg.mode,
+                "exit_code": leg.exit_code,
+                "note": leg.note,
+            }
+            for leg in legs
+        ]
+    return record
 
 
 def latest_gate_table(record: Mapping[str, Any]) -> str:
@@ -1578,6 +1667,7 @@ def run_live(
         model_info=model_info,
         wall_time_s=wall,
         report=report,
+        legs=legs,
     )
     gates = gates_dir or DEFAULT_GATES_DIR
     gates.mkdir(parents=True, exist_ok=True)

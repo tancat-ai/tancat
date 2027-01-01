@@ -1321,13 +1321,16 @@ class TestOrchestrator:
     ) -> str:
         """Inject @pytest.mark.evidence(condition_ref=..., story_ref=...) before each test function.
 
-        Maps condition IDs to test functions by order — the Nth condition maps to the Nth test.
-        If a test already has the decorator it is left untouched.
+        Maps condition IDs to test functions by order - the Nth condition maps to the Nth test.
+        If a test already has the decorator it is left untouched, but its existing
+        condition_ref is added to ``EVIDENCE_CRITERIA`` by position so a marker id
+        such as ``TC-01`` still finds the criterion for condition ``TC-001``.
         """
         lines = code.splitlines()
         new_lines: list[str] = []
         test_match_re = re.compile(r"^def\s+test_")
         has_decorator_re = re.compile(r"^@pytest\.mark\.evidence")
+        existing_ref_criteria: dict[str, dict[str, str]] = {}
         condition_idx = 0
         i = 0
 
@@ -1339,7 +1342,18 @@ class TestOrchestrator:
             if test_match_re.match(stripped):
                 # Check if the previous line already has the decorator
                 if new_lines and has_decorator_re.match(new_lines[-1].strip()):
-                    # Already decorated — skip injection
+                    # Already decorated - keep the marker, but map its ref to this
+                    # condition's criterion by position (t-0617 / A26 parity).
+                    ref_match = re.search(r'condition_ref\s*=\s*["\']([^"\']+)["\']', new_lines[-1].strip())
+                    if ref_match and condition_idx < len(conditions):
+                        existing = conditions[condition_idx]
+                        existing_ref_criteria.setdefault(
+                            ref_match.group(1),
+                            {
+                                "criterion": str(getattr(existing, "text", "") or ""),
+                                "expected": str(getattr(existing, "expected", "") or ""),
+                            },
+                        )
                     condition_idx += 1
                 elif condition_idx < len(conditions):
                     # Inject the decorator
@@ -1372,6 +1386,9 @@ class TestOrchestrator:
             for condition in conditions
             if getattr(condition, "id", "")
         }
+        for ref, entry in existing_ref_criteria.items():
+            if ref:
+                criteria_map.setdefault(ref, entry)
         if criteria_map:
             insert_at = next(
                 (

@@ -94,11 +94,13 @@ class PipelineArtifactWriter:
         installed = install_into(package_dir)
         if installed != "written":
             logger.info("conftest.py in %s: %s", package_dir, installed)
-        pages_dir = package_dir / "pages"
-        pages_dir.mkdir(parents=True, exist_ok=True)
-        (pages_dir / "__init__.py").write_text("", encoding="utf-8")
-
         unique_page_objects = self._unique_page_objects(run_result.generated_page_objects)
+        pages_dir = package_dir / "pages"
+        # POM packages carry pages/; flat packages stay one test file unless
+        # they actually produced page objects (j-0617 / A26 parity).
+        if getattr(run_result, "pom_mode", False) or unique_page_objects:
+            pages_dir.mkdir(parents=True, exist_ok=True)
+            (pages_dir / "__init__.py").write_text("", encoding="utf-8")
         page_object_paths: list[str] = []
         for page_object in unique_page_objects:
             page_object_path = pages_dir / Path(page_object.file_path).name

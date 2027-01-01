@@ -24,6 +24,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from src.generated_conftest import _test_status, install_into
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -452,3 +454,94 @@ def test_refresh_does_not_create_a_jira_report_when_none_exists(tmp_path: Path) 
     assert not (package / "report_jira.md").exists()
     manifest = json.loads((package / "package_manifest.json").read_text(encoding="utf-8"))
     assert "jira" not in {r["format"] for r in manifest["reports"]}
+
+
+def test_refresh_and_report_service_share_the_source_criterion_fallback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Both report paths resolve the same criterion when the sidecar criterion is empty (j-0617)."""
+    from src.package_report import refresh_package_after_run
+    from src.pipeline_report_service import PipelineReportService
+    from src.pytest_output_parser import RunResult, TestResult
+
+    monkeypatch.setenv("AITEST_JIRA_EXPORT", "0")
+    package = tmp_path / "package"
+    evidence = package / "evidence"
+    evidence.mkdir(parents=True)
+    criterion = "Open the Products page and verify the product list shows Blue Top."
+    test_code = (
+        "import pytest\n\n"
+        f"EVIDENCE_CRITERIA = {{'TC-01': {{'criterion': {criterion!r}, "
+        "'expected': 'Meets acceptance criteria.'}}\n\n"
+        '@pytest.mark.evidence(condition_ref="TC-01", story_ref="S01")\n'
+        "def test_01_products(page):\n"
+        "    pass\n"
+    )
+    (package / "test_01_products.py").write_text(test_code, encoding="utf-8")
+    (package / "package_manifest.json").write_text(
+        json.dumps(
+            {
+                "package_name": "package",
+                "created_at": "2027-01-01T10:00:00",
+                "source_story": "a story",
+                "starting_url": "https://example.test",
+                "additional_urls": [],
+                "provider": "openai-local",
+                "model": "m",
+                "generated_test_files": ["test_01_products.py"],
+                "page_object_files": [],
+                "scrape_manifest_path": "scrape_manifest.json",
+                "reports": [],
+                "evidence_paths": [],
+                "run_results_count": 0,
+                "last_run_at": "",
+            }
+        ),
+        encoding="utf-8",
+    )
+    (evidence / "test_01_products.evidence.json").write_text(
+        json.dumps(
+            {
+                "schema_version": "1.0",
+                "test": {
+                    "name": "test_01_products[chromium]",
+                    "condition_ref": "TC-01",
+                    "story_ref": "S01",
+                    "status": "passed",
+                    "duration_s": 0.1,
+                    "criterion": "",
+                    "verification": {"status": "verified_by_element", "label": "verified by element"},
+                },
+                "steps": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    results = [{"name": "test_01_products", "status": "passed", "duration": 0.1, "file_path": "test_01_products.py"}]
+    refresh_package_after_run(package, results, wall_duration_s=2.0, count_run=False)
+    refreshed = json.loads((package / "report_local.json").read_text(encoding="utf-8"))
+    assert refreshed["coverage"][0]["criterion"] == criterion
+
+    run_result = RunResult(
+        results=[
+            TestResult(
+                name="test_01_products",
+                status="passed",
+                duration=0.1,
+                error_message="",
+                file_path="test_01_products.py",
+            )
+        ],
+        total=1,
+        passed=1,
+        failed=0,
+        duration=2.0,
+    )
+    PipelineReportService().build_reports(
+        criteria_text=f"1. {criterion}",
+        generated_code=test_code,
+        run_result=run_result,
+        package_dir=str(package),
+    )
+    rebuilt = json.loads((package / "report_local.json").read_text(encoding="utf-8"))
+    assert rebuilt["coverage"][0]["criterion"] == criterion
