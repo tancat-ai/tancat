@@ -325,9 +325,8 @@ inspecting the rebuilt PDF: it embeds only `Inter-Regular`, `Inter-Bold`,
 
 Rule: only `landing/tancat-pro-install-and-licence.pdf` is rendered to a shipped
 document. Any other page that is ever printed must use the bundled open faces
-under `docs/implementation/fonts/`, never a font the host happens to have -
-because `docs/walkthrough.md` still declares host fonts in its CSS, and a
-headless render resolves those against the build machine.
+under `docs/implementation/fonts/`, never a font the host happens to have,
+because a headless render resolves host fonts against the build machine.
 """
 
 ORIGINAL_ASSETS = """## Original TanCat assets

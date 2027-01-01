@@ -25,11 +25,10 @@ No scripts that only work when imported by another script.
 | `scripts/debug/<name>.py` | Targeted diagnostics for specific scenarios |
 | `scripts/maintenance/<name>.py` | CI/project housekeeping tools |
 | `scripts/uat/<name>.py` | Site-specific UAT runners |
-| `scripts/archive/<name>.py` | Archived one-offs (never executed) |
 
 ### 3. Archive, don't delete
 
-After a debugging session, one-off scripts that served their purpose go to `scripts/archive/debug_scripts/`. The README documents why they were archived. Closed backlog history goes to the gitignored `docs/private/archive/`, not the repo; `BACKLOG.md` stays a short active table.
+After a debugging session, one-off scripts that served their purpose move out of the public tree to the gitignored `docs/private/moved-from-public-<date>/` archive. Copy the file first (keep the same relative path and record its git blob, SHA-256 and reason in the manifest there), then remove it from the public tree. Never stage or commit `docs/private/`. Closed backlog history goes to `docs/private/archive/`; `BACKLOG.md` stays a short active table.
 
 **Trigger:** If a script is only relevant to a resolved bug (e.g. B-017), archive it.
 

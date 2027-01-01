@@ -24,7 +24,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CI_DOC = ROOT / "docs" / "ci.md"
 ARCHITECTURE = ROOT / "docs" / "ARCHITECTURE.md"
-SPEC = ROOT / "docs" / "specs" / "FEATURE_SPEC_phase7_ci_cd_integration.md"
 MODULE = ROOT / "src" / "ci_ignore.py"
 REPORT = ROOT / "action" / "report.py"
 
@@ -47,11 +46,6 @@ CI_FACTS = (
 ARCHITECTURE_FACTS = (
     "nothing calls it on a run's results",
     "ignores loaded: N",
-)
-SPEC_FACTS = (
-    "NOT IMPLEMENTED",
-    "parsed, validated and counted",
-    "q-0397",
 )
 MODULE_FACTS = (
     "parse + validate + count",
@@ -90,12 +84,6 @@ def test_the_architecture_row_is_present_and_correct() -> None:
         assert phrase not in text, f"docs/ARCHITECTURE.md still says {phrase!r}"
     missing = [fact for fact in ARCHITECTURE_FACTS if fact not in text]
     assert missing == [], f"docs/ARCHITECTURE.md lost the corrected ci_ignore row: {missing}"
-
-
-def test_the_spec_row_is_marked_not_implemented() -> None:
-    text = _text(SPEC)
-    missing = [fact for fact in SPEC_FACTS if fact not in text]
-    assert missing == [], f"the Phase 7 spec row lost its status note: {missing}"
 
 
 def test_the_module_docstring_says_what_runs() -> None:
