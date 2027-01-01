@@ -28,6 +28,6 @@ Rules:
   `CHANGELOG.md`; its full history stays in git and the private archive.
 - Ideas and deferred work stay in the private roadmap or archive unless they
   become genuinely active.
-- `scripts/parity_gate.py --live` appends one `open` row per DIFF cell.
+- `scripts/parity_gate.py --live` records one `open` summary row for a failing run (updating any existing live-parity summary row); the full DIFF rows stay in the gate JSON, not in `BACKLOG.md`.
 
 **External PRs as triage surface:** No - this is a solo project.
