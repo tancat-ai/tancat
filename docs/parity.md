@@ -116,8 +116,9 @@ MUST NOT be compared:
   story_ref, condition_ref, step count/types, skip reason, failure reason/note, verdict, page
   URL, full NDJSON sidecar, JUnit classname/messages, HTML every row), the same format compared
   across legs for shared facts, formats offered, outcomes and exit codes, and the section 4
-  must-not checks. A DIFF opens a `BACKLOG.md` item named by that cell and the rows JSON is
-  recorded at `fixtures/parity/gates/<UTC-date>-live.json` (artefacts
+  must-not checks. A failing run records ONE `BACKLOG.md` summary row (updated on a later
+  failing run, not one row per DIFF); the full DIFF rows stay in the rows JSON recorded at
+  `fixtures/parity/gates/<UTC-date>-live.json` (artefacts
   under `scratch/parity/<run-id>/`, gitignored). It is not a per-PR job: roughly 15-25 minutes and
   ~36 GB VRAM for the local 27B model. Documented launcher:
   `%USERPROFILE%/llama.ccp config/launch_qwen3.8.ps1` (add `-Rocm` on this machine; set
@@ -253,7 +254,14 @@ pre-v1 checklist (`docs/private/PRE_V1_CHECKS.md`, not part of this public repo)
 <!-- LIVE-GATE:START -->
 | Field | Value |
 |---|---|
-| Status | Not run yet - run `python scripts/parity_gate.py --live` with the local model server up |
+| Date (UTC) | 2027-01-01 |
+| Run id | 20270101T130156Z |
+| Base commit | 816ff395975e |
+| Model / provider | Qwen3.8-27B-UD-Q4_K_XL (GGUF) / openai-local |
+| Backend / launcher | llama.cpp / launch_qwen3.8.ps1 (Vulkan) |
+| Wall time | 242.5 s |
+| Result | 140 unexpected difference(s) of 326 comparisons |
+| Rows record | `fixtures/parity/gates/2027-01-01-live.json` |
 <!-- LIVE-GATE:END -->
 
 ## Adding a comparison

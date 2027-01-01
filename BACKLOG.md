@@ -27,3 +27,4 @@ Closed history is in the private archive `docs/private/archive/BACKLOG_2026-12-3
 | B-114 | open | eval | eval-002 product path: redundant home-link click makes all 6 tests fail (t-2077) | fix duplicate click; see `docs/eval.md` |
 | B-115 | open | ingestion | eval-005 fresh generation resolves 9/25 placeholders (36%); all 10 tests skipped (t-2078) | fix remaining fields/buttons; see `docs/eval.md` |
 | B-116 | decision | ci | CI ignore list is parsed and counted but not matched to failures (q-0397) | wire matching or keep docs-only - `docs/ci.md` |
+| B-117 | open | parity | Live parity gate run 20270101T130156Z (2027-01-01): 140 unexpected differences of 326 comparisons, 12 allowed, 0 pending; full DIFF rows in fixtures/parity/gates/2027-01-01-live.json | rerun after the ci_action and menu legs are fixed; see docs/parity.md |
