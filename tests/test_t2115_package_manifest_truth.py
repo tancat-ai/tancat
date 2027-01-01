@@ -60,6 +60,7 @@ def test_writer_dedupes_duplicate_page_object_files_in_both_manifests(tmp_path: 
         skeleton_code="def test_home(page):\n    pass",
         final_code="from playwright.sync_api import Page\n\ndef test_home(page: Page) -> None:\n    assert page\n",
         generated_page_objects=[page, page],
+        pom_mode=True,
     )
     writer = PipelineArtifactWriter(output_dir=str(tmp_path))
     artifact_set = writer.write_run_artifacts(

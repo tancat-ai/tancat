@@ -94,11 +94,12 @@ class PipelineArtifactWriter:
         installed = install_into(package_dir)
         if installed != "written":
             logger.info("conftest.py in %s: %s", package_dir, installed)
-        unique_page_objects = self._unique_page_objects(run_result.generated_page_objects)
+        pom_mode = getattr(run_result, "pom_mode", False)
+        unique_page_objects = self._emitted_page_objects(run_result)
         pages_dir = package_dir / "pages"
-        # POM packages carry pages/; flat packages stay one test file unless
-        # they actually produced page objects (j-0617 / A26 parity).
-        if getattr(run_result, "pom_mode", False) or unique_page_objects:
+        # docs/parity.md Axis 1: POM packages carry pages/; flat packages stay one test file.
+        # Even if a caller passes page objects, a non-POM run must not ship them (j-0619).
+        if pom_mode:
             pages_dir.mkdir(parents=True, exist_ok=True)
             (pages_dir / "__init__.py").write_text("", encoding="utf-8")
         page_object_paths: list[str] = []
@@ -253,6 +254,13 @@ Base URL:  {base_url or "Not specified"}
             unique.append(page_object)
         return unique
 
+    @staticmethod
+    def _emitted_page_objects(run_result: Any) -> list[Any]:
+        """Page objects a package emits: POM only, unique, and never in flat mode."""
+        if not getattr(run_result, "pom_mode", False):
+            return []
+        return PipelineArtifactWriter._unique_page_objects(run_result.generated_page_objects)
+
     def _build_packaged_test_code(
         self,
         test_code: str,
@@ -340,7 +348,7 @@ Base URL:  {base_url or "Not specified"}
                     "methods": page_object.methods,
                 }
                 for page_object, page_path in zip(
-                    self._unique_page_objects(run_result.generated_page_objects), page_object_paths, strict=False
+                    self._emitted_page_objects(run_result), page_object_paths, strict=False
                 )
             ],
             "records": [record.to_dict() for record in records],
@@ -376,7 +384,7 @@ Base URL:  {base_url or "Not specified"}
             "generated_at": datetime.now(UTC).isoformat(),
             "journey_count": len(run_result.journeys),
             "page_count": len(run_result.scraped_page_records),
-            "page_object_count": len(PipelineArtifactWriter._unique_page_objects(run_result.generated_page_objects)),
+            "page_object_count": len(PipelineArtifactWriter._emitted_page_objects(run_result)),
             "unresolved_placeholder_count": len(run_result.unresolved_placeholders),
             "unresolved_placeholders": [
                 PipelineArtifactWriter._placeholder_name(item) for item in run_result.unresolved_placeholders

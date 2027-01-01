@@ -423,6 +423,7 @@ def test_traceability_is_real_in_reports_csv_ndjson_and_junit(tmp_path: Path) ->
     for bit in (
         "**Condition ref:** TC01.01",
         "**Story ref:** S01",
+        "**Criterion:** Clicking pays",
         "**Test:** `test_checkout`",
         "**Test file:** test_checkout.py",
     ):
@@ -602,3 +603,37 @@ def test_package_refresh_keeps_real_refs_in_local_json(tmp_path: Path) -> None:
     assert row["test_file"] == "test_checkout.py"
     assert row["tc_id"] == "TC01.01"
     assert "TC-001" not in json.dumps(payload)
+
+
+def test_local_markdown_criterion_round_trips_through_the_parity_parser() -> None:
+    """Local markdown carries the full criterion text, like HTML and Jira (j-0619)."""
+    import importlib.util
+    import sys
+
+    spec = importlib.util.spec_from_file_location(
+        "parity_check_local_md", Path(__file__).resolve().parent.parent / "scripts" / "parity_check.py"
+    )
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+
+    rows = [
+        {
+            "test_name": "TC-01",
+            "test_id": "test_checkout",
+            "condition_ref": "TC-01",
+            "story_ref": "S01",
+            "criterion": "Open the Products page and verify the product list shows Blue Top.",
+            "status": "passed",
+            "duration": 1.25,
+            "screenshots": [],
+            "error_message": "",
+        }
+    ]
+    markdown = generate_local_report(rows)
+    assert "**Criterion:** Open the Products page and verify the product list shows Blue Top." in markdown
+    parsed = mod.extract_s_local_markdown(markdown)
+    assert parsed["tests"]["test_checkout"]["criterion"] == (
+        "Open the Products page and verify the product list shows Blue Top."
+    )

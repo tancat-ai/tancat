@@ -388,6 +388,77 @@ def test_a_run_package_report_finds_sibling_evidence_overlays_heatmap_and_truthf
     assert all(not Path(r["path"]).is_absolute() for r in manifest["reports"])
 
 
+def test_nested_workspace_refresh_writes_resolvable_manifest_evidence_paths(tmp_path: Path) -> None:
+    """Nested action workspace: evidence_paths resolve from package to sibling evidence (j-0619)."""
+    from src.generated_conftest import install_into
+    from src.package_report import refresh_package_after_run
+    from src.paths import run_paths
+
+    workspace = ".ai-test-workspace/parity-gate-20270101T230242Z"
+    paths = run_paths(
+        run_id="20270101-230912-generate",
+        kind="generate",
+        root=tmp_path / "storage",
+        workspace=workspace,
+        create=True,
+    )
+    paths.record(kind="generate")
+    package = paths.package_dir
+    (package / "test_tc01.py").write_text(
+        '@pytest.mark.evidence(condition_ref="TC-01", story_ref="S01")\ndef test_tc01_01_passes():\n    pass\n',
+        encoding="utf-8",
+    )
+    (package / "package_manifest.json").write_text(
+        json.dumps(
+            {
+                "package_name": "package",
+                "run_id": paths.run_id,
+                "created_at": "2027-01-01T23:09:12",
+                "source_story": "a story",
+                "starting_url": "https://example.test",
+                "additional_urls": [],
+                "provider": "openai-local",
+                "model": "m",
+                "generated_test_files": ["test_tc01.py"],
+                "page_object_files": [],
+                "scrape_manifest_path": "scrape_manifest.json",
+                "reports": [],
+                "evidence_paths": [],
+                "run_results_count": 0,
+                "last_run_at": "",
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    install_into(package)
+    sidecar_path = paths.evidence_dir / "test_tc01_01_passes.evidence.json"
+    sidecar_path.write_text(json.dumps(_sidecar_for("test_tc01_01_passes", "passed", verified=True)), encoding="utf-8")
+
+    refresh_package_after_run(
+        package,
+        [
+            {
+                "name": "test_tc01_01_passes",
+                "status": "passed",
+                "duration": 1.0,
+                "error_message": "",
+                "file_path": "test_tc01.py",
+            }
+        ],
+        wall_duration_s=1.0,
+        count_run=False,
+    )
+
+    manifest = json.loads((package / "package_manifest.json").read_text(encoding="utf-8"))
+    assert manifest["evidence_paths"], "no evidence_paths written"
+    for rel in manifest["evidence_paths"]:
+        resolved = (package / rel).resolve()
+        assert resolved.parent == paths.evidence_dir.resolve(), (rel, resolved, paths.evidence_dir)
+        assert resolved.is_file(), rel
+    assert all(not Path(rel).is_absolute() for rel in manifest["evidence_paths"])
+
+
 def _refresh_results() -> list[dict[str, Any]]:
     return [
         {

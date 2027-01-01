@@ -204,7 +204,7 @@ def test_readers_resolve_both_run_and_legacy_packages_on_the_split_layout(
             "test_resolution_counts": [],
             "selector_reuses": [],
             "test_verification_verdicts": [],
-            "pom_mode": False,
+            "pom_mode": True,
         },
     )()
     artifact = writer.write_run_artifacts(run_result=run_result, story_text="home", base_url="https://example.com/")
@@ -351,3 +351,28 @@ def test_test_generator_and_cli_orchestrator_default_to_the_artefacts_folder(
     assert orchestrator._resolve_output_dir(None) == str(artefacts / "generated_tests")
     orchestrator._generate_test_files([], output_dir=None)
     assert not (cwd / "generated_tests").exists()
+
+
+def test_nested_action_workspace_resolves_to_the_real_root_and_evidence_sibling(tmp_path: Path) -> None:
+    """The CI action's nested workspace (.ai-test-workspace/<gate>) resolves evidence correctly (j-0619).
+
+    run_paths_for_package used to assume the recorded workspace was one path
+    component.  A nested workspace doubled the prefix in the resolver, so the
+    action's sidecars landed in .ai-test-workspace/.ai-test-workspace/... and
+    the copied run's evidence/ sibling was empty.
+    """
+    from src.paths import evidence_dir_for_package
+
+    nested = ".ai-test-workspace/parity-gate-20270101T230242Z"
+    paths = run_paths(run_id="nested-run", kind="generate", root=tmp_path, workspace=nested, create=True)
+    paths.record(kind="generate")
+    assert paths.package_dir == tmp_path / nested / "runs" / "nested-run" / "package"
+    assert paths.evidence_dir == tmp_path / nested / "runs" / "nested-run" / "evidence"
+
+    resolved = run_paths_for_package(paths.package_dir)
+    assert resolved is not None
+    assert resolved.root == paths.root
+    assert resolved.workspace == nested
+    assert resolved.evidence_dir == paths.evidence_dir
+    assert evidence_dir_for_package(paths.package_dir) == paths.evidence_dir
+    assert not (tmp_path / ".ai-test-workspace" / ".ai-test-workspace").exists()
