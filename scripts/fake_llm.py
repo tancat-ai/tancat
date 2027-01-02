@@ -303,8 +303,11 @@ class FakeLLMHandler(BaseHTTPRequestHandler):
             for message in (messages or [])
             if isinstance(message, dict) and message.get("role") == "user"
         )
-        lowered_user = user_text.lower()
-        is_ecommerce = "ecommerce" in lowered_user or "add them to my cart" in lowered_user
+        # Collapse whitespace/newlines so a YAML block-scalar story (for example
+        # "add them to\nmy cart" in the full Action self-test) routes the same
+        # as the same story on one line.
+        lowered_user = " ".join(user_text.lower().split())
+        is_ecommerce = "ecommerce" in lowered_user or "add them to my cart" in lowered_user or "cart" in lowered_user
         if "QA Test Analyst" in body_text:
             return json.dumps(ECOMMERCE_CONDITIONS if is_ecommerce else GENERIC_CONDITIONS)
         target = _find_target_url(body_text)

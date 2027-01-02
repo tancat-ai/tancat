@@ -1,0 +1,60 @@
+# TanCat
+
+> TanCat turns a plain-language user story into executable Playwright pytest tests.
+> It reads real selectors from the target page and uses the LLM endpoint you configure.
+> It runs on Windows, macOS, and Linux, with a local or cloud model.
+
+## Who it is for
+
+- Manual testers and QA teams who want a browser UI and an interactive CLI.
+- Developers and automation teams who want local headless test generation and test runs.
+- Teams that keep their stories, page content, and tests on their own machines.
+
+## Install
+
+- Install guide: https://tancat.dev/install.html
+- You need Python 3.14, uv, Chromium, and an LLM endpoint.
+- Run `uv tool install --python 3.14 "tancat[pdf,ocr]"`.
+- Run `tancat install-browser` to install Chromium.
+- Run `tancat ui` for the browser UI at http://localhost:8501.
+- Run `tancat` for the interactive CLI menu.
+
+## Documentation
+
+- Docs home: https://tancat.dev/docs/
+- Install: https://tancat.dev/docs/getting-started/install/
+- Your first run: https://tancat.dev/docs/getting-started/first-run/
+- Configure your LLM: https://tancat.dev/docs/getting-started/configure-llm/
+- CLI and headless: https://tancat.dev/docs/guides/cli-and-ci/
+- Licensing and tiers: https://tancat.dev/docs/reference/licensing/
+- Evidence and reports: https://tancat.dev/docs/guides/evidence/
+- Support and troubleshooting: https://tancat.dev/docs/guides/support/
+
+## Main commands
+
+- `tancat ui` - start the browser UI.
+- `tancat` - start the interactive CLI menu.
+- `tancat check-llm` - check the configured LLM endpoint.
+- `tancat licence status` - show the stored licence and its tier.
+- `tancat doctor` - check this computer and print the fix for each problem.
+- `tancat update --check` - check for a newer version.
+- `tancat run --story <story> --url <url>` - generate a test package without the UI (Pro).
+- `tancat run-tests <package-dir>` - run tests in a generated or exported package (Pro).
+- `tancat --help` - list all commands.
+
+## Free and Pro
+
+- Free includes the browser UI, the interactive CLI, core test generation, evidence
+  export, self-healing, and learning. Free allows 5 runs and 3 evidence exports per
+  30 days.
+- Pro adds local headless `tancat run` and `tancat run-tests`, Page Object Model mode,
+  the Jira-ready Markdown report, multi-site suites, and unlimited runs and exports.
+- Activate a licence key once on a machine with `tancat licence activate <KEY>`.
+- GitHub Action and CI pipeline integration are not part of v1.0.0.
+  Do not promise or generate GitHub Actions or GitLab CI setup for this version.
+
+## Skill for coding agents
+
+- Repository skill file: `skills/tancat/SKILL.md`
+- Public copy: https://github.com/tancat-ai/tancat/blob/main/skills/tancat/SKILL.md
+- Read the skill before you install, run, or automate TanCat.

@@ -79,6 +79,11 @@ TXT_WHITELIST: set[str] = {
     # robots.txt is a product asset, not a temporary .txt — flagging it failed
     # the CI sanitizer job on PR #6.
     "robots.txt",
+    # t-2539 / j-0622: llms.txt is a deployed public asset at the landing root
+    # (landing/llms.txt) and under docs/user (docs/user/llms.txt, built into
+    # /docs/llms.txt by MkDocs), not a temporary .txt. Keep the exact name so
+    # any other temporary .txt is still purged.
+    "llms.txt",
     # t-1378: a committed BASELINE LIST, not scratch output. The shipped-claims
     # test compares the dead-code scan against it and fails on any new finding or
     # any stale entry, so the file is reviewed in git and changes only by

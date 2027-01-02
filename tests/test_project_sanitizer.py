@@ -143,3 +143,17 @@ class TestTheKnownSkipsAllowlistIsDataNotJunk:
         found = [path.relative_to(sanitizer.PROJECT_ROOT).as_posix() for path in sanitizer.purge_junk_check()]
         assert "tests/known_skips.txt" not in found
         assert (sanitizer.PROJECT_ROOT / "tests" / "known_skips.txt").is_file()
+
+
+class TestTheLlmsTxtIsAPublicAssetNotJunk:
+    """t-2539 / j-0622: llms.txt is a deployed public asset at the landing root and docs."""
+
+    def test_the_llms_txt_name_is_whitelisted(self, sanitizer: Any) -> None:
+        assert "llms.txt" in sanitizer.TXT_WHITELIST
+
+    def test_the_repo_check_reports_no_llms_txt_junk(self, sanitizer: Any) -> None:
+        found = [path.relative_to(sanitizer.PROJECT_ROOT).as_posix() for path in sanitizer.purge_junk_check()]
+        assert "landing/llms.txt" not in found
+        assert "docs/user/llms.txt" not in found
+        assert (sanitizer.PROJECT_ROOT / "landing" / "llms.txt").is_file()
+        assert (sanitizer.PROJECT_ROOT / "docs" / "user" / "llms.txt").is_file()
