@@ -27,7 +27,7 @@ TanCat turns a user story into executable Playwright pytest tests with the LLM e
    - Check the tier with `tancat licence status`.
    - Activate a key once on the machine with `tancat licence activate <KEY>`.
    - If the licence is missing or not Pro, `tancat run` and `tancat run-tests` print this sentence and exit with code 2: "This command needs a Pro licence. Buy a licence at tancat.dev, then run 'tancat licence activate <KEY>'."
-   - The CLI prints `ERROR: ` before that sentence. Do not hide or rewrite the refusal.
+   - In text output the CLI prints `ERROR: ` before that sentence; with `--json` the sentence is the `error` field of the JSON object. The exit code is 2 in both modes. Do not hide or rewrite the refusal.
 
 4. Generate tests headlessly (Pro).
    - Run `tancat run --story stories/checkout.md --url https://staging.example.com --workspace checkout-demo`.
