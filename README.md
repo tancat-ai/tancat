@@ -248,6 +248,7 @@ See [CONTRIBUTING.md](https://github.com/tancat-ai/tancat/blob/main/CONTRIBUTING
 Contributor and maintainer references:
 
 - [AGENTS.md](https://github.com/tancat-ai/tancat/blob/main/AGENTS.md) - AI coding agent conventions
+- [skills/tancat/SKILL.md](https://github.com/tancat-ai/tancat/blob/main/skills/tancat/SKILL.md) - skill file for AI coding agents that drive TanCat
 - [BACKLOG.md](https://github.com/tancat-ai/tancat/blob/main/BACKLOG.md) - active table of open product bugs and decisions (closed history is not published)
 - [CONTEXT.md](https://github.com/tancat-ai/tancat/blob/main/CONTEXT.md) - single-page project context
 - [ARCHITECTURE.md](https://github.com/tancat-ai/tancat/blob/main/docs/ARCHITECTURE.md) - system architecture and data flows
