@@ -282,14 +282,14 @@ pre-v1 checklist (`docs/private/PRE_V1_CHECKS.md`, not part of this public repo)
 <!-- LIVE-GATE:START -->
 | Field | Value |
 |---|---|
-| Date (UTC) | 2027-01-01 |
-| Run id | 20270101T230242Z |
-| Base commit | 2f12806f44cb |
+| Date (UTC) | 2027-01-02 |
+| Run id | 20270102T112636Z |
+| Base commit | 66e9043f3298 |
 | Model / provider | Qwen3.8-27B-UD-Q4_K_XL (GGUF) / openai-local |
 | Backend / launcher | llama.cpp / launch_qwen3.8.ps1 (Vulkan) |
-| Wall time | 441.2 s |
-| Result | 60 unexpected difference(s) of 433 comparisons |
-| Rows record | `fixtures/parity/gates/2027-01-01-live.json` |
+| Wall time | 325.8 s |
+| Result | 38 unexpected difference(s) of 433 comparisons |
+| Rows record | `fixtures/parity/gates/2027-01-02-live.json` |
 <!-- LIVE-GATE:END -->
 
 ## Adding a comparison
