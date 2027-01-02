@@ -71,6 +71,7 @@ def test_write_run_artifacts_creates_package_with_manifest_and_pages(tmp_path: P
             ),
         ],
         unresolved_placeholders=["pytest.skip(\"Locator for 'checkout button' not found on scraped pages.\")"],
+        pom_mode=True,
     )
 
     artifact_set = writer.write_run_artifacts(
@@ -159,6 +160,7 @@ def test_checkout(page: Page) -> None:
                 module_source='from playwright.sync_api import Page\n\nclass HomePage:\n    URL = "https://example.com/"\n',
             )
         ],
+        pom_mode=True,
     )
 
     artifact_set = writer.write_run_artifacts(run_result=run_result, story_text="Checkout flow")
@@ -229,6 +231,7 @@ class HomePage:
 """.strip(),
             )
         ],
+        pom_mode=True,
     )
 
     artifact_set = writer.write_run_artifacts(run_result=run_result, story_text="Checkout flow")
@@ -324,6 +327,40 @@ def test_flat_package_without_page_objects_has_no_pages_dir(tmp_path: Path) -> N
 
     assert not (package_dir / "pages").exists()
     assert artifact_set.page_object_paths == []
+
+
+def test_flat_package_with_page_objects_still_has_no_pages_dir(tmp_path: Path) -> None:
+    """A flat run must not ship page objects or pages/, even if a caller passes them (j-0619)."""
+    writer = PipelineArtifactWriter(output_dir=str(tmp_path))
+    page = GeneratedPageObject(
+        class_name="HomePage",
+        module_name="home_page",
+        file_path="generated_tests/pages/home_page.py",
+        url="https://example.com/",
+        methods=["goto"],
+        module_source='from playwright.sync_api import Page\n\nclass HomePage:\n    URL = "https://example.com/"\n',
+    )
+    run_result = PipelineRunResult(
+        skeleton_code="",
+        final_code="from playwright.sync_api import Page\n\ndef test_flat(page: Page):\n    pass\n",
+        pages_to_scrape=["https://example.com/"],
+        scraped_pages={"https://example.com/": []},
+        generated_page_objects=[page],
+        pom_mode=False,
+    )
+
+    artifact_set = writer.write_run_artifacts(run_result=run_result, story_text="Flat flow")
+    package_dir = Path(artifact_set.test_file_path).parent
+    manifest = json.loads((package_dir / "package_manifest.json").read_text(encoding="utf-8"))
+    scrape_manifest = json.loads((package_dir / "scrape_manifest.json").read_text(encoding="utf-8"))
+    coverage = json.loads((package_dir / "coverage_summary.json").read_text(encoding="utf-8"))
+
+    assert not (package_dir / "pages").exists()
+    assert artifact_set.page_object_paths == []
+    assert manifest["page_object_files"] == []
+    assert scrape_manifest["page_objects"] == []
+    assert coverage["page_object_count"] == 0
+    assert "from pages." not in (package_dir / "test_flat_flow.py").read_text(encoding="utf-8")
 
 
 def test_pom_package_keeps_pages_dir_even_without_page_objects(tmp_path: Path) -> None:

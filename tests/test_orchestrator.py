@@ -114,13 +114,13 @@ def test_checkout(page: Page):
     assert orchestrator.last_result is not None
     assert [journey.test_name for journey in orchestrator.last_result.journeys] == ["test_checkout"]
     scraped_urls = [page.url for page in orchestrator.last_result.scraped_page_records]
-    generated_class_names = [page_object.class_name for page_object in orchestrator.last_result.generated_page_objects]
+    # Flat runs do not emit or store page objects (docs/parity.md Axis 1; j-0619).
+    assert orchestrator.last_result.generated_page_objects == []
     # URL guessing removed — only seed URLs are scraped statically.
     # Products and cart pages are discovered via journey navigation.
     assert "https://example.com/" in scraped_urls
     # The scraper mock returns data for products/view_cart but only the seed URL
     # is in pages_to_scrape. Journey discovery would populate the rest.
-    assert "HomePage" in generated_class_names
 
 
 def test_run_pipeline_rejects_malformed_skeleton_before_resolution() -> None:

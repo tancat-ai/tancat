@@ -457,7 +457,13 @@ def run_paths_for_package(package_dir: str | Path) -> RunPaths | None:
             if recorded_workspace == "default":
                 root = workspace_dir
             else:
-                root = package.parents[3]
+                # A workspace name can be nested (the CI action runs under
+                # .ai-test-workspace/parity-gate-<id>); strip every workspace
+                # component to reach the real root (j-0619).
+                workspace_depth = len(Path(recorded_workspace.replace("\\", "/")).parts)
+                if workspace_depth < 1 or workspace_depth > len(workspace_dir.parents):
+                    return None
+                root = workspace_dir.parents[workspace_depth - 1]
             workspace = recorded_workspace
         else:
             root = package.parents[3]

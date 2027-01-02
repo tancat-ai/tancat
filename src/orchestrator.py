@@ -613,7 +613,11 @@ class TestOrchestrator:
         scraped_page_records = self._placeholder_orchestrator._build_scraped_page_records(
             all_scraped_urls, scraped_data, scraped_errors, redirects
         )
-        generated_page_objects = self._placeholder_orchestrator._build_page_object_artifacts(scraped_page_records)
+        # docs/parity.md Axis 1: flat is one test file; POM adds pages/ with page objects.
+        # A flat run must not emit page objects or a pages/ folder (j-0619).
+        generated_page_objects = (
+            self._placeholder_orchestrator._build_page_object_artifacts(scraped_page_records) if self._pom_mode else []
+        )
         self._debug(f"Built {len(generated_page_objects)} page objects from {len(all_scraped_urls)} scraped URLs")
         self._debug("phase=resolve_placeholders start")
         final_code = await self._placeholder_orchestrator._replace_placeholders_sequentially(

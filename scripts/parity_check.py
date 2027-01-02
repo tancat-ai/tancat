@@ -715,7 +715,7 @@ def _markdown_section_tests(text: str, heading: str) -> dict[str, dict[str, Any]
             duration = _field(body, r"- \*\*Duration:\*\* ([\d.]+)s")
             skip_reason = _field(body, r"- \*\*Skip reason:\*\* (.+)")
             failure_note = _block_field(body, r"- \*\*Failure Note:\*\* (.*?)(?=\n- \*\*|\n#### |\n\*\*Screenshots)")
-            criterion = title
+            criterion = _field(body, r"- \*\*Criterion:\*\* (.+)") or title
         else:
             test_id = _field(body, r"\*Test:\* `([^`]+)`")
             test_file = _field(body, r"\*Test file:\* (.+)")

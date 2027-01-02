@@ -423,6 +423,9 @@ def generate_local_report(
         lines.append("")
         lines.append(f"- **Status:** {status}")
         lines.append(f"- **Duration:** {duration:.2f}s")
+        criterion = str(test.get("criterion") or "").strip()
+        if criterion:
+            lines.append(f"- **Criterion:** {criterion}")
         test_id = str(test.get("test_id") or "")
         test_file = str(test.get("test_file") or "")
         if test_id:
