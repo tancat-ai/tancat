@@ -398,6 +398,19 @@ def export_gate_formats(evidence_dir: Path, out_dir: Path) -> dict[str, Path]:
 
 
 def _evidence_dir(package: Path) -> Path:
+    """Resolve a leg's evidence folder, preferring the physical run sibling.
+
+    The CI leg copies the action's run folder under the leg as
+    ``runs/<id>/package`` plus ``runs/<id>/evidence``, while the copied
+    ``run.json`` still records the action's nested workspace. Resolving only
+    through ``src.paths`` then reconstructs the nested workspace under the
+    leg root and misses the copied sidecars (t-2529). The sibling folder on
+    disk is the truth whenever it exists; legacy/day-one layouts still fall
+    back to ``src.paths.evidence_dir_for_package``.
+    """
+    sibling = package.parent / "evidence"
+    if sibling.is_dir():
+        return sibling
     from src.paths import evidence_dir_for_package
 
     return evidence_dir_for_package(package)

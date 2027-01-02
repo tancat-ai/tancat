@@ -203,7 +203,16 @@ def test_ci_leg_runs_entrypoint_with_inputs_and_parity_seam(tmp_path: Path, monk
         run_dir = ws / "runs" / "ci-run"
         package = run_dir / "package"
         package.mkdir(parents=True)
-        (run_dir / "run.json").write_text(json.dumps({"run_id": "ci-run", "kind": "run"}), encoding="utf-8")
+        (run_dir / "run.json").write_text(
+            json.dumps(
+                {
+                    "run_id": "ci-run",
+                    "kind": "run",
+                    "workspace": ".ai-test-workspace/parity-gate-parity-test",
+                }
+            ),
+            encoding="utf-8",
+        )
         (package / "test_a.py").write_text("def test_a(page): pass\n", encoding="utf-8")
         (package / "report_local.md").write_text("# report\n", encoding="utf-8")
         evidence = run_dir / "evidence"
@@ -239,6 +248,103 @@ def test_ci_leg_runs_entrypoint_with_inputs_and_parity_seam(tmp_path: Path, monk
     assert leg.evidence_dir.is_dir(), "copied CI evidence was not at the resolver path (d-0362)"
     assert (leg.evidence_dir / "test_a.evidence.json").is_file()
     assert not (PROJECT_ROOT / env["INPUT_WORKSPACE"]).exists(), "the ignored CI scratch workspace was left behind"
+
+
+def test_ci_copied_nested_workspace_evidence_loads_and_facts_compare(tmp_path: Path) -> None:
+    """Copied CI run: nested workspace in run.json, sidecars in the sibling evidence/."""
+    gate = _load_gate()
+    run_dir = tmp_path / "scratch" / "20270102T112636Z" / "legs" / "ci_action" / "runs" / "20270102-113128-generate"
+    package = run_dir / "package"
+    evidence = run_dir / "evidence"
+    package.mkdir(parents=True)
+    evidence.mkdir(parents=True)
+    (package / "test_a.py").write_text("def test_a(page):\n    pass\n", encoding="utf-8")
+    (run_dir / "run.json").write_text(
+        json.dumps(
+            {
+                "run_id": "20270102-113128-generate",
+                "kind": "generate",
+                "workspace": ".ai-test-workspace/parity-gate-20270102T112636Z",
+                "state_root": str(tmp_path / "repo"),
+                "outcome": {"duration_s": 25.22},
+            }
+        ),
+        encoding="utf-8",
+    )
+    sidecar = {
+        "schema_version": "1.0",
+        "test": {
+            "name": "test_a[chromium]",
+            "condition_ref": "TC-01",
+            "story_ref": "S01",
+            "status": "passed",
+            "duration_s": 1.5,
+            "criterion": "Open the Products page.",
+            "verification": {"label": "verified by element"},
+            "verdict": {"status": "passed", "label": "passed"},
+        },
+        "page": {"url": "http://localhost:62624/index.html"},
+        "steps": [{"type": "navigate"}, {"type": "assertion"}],
+    }
+    (evidence / "test_a[chromium].evidence.json").write_text(json.dumps(sidecar), encoding="utf-8")
+    report_json = package / "report.json"
+    report_json.write_text(
+        json.dumps(
+            {
+                "schema_version": "1.0",
+                "run_id": "20270102-113128-generate",
+                "summary": {
+                    "total": 1,
+                    "passed": 1,
+                    "failed": 0,
+                    "skipped": 0,
+                    "errors": 0,
+                    "partial_pass": 0,
+                    "duration_s": 25.22,
+                },
+                "coverage": [
+                    {
+                        "test_id": "test_a",
+                        "criterion": "Open the Products page.",
+                        "story_ref": "S01",
+                        "condition_ref": "TC-01",
+                        "test_file": "test_a.py",
+                        "status": "passed",
+                        "duration_s": 1.5,
+                        "skip_reason": "",
+                        "failure_note": "",
+                        "verdict": "passed",
+                        "verification": {"label": "verified by element"},
+                        "page_url": "http://localhost:62624/index.html",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    resolved = gate._evidence_dir(package)
+    assert resolved == evidence
+    leg = gate.LegResult(
+        name="ci_action",
+        surface="ci_action",
+        mode="flat",
+        work_dir=run_dir.parent.parent.parent,
+        package_dir=package,
+        evidence_dir=resolved,
+        formats={"json": report_json},
+        exit_code=0,
+    )
+    sidecars = gate._load_leg_sidecars(leg)
+    assert len(sidecars) == 1
+    assert sidecars[0]["test"]["criterion"] == "Open the Products page."
+    report = gate.Report()
+    extracted = gate.check_leg_s_formats(leg, report)
+    assert not report.failures, report.failures
+    assert "ci_action evidence sidecars" not in {row.artefact for row in report.rows}
+    facts = next(row for row in report.rows if row.artefact == "ci_action json test_a facts")
+    assert facts.verdict == "ok"
+    assert facts.expected == facts.actual
+    assert extracted["json"]["tests"]["test_a"]["status"] == "passed"
 
 
 def test_ci_bash_resolution_skips_windows_wsl_stub(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
